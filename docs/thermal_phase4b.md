@@ -34,4 +34,4 @@ At 1–2 K subcooling, a dry contact combined with the hydrate's own heat can er
 At the 100 kpsi (689 MPa) proof stress the elastic bend radius would be 17.6 mm (scenario A) or 19.2 mm (B); at R = 50 mm the surface stress is 35–38 % of proof. Proof testing is a tensile strength screen, not an allowable for bending, fatigue or internal pressure. Minimum bend radius and pressure-rated connector remain unresolved.
 
 ## 7. New design levers found
-Thermally isolate the optical frame (halves the load); enlarge the frame–lid gap only within the stack budget (0.45 mm spare); seal quality (leak ≲0.002–0.01 sL/min); measure contact conductance; keep the rail at or above −5 °C unless dew margin and ice are managed.
+Thermally isolate the optical frame (halves the load); enlarge the frame–lid gap only within the stack budget (0.06 mm spare); seal quality (leak ≲0.002–0.01 sL/min); measure contact conductance; keep the rail at or above −5 °C unless dew margin and ice are managed.

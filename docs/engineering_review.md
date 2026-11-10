@@ -34,14 +34,14 @@
 
 ## New findings from Phase 3 (CAD)
 10. 200 mm capillary vs 120 mm base: 40 mm overhang each end (fittings on brackets); strain relief and thermal expansion unanalysed.
-11. 30 mm opening gives only 27.3 mm vignetting-free scan at NA 0.65; 32.7 mm opening needed for 30 mm.
-12. Margin below the objective front-lens plane is 1.45 mm (WD 4.35); 0.86 mm if Edmund's 3.76 mm WD is correct; true safe margin unknown.
+11. 30 mm opening gives only 27.6 mm vignetting-free scan at NA 0.65 (1.4 mm frame); 32.4 mm opening needed for 30 mm.
+12. With the conservative WD 3.76 mm the lid top is 1.06 mm below the front-lens plane (frame thinned 1.6 -> 1.4 mm to keep the 1.0 mm placeholder margin); the true WD and safe margin are unknown.
 13. Total glass in the path 1.0 mm (cover + enclosure window) vs 1.2 mm collar range, capillary wall not counted.
 
 ## New findings from Phase 4
 14. Dry groove contact gives a fluid-to-rail offset comparable to the 1-2 K subcooling target (0.8-9 K over assumed ranges; 2.2 K at the design point); a conductive filler cuts it to about 0.3 K. A contact strategy is mandatory and conflicts with "no glue" unless a removable pad or paste is used.
 15. Cooling load is leak-dominated (0.3-3 W assumed); hydrate heat is under 1 % of it.
-16. Stack height budget above the cover is 3.35 mm with 0.45 mm to spare; a 3 mm frame, 2 mm lid gap or 3 mm lid breaks the objective clearance.
+16. Stack height budget above the cover is 2.76 mm (WD 3.76 - 1.0 margin - cover top 0.69) with only 0.06 mm to spare; a 3 mm frame, 2 mm lid gap or 3 mm lid breaks the objective clearance.
 17. Closed end-wall slots trapped the capillary (fixed with open-top notches; the seal is open).
 18. Fitting bores wider than the capillary add 0.18-0.20 uL per mm of open length (45-51 % of the cooled volume per mm).
 19. Supplier bend radius and strength unknown; keep one fitting floating (axial constraint).
@@ -57,8 +57,11 @@
 25. Stainless fasteners through the PEEK spacers carry 0.41 W at 17 K, four times the PEEK (0.10 W): thermal bridges dominate; plastic screws cut the total isolation conduction from 0.72 W to 0.32 W.
 26. The gas gap under the stack footprint (air, 5 mm) carries 0.14 W; filling it with ArmaFlex is worse than air.
 27. The earlier 0.34 W budget omitted the support-structure path; with isolation paths the load is 0.70 W (PEEK screws) to 1.10 W (stainless screws).
-28. A 5 mm spacer cannot isolate the optical frame (stack budget 0.45 mm); lifting the frame a small gap conducts 3-30 times the spacers.
+28. A 5 mm spacer cannot isolate the optical frame (stack budget 0.06 mm spare); lifting the frame a small gap conducts 3-30 times the spacers.
 29. The rail top drops about 3.9 um on a 20 K cool-down (about 3 times the 1.3 um depth of focus): refocus after cool-down.
-30. Transmitted illumination from below is blocked by the cooled stack; an oblique wide-field view alongside the 50x needs an objective nose narrower than the 31 mm cylinder (unknown), 50 deg, and a 12.4 mm lid opening.
+30. Transmitted illumination from below is blocked by the cooled stack. With the real stepped nose (25 mm face) an oblique wide-field view needs 71-73 deg from vertical; the exact converging-cone openings are 19.5 mm (frame) and 46 mm (lid): not practical.
 31. The camera, relay optics, illumination and acquisition interfaces of the existing microscope are unknown: no camera is specified; bright-field plus Raman simultaneity is unverified.
+33. One PEEK support system is the only solid link between the cooled stack and any warm structure; the modelled paths sum to 0.67 W at 17 K with PEEK screws (1.07 W with stainless); the cover should stay on the cooled assembly (a warm cover 3 mm above the capillary still gives a 1.6 K offset).
+34. The real objective nose (Ø25 face at the front plane) means an oblique wide-field view needs 71-73 degrees and a 46 mm lid opening: not practical; wide-field must be time-multiplexed or taken from another port.
+35. The objective is corrected for 700-1300 nm; visible imaging and a 532 nm Raman laser are outside that range (UNVERIFIED, laser unknown). Working distance varies 3.76-5.09 mm between sources; with the conservative 3.76 mm only 0.06 mm of stack budget is spare.
 32. OpenCV 5.0.0.93 (opencv-python-headless) is installed in `.venv-cad` and pinned; the video-I/O round-trip test passes. The analysis core runs on numpy/scipy and does not need it.

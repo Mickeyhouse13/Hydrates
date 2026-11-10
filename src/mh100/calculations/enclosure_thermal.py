@@ -121,9 +121,9 @@ def areas_from(p: Params) -> Areas:
     ex, ey = p.base[0] - 2 * p.enclosure_inset, p.base[1] - 2 * p.enclosure_inset
     h_int = (p.z_lid_bottom - p.z_base_top) * 1e-3
     wall = (2 * (ex + ey) * (p.z_lid_bottom - p.z_base_top) + ex * ey) * 1e-6
-    ft = (p.rail_length * p.frame_width - p.window_length * p.window_width) * 1e-6
+    ft = (p.rail_length * p.frame_width - p.window_length * p.frame_opening_width) * 1e-6
     fs = 2 * (p.rail_length + p.frame_width) * p.frame_thickness * 1e-6
-    cov = p.window_length * p.window_width * 1e-6
+    cov = p.window_length * p.frame_opening_width * 1e-6
     ins = (2 * (p.rail_length + p.rail_width) * p.rail_thickness + 2 * (p.tec_size[0] + p.tec_size[1]) * p.tec_size[2]) * 1e-6
     return Areas(ft, fs, cov, ins, wall, (ex - 2 * p.enclosure_wall) * 1e-3 * h_int, p.enclosure_lid_gap * 1e-3,
                  (p.z_lid_bottom - p.z_cover_top) * 1e-3, p.frame_thickness * 1e-3)

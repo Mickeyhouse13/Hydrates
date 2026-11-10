@@ -73,16 +73,23 @@ def cone_vignetting(p: Params, parts: list[Part], x_positions=None):
     return hits
 
 
-def barrel_collisions(p: Params, parts: list[Part], margin=None):
-    """Parts that enter the conservative 31 mm barrel envelope (above front-lens plane - margin), swept over the visible length."""
+def barrel_envelope(p: Params, margin=None, step_mm=3.0):
+    """Swept STEPPED objective envelope (published drawing profile) over the visible length, front plane lowered by `margin`."""
     m = p.obj_margin if margin is None else margin
     z0 = p.z_front_lens - m
-    R = p.obj_barrel_d / 2
-    zmax = z0 + o.OBJ_LENGTH_MM
     x_lo, x_hi = -p.visible_length / 2, p.visible_length / 2
-    env = cq.Workplane("XY").box(x_hi - x_lo, 2 * R, zmax - z0, centered=False).translate((x_lo, -R, z0))
-    for x in (x_lo, x_hi):
-        env = env.union(cq.Workplane("XY").add(cq.Solid.makeCylinder(R, zmax - z0, cq.Vector(x, 0, z0), cq.Vector(0, 0, 1))))
+    n = max(2, int(math.ceil((x_hi - x_lo) / step_mm)) + 1)
+    env = None
+    for i in range(n):
+        x = x_lo + (x_hi - x_lo) * i / (n - 1)
+        solid = imaging.objective_solid(z0, x)
+        env = solid if env is None else env.union(solid)
+    return env
+
+
+def barrel_collisions(p: Params, parts: list[Part], margin=None):
+    """Parts that enter the swept stepped objective envelope (front plane = cover top + WD - margin), over the visible length."""
+    env = barrel_envelope(p, margin)
     hits = {}
     for part in parts:
         if part.role == "imaging":

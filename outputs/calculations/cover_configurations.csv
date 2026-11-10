@@ -1,0 +1,8 @@
+config,frame_cover_load_W,capillary_gain_W_per_m,fluid_offset_K,note
+A cold cover + cold frame (cooled with the assembly),0.2826061531783245,0.03980652394759479,1.450179369510712,frame and cover at rail temperature; warm lid separated by gas gaps; no solid bridge to warm structure
+"B warm frame, cold cover on a clip (frame-rail gap 0.3 mm, overlap 2.4 cm2)",0.3757413182160178,0.03980652394759479,1.450179369510712,removes frame edge/top exposure but adds the frame-rail gas bridge; the cover needs a clip that bears on cold metal; stack budget limits the gap
+"B warm frame, cold cover on a clip (frame-rail gap 0.45 mm, overlap 2.4 cm2)",0.2594926143643639,0.03980652394759479,1.450179369510712,removes frame edge/top exposure but adds the frame-rail gas bridge; the cover needs a clip that bears on cold metal; stack budget limits the gap
+C warm cover 0.1 mm above the capillary,0.026995206661056235,1.5824354811806378,20.471987118764684,warm glass heats the capillary top across the gas gap (dry contact then fixes the offset); frame loads removed
+C warm cover 0.5 mm above the capillary,0.026995206661056235,0.31648709623612753,4.861864745536598,warm glass heats the capillary top across the gas gap (dry contact then fixes the offset); frame loads removed
+C warm cover 1.0 mm above the capillary,0.026995206661056235,0.15824354811806376,2.9105994488830884,warm glass heats the capillary top across the gas gap (dry contact then fixes the offset); frame loads removed
+C warm cover 3.0 mm above the capillary,0.026995206661056235,0.05274784937268792,1.6097559177807481,warm glass heats the capillary top across the gas gap (dry contact then fixes the offset); frame loads removed

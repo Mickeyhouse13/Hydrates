@@ -21,14 +21,14 @@ The capillary is **not glued** and sits in a partial-contact groove (depth 0.6 �
 ## Checks run on the real solids (both OD scenarios)
 - Pairwise interference of all 34 parts: **none** (after fixes below).
 - Objective cone (NA 0.65 air cone from the focus, conservative) at three scan positions: **no part cuts it** (glass excepted).
-- 31 mm barrel envelope swept over the visible length: **clear**; highest part in the footprint +3.59 mm vs front-lens plane +5.04 mm → **margin 1.45 mm** (placeholder required margin 1.0 mm; the true margin is unknown). With Edmund's smaller WD (3.76 mm) the margin falls to ≈0.86 mm — still positive, below the placeholder.
+- 31 mm barrel envelope swept over the visible length: **clear**; highest part in the footprint +3.39 mm vs front-lens plane +4.45 mm (cover top + conservative WD 3.76 mm) → **margin 1.06 mm** (placeholder required margin 1.0 mm; the true WD and margin are unknown). The envelope is the STEPPED profile from the Olympus drawing, swept over the visible length.
 - Glass in the optical path: 0.5 mm cover + 0.5 mm enclosure window = 1.0 mm ≤ 1.2 mm correction range (capillary wall not counted).
 - Exports: STEP assembly and per-part STEP (70 files per scenario incl. STL), round-trip volume test.
 - Views (`outputs/plots/cad_*_scenario{A,B}.png`): isometric, plan, y=0 and x=0 sections, section zoom, exploded stack, window detail. Software-rendered from the solids, not drawings.
 
 ## Findings from building the model
 1. **Capillary longer than the base.** 200 mm tube vs 120 mm base → 40 mm overhang each end. Fittings, T-junction, pressure tap and warm block sit outside the base on L-brackets (outlet bracket 82 mm). Strain relief, bending and thermal expansion of the overhangs are unanalysed.
-2. **The 30 mm opening does not give a 30 mm scan.** At NA 0.65 the cone clips the frame edge: vignetting-free scan through a 30 mm opening is **27.3 mm**; a full 30 mm scan needs a **32.7 mm** opening (test: vignetted for 30 mm / clear for 27 mm and for 32.8 mm). The lid opening is derived from the cone: 34.1 × 8.1 mm. Default `visible_length` is now 27 mm.
+2. **The 30 mm opening does not give a 30 mm scan.** At NA 0.65 the cone clips the frame edge: vignetting-free scan through a 30 mm opening is **27.6 mm** (1.4 mm frame); a full 30 mm scan needs a **32.4 mm** opening. The lid opening is derived from the cone: 34 × 8 mm. Default `visible_length` is now 27 mm.
 3. **Interference caught during build** (fixed): PT100 envelopes intruded into the lateral insulation; the insulation block overlapped the capillary beyond the rail ends. Added sensor pockets and a capillary relief channel.
 4. **Closed end-wall slots trapped the capillary** (found by the Phase 4 removal sweep); the shell now has open-top notches. **Optical stack is tight.** Lid top must stay below the front-lens plane; the frame/lid are thin (1.6/1.5 mm) and flush-ish by necessity; any raised clamp or fitting within the 61 × 31 mm swept footprint above +4.35 mm collides with the 31 mm barrel envelope.
 5. **Both OD scenarios fit** the same stack (groove 0.473 mm vs 0.503 mm; cover bottom +0.187 vs +0.202 mm). Features are sized from the larger-OD bound; this is a placeholder, not a seal design.
@@ -40,7 +40,7 @@ The capillary is **not glued** and sits in a partial-contact groove (depth 0.6 �
 | Capillary at correct nominal scale | Met, two scenarios (OD unconfirmed) |
 | Capillary removable | Met (not glued; bores/slots; lid/frame/cover removable) |
 | Cold section and visible section separate | Met (`cooled_length` 50 / `visible_length` 27 / `window_length` 30) |
-| Objective working clearance modeled | Met preliminary (cone, 31 mm envelope; margin 1.45 mm vs unknown requirement; nose profile unknown) |
+| Objective working clearance modeled | Met preliminary (cone and stepped envelope from the drawing; margin 1.06 mm vs a placeholder requirement; WD unverified) |
 | Opening accessible from above | Met (30×8 frame opening, 34.1×8.1 lid opening) |
 | Thermal support physically plausible | Partly: stack is plausible; contact resistance and TEC sizing open |
 | Capillary not clamped or bent unrealistically | Met geometrically (straight, unclamped); overhang loads unanalysed |

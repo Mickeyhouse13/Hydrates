@@ -12,7 +12,7 @@ def build(p):
     w = p.enclosure_wall
     z0, z1 = p.z_base_top, p.z_lid_bottom
     shell = box(-ex / 2, ex / 2, -ey / 2, ey / 2, z0, z1).cut(box(-ex / 2 + w, ex / 2 - w, -ey / 2 + w, ey / 2 - w, z0 - 1, z1 + 1))
-    slot_top = z1 + 1 if p.enclosure_slot_open_top else 2.0   # open-top notch (lid closes it; seal NOT designed) vs closed slot
+    slot_top = z1 + 1 if p.enclosure_slot_open_top else min(2.0, z1 - 0.5)   # open-top notch (lid closes it; seal NOT designed) vs closed slot
     shell = shell.cut(box(-ex / 2 - 1, -ex / 2 + w + 1, -2.0, 2.0, -2.0, slot_top))   # capillary pass-through, inlet wall
     shell = shell.cut(box(ex / 2 - w - 1, ex / 2 + 1, -2.0, 2.0, -2.0, slot_top))     # capillary pass-through, outlet wall
     parts = [Part("enclosure_shell", shell, "enclosure_polymer", "enclosure", transparent=False, provisional=True,

@@ -4,6 +4,7 @@ Run: PYTHONPATH=src python -m mh100.validation.imaging_report
 CAMERA AND RELAY OPTICS ARE UNKNOWN. Any sensor figures below are explicit EXAMPLES to show the calculation, not selections.
 OFN of the 10x (and 5x) objective is assumed 22 mm for FOV arithmetic only (TO VERIFY).
 """
+import math
 import pathlib
 
 import pandas as pd
@@ -78,18 +79,18 @@ def data_budget():
 def two_scale():
     p = Params()
     zf = p.z_front_lens
-    r0 = zf * 0.8541
-    print("\n== 4. Two-scale imaging: can an oblique wide-field view coexist with the 50x objective? (geometry, y-z plane)")
-    print(f"  Front-lens plane +{zf:.2f} mm above the focus; NA 0.65 cone radius at that plane {r0:.1f} mm; frame opening half-width {p.window_width/2:.1f} mm; lid opening half-width {p.lid_opening_width/2:.1f} mm (derived for 50 deg)")
-    for rb in (0.5, 2.0):
-        cyl = ia.min_oblique_angle_deg(zf, r0, 0.0, rb)
-        cone = ia.min_oblique_angle_deg(zf, r0, 25.0, rb)
-        print(f"  bundle radius {rb} mm: conservative 31 mm cylinder -> theta >= {cyl:.0f} deg (foreshortening {ia.foreshortening(cyl):.2f}; frame needs {ia.opening_half_width_needed_mm(cyl, p.z_frame_top, rb):.1f} mm half-width, lid {ia.opening_half_width_needed_mm(cyl, p.z_lid_top, rb):.1f} mm); "
-              f"conical nose (hypothetical 25 deg) -> theta >= {cone:.0f} deg (foreshortening {ia.foreshortening(cone):.2f})")
-    print("  Solids check (cad/imaging.py): at 50 deg the oblique camera cone and the LED cone clear the frame, lid and rail but intersect the CONSERVATIVE objective envelope.")
-    print("  => simultaneous 50x Raman + oblique wide-field is feasible only if the real objective nose is narrower than the 31 mm cylinder (drawing needed) and a ~12.4 mm lid opening is accepted;")
-    print("     otherwise time-multiplex objectives on the turret (non-simultaneous) or use a microscope camera port/low-mag objective for the wide-field scale.")
-    print("  Transmitted (bottom) illumination is blocked by the cold rail, TEC, heat block and base: use epi (through the objective, if the microscope has it) or oblique LED; a light port under the capillary conflicts with the cold rail contact.")
+    print("\n== 4. Two-scale imaging: can an oblique wide-field view coexist with the 50x objective? (stepped envelope from the Olympus drawing)")
+    print(f"  Front plane +{zf:.2f} mm above the focus (cover top + conservative WD {p.obj_wd_min} mm; alternative placement +{p.z_front_lens_alt:.2f} mm). Nose face is 25 mm, barrel 29.5, collar 31.")
+    for rb in (0.5, 1.0, 2.0):
+        th = ia.min_oblique_angle_stepped_deg(zf, rb)
+        print(f"  chief-ray bundle radius {rb} mm: theta >= {th:.1f} deg from vertical (foreshortening cos = {ia.foreshortening(th):.2f}); chief ray needs a half-opening of {p.z_frame_top*math.tan(math.radians(th)):.1f} mm at the frame and {p.z_lid_top*math.tan(math.radians(th)):.1f} mm at the lid")
+    pf = Params(imaging_config="full")
+    print(f"  With the converging camera cone (10 mm aperture at 60 mm) and LED cone at 72 deg the exact openings are: frame {pf.frame_opening_width:.1f} mm, lid {pf.lid_opening_width:.1f} mm "
+          f"(the lid is {pf.base[1]-2*pf.enclosure_inset-2*pf.enclosure_wall:.0f} mm wide inside) -> practically no lid.")
+    print("  => A simultaneous oblique wide-field view alongside the 50x is NOT practical with this window and enclosure. The real nose is no narrower than the old conservative cylinder where it matters (Ø25 face vs the 8.8 mm-radius NA cone).")
+    print("     Options: time-multiplex the turret (10x/5x vs 50x, non-simultaneous); a microscope camera port (unknown); a low-magnification view from a position that does not share the 50x footprint (e.g. along the capillary axis); or wide-field with the 50x parked.")
+    print("  Transmitted (bottom) illumination is blocked by the cold rail, TEC, heat block and base: use epi (through the objective, if the microscope has it, UNKNOWN) or an LED mounted on the microscope.")
+    print("  The objective is corrected for 700-1300 nm (Edmund listing): visible bright-field and 532 nm Raman are outside that range; performance is UNVERIFIED and depends on the unknown laser.")
 
 
 def main():

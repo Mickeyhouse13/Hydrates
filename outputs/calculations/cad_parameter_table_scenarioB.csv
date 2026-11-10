@@ -11,7 +11,7 @@ visible_length,27.0
 window_length,30.0
 window_width,8.0
 cover_thickness,0.5
-cover_margin,5.0
+cover_margin,3.0
 cover_gap,0.0
 rail_margin,10.0
 rail_width,12.0
@@ -32,7 +32,7 @@ fastener_embed,4.0
 fastener_material,stainless
 base,"(120.0, 70.0, 8.0)"
 frame_width,24.0
-frame_thickness,1.6
+frame_thickness,1.4
 enclosure_wall,2.0
 enclosure_lid_thickness,1.5
 enclosure_lid_gap,0.5
@@ -48,17 +48,17 @@ tee_block,"(10.0, 10.0, 10.0)"
 tube_od,1.5875
 tube_stub,18.0
 warm_block,"(30.0, 12.0, 8.0)"
-obj_wd_min,4.35
+obj_wd_min,3.76
 obj_barrel_d,31.0
 obj_margin,1.0
 obj_na,0.65
-imaging_config,full
-oblique_deg,50.0
+imaging_config,objective
+oblique_deg,72.0
 camera_aperture_r,10.0
 camera_wd_mm,60.0
 camera_lens,"(30.0, 50.0)"
 camera_body,"(40.0, 40.0, 60.0)"
-led_deg,50.0
+led_deg,72.0
 led_dist_mm,45.0
 led_size,"(40.0, 6.0, 6.0)"
 led_aperture_r,3.0
@@ -70,13 +70,13 @@ groove_width,0.503
 groove_depth,0.24180000000000001
 z_rail_top,-0.009699999999999986
 z_cover_top,0.7015
-z_frame_top,1.5903
-z_lid_top,3.5903
-z_front_lens,5.0515
+z_frame_top,1.3902999999999999
+z_lid_top,3.3903
+z_front_lens,4.4615
 z_base_top,-18.5097
 z_base_bottom,-26.5097
 total_glass_in_path,1.0
-scan_limit_frame,27.279514490714245
-window_length_for_visible,29.720485509285755
-lid_opening_length,34.14183432307655
-lid_opening_width,12.45401223644644
+scan_limit_frame,27.621649372093326
+window_length_for_visible,29.378350627906674
+lid_opening_length,33.79969944169747
+lid_opening_width,8.0

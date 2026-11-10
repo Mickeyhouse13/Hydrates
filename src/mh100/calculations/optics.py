@@ -46,7 +46,37 @@ OBJ_COVER_RANGE_MM = (0.0, 1.2)      # cover-glass correction-collar range
 OBJ_BARREL_D_MAX_MM = 31.0           # Edmund spec: maximum external diameter (conservative collision cylinder)
 OBJ_LENGTH_MM = 40.5                 # Edmund spec, excluding threads
 OBJ_THREAD = "RMS W20.32 x 0.706"
-OBJ_UNRESOLVED = ["nose/front-lens profile and diameter", "mechanical drawing", "safe clearance margin", "WD-vs-cover curve"]
+OBJ_UNRESOLVED = ["actual WD for this objective version/configuration", "safe clearance margin", "WD-vs-cover curve", "front-lens recess depth and clear aperture"]
+OBJ_WD_CONSERVATIVE_MM = 3.76          # decision: conservative preliminary clearance reference (current Evident listing minimum)
+
+# Olympus Microscope Components Guide p.15, LCPLN-IR dimensional drawing (https://www.lri.se/pdf/olympus/Objective_lenses.pdf).
+# Measured from the supplied drawing: dimensions below the 45 mm parfocal seat; BRACKETED values on the drawing are reference dimensions.
+# Axial positions are heights h above the NOSE FRONT PLANE (40.5 mm body length below the shoulder). The nose-tip depth of the front lens and
+# the optical clear aperture are NOT given and are NOT invented; the 17.7 mm front feature is recorded but not used to shrink the envelope.
+OBJ_PARFOCAL_MM = 45.0
+OBJ_BODY_LEN_MM = 40.5                 # (40.5) reference; 40.45 also printed
+OBJ_THREAD_NECK = (20.32, 4.6)         # RMS W20.32 x 0.706 neck: diameter, height above the shoulder
+OBJ_FRONT_FEATURE_D_MM = 17.7          # recorded, NOT used as a clearance reduction
+# (diameter, h_lower, h_upper) segments of the stepped envelope; the nose chamfer is a cone from D_front at h=0 to D_lower at h=1.85
+OBJ_D_FRONT, OBJ_D_LOWER, OBJ_D_COLLAR, OBJ_D_UPPER = 25.0, 29.5, 31.0, 28.0
+OBJ_H_CHAMFER = OBJ_BODY_LEN_MM - 38.65        # 1.85 mm
+OBJ_H_COLLAR = (OBJ_BODY_LEN_MM - 25.0, OBJ_BODY_LEN_MM - 19.8)   # 15.5 .. 20.7
+OBJ_PROFILE_RH = [(0.0, 0.0), (OBJ_D_FRONT / 2, 0.0), (OBJ_D_LOWER / 2, OBJ_H_CHAMFER), (OBJ_D_LOWER / 2, OBJ_H_COLLAR[0]),
+                  (OBJ_D_COLLAR / 2, OBJ_H_COLLAR[0]), (OBJ_D_COLLAR / 2, OBJ_H_COLLAR[1]), (OBJ_D_UPPER / 2, OBJ_H_COLLAR[1]),
+                  (OBJ_D_UPPER / 2, OBJ_BODY_LEN_MM), (OBJ_THREAD_NECK[0] / 2, OBJ_BODY_LEN_MM),
+                  (OBJ_THREAD_NECK[0] / 2, OBJ_BODY_LEN_MM + OBJ_THREAD_NECK[1]), (0.0, OBJ_BODY_LEN_MM + OBJ_THREAD_NECK[1])]
+
+
+def objective_radius_at(h_mm):
+    """Envelope radius [mm] at height h above the nose front plane (piecewise from the drawing; 0 above the thread neck)."""
+    pts = OBJ_PROFILE_RH
+    r = 0.0
+    for (r0, h0), (r1, h1) in zip(pts[1:-2], pts[2:-1]):
+        if h0 <= h_mm <= h1:
+            if h1 == h0:
+                return max(r0, r1)
+            r = max(r, r0 + (r1 - r0) * (h_mm - h0) / (h1 - h0))
+    return r
 
 
 def wd_at_cover(cover_mm, wd=OBJ_WD_GLASS_MM, cover_range=OBJ_COVER_RANGE_MM):
@@ -56,6 +86,34 @@ def wd_at_cover(cover_mm, wd=OBJ_WD_GLASS_MM, cover_range=OBJ_COVER_RANGE_MM):
     if not (c0 <= cover_mm <= c1):
         raise ValueError(f"cover {cover_mm} mm outside correction range {cover_range}")
     return wd[1] + (wd[0] - wd[1]) * (cover_mm - c0) / (c1 - c0)
+
+
+#  Published working distance vs correction-collar / cover-glass thickness [mm]. THREE SOURCES DISAGREE; none is validated for this objective
+#  version, wavelength or sample geometry. Edmund page also states: wavelength range 700-1300 nm (an IR-corrected objective), depth of field
+#  0.65 um, resolving power 0.52 um, focal length 3.6 mm, entrance pupil 4.68 mm, FOV 0.44 mm.
+WD_MODELS = {
+    "guide_1100nm": ((0.0, 4.5), (0.6, 4.3), (1.2, 4.1)),            # Olympus components guide (owner): 1100 nm
+    "evident_edmund_glass": ((0.0, 4.5), (1.2, 3.76)),                # current Evident / Edmund listing, glass
+    "evident_china": ((0.0, 5.09), (1.2, 4.35)),                      # regional Evident listing
+}
+OBJ_DOF_UM = 0.65                       # manufacturer depth of field (Edmund listing)
+OBJ_WAVELENGTH_RANGE_NM = (700, 1300)   # corrected range: visible imaging / 532 nm Raman performance UNVERIFIED
+
+
+def wd_model_mm(collar_mm, model="evident_edmund_glass"):
+    """Working distance at a correction-collar setting by piecewise-linear interpolation of the published points of `model`."""
+    pts = WD_MODELS[model]
+    if not (pts[0][0] <= collar_mm <= pts[-1][0]):
+        raise ValueError(f"collar {collar_mm} outside {pts[0][0]}..{pts[-1][0]} mm")
+    for (c0, w0), (c1, w1) in zip(pts[:-1], pts[1:]):
+        if c0 <= collar_mm <= c1:
+            return w0 + (w1 - w0) * (collar_mm - c0) / (c1 - c0)
+
+
+def front_plane_alt_mm(wd_mm, glass_above_focus_mm):
+    """Alternative front-plane height above the focus: WD (lens to first glass surface) + glass thickness the collar is set for
+    (geometric lens-to-sample distance for a sample directly under the glass). Larger than the conservative cover-top + WD placement."""
+    return wd_mm + glass_above_focus_mm
 
 
 def cone_radius_at_height(h_above_cover_mm, depth_focus_to_cover_mm, na=OBJ_NA):

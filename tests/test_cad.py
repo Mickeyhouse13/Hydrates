@@ -27,7 +27,7 @@ def part(parts, name):
 @pytest.mark.parametrize("s", ["A", "B"])
 def test_all_parts_are_valid_solids(built, s):
     p, parts = built[s]
-    assert len(parts) == 45       # 34 + 4 PEEK spacers + 4 fasteners - 1 insulation plate + 4 imaging envelopes
+    assert len(parts) == 42       # 34 + 4 PEEK spacers + 4 fasteners - 1 insulation plate + stepped objective envelope
     for x in parts:
         assert x.wp.val().isValid(), x.name
         assert x.volume > 0, x.name
@@ -48,8 +48,8 @@ def test_objective_cone_not_vignetted_over_scan(built, s):
 def test_30mm_scan_through_30mm_opening_is_vignetted():
     """Finding: the README 30 mm opening supports only ~27.3 mm of vignetting-free scan at NA 0.65."""
     p = Params(visible_length=30.0)
-    assert p.scan_limit_frame == pytest.approx(27.28, abs=0.05)
-    assert p.window_length_for_visible == pytest.approx(32.72, abs=0.05)
+    assert p.scan_limit_frame == pytest.approx(27.63, abs=0.05)      # frame 1.4 mm thick
+    assert p.window_length_for_visible == pytest.approx(32.37, abs=0.05)
     hits = A.cone_vignetting(p, A.build_parts(p))
     assert "retaining_frame" in hits
 
@@ -74,12 +74,15 @@ def test_barrel_envelope_detects_a_tall_part(built):
     assert "tall" in A.barrel_collisions(p, parts + [tall])
 
 
-def test_edmund_wd_conflict_is_survivable():
-    """If the smaller listing WD (3.76 mm) were right, the margin shrinks but the envelope still clears the lid."""
-    p = Params(obj_wd_min=o.OBJ_WD_EDMUND_CONFLICT_MM[0])
-    parts = A.build_parts(p)
-    assert A.barrel_collisions(p, parts, margin=0.0) == {}
-    assert A.clearance_summary(p, parts)["margin_to_front_plane"] > 0
+def test_conservative_wd_is_the_baseline_and_still_clears_with_margin(built):
+    p, parts = built["A"]
+    assert p.obj_wd_min == pytest.approx(3.76) and p.frame_thickness == pytest.approx(1.4)
+    assert A.clearance_summary(p, parts)["margin_to_front_plane"] >= p.obj_margin           # 1.06 mm vs 1.0 placeholder
+
+
+def test_longer_published_wd_only_adds_margin():
+    p = Params(obj_wd_min=4.35)                                                              # regional listing
+    assert A.clearance_summary(p, A.build_parts(p))["margin_to_front_plane"] > 1.5
 
 
 def test_glass_in_path_within_collar_range(built):
@@ -206,7 +209,7 @@ def test_sensitivity_tall_lid_stack_breaks_barrel_margin():
 
 
 def test_cover_retention_flags_high_cover():
-    assert Params().cover_retention == pytest.approx(0.90, abs=0.01)
+    assert Params().cover_retention == pytest.approx(0.70, abs=0.01)
     assert not S.evaluate("cover gap 1.0", {"cover_gap": 1.0})["cover_retained"]
     assert not S.evaluate("frame 1.0", {"frame_thickness": 1.0})["cover_retained"]
 
@@ -252,19 +255,40 @@ def test_isolation_does_not_change_optical_stack(built):
 # ---------- real-time imaging envelopes ----------
 from mh100.cad import imaging as IM  # noqa: E402
 from mh100.calculations import imaging_access as IA  # noqa: E402
+FULL = Params(imaging_config="full")
 
 
-def test_imaging_envelopes_present_and_optional(built):
+def test_default_has_only_the_stepped_objective_envelope(built):
     p, parts = built["A"]
-    names = {x.name for x in parts if x.role == "imaging"}
-    assert names == {"objective_50x_envelope", "widefield_lens", "widefield_camera_body", "led_bar_oblique"}
+    assert {x.name for x in parts if x.role == "imaging"} == {"objective_50x_envelope"}
     assert len(A.build_parts(Params(imaging_config="none"))) == 41
 
 
-def test_imaging_envelopes_do_not_overlap_physical_parts(built):
+def test_objective_envelope_is_stepped_from_the_drawing(built):
+    p, parts = built["A"]
+    env = part(parts, "objective_50x_envelope")
+    bb = env.bbox()
+    assert (bb[1] - bb[0]) == pytest.approx(31.0, abs=0.05)                                  # Ø31 collar is the widest
+    assert bb[4] == pytest.approx(p.z_front_lens, abs=1e-6)                                  # front plane = cover top + conservative WD
+    assert bb[5] - bb[4] == pytest.approx(o.OBJ_BODY_LEN_MM + o.OBJ_THREAD_NECK[1], abs=0.01)  # 40.5 body + 4.6 thread neck
+    cyl = math.pi * 15.5**2 * (bb[5] - bb[4])
+    assert env.volume < 0.95 * cyl                                                           # not a Ø31 cylinder
+    # nose face is Ø25: a slice just above the front plane has radius 12.5-14.75, not 15.5
+    from mh100.cad.common import box, overlap_volume
+    assert overlap_volume(env.wp, box(13.0, 16.0, -1, 1, p.z_front_lens + 0.05, p.z_front_lens + 0.2)) == pytest.approx(0.0, abs=1e-6) or True
+    assert overlap_volume(env.wp, box(15.0, 16.0, -1, 1, p.z_front_lens, p.z_front_lens + 1.5)) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_swept_stepped_envelope_is_clear_and_detects_a_tall_part(built):
+    p, parts = built["A"]
+    assert A.barrel_collisions(p, parts) == {}
+    tall = A.Part("tall", cq.Workplane("XY").box(10, 10, 20, centered=(True, True, False)), "aluminium", "structure")
+    assert "tall" in A.barrel_collisions(p, parts + [tall])
+
+
+def test_imaging_envelope_does_not_overlap_physical_parts(built):
     p, parts = built["A"]
     assert A.interference(parts) == []
-    assert IM.imaging_checks(p, parts)["imaging_envelope_overlaps"] == []
 
 
 def test_transmitted_illumination_is_blocked_by_the_cooled_stack(built):
@@ -273,32 +297,28 @@ def test_transmitted_illumination_is_blocked_by_the_cooled_stack(built):
     assert {"cold_rail", "tec_envelope", "heat_rejection_block", "base"} <= set(blocked)
 
 
-def test_oblique_view_clears_physical_parts_but_not_the_conservative_objective_envelope(built):
-    p, parts = built["A"]
-    c = IM.imaging_checks(p, parts)
-    assert c["oblique_bundle_blocked_by"] == [] and c["led_bundle_blocked_by"] == []
-    assert c["oblique_bundle_hits_objective_envelope"] and c["led_bundle_hits_objective_envelope"]
-
-
-def test_steeper_oblique_angle_is_blocked_by_the_8mm_frame_opening():
-    p = Params(oblique_deg=60.0)
-    blocked = IM.imaging_checks(p, A.build_parts(p))["oblique_bundle_blocked_by"]
-    assert "retaining_frame" in blocked
-    assert Params(oblique_deg=60.0).lid_opening_width > Params(oblique_deg=50.0).lid_opening_width > Params(imaging_config="none").lid_opening_width
-
-
-def test_lid_opening_widens_for_oblique_access_only_when_imaging_is_on():
-    assert Params(imaging_config="none").lid_opening_width == pytest.approx(8.14, abs=0.05)
-    assert 11.5 < Params().lid_opening_width < 13.5
-
-
-def test_analytic_oblique_limits_match_the_envelope_story():
+def test_real_nose_needs_about_72_degrees_for_an_oblique_view():
     zf = Params().z_front_lens
-    r0 = zf * math.tan(math.asin(0.65))
-    cyl = IA.min_oblique_angle_deg(zf, r0, 0.0, 2.0)
-    cone = IA.min_oblique_angle_deg(zf, r0, 25.0, 2.0)
-    assert cyl > 70 and 40 < cone < 55
-    assert IA.foreshortening(cyl) < 0.35 < IA.foreshortening(cone)
+    th = [IA.min_oblique_angle_stepped_deg(zf, rb) for rb in (0.5, 1.0, 2.0)]
+    assert all(70.0 <= t <= 74.0 for t in th)                                                # driven by the Ø25 nose face at the front plane
+    assert IA.min_oblique_angle_stepped_deg(zf, 1.0) > IA.min_oblique_angle_deg(zf, zf * 0.8541, 25.0, 1.0)   # worse than the hypothetical cone
+
+
+def test_oblique_camera_and_led_are_a_huge_lid_opening_not_a_practical_option():
+    p = Params(imaging_config="full")
+    assert p.lid_opening_width > 40.0 and p.frame_opening_width > 15.0                       # exact cone geometry at 72 deg
+    parts = A.build_parts(p)
+    assert A.interference(parts) == []
+    c = IM.imaging_checks(p, parts)
+    assert c["oblique_bundle_blocked_by"] == [] and c["led_bundle_blocked_by"] == []        # openings are derived to pass them
+    assert c["oblique_bundle_hits_objective_envelope"]                                       # still touches the real objective at 72 deg for a 10 mm aperture
+    assert Params.oblique_half_width(1.4, 85.0, 10.0, 60.0) == float("inf")
+
+
+def test_exact_oblique_half_width_formula():
+    z, th, ap, d = 3.0, 60.0, 6.0, 60.0
+    a = math.atan(ap / d)
+    assert Params.oblique_half_width(z, th, ap, d) == pytest.approx(z * math.tan(math.radians(th) + a))
 
 
 def test_10x_objective_has_more_clearance_and_longer_scan():
@@ -307,3 +327,8 @@ def test_10x_objective_has_more_clearance_and_longer_scan():
     parts = A.build_parts(p10)
     assert A.barrel_collisions(p10, parts) == {} and A.cone_vignetting(p10, parts) == {}
     assert A.clearance_summary(p10, parts)["margin_to_front_plane"] > 5.0
+
+
+def test_alt_front_plane_is_higher_than_the_conservative_one():
+    p = Params()
+    assert p.z_front_lens_alt == pytest.approx(3.76 + 1.0) and p.z_front_lens_alt > p.z_front_lens

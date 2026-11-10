@@ -19,6 +19,25 @@ def nose_radius(h_above_front_mm, r0_mm, alpha_deg, r_max_mm=15.5):
     return min(r0_mm + h_above_front_mm * math.tan(math.radians(alpha_deg)), r_max_mm)
 
 
+def ray_clears_stepped(theta_deg, z_front_mm, r_bundle_mm, h_top_mm=45.1):
+    """Same test against the REAL stepped objective profile (optics.OBJ_PROFILE_RH): chief ray from the focus at theta from vertical."""
+    from mh100.calculations import optics as o
+    t = math.tan(math.radians(theta_deg))
+    h = 0.0
+    while h <= h_top_mm:
+        if (z_front_mm + h) * t < o.objective_radius_at(h) + r_bundle_mm:
+            return False
+        h += 0.25
+    return True
+
+
+def min_oblique_angle_stepped_deg(z_front_mm, r_bundle_mm):
+    for th in [x * 0.25 for x in range(20, 355)]:      # 5 .. 88.75 deg
+        if ray_clears_stepped(th, z_front_mm, r_bundle_mm):
+            return th
+    return None
+
+
 def ray_clears_objective(theta_deg, z_front_mm, r0_mm, alpha_deg, r_bundle_mm, r_max_mm=15.5, h_top_mm=40.5):
     """True if a chief ray at theta from vertical (in y-z, from the focus at z=0) stays outside the objective envelope plus the bundle."""
     t = math.tan(math.radians(theta_deg))

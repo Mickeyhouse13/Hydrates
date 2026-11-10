@@ -26,21 +26,18 @@ pressure_tap,fluidic,stainless,10.0,10.0,10.0,998.243,True,differential-pressure
 pressure_tap_stub,reference,tubing,1.588,18.0,1.588,35.628,True,reference line to downstream transducer
 warm_downstream_block,thermal,aluminium,30.0,12.0,8.0,2874.729,True,temperature-controlled section to avoid plugging outside the observation zone; heater omitted
 outlet_stub_to_bpr,reference,tubing,18.0,1.588,1.588,35.628,True,reference stub to back-pressure regulator / collection / approved vent
-optical_cover,optical,optical_glass,40.0,18.0,0.5,360.0,True,material and optical grade not selected; gap to capillary set by cover_gap (best case 0)
-retaining_frame,optical,aluminium,60.0,24.0,1.6,1573.911,True,clamp force path and fasteners omitted; thermal contact strategy open
+optical_cover,optical,optical_glass,36.0,14.0,0.5,252.0,True,material and optical grade not selected; gap to capillary set by cover_gap (best case 0)
+retaining_frame,optical,aluminium,60.0,24.0,1.4,1485.586,True,clamp force path and fasteners omitted; thermal contact strategy open
 capillary_post_inlet,structure,peek,4.0,6.0,18.463,442.752,True,grooved catch support; capillary free span between posts and rail is unanalysed
 end_bracket_inlet,structure,aluminium,45.0,20.0,21.513,3810.762,True,L-bracket against the base end face; fasteners omitted
 capillary_post_outlet,structure,peek,4.0,6.0,18.463,442.752,True,grooved catch support; capillary free span between posts and rail is unanalysed
 end_bracket_outlet,structure,aluminium,85.0,20.0,21.513,6210.762,True,L-bracket against the base end face; fasteners omitted
-enclosure_shell,enclosure,enclosure_polymer,116.0,66.0,20.6,14601.803,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
-enclosure_lid,enclosure,enclosure_polymer,116.0,66.0,1.5,10788.004,True,serviceable cover; fasteners and gasket omitted; kept below the objective front-lens plane
-enclosure_window,optical,optical_glass,36.337,14.644,0.5,266.065,True,second glass in the optical path: total glass cover + window must stay <= 1.2 mm collar range
+enclosure_shell,enclosure,enclosure_polymer,116.0,66.0,20.4,14462.603,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
+enclosure_lid,enclosure,enclosure_polymer,116.0,66.0,1.5,11025.432,True,serviceable cover; fasteners and gasket omitted; kept below the objective front-lens plane
+enclosure_window,optical,optical_glass,35.995,10.2,0.5,183.572,True,second glass in the optical path: total glass cover + window must stay <= 1.2 mm collar range
 purge_inlet,enclosure,tubing,4.001,8.001,4.0,100.531,True,dry-N2 inlet; flow-induced thermal disturbance not yet analysed
 purge_outlet,enclosure,tubing,4.001,8.001,4.0,100.531,True,purge vent
 humidity_dewpoint_probe,sensor,sensor,8.002,14.002,8.0,703.717,True,"enclosure dew-point/humidity probe port; measures enclosure gas, NOT methane-feed moisture"
 pressure_transducer_upstream,sensor,sensor,8.002,16.002,8.0,804.248,True,upstream pressure marker (range/rating not selected)
 pressure_transducer_downstream,sensor,sensor,8.002,16.002,8.0,804.248,True,downstream pressure marker; dP = upstream - downstream
-objective_50x_envelope,imaging,stainless,31.01,31.0,40.51,30568.089,True,Olympus LCPLN50XIR as a 31 mm x 40.5 mm cylinder from the front-lens plane (nose profile unknown); shown at x = 0
-widefield_lens,imaging,aluminium,30.009,57.589,55.123,35342.917,True,"macro/wide-field lens envelope at 50 deg from vertical (+Y side), WD 60 mm placeholder; lens and camera NOT selected"
-widefield_camera_body,imaging,tec,40.0,71.674,69.209,96000.0,True,"camera body envelope; sensor, pixel size, frame rate NOT selected; compatibility with the Raman microscope unchecked"
-led_bar_oblique,imaging,sensor,40.0,8.453,8.453,1440.0,True,oblique LED bar at 50 deg from vertical (-Y side); stable adjustable illumination; epi-illumination through the objective is UNKNOWN
+objective_50x_envelope,imaging,stainless,31.01,31.0,45.12,28019.493,True,Olympus LCPLN50XIR stepped envelope from the published drawing (front plane = cover top + conservative WD 3.76 mm; exact WD unverified); shown at x = 0

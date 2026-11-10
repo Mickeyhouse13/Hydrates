@@ -1,24 +1,24 @@
 case,interference_pairs,cone_vignetted_parts,barrel_collisions,lift_blocked_pieces,margin_to_front_plane_mm,margin_ok_vs_placeholder,cover_retention_mm,cover_retained,glass_in_path_mm,glass_within_collar,scan_limit_frame_mm,visible_length_mm,scan_ok,z_lid_top_mm,z_front_lens_mm,rail_length_mm
-baseline,0,0,0,0,1.449,True,0.901,True,1.0,True,27.28,27.0,True,3.587,5.036,60.0
-od_scenario B,0,0,0,0,1.461,True,0.889,True,1.0,True,27.28,27.0,True,3.59,5.051,60.0
-frame_thickness 1.0,0,0,0,0,2.049,True,0.301,False,1.0,True,28.31,27.0,True,2.987,5.036,60.0
-frame_thickness 3.0,0,1,1,0,0.049,False,2.301,True,1.0,True,24.89,27.0,False,4.987,5.036,60.0
-lid_gap 2.0,1,0,2,0,-0.051,False,0.901,True,1.0,True,27.28,27.0,True,5.087,5.036,60.0
-lid_thickness 3.0,1,0,1,0,-0.051,False,0.901,True,1.0,True,27.28,27.0,True,5.087,5.036,60.0
-cover_gap 0.3,0,0,0,0,1.749,True,0.601,True,1.0,True,27.28,27.0,True,3.587,5.336,60.0
-cover_gap 1.0,0,0,0,0,2.449,True,-0.099,False,1.0,True,27.28,27.0,True,3.587,6.037,60.0
-cover 0.7 (collar limit with 0.5 window),0,0,0,0,1.649,True,0.701,True,1.2,True,27.28,27.0,True,3.587,5.236,60.0
-cover 1.0,0,0,0,0,1.949,True,0.401,False,1.5,False,27.28,27.0,True,3.587,5.537,60.0
-window_length 36 (full 30 mm scan),0,0,0,0,1.449,True,0.901,True,1.0,True,33.28,30.0,True,3.587,5.036,60.0
-"window_length 45, visible 40",0,0,0,0,1.449,True,0.901,True,1.0,True,42.28,40.0,True,3.587,5.036,70.0
-window_width 5,0,0,0,0,1.449,True,0.901,True,1.0,True,27.28,27.0,True,3.587,5.036,60.0
-cooled_length 30,0,0,0,0,1.449,True,0.901,True,1.0,True,21.28,20.0,True,3.587,5.036,40.0
-cooled_length 70,0,0,0,0,1.449,True,0.901,True,1.0,True,27.28,27.0,True,3.587,5.036,80.0
-capillary_id 0.05,0,0,0,0,1.449,True,0.901,True,1.0,True,27.28,27.0,True,3.587,5.036,60.0
-capillary_id 0.20,0,0,0,0,1.449,True,0.901,True,1.0,True,27.28,27.0,True,3.587,5.036,60.0
-WD 3.76 (Edmund listing),0,0,1,0,0.859,False,0.901,True,1.0,True,27.28,27.0,True,3.587,4.446,60.0
-slots closed,0,0,0,2,1.449,True,0.901,True,1.0,True,27.28,27.0,True,3.587,5.036,60.0
-"10x objective (WD 10.6, NA 0.25; Chen)",0,0,0,0,7.699,True,0.901,True,1.0,True,29.18,27.0,True,3.587,11.287,60.0
-imaging envelopes off,0,0,0,0,1.449,True,0.901,True,1.0,True,27.28,27.0,True,3.587,5.036,60.0
-PEEK screws,0,0,0,0,1.449,True,0.901,True,1.0,True,27.28,27.0,True,3.587,5.036,60.0
-8 spacers 8x8x3,0,0,0,0,1.449,True,0.901,True,1.0,True,27.28,27.0,True,3.587,5.036,60.0
+baseline,0,0,0,0,1.059,True,0.701,True,1.0,True,27.63,27.0,True,3.387,4.446,60.0
+od_scenario B,0,0,0,0,1.071,True,0.689,True,1.0,True,27.62,27.0,True,3.39,4.462,60.0
+frame_thickness 1.0,0,0,0,0,1.459,True,0.301,False,1.0,True,28.31,27.0,True,2.987,4.446,60.0
+frame_thickness 3.0,1,1,2,0,-0.541,False,2.301,True,1.0,True,24.89,27.0,False,4.987,4.446,60.0
+lid_gap 2.0,1,0,2,0,-0.441,False,0.701,True,1.0,True,27.63,27.0,True,4.887,4.446,60.0
+lid_thickness 3.0,1,0,1,0,-0.441,False,0.701,True,1.0,True,27.63,27.0,True,4.887,4.446,60.0
+cover_gap 0.3,0,0,0,0,1.359,True,0.401,False,1.0,True,27.63,27.0,True,3.387,4.746,60.0
+cover_gap 1.0,0,0,0,0,2.059,True,-0.299,False,1.0,True,27.63,27.0,True,3.387,5.447,60.0
+cover 0.7 (collar limit with 0.5 window),0,0,0,0,1.259,True,0.501,True,1.2,True,27.63,27.0,True,3.387,4.646,60.0
+cover 1.0,0,0,0,0,1.559,True,0.201,False,1.5,False,27.63,27.0,True,3.387,4.947,60.0
+window_length 36 (full 30 mm scan),0,0,0,0,1.059,True,0.701,True,1.0,True,33.63,30.0,True,3.387,4.446,60.0
+"window_length 45, visible 40",0,0,0,0,1.059,True,0.701,True,1.0,True,42.63,40.0,True,3.387,4.446,70.0
+window_width 5,0,0,0,0,1.059,True,0.701,True,1.0,True,27.63,27.0,True,3.387,4.446,60.0
+cooled_length 30,0,0,0,0,1.059,True,0.701,True,1.0,True,21.63,20.0,True,3.387,4.446,40.0
+cooled_length 70,0,0,0,0,1.059,True,0.701,True,1.0,True,27.63,27.0,True,3.387,4.446,80.0
+capillary_id 0.05,0,0,0,0,1.059,True,0.701,True,1.0,True,27.63,27.0,True,3.387,4.446,60.0
+capillary_id 0.20,0,0,0,0,1.059,True,0.701,True,1.0,True,27.63,27.0,True,3.387,4.446,60.0
+WD 3.76 (Edmund listing),0,0,0,0,1.059,True,0.701,True,1.0,True,27.63,27.0,True,3.387,4.446,60.0
+slots closed,0,0,0,2,1.059,True,0.701,True,1.0,True,27.63,27.0,True,3.387,4.446,60.0
+"10x objective (WD 10.6, NA 0.25; Chen)",0,0,0,0,7.899,True,0.701,True,1.0,True,29.28,27.0,True,3.387,11.287,60.0
+imaging envelopes off,0,0,0,0,1.059,True,0.701,True,1.0,True,27.63,27.0,True,3.387,4.446,60.0
+PEEK screws,0,0,0,0,1.059,True,0.701,True,1.0,True,27.63,27.0,True,3.387,4.446,60.0
+8 spacers 8x8x3,0,0,0,0,1.059,True,0.701,True,1.0,True,27.63,27.0,True,3.387,4.446,60.0

@@ -34,7 +34,7 @@ class Params:
     window_length: float = 30.0
     window_width: float = 8.0
     cover_thickness: float = 0.5                # within 0-1.2 mm collar range
-    cover_margin: float = 5.0                   # glass overhang beyond the opening, each side
+    cover_margin: float = 3.0                   # glass overhang beyond the opening, each side
     cover_gap: float = 0.0                      # air gap capillary top -> cover bottom (best case)
     # ---- thermal stack (proposed envelopes; TEC NOT selected) ----
     rail_margin: float = 10.0                   # rail length = cooled_length + margin  (60 mm)
@@ -59,7 +59,7 @@ class Params:
     base: tuple = (120.0, 70.0, 8.0)
     # ---- retaining frame / enclosure ----
     frame_width: float = 24.0
-    frame_thickness: float = 1.6
+    frame_thickness: float = 1.4                # reduced from 1.6 to keep the 1.0 mm placeholder margin with the conservative WD 3.76 mm
     enclosure_wall: float = 2.0
     enclosure_lid_thickness: float = 1.5
     enclosure_lid_gap: float = 0.5              # frame top -> lid bottom
@@ -77,26 +77,26 @@ class Params:
     tube_stub: float = 18.0
     warm_block: tuple = (30.0, 12.0, 8.0)
     # ---- objective: Olympus LCPLN50XIR (user-supplied from Evident/Edmund listings) ----
-    obj_wd_min: float = o.OBJ_WD_GLASS_MM[0]
+    obj_wd_min: float = o.OBJ_WD_CONSERVATIVE_MM   # DECISION: 3.76 mm conservative clearance reference; exact WD to verify (version, collar, wavelength, sample)
     obj_barrel_d: float = o.OBJ_BARREL_D_MAX_MM
     obj_margin: float = 1.0                     # UNKNOWN safe margin; placeholder
     obj_na: float = o.OBJ_NA
     # ---- real-time imaging envelopes (simplified; camera, relay optics, illumination hardware UNKNOWN) ----
-    imaging_config: str = "full"                # "none" | "full": 50x objective envelope + oblique wide-field camera + oblique LED bar
-    oblique_deg: float = 50.0                   # wide-field camera axis from vertical (toward +Y)
+    imaging_config: str = "objective"           # "none" | "objective" (stepped 50x envelope) | "full" (+ oblique wide-field camera and LED; needs a huge lid opening)
+    oblique_deg: float = 72.0                   # wide-field camera axis from vertical (+Y); the real nose (25 mm front) needs >= ~70 deg
     camera_aperture_r: float = 10.0             # lens clear-aperture radius at its working distance [mm] (cone apex at the focus)
     camera_wd_mm: float = 60.0                  # macro-lens working distance (placeholder)
     camera_lens: tuple = (30.0, 50.0)           # lens barrel diameter, length [mm] (placeholder)
     camera_body: tuple = (40.0, 40.0, 60.0)     # camera body envelope (placeholder)
-    led_deg: float = 50.0                       # oblique LED bar from -Y
+    led_deg: float = 72.0                       # oblique LED bar from -Y (same clearance constraint)
     led_dist_mm: float = 45.0
     led_size: tuple = (40.0, 6.0, 6.0)
     led_aperture_r: float = 3.0                 # LED beam radius at the LED distance (cone apex at the focus)
 
     # ---------------- derived ----------------
     def __post_init__(self):
-        if self.imaging_config not in ("none", "full"):
-            raise ValueError("imaging_config must be 'none' or 'full'")
+        if self.imaging_config not in ("none", "objective", "full"):
+            raise ValueError("imaging_config must be 'none', 'objective' or 'full'")
         if not 0 <= self.isolation_n <= 8:
             raise ValueError("isolation_n must be 0..8")
         if self.fastener_material not in ("stainless", "titanium", "peek", "nylon", "none"):
@@ -212,6 +212,21 @@ class Params:
         return self.z_cover_top + self.obj_wd_min
 
     @property
+    def z_front_lens_alt(self):
+        """Alternative front-plane height: WD + the glass above the focus the collar would be set for (cover + enclosure window).
+        Higher than the conservative cover-top placement; both are unvalidated (an air gap sits between the two glasses)."""
+        return o.front_plane_alt_mm(self.obj_wd_min, self.total_glass_in_path)
+
+    @property
+    def frame_opening_width(self):
+        """Retaining-frame opening across the capillary: the cover/window width, widened if the oblique camera or LED bundles need it."""
+        w = self.window_width
+        if self.imaging_config == "full":
+            for deg, ap, dist in ((self.oblique_deg, self.camera_aperture_r, self.camera_wd_mm), (self.led_deg, self.led_aperture_r, self.led_dist_mm)):
+                w = max(w, 2 * self.oblique_half_width(self.z_frame_top, deg, ap, dist) + 1.0)
+        return w
+
+    @property
     def cover_retention(self):
         """Frame material above the cover top (holds the cover down). Minimum acceptable value is an UNKNOWN placeholder (0.5 mm)."""
         return self.z_frame_top - self.z_cover_top
@@ -250,8 +265,11 @@ class Params:
     def oblique_half_width(z, deg, aperture_r, dist):
         """Half-width across the capillary (y) of a converging oblique cone (apex at the focus, radius aperture_r at `dist` along its axis)
         where it crosses the horizontal plane at height z: centre offset z tan(theta) + ellipse semi-axis (z/cos)(ap/dist)/cos."""
+        a = math.atan(aperture_r / dist)
         t = math.radians(deg)
-        return z * math.tan(t) + (z / math.cos(t)) * (aperture_r / dist) / math.cos(t)
+        if t + a >= math.pi / 2:
+            return float("inf")                      # outer edge of the cone is horizontal or below: no finite opening works
+        return z * math.tan(t + a)                   # outer (far) edge of the converging cone at height z; exact, not small-angle
 
     @property
     def total_glass_in_path(self):

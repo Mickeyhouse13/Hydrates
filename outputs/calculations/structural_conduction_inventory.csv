@@ -1,0 +1,16 @@
+path,mechanism,G_W_per_K,Q_W,basis
+PEEK spacers (the single support system),conduction,0.0058,0.0986,"4 x 5x5x5 mm, k 0.29"
+support fasteners,conduction,0.00046399999999999995,0.007888,"4 x peek, A 2.0 mm2 (ASSUMED)"
+gas gap under the stack footprint,conduction,0.008329999999999999,0.14160999999999999,"air, 18 cm2, 5 mm"
+radiation under the stack,radiation,0.000892596602311187,0.01517414223929018,eps_eff 0.1 (ASSUMED)
+PT100 leads (3 sensors x 4 leads),conduction,0.0005928477505440723,0.010078411759249228,"AWG36 Cu, 100 mm (ASSUMED)"
+TEC power leads (2),conduction,0.00250925288427524,0.04265729903267908,"AWG22 Cu, 100 mm (ASSUMED)"
+capillary silica + water to warm posts/fittings,conduction,1.0513239855471992e-05,0.00017872507754302386,"two sides, 22 mm each (post to rail end)"
+cold frame top -> warm lid (gas gap),conduction,0.00894081831612236,0.15199391137408014,"0.50 mm N2 gap, polymer lid, outside film"
+cold cover -> lid window (gas gap),conduction,0.0015473194324060041,0.02630443035090207,"1.20 mm N2 gap, glass window"
+ArmaFlex lateral insulation,conduction,0.004254946341697405,0.07233408780885588,"6 mm, k 0.036"
+frame edges to enclosure gas,convection,0.006169690053406469,0.10488473090790996,natural convection (Churchill-Chu)
+lid window gasket/seal,none modelled,0.0,0.0,"no solid contact to the cold frame in this concept; seal NOT designed (leak path, not a modelled conduction path)"
+purge inlet/outlet fittings,none modelled,0.0,0.0,mounted on the warm shell; no path to the cold stack; purge enthalpy is a separate term
+feed/outlet tubing and fittings,none modelled,0.0,0.0,reach the cold rail only through the capillary (silica) listed above
+microscope/objective,none modelled,0.0,0.0,independently mounted; not in contact; radiation to the objective not modelled

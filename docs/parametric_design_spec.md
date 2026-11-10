@@ -12,7 +12,7 @@ Units mm unless stated. Unknown values stay explicit constraints; no guessed sup
 | capillary_operating_temperature | −65…+125 °C | datasheet | — |
 | capillary_total_length | 200 | proposed | seals + T-junction + cooled length |
 | cooled_length | 50 | proposed | growth table (design_basis §5) |
-| visible_length | **27** (vignetting-free scan through a 30 mm opening; 30 mm scan needs a 32.7 mm opening) | derived | stage travel; ~61 fields at 0.44 mm |
+| visible_length | **27** (vignetting-free scan through a 30 mm opening; 30 mm scan needs a 32.4 mm opening) | derived | stage travel; ~61 fields at 0.44 mm |
 | optical_window_length | 30 (frame opening); lid opening derived 34.1 | proposed | cone clips frame edge at NA 0.65 |
 | optical_window_width | 8 (lid derived 8.1) | proposed | opening clears NA 0.65 cone only if features ≤ 4.0 mm above cover |
 | optical_cover_thickness | 0.5 | proposed | collar range 0–1.2 mm; WD 4.78 mm (interpolated) |
@@ -22,12 +22,12 @@ Units mm unless stated. Unknown values stay explicit constraints; no guessed sup
 | objective_thread | RMS W20.32×0.706 | spec | — |
 | objective_nose_profile, safe_margin | **unresolved** | unknown | manufacturer drawing |
 | air_gap_capillary_to_cover | 0 (best case) | assumed | cone radius, centreline height |
-| capillary_centerline_height | z = 0 reference; base bottom at −23.5 mm; front-lens plane at +5.04 mm | derived (CAD) | lid top +3.59 mm leaves 1.45 mm margin |
+| capillary_centerline_height | z = 0 reference; base bottom at −23.5 mm; front-lens plane at +4.45 mm (cover top + WD 3.76) | derived (CAD) | lid top +3.39 mm leaves 1.06 mm margin |
 | enclosure_slot_open_top | true (notches; seal not designed) | provisional | vertical cartridge removal |
 | cover_retention | >= 0.5 mm (placeholder); current 0.90 mm | placeholder | frame holds the cover |
-| stack_height_above_cover | <= 3.35 mm (WD 4.35 - 1.0 margin - 0.69); current 2.90 mm | derived | objective clearance |
+| stack_height_above_cover | <= 2.76 mm (WD 3.76 - 1.0 margin - 0.69); current 2.70 mm | derived | objective clearance |
 | groove_contact_strategy | **DRY contact (decision)**; no paste or pad in Rev A | decision; contact conductance unmeasured | thermal_phase4b.md section 5; groove tolerances NOT finalized |
-| insulation_thickness | 6 mm closed-cell AF/ArmaFlex, k 0.036 W/m.K (decision), lateral block y = 42 mm | decision; grade/installation to verify | optical frame cannot take it (0.45 mm spare) |
+| insulation_thickness | 6 mm closed-cell AF/ArmaFlex, k 0.036 W/m.K (decision), lateral block y = 42 mm | decision; grade/installation to verify | optical frame cannot take it (0.06 mm spare) |
 | purge_flow | design 0.2 sL/min dry N2; maintenance 0-0.2 sL/min (decision) | decision | humidity margin set by seal leak rate |
 | frame_cold_fraction | 1.0 (bare Al frame); 0.25 if thermally isolated | open design lever | halves the cold load |
 | cooling_rail | 60×12×4 | proposed; **narrower than the 31 mm barrel footprint** | keep all taller parts out of the 61×31 zone |
@@ -47,7 +47,7 @@ Added 2026-11-10:
 |---|---|---|---|
 | isolation_n / isolation_size | 4 / 5×5×5 mm PEEK spacers (decision, parametric concept) | decision; grade to verify | `thermal_phase4c.md` |
 | fastener_material | stainless (baseline); plastic screws recommended by the analysis | open | 4× thermal bridge |
-| imaging_config / oblique_deg | full / 50° wide-field camera and LED envelopes | placeholders; nose profile unknown | `imaging_requirements.md` |
-| lid_opening_width | derived 12.4 mm (imaging) vs 8.1 mm (50× only) | derived | oblique access |
+| imaging_config / oblique_deg | objective (default) / 72° for the optional full oblique camera and LED envelopes | placeholders; the full configuration needs a 46 mm lid opening | `imaging_requirements.md` |
+| lid_opening_width | derived 8.0 mm (50× only); 46 mm with the oblique camera/LED | derived | oblique access not practical |
 | camera_aperture_r, camera_wd_mm, led_aperture_r | 10 / 60 / 3 mm | placeholders | camera and lens not selected |
 | od_scenario | A (coated OD 0.363 mm, silica 0.333 mm) | provisional baseline; written Molex confirmation required | connectors and machining tolerances not finalized |
