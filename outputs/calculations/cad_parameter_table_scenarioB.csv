@@ -30,6 +30,19 @@ fastener_d,2.0
 fastener_hole_d,2.2
 fastener_embed,4.0
 fastener_material,stainless
+thermal_topology,T2
+cart_block,"(8.0, 14.0)"
+cart_block_clear,4.0
+cart_adjuster_d,3.0
+cart_seat_depth,1.2
+cart_adjuster_y,5.0
+cart_adjuster_top_gap,2.5
+spring_d,4.0
+coolant_line_d,4.0
+coolant_x,"(-26.0, -16.0)"
+coolant_manifold,"(30.0, 14.0, 14.0)"
+lid_port,"(40.0, 14.0)"
+lid_port_clearance,0.1
 strap_x,-18.0
 strap_w,20.0
 strap_t,4.5
@@ -58,11 +71,11 @@ tee_block,"(10.0, 10.0, 10.0)"
 tube_od,1.5875
 tube_stub,18.0
 warm_block,"(30.0, 12.0, 8.0)"
-obj_wd_min,3.76
+obj_wd_min,10.6
 obj_barrel_d,31.0
 obj_margin,1.0
-obj_na,0.65
-objective,50x
+obj_na,0.25
+objective,10x
 imaging_config,objective
 oblique_deg,72.0
 camera_aperture_r,10.0
@@ -83,11 +96,11 @@ z_rail_top,-0.009699999999999986
 z_cover_top,0.7015
 z_frame_top,1.3902999999999999
 z_lid_top,3.3903
-z_front_lens,4.4615
+z_front_lens,11.301499999999999
 z_base_top,-18.5097
 z_base_bottom,-26.5097
 total_glass_in_path,1.0
-scan_limit_frame,27.621649372093326
-window_length_for_visible,29.378350627906674
-lid_opening_length,33.79969944169747
+scan_limit_frame,29.282052167169045
+window_length_for_visible,27.717947832830955
+lid_opening_length,29.7507433918196
 lid_opening_width,8.0

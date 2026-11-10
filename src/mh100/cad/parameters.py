@@ -56,6 +56,20 @@ class Params:
     fastener_hole_d: float = 2.2
     fastener_embed: float = 4.0                 # blind-hole depth into the heat block and the base [mm]
     fastener_material: str = "stainless"        # stainless | titanium | peek | nylon | none (a thermal bridge!)
+    # ---- thermal architecture (DECISION: T2 preferred for Rev A, pending the quantitative T1/T2 comparison; see docs/phase6_architecture.md) ----
+    thermal_topology: str = "T2"                # "T2" PEEK-isolated cartridge on kinematic adjusters + spring-loaded liquid cold plate | "T1" rail on TEC on hot block on spacers
+    cart_block: tuple = (8.0, 14.0)             # PEEK end carrier footprint (x, y); butts against the rail end faces
+    cart_block_clear: float = 4.0               # carrier underside above the base top [mm]
+    cart_adjuster_d: float = 3.0                # ball-end adjuster screw (PEEK; ceramic ball ASSUMED) [mm]
+    cart_seat_depth: float = 1.2                # 90 deg cone / vee seat apex depth below the base top [mm]
+    cart_adjuster_y: float = 5.0                # outlet adjusters at y = +/- this
+    cart_adjuster_top_gap: float = 2.5          # adjuster top below the carrier top (blind thread)
+    spring_d: float = 4.0                       # cold-plate preload spring envelope [mm]
+    coolant_line_d: float = 4.0                 # liquid-cooling line envelope (hose/tube not selected) [mm]
+    coolant_x: tuple = (-26.0, -16.0)           # supply / return line positions along X
+    coolant_manifold: tuple = (30.0, 14.0, 14.0)  # external manifold / quick-connect envelope (not designed)
+    lid_port: tuple = (40.0, 14.0)              # standard lid-frame port for the swappable objective insert (10x primary, 50x provisional)
+    lid_port_clearance: float = 0.1             # insert-to-frame clearance per side
     # ---- hot-side heat path, electrical routing, seals (concept envelopes; module, wiring and seals NOT designed) ----
     strap_x: float = -18.0                      # strap centre along X
     strap_w: float = 20.0                       # along X
@@ -112,6 +126,8 @@ class Params:
             raise ValueError("objective must be '50x' or '10x'")
         if self.imaging_config not in ("none", "objective", "full"):
             raise ValueError("imaging_config must be 'none', 'objective' or 'full'")
+        if self.thermal_topology not in ("T1", "T2"):
+            raise ValueError("thermal_topology must be 'T1' or 'T2'")
         if not 0 <= self.isolation_n <= 8:
             raise ValueError("isolation_n must be 0..8")
         if self.fastener_material not in ("stainless", "titanium", "peek", "nylon", "none"):
@@ -129,13 +145,18 @@ class Params:
         return (self.insulation_length, self.tec_size[1] + 2 * self.insulation_thickness)
 
     @property
+    def stack_x(self):
+        """Length of the TEC / hot-side plate along X. T2: never longer than the rail (the cartridge carriers sit beyond the rail ends)."""
+        return min(self.heat_block[0], self.rail_length) if self.thermal_topology == "T2" else self.heat_block[0]
+
+    @property
     def support_gap(self):
         return self.isolation_size[2] if self.isolation_n > 0 else self.insulation_plate_t
 
     @property
     def isolation_positions(self):
         """(x, y) [mm] of the spacer centres: corners of the heat-block footprint, then mid-sides (up to 8)."""
-        hx, hy = self.heat_block[0] / 2, self.heat_block[1] / 2
+        hx, hy = self.stack_x / 2, self.heat_block[1] / 2
         cx, cy = hx - self.isolation_inset, hy - self.isolation_inset
         pat = [(-1, -1), (1, -1), (1, 1), (-1, 1), (0, -1), (0, 1), (-1, 0), (1, 0)]
         return [(sx * cx, sy * cy) for sx, sy in pat[: self.isolation_n]]
@@ -306,6 +327,24 @@ class Params:
             raise ValueError("objective must be '50x' or '10x'")
         base.update(kw)
         return cls(**base)
+
+    @property
+    def cart_block_bottom(self):
+        return self.z_base_top + self.cart_block_clear
+
+    @property
+    def cart_ball_r(self):
+        return self.cart_adjuster_d / 2
+
+    @property
+    def cart_adjusters(self):
+        """Kinematic (Maxwell) support: [(x, y, kind, z_ball_centre)]. inlet cone (3 constraints), outlet vee (2), outlet flat (1).
+        90 deg cone/vee seats: the ball centre sits sqrt(2) r above the seat apex; 0.02 mm is left open so the model has no false interference."""
+        xi = -(self.rail_length / 2 + self.cart_block[0] / 2)
+        xo = self.rail_length / 2 + self.cart_block[0] / 2
+        r, d = self.cart_ball_r, self.cart_seat_depth
+        zs = self.z_base_top - d + math.sqrt(2) * r + 0.02
+        return [(xi, 0.0, "cone", zs), (xo, self.cart_adjuster_y, "vee", zs), (xo, -self.cart_adjuster_y, "flat", self.z_base_top + r + 0.02)]
 
     @property
     def objective_profile(self):

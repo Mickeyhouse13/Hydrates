@@ -22,12 +22,20 @@ def build(p):
     parts = [Part("enclosure_shell", shell, "enclosure_polymer", "enclosure", transparent=False, provisional=True,
                   notes="walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)")]
     wx, wy = p.lid_opening_length, p.lid_opening_width   # derived from the objective cone at the lid top
-    lid = box(-ex / 2, ex / 2, -ey / 2, ey / 2, p.z_lid_bottom, p.z_lid_top)
-    lid = lid.cut(box(-wx / 2, wx / 2, -wy / 2, wy / 2, p.z_lid_bottom - 1, p.z_lid_top + 1))
+    # MODULAR LID: a fixed lid frame with a standard port, plus a swappable objective-specific port insert that carries the window
     gx, gy = wx + 2.2, wy + 2.2
-    lid = lid.cut(box(-gx / 2 - 0.1, gx / 2 + 0.1, -gy / 2 - 0.1, gy / 2 + 0.1, p.z_lid_bottom - 1, p.z_lid_bottom + p.enclosure_window_glass))
+    px, py = p.lid_port
+    px, py = max(px, gx + 0.8 + 2 * p.lid_port_clearance), max(py, gy + 0.8 + 2 * p.lid_port_clearance)    # a large aperture (e.g. the oblique 'full' config) enlarges the port
+    ix_, iy_ = px - 2 * p.lid_port_clearance, py - 2 * p.lid_port_clearance
+    lid = box(-ex / 2, ex / 2, -ey / 2, ey / 2, p.z_lid_bottom, p.z_lid_top)
+    lid = lid.cut(box(-px / 2, px / 2, -py / 2, py / 2, p.z_lid_bottom - 1, p.z_lid_top + 1))
     parts.append(Part("enclosure_lid", lid, "enclosure_polymer", "enclosure", provisional=True,
-                      notes="serviceable cover; fasteners and gasket omitted; kept below the objective front-lens plane"))
+                      notes="serviceable lid FRAME with a standard objective port (lid_port); fasteners and gasket omitted; kept below the objective front-lens plane"))
+    insert = box(-ix_ / 2, ix_ / 2, -iy_ / 2, iy_ / 2, p.z_lid_bottom, p.z_lid_top)
+    insert = insert.cut(box(-wx / 2, wx / 2, -wy / 2, wy / 2, p.z_lid_bottom - 1, p.z_lid_top + 1))
+    insert = insert.cut(box(-gx / 2 - 0.1, gx / 2 + 0.1, -gy / 2 - 0.1, gy / 2 + 0.1, p.z_lid_bottom - 1, p.z_lid_bottom + p.enclosure_window_glass))
+    parts.append(Part(f"lid_port_insert_{p.objective}", insert, "enclosure_polymer", "enclosure", provisional=True,
+                      notes=f"swappable port insert for the {p.objective} objective (aperture from its cone); the {'PRIMARY 10x MPlanN (published WD 10.6 mm; envelope PLACEHOLDER)' if p.objective == '10x' else 'PROVISIONAL 50x LCPLN50XIR: focus, WD, cover correction and interference unvalidated'} variant; retention, port seal and window bond NOT designed"))
     parts.append(Part("enclosure_window", box(-gx / 2, gx / 2, -gy / 2, gy / 2, p.z_lid_bottom, p.z_lid_bottom + p.enclosure_window_glass),
                       "optical_glass", "optical", transparent=True, provisional=True,
                       notes="second glass in the optical path: total glass cover + window must stay <= 1.2 mm collar range"))

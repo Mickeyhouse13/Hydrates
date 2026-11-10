@@ -1,10 +1,14 @@
 # MH-100 Rev A — Phase 4c: Thermal Isolation of the Cooled Assembly (PEEK spacers)
 
+> **CORRECTION (2026-11-10) — sections 1–4 below are SUPERSEDED historical calculations, kept unedited for the record.**
+> In the CAD as built then (T1: rail → TEC → heat block → PEEK spacers → base) the spacers, their screws, the gas gap and the radiation under the stack join the **hot** block to the base. They are **hot-side losses, not cold-node load**; the tables below counted them as cold load. They apply only to an arrangement in which the *rail* is carried on PEEK from a warm structure in parallel with the TEC (the old "T2" accounting, `cooling_budget.breakdown(topology="T2")`).
+> Corrected cold-side loads at 5 °C rail, purge 0.2 sL/min: **T1 0.39 W** (independent of fastener material; was 0.70–1.10 W), **T2 cartridge (Rev A preferred, Phase 6) 0.48 W**. The hot-side leak of T1 is 0.08 W at a hot plate 2 K above the base. Current numbers: `docs/phase6_architecture.md`, `outputs/calculations/t1_vs_t2_comparison.csv`. The focus-drift statement in section 3 (3.9 µm) described spacer shortening in the wrong place: T1 gives about 2 µm (hot side near ambient), the T2 cartridge about 7 µm.
+
 **PRELIMINARY. All conductivities, moduli, CTEs, emissivities and wire sizes are ASSUMED** except the user baselines (PEEK k 0.29 W/m·K, four 5×5×5 mm spacers, ΔT 17 K). Reproduce: `python -m mh100.validation.phase4c_report`. Code: `calculations/isolation_supports.py`, `cooling_budget.py`, CAD `cooling_block.py`. Tests: `tests/test_isolation.py` (10) and CAD tests.
 
 **Interpretation to confirm:** the spacers separate the cooled assembly (cold rail + TEC + heat-rejection block) from the structural base. The optical retaining frame is a different lever (section 5).
 
-## 1. Parallel conduction paths at ΔT = 17 K (4 × 5×5×5 mm PEEK)
+## 1. Parallel conduction paths at ΔT = 17 K (4 × 5×5×5 mm PEEK) — SUPERSEDED (hot-side paths in T1; see correction above)
 | Path | G [mW/K] | Q [W] | share |
 |---|---|---|---|
 | PEEK spacers (k 0.29) | 5.8 | **0.099** (the user's illustrative 0.10 W) | 14 % |
@@ -24,7 +28,7 @@
 ## 3. Stiffness and optical alignment
 Four 5×5×5 mm PEEK spacers: axial 7.2×10⁷ N/m, lateral 2.6×10⁷ N/m; a 5 N clamp load moves the assembly 0.07 µm and a 1 N side pull 0.04 µm: **stiffness is ample**. Creep and thermal cycling of PEEK are not assessed (grade-dependent). **Focus drift:** the rail top drops about 3.9 µm on a 20 K cool-down (spacer shortening 2.3 µm + rail + TEC contraction, CTE assumed), about 3 × the 1.3 µm depth of focus of the 50×/0.65. **Refocus is required after cool-down**; drift grows with spacer length (3.0 µm at 3 mm, 7.2 µm at 12 mm). Fixed alignment between the capillary/cover and the optical datum is therefore not maintained across temperature.
 
-## 4. Cooling load by mechanism (dry contact, 6 mm ArmaFlex, structure at 22 °C; `outputs/calculations/cooling_load_by_mechanism.csv`)
+## 4. Cooling load by mechanism (dry contact, 6 mm ArmaFlex, structure at 22 °C; `outputs/calculations/cooling_load_by_mechanism.csv`) — SUPERSEDED (support terms counted as cold load; corrected totals in the banner above)
 Rail 5 °C, purge 0.2 sL/min (W):
 | Case | conduction | convection | radiation | purge enthalpy | process | **total** |
 |---|---|---|---|---|---|---|

@@ -1,0 +1,29 @@
+target_dew_point_C,purge_slpm,max_uniform_lid_gap_um_with_outflow_through_gap,max_gap_um_diffusion_only_bound,assumptions,item,dew_point_C,dp_Pa,Pe_lid,note,value
+-5,0.05,164.7,85.1,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-5,0.1,329.4,170.2,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-5,0.2,658.8,340.4,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-5,0.5,1646.9,851.0,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-10,0.05,120.7,47.7,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-10,0.1,241.5,95.3,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-10,0.2,482.9,190.7,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-10,0.5,1207.3,476.7,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-20,0.05,77.1,16.5,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-20,0.1,154.2,32.9,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-20,0.2,308.4,65.8,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-20,0.5,771.0,164.6,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-40,0.05,42.2,1.8,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-40,0.1,84.4,3.7,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-40,0.2,168.9,7.4,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-40,0.5,422.2,18.4,"22 C, 50 % RH room, purge gas 5 ppmv H2O, path 2 mm, perimeter 0.364 m, dp cap 200 Pa; D = 2.5e-05 m2/s",,,,,,
+-20,0.2,386.1,116.9,room RH 30%,,,,,,
+-20,0.2,308.4,65.8,room RH 50%,,,,,,
+-20,0.2,260.0,39.6,room RH 80%,,,,,,
+-20,0.2,308.4,,purge gas 5 ppmv H2O,,,,,,
+-20,0.2,297.5,,purge gas 100 ppmv H2O,,,,,,
+-20,0.2,none (purge gas too wet),,purge gas 1000 ppmv H2O,,,,,,
+,,,,,"100 um lid gap + 31 mm2 unplugged notches, 0.2 sL/min",-16.0,0.0042,0.008,"outflow goes through the big opening, leaving the lid gap diffusion-only",
+,,,,,"100 um lid gap, no other path, 0.2 sL/min",-60.5,4.156,7.92,all purge exits through the gap: overpressure suppresses diffusion,
+,,,,,overpressure for Pe=5 at gap 30 um [Pa],,,,"Pe = h^2 dp / (12 mu D), independent of path length",29.167
+,,,,,overpressure for Pe=5 at gap 100 um [Pa],,,,"Pe = h^2 dp / (12 mu D), independent of path length",2.625
+,,,,,overpressure for Pe=5 at gap 300 um [Pa],,,,"Pe = h^2 dp / (12 mu D), independent of path length",0.292
+,,,,,"purge-down time, room air to -20 C dew point, 0.2 sL/min [s]",,,,"enclosure free volume ~142 cm3 (empty box, parts not subtracted); tau = V/Q = 39 s; wall desorption NOT included",101.0

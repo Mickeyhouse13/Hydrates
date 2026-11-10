@@ -38,3 +38,11 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 - Equipment registry with provenance; 10x MPlanN = primary historical Raman/wide-field reference, 50x secondary, modelled separately.
 - Source power is not sample power; sample power stays unknown.
 - Hot-side strap/sink, TEC/PT100 routing, lid gasket and notch plugs added as PROVISIONAL CAD; seal not designed.
+
+## Phase 6 (2026-11-10 owner decisions; docs/phase6_architecture.md)
+- T2 (PEEK-isolated cooled rail on a kinematic cartridge) adopted as the PREFERRED Rev A architecture after a quantitative T1/T2 comparison: T2 costs +22 % cold load and ~7 um focus drop but gives ~10 um set-up repeatability vs ~120 um (ASSUMED chains). T1 remains buildable.
+- Liquid-cooled hot side preferred; TEC NOT selected: matrix shows 30x30 modules are oversized, search 10-15 mm modules, curves required.
+- Transmitted illumination is a requirement; no slot through the TEC/hot plate until the architecture is confirmed (O2 sapphire insert favoured over a bare slot).
+- Modular lid: 10x MPlanN primary, 50x provisional insert (0.06 mm spare is not validated).
+- The 35 um lid-gap limit is WITHDRAWN as a requirement; allowable gap now derived from a moisture balance (Peclet number).
+- Phase 4c/4d support-conduction results and review findings 25-27, 33 marked SUPERSEDED (kept for the record).

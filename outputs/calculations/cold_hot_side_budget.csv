@@ -1,0 +1,9 @@
+item,value,note
+coolant flow 10 mL/min,coolant rise 5.42 K for Qh 3.77 W,water; pump/chiller not selected
+coolant flow 25 mL/min,coolant rise 2.17 K for Qh 3.77 W,water; pump/chiller not selected
+coolant flow 50 mL/min,coolant rise 1.08 K for Qh 3.77 W,water; pump/chiller not selected
+coolant flow 100 mL/min,coolant rise 0.54 K for Qh 3.77 W,water; pump/chiller not selected
+design cold-side load (budget x margin) [W],0.842,"budget 0.562 W (T2, rail 2 C) x 1.5"
+"reference TEC operating point (UNSELECTED, CP040-3032 x2, coolant 20 C)","I 0.52 A, V 5.6 V, P 2.93 W, Qh 3.77 W, hot face 21.3 C","series array; rated-parameter model, curves not extracted"
+hot-face to coolant resistance assumed [K/W],0.35,interface 0.10 + plate-to-coolant 0.25 (ASSUMED); required plate performance = hot-face rise target / Qh
+maximum hot-face rise allowed for Th <= 25 C with 20 C coolant [K],5.0,=> total R <= 1.33 K/W at Qh 3.77 W

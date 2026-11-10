@@ -47,3 +47,11 @@
 | A42 | Camera aperture 10 mm at 60 mm WD, oblique angle 72 deg, LED beam 3 mm at 45 mm | placeholders | camera/lens selection |
 | A43 | 10x objective OFN 22 mm for FOV arithmetic only | ASSUMED | datasheet |
 | A44 | Example sensor 1920x1200, 3.45 um pixel, 8 bit (data budget only) | EXAMPLE, not a selection | camera identification |
+| A45 | TEC modelled from rated Imax/Vmax/Qmax/dTmax (linear model) | APPROXIMATE | curves not extracted; two candidates UNVERIFIED snippets; manufacturer curves |
+| A46 | Hot-face to coolant resistance 0.35 K/W (interface 0.10 + plate 0.25); cold-face interface 0.10 K/W | ASSUMED | cold plate and interface design |
+| A47 | Design margin 1.5 on the cold-side budget | ASSUMED | measured load |
+| A48 | T1/T2 alignment tolerance chains (TEC ±0.1 mm, interface ±0.05 mm; ball-seat 3 µm, thread backlash 10 µm) | ASSUMED | datasheets / measurement |
+| A49 | Carrier exposed-face heat gain as an isothermal-cold upper bound, h 3 W/m²K | UPPER BOUND | model of the PEEK carrier temperature |
+| A50 | Ledge-slot contact arc 30° total (two edge lines); sapphire k 32 W/m·K | ASSUMED | contact test; sapphire grade/orientation |
+| A51 | Condenser NA (0.10 / 0.25 / 0.65), field ≈ 0 across the capillary | PARAMETER; installed condenser UNKNOWN | identify the condenser |
+| A52 | Moisture balance: D 2.5e-5 m²/s, room 22 °C 50 % RH, purge gas 5 ppmv H₂O, lid path 2 mm, Δp cap 200 Pa, notch duct approximated as square | ASSUMED | leak test, gas certificate |

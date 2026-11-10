@@ -1,13 +1,15 @@
 {
   "scenario": "A",
-  "n_parts": 56,
+  "objective": "10x",
+  "thermal_topology": "T2",
+  "n_parts": 59,
   "interference": [],
   "cone_vignetting": {},
   "barrel_collisions": {},
   "clearance": {
-    "z_front_lens": 4.4464999999999995,
+    "z_front_lens": 11.2865,
     "z_highest_in_footprint": 3.3872999999999998,
-    "margin_to_front_plane": 1.0591999999999997,
+    "margin_to_front_plane": 7.8992,
     "required_margin_placeholder": 1.0,
     "total_glass_in_path_mm": 1.0,
     "collar_range_mm": [
@@ -25,5 +27,5 @@
     "enclosure seals (omitted)",
     "wiring (omitted)"
   ],
-  "status": "PRELIMINARY: OD unconfirmed; groove/fittings/seals provisional; no tolerances; not for fabrication"
+  "status": "PRELIMINARY: OD provisional (363 um coated); groove/ferrule/seal/cartridge details provisional; no tolerances; not for fabrication"
 }

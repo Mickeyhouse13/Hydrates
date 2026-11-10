@@ -1,0 +1,106 @@
+parameter,value
+capillary_id,0.1
+capillary_id_tol,0.004
+datasheet_od,0.363
+od_tol,0.01
+coating,0.015
+od_scenario,A
+capillary_total_length,200.0
+cooled_length,50.0
+visible_length,27.0
+window_length,30.0
+window_width,8.0
+cover_thickness,0.5
+cover_margin,3.0
+cover_gap,0.0
+rail_margin,10.0
+rail_width,12.0
+rail_thickness,4.0
+groove_clearance,0.05
+groove_depth_fraction,0.6
+tec_size,"(60.0, 30.0, 3.5)"
+heat_block,"(60.0, 30.0, 6.0)"
+insulation_plate_t,2.0
+insulation_thickness,6.0
+insulation_length,100.0
+isolation_n,4
+isolation_size,"(5.0, 5.0, 5.0)"
+isolation_inset,4.0
+fastener_d,2.0
+fastener_hole_d,2.2
+fastener_embed,4.0
+fastener_material,stainless
+thermal_topology,T2
+cart_block,"(8.0, 14.0)"
+cart_block_clear,4.0
+cart_adjuster_d,3.0
+cart_seat_depth,1.2
+cart_adjuster_y,5.0
+cart_adjuster_top_gap,2.5
+spring_d,4.0
+coolant_line_d,4.0
+coolant_x,"(-26.0, -16.0)"
+coolant_manifold,"(30.0, 14.0, 14.0)"
+lid_port,"(40.0, 14.0)"
+lid_port_clearance,0.1
+strap_x,-18.0
+strap_w,20.0
+strap_t,4.5
+strap_end_y,40.0
+sink_block,"(30.0, 30.0, 20.0)"
+tec_lead_d,1.6
+tec_lead_x,"(18.0, 22.0)"
+pt100_wire_d,1.6
+penetration_clearance,0.5
+gasket_groove,"(1.2, 0.8)"
+base,"(120.0, 70.0, 8.0)"
+frame_width,24.0
+frame_thickness,1.4
+enclosure_wall,2.0
+enclosure_lid_thickness,1.5
+enclosure_lid_gap,0.5
+enclosure_window_glass,0.5
+enclosure_inset,2.0
+enclosure_slot_open_top,True
+post_x,52.0
+post_size,"(4.0, 6.0)"
+bracket_length,45.0
+fitting_block,"(16.0, 12.0, 10.0)"
+fitting_x_inner,86.0
+tee_block,"(10.0, 10.0, 10.0)"
+tube_od,1.5875
+tube_stub,18.0
+warm_block,"(30.0, 12.0, 8.0)"
+obj_wd_min,3.76
+obj_barrel_d,31.0
+obj_margin,1.0
+obj_na,0.65
+objective,50x
+imaging_config,objective
+oblique_deg,72.0
+camera_aperture_r,10.0
+camera_wd_mm,60.0
+camera_lens,"(30.0, 50.0)"
+camera_body,"(40.0, 40.0, 60.0)"
+led_deg,72.0
+led_dist_mm,45.0
+led_size,"(40.0, 6.0, 6.0)"
+led_aperture_r,3.0
+silica_od,0.33299999999999996
+finished_od,0.363
+finished_od_max,0.373
+rail_length,60.0
+groove_width,0.473
+groove_depth,0.2238
+z_rail_top,-0.012699999999999989
+z_cover_top,0.6865
+z_frame_top,1.3873
+z_lid_top,3.3872999999999998
+z_front_lens,4.4464999999999995
+z_base_top,-18.5127
+z_base_bottom,-26.5127
+total_glass_in_path,1.0
+scan_limit_frame,27.626781395314012
+window_length_for_visible,29.373218604685988
+lid_opening_length,33.79456741847679
+lid_opening_width,8.0

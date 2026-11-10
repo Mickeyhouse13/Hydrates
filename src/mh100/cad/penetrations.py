@@ -24,7 +24,10 @@ def shell_cuts(p):
     hx, hy, ex, ey = _geom(p)
     w, c = p.enclosure_wall, p.penetration_clearance
     zm = _zmid(p)
-    cuts = [box(p.strap_x - p.strap_w / 2 - c, p.strap_x + p.strap_w / 2 + c, ey / 2 - w - 1, ey / 2 + 1, zm - p.strap_t / 2 - c, zm + p.strap_t / 2 + c)]
+    if p.thermal_topology == "T2":
+        cuts = [cyl_y(ey / 2 - w - 1, ey / 2 + 1, x, zm, p.coolant_line_d + 2 * c) for x in p.coolant_x]     # coolant supply/return holes
+    else:
+        cuts = [box(p.strap_x - p.strap_w / 2 - c, p.strap_x + p.strap_w / 2 + c, ey / 2 - w - 1, ey / 2 + 1, zm - p.strap_t / 2 - c, zm + p.strap_t / 2 + c)]
     xs = (min(p.tec_lead_x) - 2.0, max(p.tec_lead_x) + 2.0)
     cuts.append(box(xs[0], xs[1], ey / 2 - w - 1, ey / 2 + 1, zm - 2.0, zm + 2.0))          # one TEC feedthrough slot for both leads
     zs = 0.5 * (p.z_rail_top + p.z_rail_bottom)
@@ -39,7 +42,10 @@ def insulation_channels(p):
     ix, iy = p.insulation_outer
     c = p.penetration_clearance
     zm = _zmid(p)
-    cuts = [box(p.strap_x - p.strap_w / 2 - c, p.strap_x + p.strap_w / 2 + c, hy / 2 - 0.1, iy / 2 + 1, zm - p.strap_t / 2 - c, zm + p.strap_t / 2 + c)]
+    if p.thermal_topology == "T2":
+        cuts = [cyl_y(hy / 2 - 0.1, iy / 2 + 1, x, zm, p.coolant_line_d + 2 * c) for x in p.coolant_x]
+    else:
+        cuts = [box(p.strap_x - p.strap_w / 2 - c, p.strap_x + p.strap_w / 2 + c, hy / 2 - 0.1, iy / 2 + 1, zm - p.strap_t / 2 - c, zm + p.strap_t / 2 + c)]
     for x in p.tec_lead_x:
         cuts.append(cyl_y(hy / 2 - 0.1, iy / 2 + 1, x, zm, p.tec_lead_d + 2 * c))
     return cuts
@@ -50,11 +56,21 @@ def build(p):
     zm = _zmid(p)
     x0, x1 = p.strap_x - p.strap_w / 2, p.strap_x + p.strap_w / 2
     z0, z1 = zm - p.strap_t / 2, zm + p.strap_t / 2
-    parts = [Part("hot_side_strap", box(x0, x1, hy / 2, p.strap_end_y, z0, z1), "copper", "thermal", provisional=True,
-                  notes="copper strap from the heat block +Y face, through the insulation and a shell notch, to the external sink; contact resistance unknown; penetration seal NOT designed")]
-    sx, sy, sz = p.sink_block
-    parts.append(Part("external_sink_block", box(p.strap_x - sx / 2, p.strap_x + sx / 2, p.strap_end_y, p.strap_end_y + sy, zm - sz / 2, zm + sz / 2), "aluminium", "thermal",
-                      provisional=True, notes="external finned-sink ENVELOPE outside the sealed enclosure; fin area, airflow or liquid cold plate NOT designed; mount not designed"))
+    parts = []
+    if p.thermal_topology == "T2":
+        for x, tag in zip(p.coolant_x, ("supply", "return")):
+            parts.append(Part(f"coolant_line_{tag}", cyl_y(hy / 2, p.strap_end_y, x, zm, p.coolant_line_d), "tubing", "thermal", provisional=True,
+                              notes="liquid-cooling line envelope from the cold plate, through the insulation and a shell hole; hose/tube, fitting and penetration seal NOT designed"))
+        mx, my, mz = p.coolant_manifold
+        xc = 0.5 * (p.coolant_x[0] + p.coolant_x[1])
+        parts.append(Part("external_coolant_manifold", box(xc - mx / 2, xc + mx / 2, p.strap_end_y, p.strap_end_y + my, zm - mz / 2, zm + mz / 2), "aluminium", "thermal",
+                          provisional=True, notes="external manifold / quick-connect ENVELOPE; pump, chiller or radiator, coolant and connector NOT selected"))
+    else:
+        parts.append(Part("hot_side_strap", box(x0, x1, hy / 2, p.strap_end_y, z0, z1), "copper", "thermal", provisional=True,
+                          notes="copper strap from the heat block +Y face, through the insulation and a shell notch, to the external sink; contact resistance unknown; penetration seal NOT designed"))
+        sx, sy, sz = p.sink_block
+        parts.append(Part("external_sink_block", box(p.strap_x - sx / 2, p.strap_x + sx / 2, p.strap_end_y, p.strap_end_y + sy, zm - sz / 2, zm + sz / 2), "aluminium", "thermal",
+                          provisional=True, notes="external finned-sink ENVELOPE outside the sealed enclosure; fin area, airflow or liquid cold plate NOT designed; mount not designed"))
     for i, x in enumerate(p.tec_lead_x):
         parts.append(Part(f"tec_lead_{i+1}", cyl_y(hy / 2, p.strap_end_y + 0.0, x, zm, p.tec_lead_d), "copper", "sensor", provisional=True,
                           notes="TEC power lead from the HOT side to an external terminal; gauge from the Joule/voltage-drop sweep; module current UNKNOWN"))

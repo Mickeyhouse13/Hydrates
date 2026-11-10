@@ -27,7 +27,7 @@ def part(parts, name):
 @pytest.mark.parametrize("s", ["A", "B"])
 def test_all_parts_are_valid_solids(built, s):
     p, parts = built[s]
-    assert len(parts) == 56       # 34 + 4 spacers + 4 fasteners - 1 plate + objective envelope + 14 hot-side/electrical/seal parts
+    assert len(parts) == 59       # T2 default: 56 (T1) - 4 spacers - 4 fasteners - strap/sink + 2 springs-> 4 springs, 2 coolant lines, manifold, 2 carriers, 3 adjusters, lid insert
     for x in parts:
         assert x.wp.val().isValid(), x.name
         assert x.volume > 0, x.name
@@ -219,8 +219,9 @@ def test_collar_limit_enforced_in_sensitivity():
 
 
 # ---------- thermal isolation supports ----------
-def test_isolation_supports_geometry(built):
-    p, parts = built["A"]
+def test_isolation_supports_geometry():
+    p = Params(thermal_topology="T1")
+    parts = A.build_parts(p)
     names = [x.name for x in parts]
     assert sum(n.startswith("isolation_spacer_") for n in names) == 4 and sum(n.startswith("isolation_fastener_") for n in names) == 4
     assert "insulation_plate" not in names
@@ -230,7 +231,8 @@ def test_isolation_supports_geometry(built):
 
 
 @pytest.mark.parametrize("kw", [{"isolation_n": 6}, {"isolation_n": 8, "fastener_material": "peek"}, {"fastener_material": "none"},
-                                {"isolation_size": (8.0, 8.0, 3.0)}, {"isolation_n": 0}])
+                                {"isolation_size": (8.0, 8.0, 3.0)}, {"isolation_n": 0}, {"thermal_topology": "T1"}, {"thermal_topology": "T1", "isolation_n": 0},
+                                {"thermal_topology": "T1", "isolation_size": (8.0, 8.0, 3.0)}])
 def test_isolation_configurations_have_no_interference_and_keep_clearances(kw):
     p = Params(**kw)
     parts = A.build_parts(p)
@@ -261,7 +263,7 @@ FULL = Params(imaging_config="full")
 def test_default_has_only_the_stepped_objective_envelope(built):
     p, parts = built["A"]
     assert {x.name for x in parts if x.role == "imaging"} == {"objective_50x_envelope"}
-    assert len(A.build_parts(Params(imaging_config="none"))) == 55
+    assert len(A.build_parts(Params(imaging_config="none"))) == 58
 
 
 def test_objective_envelope_is_stepped_from_the_drawing(built):
@@ -294,7 +296,7 @@ def test_imaging_envelope_does_not_overlap_physical_parts(built):
 def test_transmitted_illumination_is_blocked_by_the_cooled_stack(built):
     p, parts = built["A"]
     blocked = IM.imaging_checks(p, parts)["transmission_from_below_blocked_by"]
-    assert {"cold_rail", "tec_envelope", "heat_rejection_block", "base"} <= set(blocked)
+    assert {"cold_rail", "tec_envelope", "liquid_cold_plate", "base"} <= set(blocked)
 
 
 def test_real_nose_needs_about_72_degrees_for_an_oblique_view():
@@ -335,7 +337,7 @@ def test_alt_front_plane_is_higher_than_the_conservative_one():
 
 
 # ---------- hot-side path, electrical routing, lid seal ----------
-NEW = {"hot_side_strap", "external_sink_block", "tec_lead_1", "tec_lead_2", "tec_terminal_block", "pt100_cable_inlet", "pt100_cable_mid",
+NEW = {"coolant_line_supply", "coolant_line_return", "external_coolant_manifold", "tec_lead_1", "tec_lead_2", "tec_terminal_block", "pt100_cable_inlet", "pt100_cable_mid",
        "pt100_cable_outlet", "pt100_terminal_block", "lid_gasket", "notch_seal_lower_inlet", "notch_seal_upper_inlet", "notch_seal_lower_outlet", "notch_seal_upper_outlet"}
 
 
@@ -352,8 +354,13 @@ def test_wall_penetrations_are_cut_and_the_wires_clear_them(built):
     plain = A.build_parts(Params(imaging_config="none"))
     assert shell.volume > 0
     assert A.interference(parts) == []
-    sb = part(parts, "hot_side_strap").bbox()
-    assert sb[3] == pytest.approx(p.strap_end_y) and sb[2] == pytest.approx(p.heat_block[1] / 2)    # from the heat block face to the external sink
+    cb = part(parts, "coolant_line_supply").bbox()
+    assert cb[3] == pytest.approx(p.strap_end_y) and cb[2] == pytest.approx(p.heat_block[1] / 2)    # from the cold-plate face to the external manifold
+    p1 = Params(thermal_topology="T1")
+    p1parts = A.build_parts(p1)
+    sb = part(p1parts, "hot_side_strap").bbox()
+    assert sb[3] == pytest.approx(p1.strap_end_y) and sb[2] == pytest.approx(p1.heat_block[1] / 2)  # T1: copper strap to the external sink
+    assert {"hot_side_strap", "external_sink_block"} <= {x.name for x in p1parts} and not {x.name for x in p1parts} & {"coolant_line_supply", "cartridge_end_inlet"}
 
 
 def test_gasket_is_flush_and_cartridge_still_lifts_with_the_plugs(built):
