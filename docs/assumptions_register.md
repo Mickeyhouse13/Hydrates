@@ -1,0 +1,26 @@
+# Assumptions Register
+
+| ID | Assumption | Value | Status | Action to close |
+|---|---|---|---|---|
+| A1 | Operating pressure (absolute) | 50 bar | assumed | sweep 30–80 bar |
+| A2 | Fluid temperature | 5 °C = **1.57 K subcooling at 50 bar, not 5 K** | assumed | pick T from subcooling table |
+| A3 | CH₄ feed, std. 0 °C/1 atm | 0.1 sccm | assumed | confirm MFC reference T |
+| A4 | Water feed | 1 µL/min | assumed | — |
+| A5 | CH₄ Z | CoolProp 0.891 | model | ignores water/hydrate |
+| A6 | Interfacial tension | 0.07 N/m | **placeholder** | cited value at P, T |
+| A7 | k fused silica | 1.4 W/m·K | textbook, unsourced | cite |
+| A8 | k Teflon AF | 0.1–0.25 W/m·K | assumed range | grade unknown; cite |
+| A9 | Full-circumference wall contact | — | best case | groove contact partial |
+| A10 | TSU finished OD | scenario A 363 µm (silica 333) or B 393 µm (silica 363) | **UNCONFIRMED** — Molex datasheet ambiguous | ask Molex |
+| A11 | Hydration number 5.75 | ideal | P2F gives 6.0–6.2 at 30–80 bar | — |
+| A12 | Chen rates 3.1–196.3 µm/s | published | silicon chip, annular flow; apparatus dependent | not transferable |
+| A13 | Equilibrium model | P2F Klauda–Sandler, pure CH₄/water | checked vs Böttger (+0.17 K) and Chen; CSMGem open | CSMGem |
+| A14 | Heat of formation | 436.5 kJ/kg = 52.2 kJ/mol CH₄ | cited via Chen/ESI (Sloan & Koh) | read primary |
+| A15 | Homogeneous two-phase ΔP | — | rough, not a bound | proper model |
+| A16 | C_m for Chen eq. 10 | from Table 2 β_B (ESI S9) | **closed**: 4 K/1 K agree within 2 %; matches stated ΔC at 60 bar | — |
+| A17 | Objective WD | 4.35–5.09 mm (Evident official); Edmund 3.76–4.50 conflicts | open conflict | official drawing |
+| A18 | WD at 0.5 mm cover | 4.78 mm | linear interpolation of endpoints | WD-vs-cover curve |
+| A19 | Cone geometry | air cone from focus, zero air gap | conservative | refraction model if needed |
+| A20 | Barrel envelope | Ø31.0 mm cylinder, 40.5 mm long | Edmund spec; nose profile unknown | manufacturer drawing |
+| A21 | Wall-film blockage | uniform film 10–30 µm | geometric illustration only | measure |
+| A22 | Chen Le upper bound 207 | not reproduced | D at subcooled T presumed | note only |

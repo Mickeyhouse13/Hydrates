@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mh100"
+version = "0.1.0"
+description = "MH-100 methane-hydrate capillary microreactor: calculations and parametric CAD"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "pandas", "matplotlib", "pyyaml", "CoolProp"]
+
+[project.optional-dependencies]
+cad = ["cadquery"]
+dev = ["pytest", "jupyter"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,0 +1,14 @@
+# Material properties. NONE are verified unless status says so. Fill 'source' before use in a deliverable.
+fused_silica:
+  thermal_conductivity_W_mK: {value: 1.4,   status: assumed-textbook, source: TODO}
+  cte_per_K:                 {value: 5.5e-7, status: assumed-textbook, source: TODO}
+  youngs_modulus_GPa:        {value: 73,    status: assumed-textbook, source: TODO}
+teflon_af:
+  thermal_conductivity_W_mK: {value: [0.1, 0.25], status: assumed-range, source: TODO, note: "grade (AF1600/AF2400) not established"}
+water:
+  properties: CoolProp IAPWS-95
+methane:
+  properties: CoolProp pure-fluid EOS (no hydrate or mixture behavior)
+hydrate_sI:
+  hydration_number_ideal: {value: 5.75, status: ideal-full-occupancy}
+  heat_of_formation_kJ_per_mol_CH4: {value: null, status: unknown, note: "verify from cited literature before use"}

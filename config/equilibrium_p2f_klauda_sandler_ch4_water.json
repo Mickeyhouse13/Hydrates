@@ -1,0 +1,25 @@
+{
+  "source": "p2f-HydrateCalcLib Klauda-Sandler, pure CH4 vapour + pure liquid water (L-H-V, structure I)",
+  "generated_utc": "2026-11-10T03:44:26+00:00",
+  "p2f_version": "0.1.0.9",
+  "thermo": "0.5.0",
+  "numpy": "1.26.4",
+  "scipy": "1.17.1",
+  "python": "3.12.10",
+  "call": "model.KlaudaSandler2003([1],[1.0],'P',temperature=guess,pressure=P_Pa)  # component ID 1 = CH4",
+  "assumptions": [
+    "pure methane vapour (y_CH4=1)",
+    "pure water, no salts/inhibitors",
+    "absolute pressure in Pa",
+    "3 independent initial guesses must agree within 2 mK",
+    "structure I, L-H-V only"
+  ],
+  "p_range_bar": [
+    28.0,
+    95.0
+  ],
+  "step_bar": 0.5,
+  "n_points": 135,
+  "licence_note": "p2f-HydrateCalcLib is CC-BY-SA-4.0; this table is tagged as derived output, cite Kunneman & Sum 2025",
+  "validation_status": "CHECKED vs experiment: Boettger 2016 (13 pts) + Chen 2017 (6 pts), errors quantified in outputs/calculations/equilibrium_validation.json; CSMGem benchmark NOT available (licensed)"
+}

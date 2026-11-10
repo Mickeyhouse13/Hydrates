@@ -1,0 +1,35 @@
+# MH-100 Rev A inputs. Every value carries a status. Do not treat 'proposed'/'assumed' as validated.
+# status: supplier | derived | proposed | assumed | identified | unknown
+capillary:
+  id_um:               {value: 100,   tol_um: 4,  status: supplier}
+  datasheet_od_um:     {value: 363,   tol_um: 10, status: supplier, note: "Molex 987651-3471; UNCLEAR whether this includes the coating"}
+  od_includes_coating: {value: null, status: UNCONFIRMED, scenarios: {A_coated: {silica_um: 333, finished_um: 363}, B_bare: {silica_um: 363, finished_um: 393}}}
+  coating_um_per_side: {value: 15,    status: supplier-nominal}
+  finished_od_um:      {value: null,  status: UNCONFIRMED, note: "363 (scenario A) or 393 (scenario B); do not finalize groove, ferrule or seal; do NOT substitute 375"}
+  operating_temperature_C: {value: [-65, 125], status: supplier}
+  total_length_mm:     {value: 200,   status: proposed}
+  cooled_length_mm:    {value: 50,    status: proposed}
+stage:
+  optical_opening_mm:  {value: [30, 8],        status: proposed}
+  cover_thickness_mm:  {value: 0.5,            status: proposed}
+  cooling_rail_mm:     {value: [60, 12, 4],    status: proposed}
+  base_mm:             {value: [120, 70, 8],   status: proposed}
+operating:
+  pressure_bar_abs:    {value: 50,    status: assumed, note: "illustrative state; absolute"}
+  pressure_range_bar:  {value: [30, 80], status: published-envelope, note: "Chen 2017 range; NOT an equipment rating"}
+  temperature_C:       {value: 5,     status: assumed}
+  methane_sccm:        {value: 0.1,   status: assumed, std_T_K: 273.15, std_P_Pa: 101325}
+  water_uL_min:        {value: 1.0,   status: assumed}
+  subcooling_K:        {value: [1, 2, 3, 4, 5], status: published-plus-proposed}
+optics:
+  objective:           {value: "Olympus LCPLN50XIR", mag: 50, na: 0.65, ofn_mm: 22, wd_glass_mm: [4.35, 5.09], wd_conflict_edmund_mm: [3.76, 4.50], cover_range_mm: [0, 1.2], barrel_d_max_mm: 31.0, length_mm: 40.5, thread: "RMS W20.32x0.706", status: "user-supplied from Evident/Edmund listings; drawing not seen"}
+  camera_sensor_mm:    {value: null, status: unknown}
+  relay_magnification: {value: null, status: unknown}
+unknown:
+  - camera model and sensor size
+  - relay magnification
+  - cooling power / actual fluid temperature
+  - maximum permitted pressure (needs qualified assembly)
+  - capillary seal design
+  - exact Teflon AF grade
+  - water-methane interfacial tension at operating state (required for Ca/We/Bretherton)

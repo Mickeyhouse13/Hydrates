@@ -1,0 +1,33 @@
+# Parametric Design Specification (deliverable D) — drives the Phase-3 CAD
+
+Units mm unless stated. Unknown values stay explicit constraints; no guessed supplier dimensions or tolerances.
+
+| Parameter | Rev A value | Status | Driven by / constraint |
+|---|---|---|---|
+| capillary_id | 0.100 ±0.004 | datasheet | sweep 0.05–0.2; ΔP ∝ d⁻⁴; plugging risk rises as d falls |
+| datasheet_od | 0.363 ±0.010 | datasheet | scenario flag below |
+| od_includes_coating (scenario A/B) | **unset** | **UNCONFIRMED** | A: silica 0.333 / finished 0.363; B: silica 0.363 / finished 0.393 |
+| coating_thickness | 0.015/side | datasheet nominal | — |
+| capillary_finished_od | A 0.363 or B 0.393 (±0.010) | **UNCONFIRMED; do not finalize groove, ferrule or seal** | seals, groove |
+| capillary_operating_temperature | −65…+125 °C | datasheet | — |
+| capillary_total_length | 200 | proposed | seals + T-junction + cooled length |
+| cooled_length | 50 | proposed | growth table (design_basis §5) |
+| visible_length | 30 | proposed, unvalidated | stage travel; 68 fields at 0.44 mm |
+| optical_window_width | 8 | proposed | opening clears NA 0.65 cone only if features ≤ 4.0 mm above cover |
+| optical_cover_thickness | 0.5 | proposed | collar range 0–1.2 mm; WD 4.78 mm (interpolated) |
+| objective_wd | 4.35–5.09 (Evident); Edmund 3.76–4.50 | **conflict** | stack height above cover < WD − margin |
+| objective_barrel_diameter | 31.0 (max, conservative) | Edmund spec | flat zone (visible_length + 31) × 31 = 61 × 31 mm |
+| objective_length | 40.5 (excl. thread) | Edmund spec | — |
+| objective_thread | RMS W20.32×0.706 | spec | — |
+| objective_nose_profile, safe_margin | **unresolved** | unknown | manufacturer drawing |
+| air_gap_capillary_to_cover | 0 (best case) | assumed | cone radius, centreline height |
+| capillary_centerline_height | derived | open | ≤ WD − cover − margin |
+| cooling_rail | 60×12×4 | proposed; **narrower than the 31 mm barrel footprint** | keep all taller parts out of the 61×31 zone |
+| base | 120×70×8 | proposed | — |
+| sensor_positions | PT100 inlet / mid / outlet; differential pressure across capillary | proposed | stage-vs-fluid T; plug detection |
+| temperature_uniformity_target | ≲0.1 K benchmark (Chen) | benchmark | measure |
+| operating_pressure_bar_abs | 30–80 | published envelope, not a rating | seal qualification |
+| subcooling_K | 1–5 | Chen + proposal | `subcooling_operating_points.csv` |
+| mount_spacing, enclosure_clearance | open | open | humidity analysis pending |
+
+Rules: finished OD and tolerance regenerate groove and seal geometry; lengths derive from `cooled_length`, `visible_length`, `capillary_*`; no machining tolerances on unvalidated parts.

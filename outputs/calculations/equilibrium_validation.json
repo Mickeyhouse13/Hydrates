@@ -1,0 +1,85 @@
+{
+  "model": "P2F-HydrateCalc Klauda-Sandler (CH4 + pure water)",
+  "mode": "live p2f-HydrateCalcLib 0.1.0.9",
+  "dataset_status": {
+    "boettger2016": "used",
+    "chen2017_measured": "used",
+    "nist156_via_chen": "used",
+    "csmgem": "NOT AVAILABLE (licensed software)"
+  },
+  "metrics": {
+    "boettger2016": {
+      "n": 13,
+      "bias_K": 0.16646153846153847,
+      "MAE_K": 0.16646153846153847,
+      "RMSE_K": 0.17278799815870405,
+      "max_abs_K": 0.208,
+      "pressure_equiv_bias_pct": -1.6838461538461535,
+      "pressure_equiv_MAE_pct": 1.6838461538461535,
+      "pressure_equiv_max_abs_pct": 2.25
+    },
+    "chen2017_measured": {
+      "n": 6,
+      "bias_K": -0.017166666666666667,
+      "MAE_K": 0.14183333333333334,
+      "RMSE_K": 0.17892316786822213,
+      "max_abs_K": 0.286,
+      "pressure_equiv_bias_pct": 0.1383333333333332,
+      "pressure_equiv_MAE_pct": 1.428333333333333,
+      "pressure_equiv_max_abs_pct": 2.87
+    },
+    "nist156_via_chen": {
+      "n": 6,
+      "bias_K": 0.3661666666666667,
+      "MAE_K": 0.3661666666666667,
+      "RMSE_K": 0.37752726170878487,
+      "max_abs_K": 0.438,
+      "pressure_equiv_bias_pct": -3.69,
+      "pressure_equiv_MAE_pct": 3.69,
+      "pressure_equiv_max_abs_pct": 4.65
+    },
+    "experimental_scatter_chen_minus_nist_K": {
+      "mean": 0.38333333333332575,
+      "max_abs": 0.6299999999999955
+    },
+    "experimental_scatter_boettger_minus_chen_K": {
+      "n": 6,
+      "mean": -0.1917356592206545,
+      "max_abs": 0.4291915768401964
+    }
+  },
+  "boettger_own_fit_comparison": {
+    "T_range_K": [
+      274.5,
+      285.0
+    ],
+    "mean_abs_dP_MPa": 0.10126400296126291,
+    "max_abs_dP_MPa": 0.1724109973964775,
+    "bias_dP_MPa": -0.0987824147527707
+  },
+  "guesses_rejected_by_wrapper": [
+    {
+      "P_bar": 30.0,
+      "guess_K": 270.0
+    },
+    {
+      "P_bar": 50.0,
+      "guess_K": 270.0
+    },
+    {
+      "P_bar": 80.0,
+      "guess_K": 270.0
+    }
+  ],
+  "solver_guess_spread_K": {
+    "30.0": 4.514134843702777e-08,
+    "50.0": 9.669668088463368e-08,
+    "80.0": 1.2091527423763182e-07
+  },
+  "cache_vs_live_max_abs_K_offgrid": 3.928902361849396e-05,
+  "library_version": "0.1.0.9",
+  "validation_status": "CHECKED vs experiment: Boettger 2016 (13 pts) + Chen 2017 (6 pts), errors quantified in outputs/calculations/equilibrium_validation.json; CSMGem benchmark NOT available (licensed)",
+  "not_compared": [
+    "csmgem"
+  ]
+}
