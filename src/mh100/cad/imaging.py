@@ -25,10 +25,10 @@ def _along_axis_box(d0, d1, sx, sy, deg_x):
     return wp.rotate((0, 0, 0), (1, 0, 0), deg_x)
 
 
-def objective_solid(z_front, x=0.0):
+def objective_solid(z_front, x=0.0, profile=None):
     """Stepped rotational envelope of the LCPLN50XIR from the Olympus components guide drawing (o.OBJ_PROFILE_RH): Ø25 nose face, chamfer to
     Ø29.5 barrel, Ø31 collar, Ø28 upper body, Ø20.32 thread neck. The 17.7 mm front feature is NOT used; no nose-tip depth is invented."""
-    pts = [(r, h + z_front) for r, h in o.OBJ_PROFILE_RH]
+    pts = [(r, h + z_front) for r, h in (profile or o.OBJ_PROFILE_RH)]
     return cq.Workplane("XZ").polyline(pts).close().revolve(360, (0, 0, 0), (0, 1, 0)).translate((x, 0, 0))
 
 
@@ -36,8 +36,11 @@ def build(p):
     if p.imaging_config == "none":
         return []
     parts = []
-    parts.append(Part("objective_50x_envelope", objective_solid(p.z_front_lens), "stainless", "imaging", provisional=True,
-                      notes="Olympus LCPLN50XIR stepped envelope from the published drawing (front plane = cover top + conservative WD 3.76 mm; exact WD unverified); shown at x = 0"))
+    nm = "objective_50x_envelope" if p.objective == "50x" else "objective_10x_envelope"
+    parts.append(Part(nm, objective_solid(p.z_front_lens, 0.0, p.objective_profile), "stainless", "imaging", provisional=True,
+                      notes=(f"Olympus LCPLN50XIR stepped envelope from the published drawing (front plane = cover top + conservative WD {p.obj_wd_min} mm; exact WD unverified); shown at x = 0"
+                             if p.objective == "50x" else
+                             f"Olympus MPlanN 10x envelope: PLACEHOLDER cylinder (assumed max diameter and parfocal length; no drawing); WD {p.obj_wd_min} mm published by Chen 2017")))
     if p.imaging_config != "full":
         return parts
     th = p.oblique_deg
@@ -67,7 +70,7 @@ def _bundle(p, deg_x, aperture_r, dist):
 def imaging_checks(p, parts):
     """Dictionary of imaging feasibility results on the actual solids."""
     phys = [x for x in parts if x.role != "imaging" and not x.transparent and x.role != "reference"]
-    obj = next((x for x in parts if x.name == "objective_50x_envelope"), None)
+    obj = next((x for x in parts if x.name.startswith("objective_")), None)
     out = {}
     if not any(x.name == "widefield_lens" for x in parts):
         out["transmission_from_below_blocked_by"] = sorted({x.name for x in phys if x.name not in ("capillary_silica", "capillary_coating") and overlap_volume(cq.Workplane("XY").circle(1.0).extrude(-60.0), x.wp) > 1e-4})

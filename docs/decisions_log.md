@@ -32,3 +32,9 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 | 14 | **Working distance:** conservative 3.76 mm clearance reference; models for guide 4.5/4.3/4.1 mm (1100 nm), Evident/Edmund 4.50–3.76 mm, regional 5.09–4.35 mm; validate focus and clearance experimentally | `optics.WD_MODELS`, `Params.obj_wd_min = 3.76`, frame thinned 1.6 → 1.4 mm | Adopted; WD unverified |
 | 15 | **Microscope hardware unknown** (camera, relay, illumination, Raman laser/spectrometer/interfaces): configurable specs, none invented; simultaneous Raman/video UNVERIFIED | `imaging/interfaces.py` | Open: labels |
 | 11 | **Real-time hydrate monitoring architecture** (video + Raman + T + P + flow; OpenCV-based pipeline; two-scale imaging; no hardware purchase before the existing microscope is characterized) | `imaging/`, `cad/imaging.py`, `imaging_requirements.md` | Adopted at requirement level. Camera, relay optics, illumination and acquisition interfaces UNKNOWN |
+
+## Phase 5 (see phase5_instrumentation_hotside.md)
+- CORRECTION: Phase 4c/4d counted support conduction under the HOT block as cold load and TEC leads as a cold path. Fixed via topology T1 (as built) / T2.
+- Equipment registry with provenance; 10x MPlanN = primary historical Raman/wide-field reference, 50x secondary, modelled separately.
+- Source power is not sample power; sample power stays unknown.
+- Hot-side strap/sink, TEC/PT100 routing, lid gasket and notch plugs added as PROVISIONAL CAD; seal not designed.

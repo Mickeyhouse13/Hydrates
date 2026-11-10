@@ -30,6 +30,16 @@ fastener_d,2.0
 fastener_hole_d,2.2
 fastener_embed,4.0
 fastener_material,stainless
+strap_x,-18.0
+strap_w,20.0
+strap_t,4.5
+strap_end_y,40.0
+sink_block,"(30.0, 30.0, 20.0)"
+tec_lead_d,1.6
+tec_lead_x,"(18.0, 22.0)"
+pt100_wire_d,1.6
+penetration_clearance,0.5
+gasket_groove,"(1.2, 0.8)"
 base,"(120.0, 70.0, 8.0)"
 frame_width,24.0
 frame_thickness,1.4
@@ -52,6 +62,7 @@ obj_wd_min,3.76
 obj_barrel_d,31.0
 obj_margin,1.0
 obj_na,0.65
+objective,50x
 imaging_config,objective
 oblique_deg,72.0
 camera_aperture_r,10.0

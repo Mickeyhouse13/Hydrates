@@ -4,6 +4,7 @@ NOT a pressure containment: it must not be assumed to contain high-pressure meth
 Lid height is derived so the lid stays below the conservative front-lens plane of the objective.
 """
 from .common import Part, box, cyl_y
+from . import penetrations, seals
 
 
 def build(p):
@@ -15,6 +16,9 @@ def build(p):
     slot_top = z1 + 1 if p.enclosure_slot_open_top else min(2.0, z1 - 0.5)   # open-top notch (lid closes it; seal NOT designed) vs closed slot
     shell = shell.cut(box(-ex / 2 - 1, -ex / 2 + w + 1, -2.0, 2.0, -2.0, slot_top))   # capillary pass-through, inlet wall
     shell = shell.cut(box(ex / 2 - w - 1, ex / 2 + 1, -2.0, 2.0, -2.0, slot_top))     # capillary pass-through, outlet wall
+    for c in penetrations.shell_cuts(p):                       # strap notch, TEC slot, PT100 cable holes (seals NOT designed)
+        shell = shell.cut(c)
+    shell = shell.cut(seals.groove(p))                          # lid O-ring groove in the rim
     parts = [Part("enclosure_shell", shell, "enclosure_polymer", "enclosure", transparent=False, provisional=True,
                   notes="walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)")]
     wx, wy = p.lid_opening_length, p.lid_opening_width   # derived from the objective cone at the lid top

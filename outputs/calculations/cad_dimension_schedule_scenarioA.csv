@@ -14,7 +14,7 @@ isolation_fastener_3,structure,stainless,2.001,2.0,12.401,38.956,True,simplified
 isolation_spacer_3,thermal,peek,5.0,5.0,5.001,105.993,True,"PEEK (k about 0.29 W/m.K baseline, grade to verify); parametric concept size, not finalized"
 isolation_fastener_4,structure,stainless,2.001,2.0,12.401,38.956,True,simplified stainless screw: a PARALLEL thermal bridge across the spacer (thermal_phase4c.md)
 isolation_spacer_4,thermal,peek,5.0,5.0,5.001,105.993,True,"PEEK (k about 0.29 W/m.K baseline, grade to verify); parametric concept size, not finalized"
-insulation_lateral,thermal,insulation,100.0,42.0,13.5,36512.191,True,"surrounds TEC, heat block and rail; sensor wiring slots omitted"
+insulation_lateral,thermal,insulation,100.0,42.001,13.5,35755.479,True,"surrounds TEC, heat block and rail; sensor wiring slots omitted"
 capillary_silica,fluidic,fused_silica,200.0,0.333,0.333,15.848,False,"scenario A: silica OD 333 um, ID 100 um"
 capillary_coating,fluidic,teflon_af,200.0,0.363,0.363,3.28,False,Teflon AF 15 um/side nominal; exact grade unknown
 fitting_inlet,fluidic,peek,16.0,12.0,10.0,1917.189,True,simplified end fitting; bore from larger-OD bound + 0.1 mm; seal/ferrule NOT designed
@@ -32,7 +32,7 @@ capillary_post_inlet,structure,peek,4.0,6.0,18.463,442.752,True,grooved catch su
 end_bracket_inlet,structure,aluminium,45.0,20.0,21.513,3810.762,True,L-bracket against the base end face; fasteners omitted
 capillary_post_outlet,structure,peek,4.0,6.0,18.463,442.752,True,grooved catch support; capillary free span between posts and rail is unanalysed
 end_bracket_outlet,structure,aluminium,85.0,20.0,21.513,6210.762,True,L-bracket against the base end face; fasteners omitted
-enclosure_shell,enclosure,enclosure_polymer,116.0,66.0,20.4,14462.603,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
+enclosure_shell,enclosure,enclosure_polymer,116.0,66.0,20.4,13801.667,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
 enclosure_lid,enclosure,enclosure_polymer,116.0,66.0,1.5,11025.432,True,serviceable cover; fasteners and gasket omitted; kept below the objective front-lens plane
 enclosure_window,optical,optical_glass,35.995,10.2,0.5,183.572,True,second glass in the optical path: total glass cover + window must stay <= 1.2 mm collar range
 purge_inlet,enclosure,tubing,4.001,8.001,4.0,100.531,True,dry-N2 inlet; flow-induced thermal disturbance not yet analysed
@@ -40,4 +40,18 @@ purge_outlet,enclosure,tubing,4.001,8.001,4.0,100.531,True,purge vent
 humidity_dewpoint_probe,sensor,sensor,8.002,14.002,8.0,703.717,True,"enclosure dew-point/humidity probe port; measures enclosure gas, NOT methane-feed moisture"
 pressure_transducer_upstream,sensor,sensor,8.002,16.002,8.0,804.248,True,upstream pressure marker (range/rating not selected)
 pressure_transducer_downstream,sensor,sensor,8.002,16.002,8.0,804.248,True,downstream pressure marker; dP = upstream - downstream
+hot_side_strap,thermal,copper,20.0,25.0,4.5,2250.0,True,"copper strap from the heat block +Y face, through the insulation and a shell notch, to the external sink; contact resistance unknown; penetration seal NOT designed"
+external_sink_block,thermal,aluminium,30.0,30.0,20.0,18000.0,True,"external finned-sink ENVELOPE outside the sealed enclosure; fin area, airflow or liquid cold plate NOT designed; mount not designed"
+tec_lead_1,sensor,copper,1.6,25.0,1.6,50.265,True,TEC power lead from the HOT side to an external terminal; gauge from the Joule/voltage-drop sweep; module current UNKNOWN
+tec_lead_2,sensor,copper,1.6,25.0,1.6,50.265,True,TEC power lead from the HOT side to an external terminal; gauge from the Joule/voltage-drop sweep; module current UNKNOWN
+tec_terminal_block,sensor,peek,12.0,8.0,8.0,768.0,True,external terminal envelope; connector not selected
+pt100_cable_inlet,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed
+pt100_cable_mid,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed
+pt100_cable_outlet,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed
+pt100_terminal_block,sensor,peek,52.0,8.0,8.0,3328.0,True,external terminal envelope; connector not selected
+lid_gasket,enclosure,insulation,115.2,65.2,0.8,332.16,True,"flush O-ring/gasket loop in the shell rim groove (compression, material and leak rate NOT designed); interrupted at the capillary notches, where the split plugs seal"
+notch_seal_lower_inlet,enclosure,insulation,2.0,3.9,2.0,15.376,True,"silicone/foam half plug with a capillary half-groove, seated in the shell notch; leaves the cartridge liftable"
+notch_seal_upper_inlet,enclosure,insulation,2.0,3.9,1.887,14.497,True,upper half plug carried by the lid; removed with the lid
+notch_seal_lower_outlet,enclosure,insulation,2.0,3.9,2.0,15.376,True,"silicone/foam half plug with a capillary half-groove, seated in the shell notch; leaves the cartridge liftable"
+notch_seal_upper_outlet,enclosure,insulation,2.0,3.9,1.887,14.497,True,upper half plug carried by the lid; removed with the lid
 objective_50x_envelope,imaging,stainless,31.01,31.0,45.12,28019.493,True,Olympus LCPLN50XIR stepped envelope from the published drawing (front plane = cover top + conservative WD 3.76 mm; exact WD unverified); shown at x = 0

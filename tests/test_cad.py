@@ -27,7 +27,7 @@ def part(parts, name):
 @pytest.mark.parametrize("s", ["A", "B"])
 def test_all_parts_are_valid_solids(built, s):
     p, parts = built[s]
-    assert len(parts) == 42       # 34 + 4 PEEK spacers + 4 fasteners - 1 insulation plate + stepped objective envelope
+    assert len(parts) == 56       # 34 + 4 spacers + 4 fasteners - 1 plate + objective envelope + 14 hot-side/electrical/seal parts
     for x in parts:
         assert x.wp.val().isValid(), x.name
         assert x.volume > 0, x.name
@@ -261,7 +261,7 @@ FULL = Params(imaging_config="full")
 def test_default_has_only_the_stepped_objective_envelope(built):
     p, parts = built["A"]
     assert {x.name for x in parts if x.role == "imaging"} == {"objective_50x_envelope"}
-    assert len(A.build_parts(Params(imaging_config="none"))) == 41
+    assert len(A.build_parts(Params(imaging_config="none"))) == 55
 
 
 def test_objective_envelope_is_stepped_from_the_drawing(built):
@@ -332,3 +332,39 @@ def test_10x_objective_has_more_clearance_and_longer_scan():
 def test_alt_front_plane_is_higher_than_the_conservative_one():
     p = Params()
     assert p.z_front_lens_alt == pytest.approx(3.76 + 1.0) and p.z_front_lens_alt > p.z_front_lens
+
+
+# ---------- hot-side path, electrical routing, lid seal ----------
+NEW = {"hot_side_strap", "external_sink_block", "tec_lead_1", "tec_lead_2", "tec_terminal_block", "pt100_cable_inlet", "pt100_cable_mid",
+       "pt100_cable_outlet", "pt100_terminal_block", "lid_gasket", "notch_seal_lower_inlet", "notch_seal_upper_inlet", "notch_seal_lower_outlet", "notch_seal_upper_outlet"}
+
+
+def test_hot_side_electrical_and_seal_parts_present_and_provisional(built):
+    p, parts = built["A"]
+    names = {x.name for x in parts}
+    assert NEW <= names
+    assert all(part(parts, n).provisional for n in NEW)
+
+
+def test_wall_penetrations_are_cut_and_the_wires_clear_them(built):
+    p, parts = built["A"]
+    shell = part(parts, "enclosure_shell")
+    plain = A.build_parts(Params(imaging_config="none"))
+    assert shell.volume > 0
+    assert A.interference(parts) == []
+    sb = part(parts, "hot_side_strap").bbox()
+    assert sb[3] == pytest.approx(p.strap_end_y) and sb[2] == pytest.approx(p.heat_block[1] / 2)    # from the heat block face to the external sink
+
+
+def test_gasket_is_flush_and_cartridge_still_lifts_with_the_plugs(built):
+    p, parts = built["A"]
+    assert part(parts, "lid_gasket").bbox()[5] == pytest.approx(p.z_lid_bottom, abs=1e-6)          # no stack-height cost
+    assert R.lift_sweep(parts) == {}
+
+
+def test_10x_primary_assembly_has_no_interference_and_wide_margin():
+    p = Params.for_objective("10x")
+    parts = A.build_parts(p)
+    assert any(x.name == "objective_10x_envelope" for x in parts)
+    assert A.interference(parts) == [] and A.barrel_collisions(p, parts) == {} and A.cone_vignetting(p, parts) == {}
+    assert A.clearance_summary(p, parts)["margin_to_front_plane"] > 7.0

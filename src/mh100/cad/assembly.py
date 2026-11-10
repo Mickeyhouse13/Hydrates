@@ -15,7 +15,7 @@ import pathlib
 import cadquery as cq
 
 from mh100.calculations import optics as o
-from . import base, cooling_block, capillary, optical_window, enclosure, supports, sensors, imaging
+from . import base, cooling_block, capillary, optical_window, enclosure, supports, sensors, penetrations, seals, imaging
 from .common import Part, overlap_volume
 from .parameters import Params
 
@@ -26,7 +26,7 @@ INTERFERENCE_TOL_MM3 = 1e-4
 
 def build_parts(p: Params) -> list[Part]:
     parts: list[Part] = []
-    for mod in (base, cooling_block, capillary, optical_window, supports, enclosure, sensors, imaging):
+    for mod in (base, cooling_block, capillary, optical_window, supports, enclosure, sensors, penetrations, seals, imaging):
         parts += mod.build(p)
     names = [x.name for x in parts]
     assert len(names) == len(set(names)), "duplicate part names"
@@ -82,7 +82,7 @@ def barrel_envelope(p: Params, margin=None, step_mm=3.0):
     env = None
     for i in range(n):
         x = x_lo + (x_hi - x_lo) * i / (n - 1)
-        solid = imaging.objective_solid(z0, x)
+        solid = imaging.objective_solid(z0, x, p.objective_profile)
         env = solid if env is None else env.union(solid)
     return env
 

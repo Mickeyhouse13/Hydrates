@@ -53,7 +53,7 @@ def test_wiring_and_capillary_conductances_small():
 
 
 def test_breakdown_categories_sum_and_separate():
-    r = cb.breakdown(278.15, 0.2, Params())
+    r = cb.breakdown(278.15, 0.2, Params(), topology="T2")
     tot = r["conduction_W"] + r["convection_W"] + r["radiation_W"] + r["purge_enthalpy_W"] + r["process_W"]
     assert tot == pytest.approx(r["TOTAL_W"])
     assert r["conduction_W"] == pytest.approx(r["conduction_gas_gaps_W"] + r["conduction_supports_W"])
@@ -64,9 +64,9 @@ def test_breakdown_categories_sum_and_separate():
 
 def test_plastic_fasteners_and_isolated_frame_reduce_load():
     p = Params()
-    base = cb.breakdown(278.15, 0.2, p)["TOTAL_W"]
-    plastic = cb.breakdown(278.15, 0.2, p, s=iso.Supports(fastener_material="peek"))["TOTAL_W"]
-    isolated = cb.breakdown(278.15, 0.2, p, et.EnclosureAssumptions(frame_cold_fraction=0.25), iso.Supports(fastener_material="peek"))["TOTAL_W"]
+    base = cb.breakdown(278.15, 0.2, p, topology="T2")["TOTAL_W"]
+    plastic = cb.breakdown(278.15, 0.2, p, s=iso.Supports(fastener_material="peek"), topology="T2")["TOTAL_W"]
+    isolated = cb.breakdown(278.15, 0.2, p, et.EnclosureAssumptions(frame_cold_fraction=0.25), iso.Supports(fastener_material="peek"), topology="T2")["TOTAL_W"]
     assert plastic < base - 0.3 and isolated < plastic
 
 

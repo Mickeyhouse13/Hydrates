@@ -1,6 +1,6 @@
 {
   "scenario": "A",
-  "n_parts": 42,
+  "n_parts": 56,
   "interference": [],
   "cone_vignetting": {},
   "barrel_collisions": {},

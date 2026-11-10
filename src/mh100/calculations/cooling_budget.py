@@ -23,8 +23,16 @@ def _rad_g(area, eps_eff, t_mean):
 
 
 def breakdown(T_cold, purge_slpm, p: Params, a: et.EnclosureAssumptions = et.EnclosureAssumptions(), s: iso.Supports | None = None,
-              hydrate_w=3.89e-3, sensible_w=0.365e-3, t_struct=None, eps_frame=0.1, eps_lid=0.9):
-    """Return load [W] by mechanism plus detail. t_struct = temperature of the structural frame (default ambient)."""
+              hydrate_w=3.89e-3, sensible_w=0.365e-3, t_struct=None, eps_frame=0.1, eps_lid=0.9, topology="T1", t_hot_excess=10.0,
+              pt100_g_w_per_k=None):
+    """Return load [W] by mechanism plus detail. t_struct = temperature of the structural frame (default ambient).
+
+    TOPOLOGY (corrects Phase 4c, which counted the spacers as a cold-side load):
+      "T1" (the CAD as built): rail(cold) -> TEC -> heat block(HOT) -> PEEK spacers -> base. The spacers and the gas under the stack link the HOT
+           block to the base, so they are NOT a cold-node load; they are a hot-side loss (reported as hot_side_support_leak_W, driven by
+           T_hot - T_base ~ t_hot_excess). The cold node sees gas gaps, convection, radiation, purge, process heat and the PT100 leads.
+      "T2" (rail carried on PEEK supports from a warm structure, parallel to the TEC; the user's dT = 17 K framing): the supports ARE a cold-node load.
+    TEC power leads attach to the hot side in both cases and are not a cold-node path."""
     ar = et.areas_from(p)
     T_amb = a.t_amb
     t_struct = T_amb if t_struct is None else t_struct
@@ -39,8 +47,18 @@ def breakdown(T_cold, purge_slpm, p: Params, a: et.EnclosureAssumptions = et.Enc
     s = s or iso.Supports(wires=0.0)
     dT_s = t_struct - T_cold
     sp = iso.paths(s, dT_s)
-    q_support_cond = sp["PEEK spacers"]["Q_W"] + sp["fasteners"]["Q_W"] + sp["gas gap over footprint"]["Q_W"] + sp["wiring (assumed)"]["Q_W"]
-    q_support_rad = sp["radiation across gap"]["Q_W"]
+    g_pt = iso.wiring_conductance(12, 0.127e-3, 0.1) if pt100_g_w_per_k is None else pt100_g_w_per_k     # 3 PT100 x 4 AWG36 Cu leads (ASSUMED)
+    q_pt = g_pt * dT_s
+    sp_hot = iso.paths(s, t_hot_excess)                       # hot block (ambient + excess) to the base, for the hot-side ledger
+    hot_leak = sp_hot["PEEK spacers"]["Q_W"] + sp_hot["fasteners"]["Q_W"] + sp_hot["gas gap over footprint"]["Q_W"] + sp_hot["radiation across gap"]["Q_W"]
+    if topology == "T2":
+        q_support_cond = sp["PEEK spacers"]["Q_W"] + sp["fasteners"]["Q_W"] + sp["gas gap over footprint"]["Q_W"] + q_pt
+        q_support_rad = sp["radiation across gap"]["Q_W"]
+    elif topology == "T1":
+        q_support_cond = q_pt
+        q_support_rad = 0.0
+    else:
+        raise ValueError("topology must be 'T1' or 'T2'")
     q_gap_cond = base["Q_frame_top_W"] + base["Q_cover_W"]
     q_conv = base["Q_frame_sides_W"] + base["Q_insulated_stack_W"]
     out = {
@@ -53,10 +71,12 @@ def breakdown(T_cold, purge_slpm, p: Params, a: et.EnclosureAssumptions = et.Enc
     }
     out["conduction_W"] = out["conduction_gas_gaps_W"] + out["conduction_supports_W"]
     out["TOTAL_W"] = out["conduction_W"] + out["convection_W"] + out["radiation_W"] + out["purge_enthalpy_W"] + out["process_W"]
+    out["hot_side_support_leak_W"] = hot_leak if topology == "T1" else 0.0
+    out["topology"] = topology
     out["T_cold_C"] = T_cold - 273.15
     out["purge_slpm"] = purge_slpm
     out["detail"] = {"spacers_W": sp["PEEK spacers"]["Q_W"], "fasteners_W": sp["fasteners"]["Q_W"], "gas_under_stack_W": sp["gas gap over footprint"]["Q_W"],
-                     "wiring_W": sp["wiring (assumed)"]["Q_W"], "frame_top_gap_W": base["Q_frame_top_W"], "cover_window_W": base["Q_cover_W"],
+                     "wiring_W": q_pt, "frame_top_gap_W": base["Q_frame_top_W"], "cover_window_W": base["Q_cover_W"],
                      "frame_edges_W": base["Q_frame_sides_W"], "insulated_stack_W": base["Q_insulated_stack_W"],
-                     "rad_frame_top_W": g_rad_top * (T_amb - T_cold), "rad_cover_W": g_rad_cov * (T_amb - T_cold), "rad_under_stack_W": q_support_rad}
+                     "rad_frame_top_W": g_rad_top * (T_amb - T_cold), "rad_cover_W": g_rad_cov * (T_amb - T_cold), "rad_under_stack_W": sp["radiation across gap"]["Q_W"] if topology == "T2" else 0.0}
     return out

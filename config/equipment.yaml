@@ -1,0 +1,59 @@
+# MH-100 equipment registry. EVERY entry carries a provenance. Never fill an unknown with assumed hardware.
+#
+# provenance values:
+#   CONFIRMED_CURRENT              identified from the current laboratory (photograph, label, manual)
+#   PUBLISHED_HISTORICAL_APPARATUS apparatus reported in the cited paper; NOT verified to exist in the current laboratory
+#   MANUFACTURER_DOCUMENT          taken from a manufacturer drawing/listing (specification, not a lab fact)
+#   UNKNOWN                        value is null; do not infer
+#
+# Chen, Pinho, Hartman, Lab Chip 2017, 17, 3051-3060, doi:10.1039/C7LC00645D (main text, Sec. 2.1-2.3).
+registry_version: 2026-11-10
+
+current_laboratory:
+  objective_50x:
+    provenance: CONFIRMED_CURRENT
+    value: {model: "Olympus LCPLN50XIR", magnification: 50, na: 0.65, ofn_mm: 22}
+    evidence: "identified from laboratory photographs (owner); Edmund/Evident listings and Olympus drawing for specifications"
+    note: "IR-corrected (700-1300 nm). Compatibility with a 532 nm Raman pathway is NOT assumed."
+
+published_historical_apparatus:
+  source: {citation: "Chen, Pinho, Hartman 2017", doi: "10.1039/C7LC00645D"}
+  raman_system:
+    provenance: PUBLISHED_HISTORICAL_APPARATUS
+    instrument: "Horiba LabRAM HR Evolution (Jobin-Yvon)"
+    laser: {type: "DPSS", wavelength_nm: 532, reported_source_power_mw: 48}
+    laser_note: "48 mW is the REPORTED SOURCE power, not the power at the sample; 532 nm is published evidence, not confirmation of the installed laser"
+    objective: {model: "Olympus MPlanN", magnification: 10, na: 0.25, working_distance_mm: 10.6}
+    detector: "Synapse EM CCD"
+    grating_grooves_per_mm: 1800
+    spectral_exposure_s: 10
+    spectral_processing: {software: "MATLAB (in-house) with GSTools (SPC import) and ipf (spectral deconvolution)", baseline: "linear"}
+  imaging_camera:
+    provenance: PUBLISHED_HISTORICAL_APPARATUS
+    description: "CCD camera for propagation tracking"
+    pixel_scale_um: 2.78
+    frame_rate_fps: 15
+    note: "camera model, sensor and optics NOT stated in the paper"
+  fluid_delivery:
+    provenance: PUBLISHED_HISTORICAL_APPARATUS
+    pumps: {model: "Teledyne ISCO 65DM", count: 2, fluids: ["methane", "deionized water"], type: "high-pressure syringe"}
+    back_pressure_regulator: {model: "Equilibar ZF1SNN8", reported_max_bar: 200}
+    pressure_transducers: {model: "WIKA A-10", count: 2, positions: ["upstream", "downstream"], reported_range_bar: 207, reported_accuracy_percent: 0.5}
+  thermal:
+    provenance: PUBLISHED_HISTORICAL_APPARATUS
+    tec: {model: "TE Technology HP-127-1.4-1.5-74", reported_max_w: 65}
+    sensor: "TE Technology MP-2444 thermistor"
+    controller: "TE Technology RS485 PID"
+    ir_camera: "ICI 9640P"
+
+unknown:   # null = UNKNOWN; do not fill without a label, manual or measurement
+  existing_raman_instrument_installed: null        # whether the historical Raman system remains installed
+  raman_laser_wavelength_installed_nm: null
+  raman_laser_power_at_sample_mw: null             # distinct from the reported 48 mW source power
+  live_video_camera: {manufacturer: null, model: null, sensor: null, pixel_um: null, interface: null}
+  camera_relay_magnification: null
+  brightfield_illumination: null
+  raman_control_interface_or_api: null
+  camera_trigger_and_synchronization: null
+  simultaneous_video_and_raman: null               # UNVERIFIED
+  historical_instruments_still_installed: null

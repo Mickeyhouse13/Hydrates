@@ -14,7 +14,7 @@ from .common import overlap_volume, box
 from .assembly import INTERFERENCE_TOL_MM3
 
 CARTRIDGE = ("capillary_silica", "capillary_coating", "fitting_inlet", "fitting_outlet")
-REMOVED_FIRST = ("enclosure_lid", "enclosure_window", "retaining_frame", "optical_cover")
+REMOVED_FIRST = ("enclosure_lid", "enclosure_window", "retaining_frame", "optical_cover", "notch_seal_upper_inlet", "notch_seal_upper_outlet")
 SEQUENCE = [
     "Park the objective, wide-field camera and LED bar clear of the window (imaging envelopes are not in the lift path)",
     "Remove enclosure lid and lid window (fasteners/gasket not designed)",

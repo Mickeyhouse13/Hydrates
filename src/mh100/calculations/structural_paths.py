@@ -37,7 +37,7 @@ def inventory(p: Params, s: iso.Supports | None = None, dT=17.0, a: et.Enclosure
     w_pt = iso.wiring_conductance(12, 0.127e-3, 0.1)
     w_tec = iso.wiring_conductance(2, 0.64e-3, 0.1)
     add("PT100 leads (3 sensors x 4 leads)", "conduction", w_pt, "AWG36 Cu, 100 mm (ASSUMED)")
-    add("TEC power leads (2)", "conduction", w_tec, "AWG22 Cu, 100 mm (ASSUMED)")
+    add("TEC power leads (2)", "none (hot side)", 0.0, f"attach to the HOT side of the TEC, not a cold-node path ({w_tec*1e3:.1f} mW/K of copper would matter only if they attached cold); their Joule heat adds to the hot node (hot_side.py)")
     add("capillary silica + water to warm posts/fittings", "conduction", 2 * iso.capillary_conductance(p.silica_od * 1e-3, p.capillary_id * 1e-3, 0.022), "two sides, 22 mm each (post to rail end)")
     g_ft = ar.frame_top / (ar.gap_frame_lid / k_g + a.t_lid / a.k_wall + 1.0 / h_out) * a.frame_cold_fraction
     add("cold frame top -> warm lid (gas gap)", "conduction", g_ft, f"{ar.gap_frame_lid*1e3:.2f} mm N2 gap, polymer lid, outside film")

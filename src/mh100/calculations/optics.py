@@ -67,9 +67,45 @@ OBJ_PROFILE_RH = [(0.0, 0.0), (OBJ_D_FRONT / 2, 0.0), (OBJ_D_LOWER / 2, OBJ_H_CH
                   (OBJ_THREAD_NECK[0] / 2, OBJ_BODY_LEN_MM + OBJ_THREAD_NECK[1]), (0.0, OBJ_BODY_LEN_MM + OBJ_THREAD_NECK[1])]
 
 
-def objective_radius_at(h_mm):
+# ---- Olympus MPlanN 10x / NA 0.25 / WD 10.6 mm: the historical Raman objective (Chen 2017). NO DRAWING IS AVAILABLE. ----
+OBJ10_NA = 0.25
+OBJ10_WD_MM = 10.6
+OBJ10_PARFOCAL_ASSUMED_MM = 45.0         # ASSUMED standard Olympus RMS parfocal length (verify)
+OBJ10_D_MAX_ASSUMED_MM = 31.0            # ASSUMED upper bound = the 50x maximum diameter (verify against a drawing)
+OBJ10_OFN_MM = None                      # UNKNOWN: Chen does not give it; FOV tables use labelled candidate values
+_L10 = OBJ10_PARFOCAL_ASSUMED_MM - OBJ10_WD_MM
+OBJ10_PROFILE_RH = [(0.0, 0.0), (OBJ10_D_MAX_ASSUMED_MM / 2, 0.0), (OBJ10_D_MAX_ASSUMED_MM / 2, _L10), (OBJ_THREAD_NECK[0] / 2, _L10),
+                    (OBJ_THREAD_NECK[0] / 2, _L10 + OBJ_THREAD_NECK[1]), (0.0, _L10 + OBJ_THREAD_NECK[1])]
+OBJECTIVE_PROFILES = {"50x": OBJ_PROFILE_RH, "10x": OBJ10_PROFILE_RH}
+OBJECTIVE_PROFILE_STATUS = {"50x": "from the Olympus drawing (published)", "10x": "PLACEHOLDER: bounding cylinder from assumed parfocal length and maximum diameter; NOT a drawing"}
+
+
+def plate_spherical_aberration_waves(t_mm, n, na, wavelength_nm):
+    """Primary spherical aberration W040 of a plane-parallel plate in the converging beam, in waves:
+    W040 = t (n^2 - 1) NA^4 / (8 n^3). A corrected 'collar' objective compensates it; an uncorrected one does not."""
+    return t_mm * 1e6 * (n**2 - 1) * na**4 / (8 * n**3) / wavelength_nm
+
+
+def strehl_from_sa(w040_waves, refocused=True):
+    """Marechal-type Strehl from primary SA: RMS = W040/(6 sqrt5) with best refocus, W040/(3 sqrt5) without; Strehl = exp(-(2 pi RMS)^2)."""
+    import math
+    rms = w040_waves / (6 * math.sqrt(5) if refocused else 3 * math.sqrt(5))
+    return math.exp(-((2 * math.pi * rms) ** 2))
+
+
+def dof_wave_um(wavelength_nm, na, n=1.0):
+    """Wave-optics depth of focus n lambda / NA^2 [um] (detector term ignored; the manufacturer gives 0.65 um for the 50x)."""
+    return n * wavelength_nm * 1e-3 / na**2
+
+
+def paraxial_focus_shift_mm(t_mm, n):
+    """Focus moves deeper by t (1 - 1/n) when a glass plate of thickness t is added in the beam (paraxial)."""
+    return t_mm * (1.0 - 1.0 / n)
+
+
+def objective_radius_at(h_mm, profile=None):
     """Envelope radius [mm] at height h above the nose front plane (piecewise from the drawing; 0 above the thread neck)."""
-    pts = OBJ_PROFILE_RH
+    pts = profile or OBJ_PROFILE_RH
     r = 0.0
     for (r0, h0), (r1, h1) in zip(pts[1:-2], pts[2:-1]):
         if h0 <= h_mm <= h1:

@@ -55,6 +55,17 @@ class Params:
     fastener_hole_d: float = 2.2
     fastener_embed: float = 4.0                 # blind-hole depth into the heat block and the base [mm]
     fastener_material: str = "stainless"        # stainless | titanium | peek | nylon | none (a thermal bridge!)
+    # ---- hot-side heat path, electrical routing, seals (concept envelopes; module, wiring and seals NOT designed) ----
+    strap_x: float = -18.0                      # strap centre along X
+    strap_w: float = 20.0                       # along X
+    strap_t: float = 4.5                        # along Z (heat-block height less 1.5 mm)
+    strap_end_y: float = 40.0                   # strap reaches the external sink here
+    sink_block: tuple = (30.0, 30.0, 20.0)      # external finned-sink envelope outside the enclosure (not designed)
+    tec_lead_d: float = 1.6
+    tec_lead_x: tuple = (18.0, 22.0)
+    pt100_wire_d: float = 1.6
+    penetration_clearance: float = 0.5          # radial/side clearance in shell cuts
+    gasket_groove: tuple = (1.2, 0.8)           # lid O-ring groove width, depth in the shell rim (flush gasket)
     # ---- base (proposed) ----
     base: tuple = (120.0, 70.0, 8.0)
     # ---- retaining frame / enclosure ----
@@ -81,6 +92,7 @@ class Params:
     obj_barrel_d: float = o.OBJ_BARREL_D_MAX_MM
     obj_margin: float = 1.0                     # UNKNOWN safe margin; placeholder
     obj_na: float = o.OBJ_NA
+    objective: str = "50x"                      # "50x" (LCPLN50XIR, drawing) | "10x" (MPlanN, PLACEHOLDER envelope); use Params.for_objective()
     # ---- real-time imaging envelopes (simplified; camera, relay optics, illumination hardware UNKNOWN) ----
     imaging_config: str = "objective"           # "none" | "objective" (stepped 50x envelope) | "full" (+ oblique wide-field camera and LED; needs a huge lid opening)
     oblique_deg: float = 72.0                   # wide-field camera axis from vertical (+Y); the real nose (25 mm front) needs >= ~70 deg
@@ -95,6 +107,8 @@ class Params:
 
     # ---------------- derived ----------------
     def __post_init__(self):
+        if self.objective not in o.OBJECTIVE_PROFILES:
+            raise ValueError("objective must be '50x' or '10x'")
         if self.imaging_config not in ("none", "objective", "full"):
             raise ValueError("imaging_config must be 'none', 'objective' or 'full'")
         if not 0 <= self.isolation_n <= 8:
@@ -274,6 +288,22 @@ class Params:
     @property
     def total_glass_in_path(self):
         return self.cover_thickness + self.enclosure_window_glass
+
+    @classmethod
+    def for_objective(cls, name: str, **kw) -> "Params":
+        """Parameter set for an objective: '50x' = conservative WD 3.76 mm, NA 0.65; '10x' = published MPlanN WD 10.6 mm, NA 0.25."""
+        if name == "50x":
+            base = dict(objective="50x", obj_wd_min=o.OBJ_WD_CONSERVATIVE_MM, obj_na=o.OBJ_NA)
+        elif name == "10x":
+            base = dict(objective="10x", obj_wd_min=o.OBJ10_WD_MM, obj_na=o.OBJ10_NA)
+        else:
+            raise ValueError("objective must be '50x' or '10x'")
+        base.update(kw)
+        return cls(**base)
+
+    @property
+    def objective_profile(self):
+        return o.OBJECTIVE_PROFILES[self.objective]
 
     def replace(self, **kw) -> "Params":
         return dataclasses.replace(self, **kw)

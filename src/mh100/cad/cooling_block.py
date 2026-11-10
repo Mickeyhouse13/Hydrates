@@ -4,6 +4,7 @@ TEC and heat-rejection parts are generic ENVELOPES. No Peltier module is selecte
 The groove is sized from the larger finished-OD bound of the chosen OD scenario and is PROVISIONAL.
 """
 from .common import Part, box, cyl_x, cyl_y, cyl_z
+from . import penetrations
 
 
 def build(p):
@@ -61,6 +62,8 @@ def build(p):
     # sensor wiring pockets (diameter 2.4 mm) from the rail side to the outer -Y face
     for x in sensor_x:
         lat = lat.cut(cyl_y(-iy / 2 - 1, -p.rail_width / 2 + 0.1, x, zs, 2.4))
+    for c in penetrations.insulation_channels(p):               # hot-side strap channel and TEC lead holes
+        lat = lat.cut(c)
     parts.append(Part("insulation_lateral", lat, "insulation", "thermal", provisional=True,
                       notes="surrounds TEC, heat block and rail; sensor wiring slots omitted"))
     return parts
