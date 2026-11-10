@@ -3,11 +3,12 @@
 Coordinate system (fixed): X along the capillary, flow from -X (inlet) to +X (outlet); Y across; Z up.
 Origin = capillary centreline at the middle of the cooled length. All other z-levels are derived from it.
 
-The TSU finished OD is UNCONFIRMED (Molex datasheet ambiguous): the model is built for BOTH scenarios
-  A: datasheet OD 363 um is the coated OD  -> silica 333 um, finished 363 um
-  B: datasheet OD 363 um is bare silica    -> silica 363 um, finished 393 um
-and sizes every OD-dependent feature (groove, bores, cover height) from the LARGER-OD bound of the chosen scenario.
-Those features are PROVISIONAL placeholders: do not release groove, ferrule or seal drawings.
+ACTIVE Rev A capillary (scenario A, PROVISIONAL - written Molex confirmation outstanding): finished coated OD 363 +/-10 um,
+coating 15 um/side, silica OD 333 um (derived), ID 100 +/-4 um, silica wall 116.5 um (derived).
+Scenario "B" (363 um = bare silica, finished 393 um) is NOT part of the active configuration; it is retained only as a legacy
+sensitivity switch (the 393 um interpretation is recorded in docs/assumptions_register.md A10).
+OD-dependent features (groove, bores, cover height) are sized from the larger-OD bound (363+10 um) and are PROVISIONAL:
+do not release groove, ferrule or seal drawings. The 100 kpsi proof test is not an internal-pressure rating.
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ class Params:
     datasheet_od: float = 0.363
     od_tol: float = 0.010
     coating: float = 0.015                      # per side, nominal
-    od_scenario: str = "A"                      # "A" coated OD | "B" bare silica; UNCONFIRMED
+    od_scenario: str = "A"                      # ACTIVE "A" coated OD (provisional) | "B" legacy sensitivity only (393 um), not active
     capillary_total_length: float = 200.0       # proposed
     cooled_length: float = 50.0                 # proposed
     visible_length: float = 27.0                # vignetting-free scan length supported by the 30 mm opening at NA 0.65 (derived, see scan_limit_frame)
@@ -142,6 +143,11 @@ class Params:
     @property
     def silica_od(self):
         return self.datasheet_od - 2 * self.coating if self.od_scenario == "A" else self.datasheet_od
+
+    @property
+    def silica_wall(self):
+        """Radial silica wall (derived): (silica OD - ID)/2 = 0.1165 mm in the active scenario."""
+        return (self.silica_od - self.capillary_id) / 2
 
     @property
     def finished_od(self):

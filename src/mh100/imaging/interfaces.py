@@ -121,3 +121,63 @@ class MicroscopeConfig:
         return json.dumps({"objective": dataclasses.asdict(self.objective), "camera": dataclasses.asdict(self.camera), "relay": dataclasses.asdict(self.relay),
                            "illumination": dataclasses.asdict(self.illumination), "raman": dataclasses.asdict(self.raman),
                            "simultaneous_raman_video": self.simultaneous_raman_video, "unresolved": self.unresolved()}, indent=2)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# Three provenance categories. Only verified_installed_config may feed derived optical quantities (FOV, um/pixel, Nyquist).
+# ---------------------------------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class PublishedHistoricalConfig:
+    """Chen/Pinho/Hartman 2017 (doi 10.1039/C7LC00645D). Evidence about THEIR apparatus; not verified for this laboratory."""
+    instrument: str = "HORIBA LabRAM HR Evolution (Jobin-Yvon)"
+    laser_nm: float = 532.0
+    reported_source_power_mw: float = 48.0           # source power, NOT sample power
+    objective: str = "Olympus MPlanN 10x / NA 0.25 / WD 10.6 mm"
+    spectroscopic_detector: str = "Synapse EM CCD"    # a spectroscopic detector, NOT a live-video camera
+    grating_g_per_mm: int = 1800
+    exposure_s: float = 10.0
+    video_pixel_scale_um: float = 2.78                # paper's propagation-tracking camera; model/sensor unknown
+    video_fps: float = 15.0
+
+
+@dataclass(frozen=True)
+class ManufacturerReferenceConfig:
+    """HORIBA LabRAM HR Evolution manual p.26 standard microscope (project-owner summary; manual PDF not independently read).
+    A catalogue default: NOT installed hardware. No camera/sensor/relay numbers exist here on purpose."""
+    microscope: str = "Olympus BX41 confocal microscope"
+    video_camera: str = "HD USB colour video camera (model/sensor/relay not stated)"
+    reflected_illumination: str = "white-light Kohler, adjustable intensity"
+    transmitted_illumination: str = "white light, Abbe condenser"
+    objective_turret: tuple = (10, 50, 100)
+    mode_switching: str = "software-controlled visualisation <-> Raman"
+    software: str = "HORIBA LabSpec 6"
+    simultaneous_video_and_raman: str = "UNVERIFIED"
+
+
+@dataclass
+class InstrumentationConfig:
+    published_historical_config: PublishedHistoricalConfig = field(default_factory=PublishedHistoricalConfig)
+    manufacturer_reference_config: ManufacturerReferenceConfig = field(default_factory=ManufacturerReferenceConfig)
+    verified_installed_config: MicroscopeConfig = field(default_factory=MicroscopeConfig)     # unknown (None) until physically identified
+    automation_note: str = ("LabSpec 6 documents 'Script and ActiveX' (VBS scripting + ActiveX for external programs); a Python interface to LabSpec 6 "
+                            "is NOT documented in what was found and is not assumed. EzSpec-SDK is described as targeting spectrometers/detectors, not LabSpec 6 (unconfirmed). "
+                            "Availability on the installed system is unknown.")
+
+    def video_fov_mm(self):
+        """Derived ONLY from verified_installed_config; the Synapse EM CCD and manufacturer defaults are never used."""
+        return self.verified_installed_config.video_fov_mm()
+
+    def um_per_px(self):
+        return self.verified_installed_config.um_per_px()
+
+    def laser_check(self, objective: str):
+        """Wavelength vs objective note using the INSTALLED laser only; the published 532 nm never counts as installed."""
+        lam = self.verified_installed_config.raman.laser_nm
+        if lam is None:
+            return (f"UNVERIFIED: installed laser unknown (published apparatus used {self.published_historical_config.laser_nm:.0f} nm). "
+                    + ("50x LCPLN50XIR is IR-corrected (700-1300 nm): do not assume it suits 532 nm Raman." if "50" in objective else
+                       "10x MPlanN is the published Raman objective for that apparatus, not verified installed."))
+        return self.verified_installed_config.laser_vs_objective()
+
+    def unresolved(self):
+        return ["verified_installed_config." + u for u in self.verified_installed_config.unresolved()] + ["labspec6_automation_interface"]

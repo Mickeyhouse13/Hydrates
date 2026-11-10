@@ -12,7 +12,7 @@ def build(p):
     half = p.capillary_total_length / 2
     nominal_finished = p.finished_od
     parts.append(Part("capillary_silica", tube_x(-half, half, 0, 0, p.silica_od, p.capillary_id), "fused_silica", "fluidic",
-                      transparent=True, notes=f"scenario {p.od_scenario}: silica OD {p.silica_od*1e3:.0f} um, ID {p.capillary_id*1e3:.0f} um"))
+                      transparent=True, notes=f"scenario {p.od_scenario} (PROVISIONAL): silica OD {p.silica_od*1e3:.0f} um, ID {p.capillary_id*1e3:.0f} um, wall {p.silica_wall*1e3:.1f} um"))
     parts.append(Part("capillary_coating", tube_x(-half, half, 0, 0, nominal_finished, p.silica_od), "teflon_af", "fluidic",
                       transparent=True, notes="Teflon AF 15 um/side nominal; exact grade unknown"))
     bx, by, bz = p.fitting_block

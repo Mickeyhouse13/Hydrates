@@ -37,6 +37,10 @@ def validate(reg=None):
             bad.append(f"{name}: historical apparatus must keep PUBLISHED_HISTORICAL_APPARATUS")
         if name.startswith("current_laboratory") and n["provenance"] == "PUBLISHED_HISTORICAL_APPARATUS":
             bad.append(f"{name}: published apparatus listed as current laboratory equipment")
+        if name.startswith("manufacturer_reference_config") and n["provenance"] != "MANUFACTURER_DOCUMENT":
+            bad.append(f"{name}: manufacturer reference must keep MANUFACTURER_DOCUMENT")
+        if name.startswith("verified_installed_config") and n["provenance"] != "CONFIRMED_CURRENT":
+            bad.append(f"{name}: verified installed entries need CONFIRMED_CURRENT")
     for k, v in reg.get("unknown", {}).items():
         if isinstance(v, dict):
             if any(x is not None for x in v.values()):

@@ -46,7 +46,31 @@ published_historical_apparatus:
     controller: "TE Technology RS485 PID"
     ir_camera: "ICI 9640P"
 
+manufacturer_reference_config:
+  source: {citation: "HORIBA LabRAM HR Evolution user manual, p.26 (as summarised by the project owner; the PDF is encrypted and its text was NOT independently read)",
+           url: "https://www.dartmouth.edu/emlab/docs/horiba_scientific_labram_hr_evolution_raman_spectrometer_manual.pdf"}
+  standard_microscope:
+    provenance: MANUFACTURER_DOCUMENT
+    microscope: "Olympus BX41 confocal microscope"
+    video: "high-definition USB colour video camera (model, sensor, relay NOT stated)"
+    reflected_illumination: "white-light Kohler, adjustable intensity"
+    transmitted_illumination: "white light with Abbe condenser"
+    objective_turret: "revolving; standard 10x, 50x, 100x"
+    modes: "software-controlled switching between visualisation and Raman measurement"
+    raman_coupling: "confocal pinhole and Raman coupling optics"
+    software: "HORIBA LabSpec 6"
+    note: "Manufacturer standard configuration, NOT the installed hardware. Do not copy into verified_installed_config. Simultaneous uninterrupted video + Raman is UNVERIFIED. The Synapse EM CCD is the SPECTROSCOPIC detector; its dimensions must never be used for video FOV or um/pixel."
+  labspec6_automation:
+    provenance: MANUFACTURER_DOCUMENT
+    documented: "HORIBA lists 'Script and ActiveX': in-application VBS scripting and ActiveX components for external programmes (product page); separate EzSpec-SDK (Python/C++/C#/LabVIEW) targets spectrometers/detectors (iHR, MicroHR, Synapse, Syncerity)"
+    urls: ["https://www.horiba.com/twn/products/detail/action/show/Product/script-and-activex-1658/", "https://www.rdworldonline.com/horiba-releases-sdk-for-third-party-control-of-its-spectrometers-and-detectors/"]
+    note: "Python control of LabSpec 6 itself is NOT documented in what was found; a COM bridge is a possibility only. Licence/availability of the ActiveX/SDK options on the installed system is unknown. Ask HORIBA."
+
+verified_installed_config: {}   # EMPTY until equipment is physically identified (label, manual, measurement)
+
 unknown:   # null = UNKNOWN; do not fill without a label, manual or measurement
+  labspec6_script_activex_licensed_and_usable: null
+  python_control_of_labspec6_supported: null
   existing_raman_instrument_installed: null        # whether the historical Raman system remains installed
   raman_laser_wavelength_installed_nm: null
   raman_laser_power_at_sample_mw: null             # distinct from the reported 48 mW source power

@@ -3,9 +3,11 @@
 capillary:
   id_um:               {value: 100,   tol_um: 4,  status: supplier}
   datasheet_od_um:     {value: 363,   tol_um: 10, status: supplier, note: "Molex 987651-3471; UNCLEAR whether this includes the coating"}
-  od_includes_coating: {value: null, status: UNCONFIRMED, scenarios: {A_coated: {silica_um: 333, finished_um: 363}, B_bare: {silica_um: 363, finished_um: 393}}}
+  od_includes_coating: {value: true, status: PROVISIONAL, note: "supported by supplier table + Polymicro cross-section; not confirmed in writing by Molex. The earlier 393 um (bare-silica) reading is NOT in the active configuration; preserved in docs/assumptions_register.md A10"}
+  silica_od_um:        {value: 333, status: derived, note: "363 - 2*15"}
+  silica_wall_um:      {value: 116.5, status: derived, note: "(333 - 100)/2"}
   coating_um_per_side: {value: 15,    status: supplier-nominal}
-  finished_od_um:      {value: null,  status: UNCONFIRMED, note: "363 (scenario A) or 393 (scenario B); do not finalize groove, ferrule or seal; do NOT substitute 375"}
+  finished_od_um:      {value: 363,  status: PROVISIONAL, note: "+/-10 um; groove, ferrule and seal remain provisional; do NOT substitute 375; 100 kpsi proof test is not an internal-pressure rating"}
   operating_temperature_C: {value: [-65, 125], status: supplier}
   total_length_mm:     {value: 200,   status: proposed}
   cooled_length_mm:    {value: 50,    status: proposed}
