@@ -53,3 +53,9 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 - TEC: single 15x15 mm-class candidates (Same Sky CP50141/CP35147/CP20151) shortlisted from manufacturer pages; NOT selected; curves not digitised. Hot side: only the Koolance PLT-UN40F datasheet found (0.044 K/W at 5 L/min).
 - Sapphire-supported transmitted light retained (no offset penalty); 50x stays provisional; observed LabSpec 6 / TE Technology / Lavolta settings recorded as software observations.
 - Generated CAD outputs now have a manifest and an archive step; 64 superseded files archived.
+
+## Engineering-mathematics verification milestone (docs/engineering_calculations_rev_a.md)
+- Consolidated, reproducible calculation report generated from the implemented modules (`python -m mh100.validation.engineering_report`): worked substitutions, classification of the evidence behind every result, sensitivity/uncertainty, comparison with Chen 2017 and Böttger 2016.
+- 2.19 K offset decomposed: nitrogen film 89 %, silica 7 %, coating 4.5 %; ambient gain 56 % / hydrate heat 44 % of the load; the external-gain boundary condition (0 – 0.46 W/m between models) and the uniform-film assumption are the unresolved choices.
+- `docs/calculation_validation_matrix.md` (30 equations, sources, evidence, independent checks) and `docs/cad_dimension_traceability.md` added; independent verification tests in `tests/test_engineering_verification.py` (second-path derivations; they verify implementation, not physical accuracy).
+- No TEC finalised; no calculation here authorises pressurised operation.

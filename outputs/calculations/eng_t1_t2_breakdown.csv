@@ -1,0 +1,5 @@
+case,topology,T_rail_C,conduction gas gaps,conduction supports/leads,T2 carriers,convection,radiation,purge enthalpy,process heat,total,hot_side_support_leak_W (hot plate +2 K),carrier conduction (adjusters + air gap),carrier exposed faces (upper bound)
+T1 5 °C,T1,5.0,0.1783,0.01008,0.0,0.16394,0.02822,0.00533,0.00426,0.39011,0.07805,,
+T2 5 °C,T2,5.0,0.1783,0.01008,0.08615,0.16394,0.02822,0.00533,0.00426,0.47626,0.0,0.03036,0.05579
+T1 2 °C,T1,2.0,0.2096,0.01186,0.0,0.19544,0.03268,0.00635,0.00426,0.46018,0.07805,,
+T2 2 °C,T2,2.0,0.2096,0.01186,0.10136,0.19544,0.03268,0.00635,0.00426,0.56154,0.0,0.03572,0.06564
