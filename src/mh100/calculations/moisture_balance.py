@@ -117,6 +117,42 @@ def lid_state(h_m, purge_slpm, perimeter_m, path_m=2e-3, vent_conductance_m3_s_p
             "q_through_leaks_m3_s": q_out_paths, "q_purge_m3_s": q}
 
 
+def annulus_conductance(od_m, clearance_m, length_m):
+    """Viscous conductance [m3/s/Pa] of a concentric annulus (capillary through a plug bore with radial clearance c): C = pi d c^3 / (12 mu L)."""
+    return math.pi * od_m * clearance_m**3 / (12 * MU_N2 * length_m)
+
+
+def annulus_path(name, od_m, clearance_m, length_m):
+    bore = od_m + 2 * clearance_m
+    area = math.pi / 4 * (bore**2 - od_m**2)
+    return {"name": name, "area_m2": area, "length_m": length_m, "conductance": annulus_conductance(od_m, clearance_m, length_m)}
+
+
+def slit_path(name, h_m, width_m, length_m):
+    return {"name": name, "area_m2": h_m * width_m, "length_m": length_m, "conductance": slit_conductance(h_m, width_m, length_m)}
+
+
+def layout_state(paths, purge_slpm, vent_conductance=0.0, t_amb_k=295.15, rh_amb=0.5, purge_ppmv=5.0, dp_max_pa=50.0):
+    """Enclosure state for an explicit set of leak paths (dicts: name, area_m2, length_m, conductance) plus a dedicated vent (linear restrictor conductance).
+    dp = Q/(sum C + C_vent), capped at dp_max (the gasket cannot hold more: the excess leaves as extra venting, flagged). Returns dew point, dp, per-path Pe."""
+    q = purge_slpm * 1e-3 / 60.0 * (t_amb_k / 273.15)
+    c_o, c_p = vapour_conc_kg_m3(t_amb_k, rh_amb), conc_from_ppmv(purge_ppmv)
+    c_tot = sum(p["conductance"] for p in paths) + vent_conductance
+    dp = q / c_tot if c_tot > 0 else float("inf")
+    dp_eff = min(dp, dp_max_pa)
+    objs = [Path(p["name"], p["area_m2"], p["length_m"], p["conductance"] * dp_eff) for p in paths]
+    c_i = enclosure_concentration(objs, q, c_p, c_o)
+    pes = {k.name: k.pe for k in objs}
+    return {"dp_Pa": dp, "dp_capped": dp > dp_max_pa, "dew_point_C": dew_point_c(c_i, t_amb_k), "Pe": pes, "Pe_min": min(pes.values()) if pes else float("nan"),
+            "vent_flow_fraction": (vent_conductance * dp_eff) / q if q > 0 else 0.0}
+
+
+def vent_conductance_for_dp(purge_slpm, dp_pa, leak_conductance=0.0, t_amb_k=295.15):
+    """Linear vent conductance that gives overpressure dp at the purge flow, given the leak conductance already present."""
+    q = purge_slpm * 1e-3 / 60.0 * (t_amb_k / 273.15)
+    return max(q / dp_pa - leak_conductance, 0.0)
+
+
 def diffusion_only_dew_point_c(h_m, purge_slpm, perimeter_m, path_m=2e-3, t_amb_k=295.15, rh_amb=0.5, purge_ppmv=5.0):
     """Bounding case: the lid gap carries NO outflow (purge leaves through a separate vent); moisture enters by diffusion and is removed by the purge."""
     q = purge_slpm * 1e-3 / 60.0 * (t_amb_k / 273.15)

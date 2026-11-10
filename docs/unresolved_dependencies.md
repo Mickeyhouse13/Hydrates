@@ -22,4 +22,18 @@ Status: OPEN = waiting on an external fact; DECISION = a design choice not yet m
 | 16 | Dry-contact conductance, fluid–rail offset (≈2.2 K calculated) | OPEN (measurement) | Monte Carlo, ASSUMED 50 µm film | measurement | subcooling accuracy |
 | 17 | Cartridge details: clamp fasteners, adjuster thread/lock/range, spring rate and preload, carrier–rail joint | DECISION | geometry concept only | detailed design after #1, #10 | fabrication drawings |
 
+## Added in Phase 7 (2026-11-10)
+| # | Item | Type | What is known | What closes it | Blocks |
+|---|---|---|---|---|---|
+| 18 | Fluid–rail offset: contact seating (wedge 0.3–1.0 K vs uniform-film 2.2 K model) | OPEN (measurement) | both are models; Monte Carlo 0.34 ± 0.08 K with ASSUMED distributions | in-situ calibration (ice melting point; hydrate dissociation at known P) | any subcooling claim below ±0.5 K |
+| 19 | Subcooling uncertainty inputs: transducer range/accuracy actually installed, PT100 calibration, TE Technology controller regulation | OPEN (lab) | published WIKA 207 bar/±0.5 % (historical); controller regulation assumed 0.10 K; observed 0.18 K setpoint-to-reading gap is one sample | identify and characterise | 1 K subcooling work |
+| 20 | Equilibrium model bias (P2F +0.17 K vs Böttger, −0.02 K vs Chen) | TRACKED | sign unsettled; kept as uncertainty | CSMGem / own dissociation data | subcooling accuracy |
+| 21 | TEC curves digitised for the 15×15 candidates (Same Sky cp50.pdf / cp35.pdf / cp20.pdf) and mounting/preload design | OPEN (owner/vendor) | ratings from manufacturer pages; Tark curves only as graphs (endpoints read by eye) | supply curve tables or machine-readable PDFs | TEC selection |
+| 22 | Hot-side cold plate resistance at 25–100 mL/min; plate under 40 mm; coolant loop (pump, chiller/radiator, fittings) | OPEN (vendor/measurement) | Koolance PLT-UN40F 0.044 K/W only at 5 L/min; no other vendor datasheet found | vendor curve or measurement; smaller plate search | hot-side design |
+| 23 | Observed LabSpec 6 configuration: physical status of the 532/633/785 nm lasers, power at the sample, camera behind the video controls | OPEN (lab) | software drop-down only; `x50_Nir` selected with 532 nm displayed (not evidence of suitability) | physical identification, power meter | laser configuration, 50×/785 candidate |
+| 24 | TE Technology controller model, sensor type, TEC rating, protocol; Lavolta BPS-305 function | OPEN (lab) | observed software screen (10.00 / 9.82 °C, address 99, COM9, −0.8 %); BPS-305 nominal 0–30 V, 0–5 A | label/manual; trace the wiring | reuse of existing thermal hardware |
+| 25 | Optical validation of 50×/785 nm: focus, cover correction collar, transmission, interference | OPEN (physical test) | x50_Nir range 700–1300 nm contains 785 and its 1016.8 nm Stokes line; 532/633 nm outside | physical checks | 50× lid insert |
+| 26 | Vent and seal design: restrictor vent, penetration seals (all unsealed in the CAD: 83 mm²), plug clearances | DECISION | Pe-based requirements: ≥72/36/23 µm clearance at 5/20/50 Pa; vent C 6.9e-7/1.5e-7/4.6e-8 m³/s/Pa | design + leak test | enclosure drawings |
+| 27 | Supplier-backed items not yet researched: PT100 sensors, PEEK stock, sapphire windows, capillary fittings, video cameras | OPEN | none | research with datasheets | BOM completeness |
+
 No fabrication-ready drawings will be issued until the mechanical, optical, thermal and pressure acceptance criteria are satisfied.

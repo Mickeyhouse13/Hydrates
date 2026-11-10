@@ -6,7 +6,7 @@ import pathlib
 import yaml
 
 CONFIG = pathlib.Path(__file__).resolve().parents[2] / "config" / "equipment.yaml"
-ALLOWED = {"CONFIRMED_CURRENT", "PUBLISHED_HISTORICAL_APPARATUS", "MANUFACTURER_DOCUMENT", "UNKNOWN"}
+ALLOWED = {"CONFIRMED_CURRENT", "PUBLISHED_HISTORICAL_APPARATUS", "MANUFACTURER_DOCUMENT", "UNKNOWN", "OBSERVED_SOFTWARE_SETTING"}
 
 
 def load(path=CONFIG) -> dict:
@@ -39,6 +39,8 @@ def validate(reg=None):
             bad.append(f"{name}: published apparatus listed as current laboratory equipment")
         if name.startswith("manufacturer_reference_config") and n["provenance"] != "MANUFACTURER_DOCUMENT":
             bad.append(f"{name}: manufacturer reference must keep MANUFACTURER_DOCUMENT")
+        if name.startswith("current_laboratory_observations") and n["provenance"] != "OBSERVED_SOFTWARE_SETTING":
+            bad.append(f"{name}: observed screen settings must keep OBSERVED_SOFTWARE_SETTING (not physical verification)")
         if name.startswith("verified_installed_config") and n["provenance"] != "CONFIRMED_CURRENT":
             bad.append(f"{name}: verified installed entries need CONFIRMED_CURRENT")
     for k, v in reg.get("unknown", {}).items():

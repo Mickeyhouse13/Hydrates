@@ -54,4 +54,9 @@
 | A49 | Carrier exposed-face heat gain as an isothermal-cold upper bound, h 3 W/m²K | UPPER BOUND | model of the PEEK carrier temperature |
 | A50 | Ledge-slot contact arc 30° total (two edge lines); sapphire k 32 W/m·K | ASSUMED | contact test; sapphire grade/orientation |
 | A51 | Condenser NA (0.10 / 0.25 / 0.65), field ≈ 0 across the capillary | PARAMETER; installed condenser UNKNOWN | identify the condenser |
+| A53 | Wedge contact model: capillary lies on the flat groove bottom, δ0 lognormal (median 2 µm, σ_ln 0.8), seating ± side clearance, k_AF U(0.10, 0.25), h_amb U(5, 15); circumferential wall conduction and solid contact ignored | ASSUMED (conservative) | measurement of the offset |
+| A54 | Bore convection laminar Nu 4.36, k_w 0.6 W/m·K; no gas slug | ASSUMED | flow regime |
+| A55 | Subcooling uncertainty: controller 0.10 K, transducer ±0.5 % of 207 bar, PT100 class A, uniform bounds | ASSUMED | characterisation |
+| A56 | Rail profile: 0.4 W distributed gain uniform along the rail, 43 mW per end (carrier upper bound), extraction uniform over the module span | ASSUMED | measurement |
+| A57 | Module interface resistances scale as 1/area (0.4 K/W at 15×15); plate-to-coolant 0.25 K/W | ASSUMED | cold plate and interface design |
 | A52 | Moisture balance: D 2.5e-5 m²/s, room 22 °C 50 % RH, purge gas 5 ppmv H₂O, lid path 2 mm, Δp cap 200 Pa, notch duct approximated as square | ASSUMED | leak test, gas certificate |

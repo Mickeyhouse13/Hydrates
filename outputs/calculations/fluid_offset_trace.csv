@@ -1,0 +1,12 @@
+model,term,value,units,source
+common,r_i / r_si / r_f,50.0 / 166.5 / 181.5,um,"Params: ID 100, silica 333, finished 363 (provisional)"
+common,q'_amb = h_amb pi r_f (T_amb - T_fluid),0.0995,W/m,"h_amb 10 W/m2K ASSUMED, T_amb 22 C, T_fluid 4.55 C"
+common,q'_hyd = P_hydrate / L_cooled,0.0778,W/m,3.89 mW upper bound / 50 mm
+common,R'_water = 1/(pi Nu k_w),0.1217,K.m/W,"Nu 4.36 laminar, k 0.6 W/m.K (not in the Phase 4 model)"
+common,a_w = ln(r_si/r_i)/k_si + ln(r_f/r_si)/k_AF,1.4343,K.m/W per rad,"k_si 1.4, k_AF 0.15 ASSUMED"
+PHASE4 uniform film,"R'_wall = a_w/(2 pi phi), phi = 60/360",1.37,K.m/W,"tn.r_wall (1-D, divided by the arc fraction)"
+PHASE4 uniform film,"R'_contact = gap/(k_gas r_f theta), gap 50 um, theta 60 deg",10.961,K.m/W,gap = the 55 um groove SIDE clearance used as if it were the film under the capillary
+PHASE4 uniform film,dT_offset = q' (R'_wall + R'_contact),2.186,K,reproduces the reported 2.2 K; contact = 89 % of the resistance
+WEDGE (delta0 = 2 um),"G' = integral dtheta / (a_w + h(theta)/(k r_f)), h = wedge+walls",0.5194,W/m.K,"capillary on the flat groove bottom, minimum gap delta0, side clearance 55 um"
+WEDGE (delta0 = 2 um),R'_total = R'_water + 1/G',2.047,K.m/W,
+WEDGE (delta0 = 2 um),dT_offset,0.363,K,"wall resistance, not the gas gap, now dominates; delta0 and seating are unmeasured"

@@ -154,8 +154,29 @@ class ManufacturerReferenceConfig:
     simultaneous_video_and_raman: str = "UNVERIFIED"
 
 
+@dataclass(frozen=True)
+class ObservedSoftwareConfig:
+    """Settings OBSERVED in the laboratory software/photographs (owner report). Software states only: physical operating status, laser power at the sample,
+    the camera behind the video controls and the TE Technology controller identity are NOT verified by these observations."""
+    labspec_laser_options_nm: tuple = (532, 633, 785)       # '532nm_Edge', '633nm_Edge', '785nm_Edge'
+    labspec_selected_laser_nm: int = 532
+    labspec_selected_objective: str = "x50_Nir"
+    labspec_detector: str = "Synapse BiDD"
+    labspec_grating: str = "1800 (500nm)"
+    nd_filter_percent: float = 3.2
+    stage_configuration: str = "75x50mm"
+    te_setpoint_c: float = 10.00
+    te_sensor_reading_c: float = 9.82
+    te_controller_address: int = 99
+    te_com_port: str = "COM9"
+    te_output_percent: float = -0.8
+    lavolta_bps305_nominal: str = "0-30 V, 0-5 A (function in the thermal system UNVERIFIED)"
+    physical_status_verified: bool = False
+
+
 @dataclass
 class InstrumentationConfig:
+    observed_software_config: ObservedSoftwareConfig = field(default_factory=ObservedSoftwareConfig)
     published_historical_config: PublishedHistoricalConfig = field(default_factory=PublishedHistoricalConfig)
     manufacturer_reference_config: ManufacturerReferenceConfig = field(default_factory=ManufacturerReferenceConfig)
     verified_installed_config: MicroscopeConfig = field(default_factory=MicroscopeConfig)     # unknown (None) until physically identified

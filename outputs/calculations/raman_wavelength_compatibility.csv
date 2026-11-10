@@ -1,0 +1,10 @@
+objective,excitation_nm,excitation_in_corrected_range,stokes_2904_nm,stokes_in_corrected_range,spot_radius_um,axial_scale_um,uncorrected_SA_waves_at_1mm_silica,strehl_uncorrected,status,note,stokes_ch4_2904_nm,stokes_ch4_2915_nm,stokes_water_3400_nm
+10x MPlanN (published benchmark),532.0,,629.2,,1.298,8.51,0.334,0.9759,corrected range not stated in the sources used,software option only; physical laser status and sample power unverified,,,
+10x MPlanN (published benchmark),633.0,,775.6,,1.545,10.13,0.28,0.9829,corrected range not stated in the sources used,software option only; physical laser status and sample power unverified,,,
+10x MPlanN (published benchmark),785.0,,1016.8,,1.915,12.56,0.225,0.9889,corrected range not stated in the sources used,software option only; physical laser status and sample power unverified,,,
+x50_Nir LCPLN50XIR,532.0,False,629.2,False,0.499,1.26,15.256,0.0,"OUTSIDE the stated range for excitation and/or Stokes: validate focus, transmission, aberration",software option only; physical laser status and sample power unverified,,,
+x50_Nir LCPLN50XIR,633.0,False,775.6,True,0.594,1.5,12.797,0.0,"OUTSIDE the stated range for excitation and/or Stokes: validate focus, transmission, aberration",software option only; physical laser status and sample power unverified,,,
+x50_Nir LCPLN50XIR,785.0,True,1016.8,True,0.737,1.86,10.298,0.0,inside the stated 700-1300 nm range,software option only; physical laser status and sample power unverified,,,
+Stokes wavelengths (all objectives),532.0,,,,,,,,,,629.2,629.6,649.5
+Stokes wavelengths (all objectives),633.0,,,,,,,,,,775.6,776.2,806.6
+Stokes wavelengths (all objectives),785.0,,,,,,,,,,1016.8,1017.9,1070.8

@@ -65,6 +65,27 @@ CANDIDATES = [
 ]
 
 
+SAMESKY = "Same Sky manufacturer product page retrieved 2026-11-10: ratings only; the datasheet PDF holds the curves and could not be read here"
+PHASE7_CANDIDATES = [
+    Module("Same Sky CP50141", 27, 5.0, 2.1, 5.5, 68, (15, 15, 4.0), True, "manufacturer-page ratings; curves NOT extracted",
+           SAMESKY + " (https://www.sameskydevices.com/product/thermal-management/peltier-devices/single-stage-peltier-modules/cp50141 ; datasheet https://www.sameskydevices.com/product/resource/cp50.pdf)"),
+    Module("Same Sky CP35147", 27, 3.5, 2.1, 3.9, 68, (15, 15, 4.7), True, "manufacturer-page ratings; curves NOT extracted",
+           SAMESKY + " (.../single-stage-peltier-modules/cp35147 ; datasheet https://www.sameskydevices.com/product/resource/cp35.pdf)"),
+    Module("Same Sky CP20151", 27, 2.0, 3.8, 3.7, 66, (15, 15, 5.02), True, "manufacturer-page ratings; curves NOT extracted",
+           SAMESKY + " (.../single-stage-peltier-modules/cp20151 ; datasheet https://www.sameskydevices.com/product/resource/cp20.pdf)"),
+    Module("Tark Thermal CP14-127-06-L1-W4.5 (56760-505)", 27, 6.0, 13.9, 49.3, 70.5, (40, 40, 3.81), None, "official datasheet supplied by the owner (curves are graphs)",
+           "Tark Thermal Solutions datasheet rev 00 (06-01-2022), print 05-16-2025: 49.3 W / 70.5 K / 6.0 A / 13.9 V / 2.17 ohm at Th 27 C; 50.8 W / 73.5 K at 35 C; 53.5 W / 78.8 K at 50 C; max 80 C; unsealed"),
+]
+# Endpoints of the Qc-vs-current curves read BY EYE from the Tark datasheet figure (Th 27 C, right-hand end of each curve, I ~ 6.7 A), +/- 1 W. NOT data.
+TARK_FIGURE_QC_AT_6P7A = {0: 49.3, 10: 42.5, 20: 35.6, 30: 28.7, 40: 21.7, 50: 14.7, 60: 7.7}
+
+
+def figure_check(m: Module, i_a=6.7, th_c=27.0):
+    """Model minus figure (W) at the curve endpoints: how far the linearised rated-point model sits from a real manufacturer curve (Tark module only)."""
+    th = th_c + 273.15
+    return {dt: (m.qc(i_a, th - dt, th), q, m.qc(i_a, th - dt, th) - q) for dt, q in TARK_FIGURE_QC_AT_6P7A.items()}
+
+
 def area_scaled(m: Module, f: float) -> Module:
     """HYPOTHETICAL module of the same couple count/thickness with pellet area scaled by f (Imax, Qmax scale with f; Vmax, dTmax unchanged:
     R ~ 1/f, K ~ f). NOT a catalogue part: it shows how the module size should be chosen before searching catalogues."""

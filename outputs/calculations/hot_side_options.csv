@@ -1,0 +1,11 @@
+item,value,note
+"reference single 15x15 module (CP50141, UNSELECTED) worst case over A-D at 20 C coolant","P_el 0.75 W, Qh 1.68 W",
+coolant rise at 10 mL/min for Qh 1.68 W,2.42 K,
+coolant rise at 25 mL/min for Qh 1.68 W,0.97 K,
+coolant rise at 50 mL/min for Qh 1.68 W,0.48 K,
+coolant rise at 100 mL/min for Qh 1.68 W,0.24 K,
+Koolance PLT-UN40F cold plate (manufacturer page),"40 x 40 mm cooling area, Cu body/brass top/Ni plating, EPDM O-ring, G 1/4 BSPP ports, bracket for 60-88 mm diagonal holes",https://koolance.com/cold-plate-40mm-plt-un40f ; thickness NOT listed on the page (diagram in its Files tab)
+Koolance PLT-UN40F thermal resistance,"0.044 K/W at 5 L/min, 0.07 kgf/cm2 (1 psi) at 5 L/min",published ONLY at 5 L/min; at 25-100 mL/min the plate-to-coolant resistance is UNKNOWN (expect much higher): needs measurement or a vendor curve
+fit to the Rev A stack,"40 mm plate under a 15 mm module: oversize footprint; 40 x 40 vs the 60 x 30 plate envelope and 62 mm inner width: fits in Y, G 1/4 BSPP port hardware is large for a ~2 W heat load",geometry check only; no CAD part added
+resistance budget,hot-face rise <= 5 K at Qh 1.68 W -> total R_hot <= 3.0 K/W (interface + plate-to-coolant): satisfied by 0.044 K/W only if the quoted flow is used; at low flow this is the item to measure,
+other vendors,searches did not return a Lytron / Wakefield-Vette / ATS 40 mm mini-channel plate datasheet; ATS-CP-1004 is 162 x 172 mm (too large): NOT evaluated,open item

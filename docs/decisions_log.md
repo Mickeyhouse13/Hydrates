@@ -46,3 +46,10 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 - Modular lid: 10x MPlanN primary, 50x provisional insert (0.06 mm spare is not validated).
 - The 35 um lid-gap limit is WITHDRAWN as a requirement; allowable gap now derived from a moisture balance (Peclet number).
 - Phase 4c/4d support-conduction results and review findings 25-27, 33 marked SUPERSEDED (kept for the record).
+
+## Phase 7 (2026-11-10; docs/phase7_fluid_temperature_tec.md)
+- Phase 6 accepted provisionally and preserved; T2 kept as the provisional Rev A architecture, tolerance-chain benefit labelled a PREDICTION.
+- The 2.2 K offset traced to an assumed uniform 50 um film; wedge model gives 0.34 +/- 0.08 K (unmeasured); calibration in situ recommended. T_fluid = T_rail + offset is reported with an uncertainty budget (k=2: +/-0.50 to +/-0.63 K on subcooling).
+- TEC: single 15x15 mm-class candidates (Same Sky CP50141/CP35147/CP20151) shortlisted from manufacturer pages; NOT selected; curves not digitised. Hot side: only the Koolance PLT-UN40F datasheet found (0.044 K/W at 5 L/min).
+- Sapphire-supported transmitted light retained (no offset penalty); 50x stays provisional; observed LabSpec 6 / TE Technology / Lavolta settings recorded as software observations.
+- Generated CAD outputs now have a manifest and an archive step; 64 superseded files archived.

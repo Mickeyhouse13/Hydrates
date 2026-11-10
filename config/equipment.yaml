@@ -46,6 +46,37 @@ published_historical_apparatus:
     controller: "TE Technology RS485 PID"
     ir_camera: "ICI 9640P"
 
+# Phase 7: settings OBSERVED on the laboratory computer screens / photographs (owner report). They are software states, NOT proof of physical hardware or operating status.
+current_laboratory_observations:
+  labspec6:
+    provenance: OBSERVED_SOFTWARE_SETTING
+    software_installed: "HORIBA LabSpec 6"
+    laser_dropdown_options: ["532nm_Edge", "633nm_Edge", "785nm_Edge"]
+    selected_laser: "532nm_Edge"
+    selected_objective: "x50_Nir"
+    detector: "Synapse BiDD"
+    grating: "1800 (500nm)"
+    nd_filter_percent: 3.2
+    stage_configuration: "75x50mm"
+    video_controls: "live video acquisition and saving controls visible"
+    note: "Selectable wavelengths are software configurations. Physical operating status of each laser, the laser power at the sample, and the camera behind the video controls are UNVERIFIED. The NIR objective is displayed together with the 532 nm laser; that does not make it suitable for 532 nm."
+    candidate_configurations:
+      benchmark_10x_532: "published historical Raman benchmark (Chen 2017): 10x MPlanN / 532 nm"
+      candidate_50x_785: "candidate high-magnification Raman: x50_Nir / 785 nm, requires optical validation"
+      other_software_option: "633 nm retained as an available option"
+  te_technology_software:
+    provenance: OBSERVED_SOFTWARE_SETTING
+    setpoint_c: 10.00
+    sensor_reading_c: 9.82
+    controller_address: 99
+    com_port: "COM9"
+    output_percent: -0.8
+    note: "Observed screen values, not operating characteristics. Controller model, sensor type, TEC rating and communication protocol are not identified. The 0.18 K setpoint-to-reading difference is one observation, not a regulation specification."
+  lavolta_bps305:
+    provenance: OBSERVED_SOFTWARE_SETTING
+    nominal_range: "0-30 V, 0-5 A"
+    note: "Present in the photographs. Its connection to the thermal system is UNVERIFIED: do not assume it is the TEC supply."
+
 manufacturer_reference_config:
   source: {citation: "HORIBA LabRAM HR Evolution user manual, p.26 (as summarised by the project owner; the PDF is encrypted and its text was NOT independently read)",
            url: "https://www.dartmouth.edu/emlab/docs/horiba_scientific_labram_hr_evolution_raman_spectrometer_manual.pdf"}
@@ -69,6 +100,12 @@ manufacturer_reference_config:
 verified_installed_config: {}   # EMPTY until equipment is physically identified (label, manual, measurement)
 
 unknown:   # null = UNKNOWN; do not fill without a label, manual or measurement
+  laser_physical_operating_status_532_633_785: null
+  te_technology_controller_model: null
+  te_technology_sensor_type: null
+  te_technology_tec_rating: null
+  te_technology_communication_protocol: null
+  lavolta_bps305_function_in_thermal_system: null
   labspec6_script_activex_licensed_and_usable: null
   python_control_of_labspec6_supported: null
   existing_raman_instrument_installed: null        # whether the historical Raman system remains installed

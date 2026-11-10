@@ -1,0 +1,671 @@
+{
+  "generated_utc": "2026-11-10T18:16:11+00:00",
+  "git_commit_at_generation": "188ebeb81cb2e5747a4e669318c716f63798b4c3",
+  "generator": "PYTHONPATH=src python -m mh100.cad.build",
+  "variants": [
+    {
+      "tag": "scenarioA",
+      "scenario": "A",
+      "objective": "10x",
+      "thermal_topology": "T2",
+      "n_parts": 59
+    },
+    {
+      "tag": "scenarioB",
+      "scenario": "B",
+      "objective": "10x",
+      "thermal_topology": "T2",
+      "n_parts": 59
+    },
+    {
+      "tag": "scenarioA_50x_provisional",
+      "scenario": "A",
+      "objective": "50x",
+      "thermal_topology": "T2",
+      "n_parts": 59
+    }
+  ],
+  "n_files": 381,
+  "files_sha256": {
+    "outputs/cad/step/MH100_RevA_assembly_scenarioA.step": "a2038b2aa52b2bd1a5b9198908e7b58ff10230f56847ad014adacdbd8af683cd",
+    "outputs/cad/step/MH100_RevA_assembly_scenarioA_50x_provisional.step": "b558cb8420935d053311f8565942aaafc80da39fb5be942913d57de08e96e96a",
+    "outputs/cad/step/MH100_RevA_assembly_scenarioB.step": "61ddce6218f16f9e34db25097cf4ef9c6a0272d3e40cb6da8543820157b65f07",
+    "outputs/cad/step/base_scenarioA.step": "ad5ad7c6d9606062292e52446a3172d6c9187cb8df10313e9f90898f8fc8fb30",
+    "outputs/cad/step/base_scenarioA_50x_provisional.step": "ab0641ac92f93d08e6b08f671e3354d84a4dc7fa26f903850fc29c715261280b",
+    "outputs/cad/step/base_scenarioB.step": "48217380d8742afefa0cd9c88f556d115aca5dc79eb4283551f35d24839bd0a4",
+    "outputs/cad/step/capillary_coating_scenarioA.step": "43ba8062ac3b40bc3106291c793a54c34aebee599277b607334b13c1cffa716b",
+    "outputs/cad/step/capillary_coating_scenarioA_50x_provisional.step": "4e00fcac9b10e7f13ab279742e9f0373d123d9232e63501946583ea948db8981",
+    "outputs/cad/step/capillary_coating_scenarioB.step": "ff9674896324769b861293f17013eacf42d2672340018106bf9040a894fcfc40",
+    "outputs/cad/step/capillary_post_inlet_scenarioA.step": "5e44d4b604595877e10e9021546f5cd8dc89ad5bf94de44abaceee16aa8f5855",
+    "outputs/cad/step/capillary_post_inlet_scenarioA_50x_provisional.step": "0557891d6d789b30678b9d5950df92ad4870b46103b0e2a7467d6f73d5b906b3",
+    "outputs/cad/step/capillary_post_inlet_scenarioB.step": "a35f1a3d0b7ccf481648fdc902333f832c21ffe4ad940cee445706d4d2ab8fbd",
+    "outputs/cad/step/capillary_post_outlet_scenarioA.step": "cda7e22d2eaf1d5b638f488626c003584150facd05fd903fc61df4be3249aaa2",
+    "outputs/cad/step/capillary_post_outlet_scenarioA_50x_provisional.step": "4d8fba4bd76149b952d7d3f73b195e83e7c2c7f0dd81a154470008803f9e79e5",
+    "outputs/cad/step/capillary_post_outlet_scenarioB.step": "9a7ebbcf1aa83e1fbdaab2e8574d7930a80e27b4ef1c5f0d573e87dbae8543e8",
+    "outputs/cad/step/capillary_silica_scenarioA.step": "20812945de325eb7630e95e59b678c4cefd99d2cbf6c2376d81a5ee708951460",
+    "outputs/cad/step/capillary_silica_scenarioA_50x_provisional.step": "874ff6f8577089ab9dbedc9b23a03bea582cef53e78b21c6d840cc78fcbaf313",
+    "outputs/cad/step/capillary_silica_scenarioB.step": "8995461006174caa9de2d19f19bd51afb21c288270e521d16bd4158fa1a91809",
+    "outputs/cad/step/cartridge_adjuster_1_scenarioA.step": "b6b88f40650ecb9f516d9d1d060112a2bdcca2720005920fd90e8592e3acd642",
+    "outputs/cad/step/cartridge_adjuster_1_scenarioA_50x_provisional.step": "296c4597c9b5ed03a64da5b85c8d6889741ae9483a502a1f2582f63b8be6bf00",
+    "outputs/cad/step/cartridge_adjuster_1_scenarioB.step": "15c6ed5185da4c8b402c3cdf14b043255e87ba869ce8320fdeaa4cf70761a7e8",
+    "outputs/cad/step/cartridge_adjuster_2_scenarioA.step": "57f5ba729e4caf1ab4aa7f5e21057110085ecf979eb341b61977050d7744a43f",
+    "outputs/cad/step/cartridge_adjuster_2_scenarioA_50x_provisional.step": "592b8dac4084e71a434184ce9a3842c71affc1efa80d346d4f66e6176292f728",
+    "outputs/cad/step/cartridge_adjuster_2_scenarioB.step": "67d3b98d0acdaa801b3fc536c38efedca0ea42aaf09834eb5cc2d3f9d512cbf5",
+    "outputs/cad/step/cartridge_adjuster_3_scenarioA.step": "9d1a0fbaff43d2e1e64a97d6e01c69134252c911f0a41ed179b527926e3f048b",
+    "outputs/cad/step/cartridge_adjuster_3_scenarioA_50x_provisional.step": "2eda4b6cc259d1125236b2b45fca18599ae5be797a2f758e7d6630583a6f1bd2",
+    "outputs/cad/step/cartridge_adjuster_3_scenarioB.step": "a46086e50f7a80b9e448bcdad9247fed47a37fd06bce1abc4d4bc0b03242f619",
+    "outputs/cad/step/cartridge_end_inlet_scenarioA.step": "b6cce4aebeb546a9d10ef7ba404b6bea67687ee575409cb5679b1db8ac1bbdc3",
+    "outputs/cad/step/cartridge_end_inlet_scenarioA_50x_provisional.step": "4fff25ac1116e2f954d9626524e716f30128d7aa649485b75b16c3b78e15b3c0",
+    "outputs/cad/step/cartridge_end_inlet_scenarioB.step": "c3142d201985a49d12c2d684f1821a61176dcd3abb1b46e97c203be4b6c8fc03",
+    "outputs/cad/step/cartridge_end_outlet_scenarioA.step": "b31fe7db8202e4db0da0252bd6f097e1fe90e2958a03a9a08a238eb6a8bf8bfa",
+    "outputs/cad/step/cartridge_end_outlet_scenarioA_50x_provisional.step": "0037624f9026e9d2a8efa18dcc30fb4fcfe215df1417f81edaddb28280fabe57",
+    "outputs/cad/step/cartridge_end_outlet_scenarioB.step": "0734f8ceffef5e71074052e67a2cf9be8d94ec9b24b707635ae48937641c44e4",
+    "outputs/cad/step/cold_plate_spring_1_scenarioA.step": "f0ae0eea022e084aa11ec4b30ee108218b04e5ddc2e6c1ec028324abca2d780b",
+    "outputs/cad/step/cold_plate_spring_1_scenarioA_50x_provisional.step": "89bae4cc8d0a676588842683519452f9c2795c42fe3af7360aae7c4c09cc3e1e",
+    "outputs/cad/step/cold_plate_spring_1_scenarioB.step": "d6980980a89e141b03220bfa4fb8d7e7bdd3c4799159e6efa808baf27195474a",
+    "outputs/cad/step/cold_plate_spring_2_scenarioA.step": "75df67802ba2a203fc60679158c5a939d78254d88a7c565a04a666e44eb983cb",
+    "outputs/cad/step/cold_plate_spring_2_scenarioA_50x_provisional.step": "955ecbf4a4ffc967eaf9dbb43c4c8a200f22cea6767afb6ffc3e047dd1261a44",
+    "outputs/cad/step/cold_plate_spring_2_scenarioB.step": "594f22bb9555afbda30e9e9ae4db9e3cbd0d0454cb0d9ed9badfc67a27277c04",
+    "outputs/cad/step/cold_plate_spring_3_scenarioA.step": "26a9660c6450a8efd04bf31e04a3a01b8b8707656e8622298e805b6494b94046",
+    "outputs/cad/step/cold_plate_spring_3_scenarioA_50x_provisional.step": "e5a269e5f0ed2ae540e018f7fb146e82f3691a4f3d8d79c388884c25750feb99",
+    "outputs/cad/step/cold_plate_spring_3_scenarioB.step": "126f9f8303e636560a9455162057136dce6924e5df6f9fb71d134702a7d1776d",
+    "outputs/cad/step/cold_plate_spring_4_scenarioA.step": "1844e5b95c02181ef12cef5cf9aa4d8fc8c7f9d894aabe559cda045f76aaf626",
+    "outputs/cad/step/cold_plate_spring_4_scenarioA_50x_provisional.step": "c48b3a3073d48aeb5dfd9276134463aabae063d80d2e984dc3fdd2d2dffeecd8",
+    "outputs/cad/step/cold_plate_spring_4_scenarioB.step": "176d73bbfdf6beca2fd03aff89eb396a4960766a17a33e516b0179e658fa9c13",
+    "outputs/cad/step/cold_rail_scenarioA.step": "c76f3402acc6dcf45a2d0de79957557d324725dfd25f2e446dc4e7713394c634",
+    "outputs/cad/step/cold_rail_scenarioA_50x_provisional.step": "82ea9c2fa86235106ed71c9dc124fb0e209a6b8222bf5689f065d9f410db419d",
+    "outputs/cad/step/cold_rail_scenarioB.step": "97c20d69d087ba752b99983b0a44430acf4e13a671b61e7d15dd0de315402575",
+    "outputs/cad/step/coolant_line_return_scenarioA.step": "64a8dae3fed077ace94d8cb7a672785c46c195a2c8f740f94ae2f9f723d0b7e1",
+    "outputs/cad/step/coolant_line_return_scenarioA_50x_provisional.step": "cd0964cc1de0e5b61901193fc70ce92575d1e2468aa8fb9bef114d2c58a53365",
+    "outputs/cad/step/coolant_line_return_scenarioB.step": "0552a87a0cf3396a5e65e28b3d939be73eee22a7f43938de9bfc72464a71f350",
+    "outputs/cad/step/coolant_line_supply_scenarioA.step": "aeb7fa5f5584f93d4398efe6d3be94347d383c2ff513241a80f08640f2b32f99",
+    "outputs/cad/step/coolant_line_supply_scenarioA_50x_provisional.step": "7e7c3347c20bd0d22d58ca7e7ad2d291d8e03bf3c9adc9a05c08f57b8d1c6bc8",
+    "outputs/cad/step/coolant_line_supply_scenarioB.step": "18a8916981c1d263b70d45cabf3d22ddd291b073b9bcf068da0e4c8546120bc9",
+    "outputs/cad/step/enclosure_lid_scenarioA.step": "01c0a8d013f07dfd9110e5b7364ed5b0f89a07334726467bebfa3996ae2c87c2",
+    "outputs/cad/step/enclosure_lid_scenarioA_50x_provisional.step": "4508b5db4cc53769aea2ded42ed01729c843cf21719e2404a7985da7fda040ae",
+    "outputs/cad/step/enclosure_lid_scenarioB.step": "35f2e7125b321caae3463538b4d989120b190cfd26a5bc8225d3322e73b6cf55",
+    "outputs/cad/step/enclosure_shell_scenarioA.step": "af6680bff353c1522ec6e2928aa55237debdc71c90e687bb4d815be971e8a598",
+    "outputs/cad/step/enclosure_shell_scenarioA_50x_provisional.step": "fa5385833e144b4b64d42c3f5e8f199c9f2ab41ab51f9197d81c4cfa52291724",
+    "outputs/cad/step/enclosure_shell_scenarioB.step": "0eba7108f57486e825a3ab0d36764331cdcca1aaca236c1c76f8e7c01f2000a5",
+    "outputs/cad/step/enclosure_window_scenarioA.step": "fec2e76cfc0cf56729d1893c525fd1c265c1132778c73a902fd19253469ce93f",
+    "outputs/cad/step/enclosure_window_scenarioA_50x_provisional.step": "5921a2aa04c1a0de2ee7549d9e17b442f5a94fb5c3ffdfbb6f06b6f744a8774f",
+    "outputs/cad/step/enclosure_window_scenarioB.step": "c9c0947867d364f9d9eaa6b7fb655e2c8e8a0ffec4743cff8129fbad22018874",
+    "outputs/cad/step/end_bracket_inlet_scenarioA.step": "8b69b6e6538fb37137e55371ebf8121a7003639e68da5d44cf451e0141db4da2",
+    "outputs/cad/step/end_bracket_inlet_scenarioA_50x_provisional.step": "65d4a779b7c2d3bce6a59a57ea0852e3db000310839a56121f856a233a2520db",
+    "outputs/cad/step/end_bracket_inlet_scenarioB.step": "02a0437eb0b8dfdd0ed21cae5748268dd00f2b416ccfd3a03f835ed008278f14",
+    "outputs/cad/step/end_bracket_outlet_scenarioA.step": "292cde5e1c716133cbc210a2197ee372564eda09e981772dde90cda364ecc60b",
+    "outputs/cad/step/end_bracket_outlet_scenarioA_50x_provisional.step": "2fded89a4cbfd0ff6408d56decfac49b62f7948a4c39945af407149f4f473615",
+    "outputs/cad/step/end_bracket_outlet_scenarioB.step": "22a019b37b15e2889fb42a3b5ec0c96fc93dc29fac82200b5e88386c857fa7c0",
+    "outputs/cad/step/external_coolant_manifold_scenarioA.step": "9dc1439fcd97323532c8f2860516ed7da3d53dd9bfcf931fbf85e388364045de",
+    "outputs/cad/step/external_coolant_manifold_scenarioA_50x_provisional.step": "4eb7dbb9041341bb7ef6c3fd5fd62bf83d178bb110d0939ee6c3413af16744f3",
+    "outputs/cad/step/external_coolant_manifold_scenarioB.step": "9c8cc57bd3a70abcbfa9bc6554148b7778127376601682a8008e515f7a76d6fe",
+    "outputs/cad/step/fitting_inlet_scenarioA.step": "c8477f860f11a3ce04bf691c3de138fedb9eb354de118c2b1a46bb1605210d5d",
+    "outputs/cad/step/fitting_inlet_scenarioA_50x_provisional.step": "2966876cfb21368a7ce0c2dc7ba9bbd6cf9cd14a3cd5b585378b5a45e3fecf3a",
+    "outputs/cad/step/fitting_inlet_scenarioB.step": "bdc9539b543f6a355ec663056138086cca00771b6901002ce2b95cdf85f435f0",
+    "outputs/cad/step/fitting_outlet_scenarioA.step": "2d83c8b3d177f27ee24d2b19fc4322f0d43372eda1b46f7a9b1bb877e702db02",
+    "outputs/cad/step/fitting_outlet_scenarioA_50x_provisional.step": "3a39dbffe438cde9c803b061618b50d9a4e411eff09eeab20a1c12ce40977b50",
+    "outputs/cad/step/fitting_outlet_scenarioB.step": "1098c1bb813d0927c1fe1bfd04dbb0d143041cf8ae5c48e8515b764ada27b29e",
+    "outputs/cad/step/humidity_dewpoint_probe_scenarioA.step": "3b8556e49deecb120786aaaf754a047afe5b4f13ff42e5a48c372cd95dee129a",
+    "outputs/cad/step/humidity_dewpoint_probe_scenarioA_50x_provisional.step": "0859c9387df1a8d509824896e45a8339c20326385f695b3db32c26915e25413d",
+    "outputs/cad/step/humidity_dewpoint_probe_scenarioB.step": "fd816a0d724642a9e85e6ed60b3ae292a6100471eb54c805ffb204e077228d62",
+    "outputs/cad/step/insulation_lateral_scenarioA.step": "c26e8d8aa764d0a19a8c9bb403f8074eaa04fc07089129a9602d8662f4b46612",
+    "outputs/cad/step/insulation_lateral_scenarioA_50x_provisional.step": "25a3cdbc9a62e5200162b0f8b35ccd8e31e18f17c6cc2359060ea9eb6ffdc3b6",
+    "outputs/cad/step/insulation_lateral_scenarioB.step": "6fea71cbb17bc7e5f5338973c56f8c846b90c10a3e41255e40b20be3e114b847",
+    "outputs/cad/step/lid_gasket_scenarioA.step": "d53771faf165a10ead2e94b4a57bdb2681ff144d2b9cd32871af59f0ef35bde8",
+    "outputs/cad/step/lid_gasket_scenarioA_50x_provisional.step": "19932ca320ea634540fe10b63d1d77f55e65ed67e077dd46f26e426ab27832f4",
+    "outputs/cad/step/lid_gasket_scenarioB.step": "c227eb5f75394b6d2e9270689aeda6f00287f0d19ca57777fb8ebb093758b31e",
+    "outputs/cad/step/lid_port_insert_10x_scenarioA.step": "dc88197f6cefcc037f61aaadd0c9dadd5941ae14c4cfda8d7021de956f748bef",
+    "outputs/cad/step/lid_port_insert_10x_scenarioB.step": "045100948cd7d357774a506800aaf48daaa026837cc86cea13add049af78e9fd",
+    "outputs/cad/step/lid_port_insert_50x_scenarioA_50x_provisional.step": "93764703bec866beab86dad9e0a88a90739d257b8899a642b0ae32928ce61d08",
+    "outputs/cad/step/liquid_cold_plate_scenarioA.step": "fe34a709260b6f70fefeb43799fbfcdc11063966c9a9e1100539f1c271b3b64c",
+    "outputs/cad/step/liquid_cold_plate_scenarioA_50x_provisional.step": "b55014355e2069b7a7d6fd7c9da79fdf740c58b46c0f5ec79356334ac7f5cc04",
+    "outputs/cad/step/liquid_cold_plate_scenarioB.step": "0e62f1e1e6ae323d5efb2e79409d837775e753a8568537b4e2155af18da26abd",
+    "outputs/cad/step/methane_feed_stub_scenarioA.step": "8b6b74ccd663b74ad0c6f4b6ba3d03cce5dffd5e282b70ce50f025d2efb9c507",
+    "outputs/cad/step/methane_feed_stub_scenarioA_50x_provisional.step": "a4c036383667b85d4a19c7cb25e93fa4d4a8f2cd321c40e037ca117ad3e5bcca",
+    "outputs/cad/step/methane_feed_stub_scenarioB.step": "855b0978b2a79bfc77c3325d4ba16aad9d6fc0a2832ec1883c4cb73d2a999139",
+    "outputs/cad/step/notch_seal_lower_inlet_scenarioA.step": "9841653afbfe9f080c2dae59693a746903b7abf68a7fbb25e2c48886eaf7a62f",
+    "outputs/cad/step/notch_seal_lower_inlet_scenarioA_50x_provisional.step": "a829664674a32ca0a0932204c2c2a17f74a6aa0f0cea512794dfe27df6536b72",
+    "outputs/cad/step/notch_seal_lower_inlet_scenarioB.step": "347c44ee537ff6a9f8f56869160cc8787ef46d170cf8b0ad03aa6e5b2bf06348",
+    "outputs/cad/step/notch_seal_lower_outlet_scenarioA.step": "0fd23de1cb17a19d99447125479c55856426a26f0f60593dd12de24226e22861",
+    "outputs/cad/step/notch_seal_lower_outlet_scenarioA_50x_provisional.step": "b18b15c58861b9318f97845a1f71b157d979a67c4d7e20dcf2329ba4589e73a0",
+    "outputs/cad/step/notch_seal_lower_outlet_scenarioB.step": "f85aaa346b1c224c98d59bef3af16caba07460f0e3a8b3c8c63958f5d0323217",
+    "outputs/cad/step/notch_seal_upper_inlet_scenarioA.step": "35e9c7a9ab819b2360db432980f560626ded7f66448661e64b44097d2df111df",
+    "outputs/cad/step/notch_seal_upper_inlet_scenarioA_50x_provisional.step": "bdae66d657aa9049e2ec91073365ca0d94b83b60f7df20ba381cf180cf249403",
+    "outputs/cad/step/notch_seal_upper_inlet_scenarioB.step": "0cb585850adb04a30c5854da5e4fca4965e1e94e6fa77a09e629d8612785cf3a",
+    "outputs/cad/step/notch_seal_upper_outlet_scenarioA.step": "ae51b13447cbd9320a92579009c4e11403d3b5ed810d775679c875eaffa5f733",
+    "outputs/cad/step/notch_seal_upper_outlet_scenarioA_50x_provisional.step": "2a59fe1b4d6d503022ffec91862a1845a21da86766d6d5ba4f69b72ecd6d1d36",
+    "outputs/cad/step/notch_seal_upper_outlet_scenarioB.step": "b215b0696ac2e72649e833c9c2918e1123072992cc70671bd695b9f5d35fc36f",
+    "outputs/cad/step/objective_10x_envelope_scenarioA.step": "39d6c00eac88d641300f448baf1f607003ec09868d08c904ef57b7754085eeda",
+    "outputs/cad/step/objective_10x_envelope_scenarioB.step": "b8566cf1bb9871be6d5359bbc281feb37db1e2ae243c0fe0c8cff98808dffadc",
+    "outputs/cad/step/objective_50x_envelope_scenarioA_50x_provisional.step": "733a8b5792abb74100aba6e76cca71144cf46c5d6dde1cda88346bcccda24314",
+    "outputs/cad/step/optical_cover_scenarioA.step": "a8c2ee61406aed1cdc210b685e34abf8d64632834a55f8b08289d2e5047aa647",
+    "outputs/cad/step/optical_cover_scenarioA_50x_provisional.step": "68984819de18d40a8d218744fecf8e8fbe9cb10d862ba51ee6f158499ed5f2bf",
+    "outputs/cad/step/optical_cover_scenarioB.step": "734606f6921e7bd467a497efb3cb42da29e6f8208edf8a63bbc2c434db659165",
+    "outputs/cad/step/outlet_stub_to_bpr_scenarioA.step": "d922f994800a2f2b410585740a0d26f1faf03ef0e52892999d98ea26c87d10e6",
+    "outputs/cad/step/outlet_stub_to_bpr_scenarioA_50x_provisional.step": "25ba2cc97ca2e4393addbe76a39df4210c5a2f8781e17b315e9da27b634ea530",
+    "outputs/cad/step/outlet_stub_to_bpr_scenarioB.step": "f7020aa26bd28fde5fe9b2e196b3fab5a73de5b1ca737fe3ff213fcb34eaa354",
+    "outputs/cad/step/pressure_tap_scenarioA.step": "7a9d5506e7fb83bf61ad40816c80747b03737497bfeff7fa3b7d9b621db42839",
+    "outputs/cad/step/pressure_tap_scenarioA_50x_provisional.step": "54463b8e1fc8ca1df489f8b2c3f19b0bde6350c42a00466175db006046c6ff0e",
+    "outputs/cad/step/pressure_tap_scenarioB.step": "58b0231aef0771c6612b9d8f63f27e538b2a11869d3f9b22df1d565263d32069",
+    "outputs/cad/step/pressure_tap_stub_scenarioA.step": "f25f17321febdd82f622130b4563340662b011ca741f9114bbfcf52a6aa28042",
+    "outputs/cad/step/pressure_tap_stub_scenarioA_50x_provisional.step": "71ef2c52f583dea192cea69f7bf1f2cecf861a49f5da69216920ec06d8eae3b7",
+    "outputs/cad/step/pressure_tap_stub_scenarioB.step": "413d4948fb37c4439bf1c7f3f1be19eae806663ab988b448d28bbced5013688e",
+    "outputs/cad/step/pressure_transducer_downstream_scenarioA.step": "e967e26b298e13da154e1eed93e79390d0537bd11826604bceda79e8af9af200",
+    "outputs/cad/step/pressure_transducer_downstream_scenarioA_50x_provisional.step": "345cbaab78910537cdd374b2cee80fe9a9ef7fa1c7ce298a0155bd6c2c079714",
+    "outputs/cad/step/pressure_transducer_downstream_scenarioB.step": "8329d6307d1529c3154a13d29b5139211f9bd08c2b5eee4b9d9cca0d8c270f88",
+    "outputs/cad/step/pressure_transducer_upstream_scenarioA.step": "42dfdb278049075291460ba0ccd0e8cd8606f155ee9b9409a2d16ac6ee928465",
+    "outputs/cad/step/pressure_transducer_upstream_scenarioA_50x_provisional.step": "2a3cfe0130329177ba8667d3294c521c41fc0036026b69c5176940054174b754",
+    "outputs/cad/step/pressure_transducer_upstream_scenarioB.step": "635170ecc9eedc85cc8f21100c0d24b2de7b2bca354799b6b5f7ff09b9abd03e",
+    "outputs/cad/step/pt100_cable_inlet_scenarioA.step": "5a5d927f4e73428b47f6692719182b4fd2be2a35de1ea3052fd042520064ab4d",
+    "outputs/cad/step/pt100_cable_inlet_scenarioA_50x_provisional.step": "efd61c4eb83e26aa0114d9ef057517b0d93d2363639971163fb86fa69d10643e",
+    "outputs/cad/step/pt100_cable_inlet_scenarioB.step": "b78b8bc9e674718162b29ed5ecc807711b2810219b0ff8ecfc8a10c38d177c4f",
+    "outputs/cad/step/pt100_cable_mid_scenarioA.step": "f943de76c0511b37c2bc7fb4bafbfe404eb8172d3748668a88057c422d8fe8d0",
+    "outputs/cad/step/pt100_cable_mid_scenarioA_50x_provisional.step": "1a873649bce83bb00be6546509ced60204aed7f09eee81875b32a883019c5a02",
+    "outputs/cad/step/pt100_cable_mid_scenarioB.step": "f65a9283700d111a4dc3dc51f7f8f9537190bfb3fc81fa328b13e356fa7b2f6e",
+    "outputs/cad/step/pt100_cable_outlet_scenarioA.step": "9ffd8d777f5ae1632d2dd6a4db32d77c57c4ca968a2cf1e33595dea86f2ea474",
+    "outputs/cad/step/pt100_cable_outlet_scenarioA_50x_provisional.step": "6560c53be51fe46728c5225227f1ec11568b9c6c124005db3c5bbe6cf4e73835",
+    "outputs/cad/step/pt100_cable_outlet_scenarioB.step": "43fb4c9e8c30eccd8f601d0031fba0d17daf4929efd0965d33e8d83ade354088",
+    "outputs/cad/step/pt100_inlet_scenarioA.step": "47f86949d688dc3183ca61a6c729946c9451fd3338b8b17e0b046aad366a4795",
+    "outputs/cad/step/pt100_inlet_scenarioA_50x_provisional.step": "70b53f9a09e43e2119186dc18710a575736a3e4affd686e82994bfc6730143c7",
+    "outputs/cad/step/pt100_inlet_scenarioB.step": "a49f81f4847c2d6d933fa17ebf36543ea54315c1dc5331026233359b5804dd06",
+    "outputs/cad/step/pt100_mid_scenarioA.step": "23dbb7eae7b9eeeb25509d550d0ddb42a65e6bd5fd26436f61aa06540925d4b3",
+    "outputs/cad/step/pt100_mid_scenarioA_50x_provisional.step": "489f1013f81cdc007eacc9d68b6561ffdb618cd09e92bd1e348326f165bc2d5c",
+    "outputs/cad/step/pt100_mid_scenarioB.step": "02bdcfff354612ae2554d3f5c31afb1f03338dc00ad34011c42a233698b95f7a",
+    "outputs/cad/step/pt100_outlet_scenarioA.step": "4d4485c7f139afb51968f9726f20d76fec3f82b5d2338b4fd8af944ff06c03cd",
+    "outputs/cad/step/pt100_outlet_scenarioA_50x_provisional.step": "779f64797301f1dc159e6dab845cc40d571e3d550ddae98b47bd3233d154a831",
+    "outputs/cad/step/pt100_outlet_scenarioB.step": "df891739997f094843c50f5e0027e556da669f9e84fe52850eab7b7ad66a7794",
+    "outputs/cad/step/pt100_terminal_block_scenarioA.step": "1940f05753a9a3a660a73f7ab0224ab834d88d3d3d584eb10c6cf23e511bd2be",
+    "outputs/cad/step/pt100_terminal_block_scenarioA_50x_provisional.step": "ed08b39c14813c766a5ab149c371466f1a5ac3dabdeda3a8e688aa99601bb239",
+    "outputs/cad/step/pt100_terminal_block_scenarioB.step": "280371f11ad5e16752c6603c4626570317e22e3cf3870948a8425d30d83d6aac",
+    "outputs/cad/step/purge_inlet_scenarioA.step": "5dd22457825ec095c18d9a63dc5f60de32bfc9207b803795d1786992daf97fc9",
+    "outputs/cad/step/purge_inlet_scenarioA_50x_provisional.step": "b4fbefdff75e3fdbebf950f03fc91d47d1790755eee42990033ee3f120d96368",
+    "outputs/cad/step/purge_inlet_scenarioB.step": "97eb3b2663b8a288a540045ddde36f4ed40ee2257cacbd9851e27ee54b13006a",
+    "outputs/cad/step/purge_outlet_scenarioA.step": "d9e407dd21296e44c93b4091df506928729c014d2b2c902d4ce74ae170d5f96c",
+    "outputs/cad/step/purge_outlet_scenarioA_50x_provisional.step": "832e82ce4697b67fd5eb1a7f5ffcc67da389d7d4a88bf992e209b6854fcd84cd",
+    "outputs/cad/step/purge_outlet_scenarioB.step": "5c48666f5825af9d00d40c3f829caf646988a6b1c7cb20069f6c72b52ebfb7c4",
+    "outputs/cad/step/retaining_frame_scenarioA.step": "1bd347a354fefa00932f715f82f50282d8a23842404b05dde337d8d1d62df322",
+    "outputs/cad/step/retaining_frame_scenarioA_50x_provisional.step": "f76e021db17b798e5c2e21c7b200c2f1fd8d0246ecff92f566bfe25f69c6dcf9",
+    "outputs/cad/step/retaining_frame_scenarioB.step": "3d855e16b6c7b68c589c35165f5e46001fd3e050e99e3c9533c550386c0026d0",
+    "outputs/cad/step/tec_envelope_scenarioA.step": "77ddb5f0b28c7b81aa346551ec38e31d8294c4b48d4f6196dba5e7f3f2eca3e0",
+    "outputs/cad/step/tec_envelope_scenarioA_50x_provisional.step": "e167ac57aa750394d32f5a5443d45c2e9ab96b7b352ee68b79a71e52a405ec21",
+    "outputs/cad/step/tec_envelope_scenarioB.step": "9d09cfd63865a3b489534fcd45a4d2188f271ea341ea1c747300a0486e38a0fc",
+    "outputs/cad/step/tec_lead_1_scenarioA.step": "ebe3cb1202d3b2f0b78e93fd9202e6a6d23819986d15bfe3387eefce588679cf",
+    "outputs/cad/step/tec_lead_1_scenarioA_50x_provisional.step": "a87088209e6061869df81853e8383c631a3a583c74ed2410b9343283e0027d00",
+    "outputs/cad/step/tec_lead_1_scenarioB.step": "22722605c038bf7ab3b52a3e83dda9eebbbe3473419830c995535943544b6c03",
+    "outputs/cad/step/tec_lead_2_scenarioA.step": "432a284eec42fb17e688ea0b508d0c6b862cd64020d68abe103163bc8eda31d3",
+    "outputs/cad/step/tec_lead_2_scenarioA_50x_provisional.step": "5a51d506b0542c15cc6f6844070d766d9f7f34c4cbb7e567309dedf2264c6b07",
+    "outputs/cad/step/tec_lead_2_scenarioB.step": "1b1ee28a65f0a0fa5e78d64c9c250302bbe9b33d91b8a046899b1527c4bf990a",
+    "outputs/cad/step/tec_terminal_block_scenarioA.step": "2fd5739de69a012d3f6a7cea2c336bd198bc606adbc2133a12ef339c34ec0f1b",
+    "outputs/cad/step/tec_terminal_block_scenarioA_50x_provisional.step": "d2b6e5c08d35c73a6add4b65edd44cafc6c91957c226b034e9a8a335c248bea4",
+    "outputs/cad/step/tec_terminal_block_scenarioB.step": "d047bc916c6582c59e8a830ec6ef1dc30cbed827dda674fc98896520ea3df518",
+    "outputs/cad/step/tee_junction_scenarioA.step": "1158e849d25e99b976db55b97e06cf27ba4c8bf0fa1b2bb0edf6f632d70d7fad",
+    "outputs/cad/step/tee_junction_scenarioA_50x_provisional.step": "70c85f0b9378fcd55ec6322e85c889c5cac4ac59311b09abb1089b388231b88f",
+    "outputs/cad/step/tee_junction_scenarioB.step": "6d418fd2155122aee78c3b715017b1c33b1ac0ccfc94071fe005dae68045f271",
+    "outputs/cad/step/warm_downstream_block_scenarioA.step": "840acc069a5c1334da9042db44ddf48598d4491153a7c8244bec632d5280fee2",
+    "outputs/cad/step/warm_downstream_block_scenarioA_50x_provisional.step": "a9fdb62409152d356856820d96f9aebb180420681907d1e4f3ea73744294ba47",
+    "outputs/cad/step/warm_downstream_block_scenarioB.step": "5fc3f1072bd1347a82964d9380d6a49b07e24d07656ad07dd0ac83d0c3137194",
+    "outputs/cad/step/water_feed_stub_scenarioA.step": "b2b9acb9995052ff16fce4009368c4fdee8c0c6cd7dab5e368278af0e90f946f",
+    "outputs/cad/step/water_feed_stub_scenarioA_50x_provisional.step": "3bb6bf1fa82e60d912c9803e48e386704d78486ae1527db24773141a94f5d5b2",
+    "outputs/cad/step/water_feed_stub_scenarioB.step": "01b48d0332a94537fdc36f73285f88f97608fb654f3ee15e86a1eefdf347b30d",
+    "outputs/cad/stl/MH100_RevA_all_scenarioA.stl": "ef4cdedf719888abcb0debd1104d695b83b237cf461227edcf4a17ce7e6a15d7",
+    "outputs/cad/stl/MH100_RevA_all_scenarioA_50x_provisional.stl": "946a4d570adcdb44f88ec66efee2a7ab3d80bb8c8f062c21dfa302f2a9dfdac1",
+    "outputs/cad/stl/MH100_RevA_all_scenarioB.stl": "94633ace651f88289a31be88c2ae9e9ea9cc4143172f7aeb1675f151d6279aff",
+    "outputs/cad/stl/base_scenarioA.stl": "8ce795fe31650a93544b01ed24e4aa8c46207732a18eed43ae6802c829175202",
+    "outputs/cad/stl/base_scenarioA_50x_provisional.stl": "8ce795fe31650a93544b01ed24e4aa8c46207732a18eed43ae6802c829175202",
+    "outputs/cad/stl/base_scenarioB.stl": "235086bf75e59b495de4c18d7afa81af436df9e7de0601f2599612e24801ceb0",
+    "outputs/cad/stl/capillary_coating_scenarioA.stl": "fd2d5a484fd4ef63e3d65176fb5aeb97feb3c91e53dfe68aada06cd20697a5e3",
+    "outputs/cad/stl/capillary_coating_scenarioA_50x_provisional.stl": "fd2d5a484fd4ef63e3d65176fb5aeb97feb3c91e53dfe68aada06cd20697a5e3",
+    "outputs/cad/stl/capillary_coating_scenarioB.stl": "f1b454a9bc43964e88bcc777d2f6ce3f6845c9808cf837cf8c8b15f820af6609",
+    "outputs/cad/stl/capillary_post_inlet_scenarioA.stl": "8eca665ee00f06a46ceca65a674d4efd4e92c4c7b0a73e69cafb1a12ac23bee1",
+    "outputs/cad/stl/capillary_post_inlet_scenarioA_50x_provisional.stl": "8eca665ee00f06a46ceca65a674d4efd4e92c4c7b0a73e69cafb1a12ac23bee1",
+    "outputs/cad/stl/capillary_post_inlet_scenarioB.stl": "66ac4421dfcd402ac0807ec1735601b9907a51c623c1f5bbb5af760bd28a7885",
+    "outputs/cad/stl/capillary_post_outlet_scenarioA.stl": "f289fcf6c02a2d67a75c320592499fbf5b9dbce4932f2fab20848894b30e412b",
+    "outputs/cad/stl/capillary_post_outlet_scenarioA_50x_provisional.stl": "f289fcf6c02a2d67a75c320592499fbf5b9dbce4932f2fab20848894b30e412b",
+    "outputs/cad/stl/capillary_post_outlet_scenarioB.stl": "e37dc474b29cd4fe5c143c056506a774b9c9c8e8fdbfe4980039676aa15d92c0",
+    "outputs/cad/stl/capillary_silica_scenarioA.stl": "5d28c4331fae8c3728b70d791ac6f1421ace529c4dbc55e2fddefc6af4bb5997",
+    "outputs/cad/stl/capillary_silica_scenarioA_50x_provisional.stl": "5d28c4331fae8c3728b70d791ac6f1421ace529c4dbc55e2fddefc6af4bb5997",
+    "outputs/cad/stl/capillary_silica_scenarioB.stl": "6863e66a85e25473e6ebd566fbf6024121119a9483c053633195f8762a8ad5d8",
+    "outputs/cad/stl/cartridge_adjuster_1_scenarioA.stl": "f6386083ffe8ab35e9aadf6fc7d56653108b91027ba813f2445fde31cb7434ca",
+    "outputs/cad/stl/cartridge_adjuster_1_scenarioA_50x_provisional.stl": "f6386083ffe8ab35e9aadf6fc7d56653108b91027ba813f2445fde31cb7434ca",
+    "outputs/cad/stl/cartridge_adjuster_1_scenarioB.stl": "6a8f94e7285cca575f91153de570703879d85d4d9efc412ab6ef06ac4bace092",
+    "outputs/cad/stl/cartridge_adjuster_2_scenarioA.stl": "a9cc489be3e9e1e91b310b8e3b420e40f8989e7a09f79f16187c5db47888cf7c",
+    "outputs/cad/stl/cartridge_adjuster_2_scenarioA_50x_provisional.stl": "a9cc489be3e9e1e91b310b8e3b420e40f8989e7a09f79f16187c5db47888cf7c",
+    "outputs/cad/stl/cartridge_adjuster_2_scenarioB.stl": "48b0fdc98d22856b3b669aa76d49ed6dd1fcb14f2896827869d92e30784dae40",
+    "outputs/cad/stl/cartridge_adjuster_3_scenarioA.stl": "a170ec116d76d7e88e7f8b09fb93c5b5d00467f3c4e37681e87855468efed784",
+    "outputs/cad/stl/cartridge_adjuster_3_scenarioA_50x_provisional.stl": "a170ec116d76d7e88e7f8b09fb93c5b5d00467f3c4e37681e87855468efed784",
+    "outputs/cad/stl/cartridge_adjuster_3_scenarioB.stl": "c9be8938401ab9caa91205a64c572d3c948de0893912ba3ba0b6136992e3c696",
+    "outputs/cad/stl/cartridge_end_inlet_scenarioA.stl": "6902a6b367c7fcdbe7ca7aba417830dabf2719dce4e514a615ec2281da1676fc",
+    "outputs/cad/stl/cartridge_end_inlet_scenarioA_50x_provisional.stl": "6902a6b367c7fcdbe7ca7aba417830dabf2719dce4e514a615ec2281da1676fc",
+    "outputs/cad/stl/cartridge_end_inlet_scenarioB.stl": "e06e11f49a2068273c8d828ad13fe7ca72161b573ebeb5e03b1080c21ea07751",
+    "outputs/cad/stl/cartridge_end_outlet_scenarioA.stl": "b98707a1a9ca96dff5949a53f93559918480f8911bf67c7b6c3a46adf0212c3a",
+    "outputs/cad/stl/cartridge_end_outlet_scenarioA_50x_provisional.stl": "b98707a1a9ca96dff5949a53f93559918480f8911bf67c7b6c3a46adf0212c3a",
+    "outputs/cad/stl/cartridge_end_outlet_scenarioB.stl": "df3d5362acd3eba53fef9f6939687a3c8ead9c2e7b82387ed710dcbf9de2cb94",
+    "outputs/cad/stl/cold_plate_spring_1_scenarioA.stl": "d64295c83a148ccda42bc8046c27bffaa8215582f1548d809422b452a0d647f5",
+    "outputs/cad/stl/cold_plate_spring_1_scenarioA_50x_provisional.stl": "d64295c83a148ccda42bc8046c27bffaa8215582f1548d809422b452a0d647f5",
+    "outputs/cad/stl/cold_plate_spring_1_scenarioB.stl": "7fbcfb5f9428a07f1ef73b49c34880a8f97c3b3b046e00419f87c681a9ef89e0",
+    "outputs/cad/stl/cold_plate_spring_2_scenarioA.stl": "5c2959ccb73e20a96d82018f1624ebafca0409011ccff10e07a317ef7c74df00",
+    "outputs/cad/stl/cold_plate_spring_2_scenarioA_50x_provisional.stl": "5c2959ccb73e20a96d82018f1624ebafca0409011ccff10e07a317ef7c74df00",
+    "outputs/cad/stl/cold_plate_spring_2_scenarioB.stl": "dab03e0eb89ca0ef9629126d755a7a984bc3507855146b1297c7364227d540c7",
+    "outputs/cad/stl/cold_plate_spring_3_scenarioA.stl": "f5334f278751fabce61ac592a99812575bd7fd1dda775ebd8db601908e237bea",
+    "outputs/cad/stl/cold_plate_spring_3_scenarioA_50x_provisional.stl": "f5334f278751fabce61ac592a99812575bd7fd1dda775ebd8db601908e237bea",
+    "outputs/cad/stl/cold_plate_spring_3_scenarioB.stl": "6ce0b759cb432aa4f7b40dae80b262dd75c40d048f3ea902db3a379e91cf587e",
+    "outputs/cad/stl/cold_plate_spring_4_scenarioA.stl": "4f8729e535ed79f84a8db8d7789c9b76a91b5359e00193d9e1b6b19e7f6e3701",
+    "outputs/cad/stl/cold_plate_spring_4_scenarioA_50x_provisional.stl": "4f8729e535ed79f84a8db8d7789c9b76a91b5359e00193d9e1b6b19e7f6e3701",
+    "outputs/cad/stl/cold_plate_spring_4_scenarioB.stl": "df683346e59b7a8f938bfee1fdc12acc8cfb7566aca32c9df7f3bf50a8711cb7",
+    "outputs/cad/stl/cold_rail_scenarioA.stl": "a629142eb3f5d7d3f8bb4d5890ecd6c58516e1d7e867bcf99e96bfd8ab9a5212",
+    "outputs/cad/stl/cold_rail_scenarioA_50x_provisional.stl": "a629142eb3f5d7d3f8bb4d5890ecd6c58516e1d7e867bcf99e96bfd8ab9a5212",
+    "outputs/cad/stl/cold_rail_scenarioB.stl": "17c49c14a7bd9d96dcd18d601d452636d34c7ceac462d5dc96c990e62024bfd8",
+    "outputs/cad/stl/coolant_line_return_scenarioA.stl": "b0de7dae7d329440f0197be477d626322c76dbd06acae873fa96366803861dae",
+    "outputs/cad/stl/coolant_line_return_scenarioA_50x_provisional.stl": "b0de7dae7d329440f0197be477d626322c76dbd06acae873fa96366803861dae",
+    "outputs/cad/stl/coolant_line_return_scenarioB.stl": "57f04ca6707bde4ccd8e8a7079f6661cdf06989cf499dbcb6965fc3ace24c555",
+    "outputs/cad/stl/coolant_line_supply_scenarioA.stl": "6f8bd3f496e6363ff80dc0052fba484bbc9489390a0a3a6468734367c774f7a3",
+    "outputs/cad/stl/coolant_line_supply_scenarioA_50x_provisional.stl": "6f8bd3f496e6363ff80dc0052fba484bbc9489390a0a3a6468734367c774f7a3",
+    "outputs/cad/stl/coolant_line_supply_scenarioB.stl": "173a9bf2331bcfe63132acb850f8b5ea5974f27f0e04a2b5967207b882fb1082",
+    "outputs/cad/stl/enclosure_lid_scenarioA.stl": "bba229fd77eb8f47928e752e420466a2ee13d618d061f946cf7bb985a5046b10",
+    "outputs/cad/stl/enclosure_lid_scenarioA_50x_provisional.stl": "bba229fd77eb8f47928e752e420466a2ee13d618d061f946cf7bb985a5046b10",
+    "outputs/cad/stl/enclosure_lid_scenarioB.stl": "cc774067437b68b215844e3b0d74c0f2efdd6085b4ab7aa6e46216909895de7b",
+    "outputs/cad/stl/enclosure_shell_scenarioA.stl": "0e0dc78586ba46c7b3c6c3fbb6c0e42a68a46f6e11a078a6c355bea3e1e9542b",
+    "outputs/cad/stl/enclosure_shell_scenarioA_50x_provisional.stl": "0e0dc78586ba46c7b3c6c3fbb6c0e42a68a46f6e11a078a6c355bea3e1e9542b",
+    "outputs/cad/stl/enclosure_shell_scenarioB.stl": "ec6387ad231ea45bba24c35c49aee39a4f1ba71cd91c9e4d116dadf90d6aaa7d",
+    "outputs/cad/stl/enclosure_window_scenarioA.stl": "70889262fd9eedac06ebb0a567dbf9745e71b7965e6300749604ea9fabfe5c7a",
+    "outputs/cad/stl/enclosure_window_scenarioA_50x_provisional.stl": "afdc6952490f2ffce8b23febc7a5876aeea37f8f5bc966f80c32577e0922f56a",
+    "outputs/cad/stl/enclosure_window_scenarioB.stl": "ef3cd85c3f0dd5abc95a2ab2b996a4a81f5f4ae8c642addb9f2edeb209035c14",
+    "outputs/cad/stl/end_bracket_inlet_scenarioA.stl": "5a1ed47737bf859264dba08b8b71a0cb321ff42a137fea0e8a07e2a13f64cb4c",
+    "outputs/cad/stl/end_bracket_inlet_scenarioA_50x_provisional.stl": "5a1ed47737bf859264dba08b8b71a0cb321ff42a137fea0e8a07e2a13f64cb4c",
+    "outputs/cad/stl/end_bracket_inlet_scenarioB.stl": "53ecaff8272c424916e3dea4d1f55aa84fa9212ce8ffa63f1259144ebd5a8712",
+    "outputs/cad/stl/end_bracket_outlet_scenarioA.stl": "590968cc42fec434450ecd302741e86c672c561b29f90bf3f61c2a1cecb702ce",
+    "outputs/cad/stl/end_bracket_outlet_scenarioA_50x_provisional.stl": "590968cc42fec434450ecd302741e86c672c561b29f90bf3f61c2a1cecb702ce",
+    "outputs/cad/stl/end_bracket_outlet_scenarioB.stl": "36edf1da4c8ab62212b8e6709fc09590cadec7591f26004481388174d0c0a46f",
+    "outputs/cad/stl/external_coolant_manifold_scenarioA.stl": "2ff63d3f4aebeea31136015474799d55b6860e39535de7b86ae39e0a1d77f62e",
+    "outputs/cad/stl/external_coolant_manifold_scenarioA_50x_provisional.stl": "2ff63d3f4aebeea31136015474799d55b6860e39535de7b86ae39e0a1d77f62e",
+    "outputs/cad/stl/external_coolant_manifold_scenarioB.stl": "aa639eae2172e81b489b8726887c82a6135c530bca898cdd4a72c508e9550591",
+    "outputs/cad/stl/fitting_inlet_scenarioA.stl": "7d02e979b661e4ab56174df893734b0eefb3b3450f224c3d98aa55e2e479a3c4",
+    "outputs/cad/stl/fitting_inlet_scenarioA_50x_provisional.stl": "7d02e979b661e4ab56174df893734b0eefb3b3450f224c3d98aa55e2e479a3c4",
+    "outputs/cad/stl/fitting_inlet_scenarioB.stl": "9b233208c71478d48a356600f797517100a86df9ca59af1548b7c6a259f50a29",
+    "outputs/cad/stl/fitting_outlet_scenarioA.stl": "af10d4e17f93882050b2251523070f3dccc807f68651627d5c3f328e7d8d9658",
+    "outputs/cad/stl/fitting_outlet_scenarioA_50x_provisional.stl": "af10d4e17f93882050b2251523070f3dccc807f68651627d5c3f328e7d8d9658",
+    "outputs/cad/stl/fitting_outlet_scenarioB.stl": "497bee81fece7b8ba38218f3ebbeac8fa1edc6b82f73ce1b9d13c882031a8783",
+    "outputs/cad/stl/humidity_dewpoint_probe_scenarioA.stl": "8f7c77bce6a6aa7a924ec51d9705ebe54d1309fcf2d6905d534440eaed57b4ee",
+    "outputs/cad/stl/humidity_dewpoint_probe_scenarioA_50x_provisional.stl": "8f7c77bce6a6aa7a924ec51d9705ebe54d1309fcf2d6905d534440eaed57b4ee",
+    "outputs/cad/stl/humidity_dewpoint_probe_scenarioB.stl": "0c32929d74acc1ba99da659c10343d455764774234082fd271fb64c350fc24e1",
+    "outputs/cad/stl/insulation_lateral_scenarioA.stl": "906503da8c294fbcd296da2340b3117cb133074a89b5530b97bf3558dcec97b1",
+    "outputs/cad/stl/insulation_lateral_scenarioA_50x_provisional.stl": "906503da8c294fbcd296da2340b3117cb133074a89b5530b97bf3558dcec97b1",
+    "outputs/cad/stl/insulation_lateral_scenarioB.stl": "8b83d5d5a595d22191006d24ed6b3ef1f87d11f394e74b0aafd9c6722e32624a",
+    "outputs/cad/stl/lid_gasket_scenarioA.stl": "97ef1dfceec2f1897b85ed42eef4d3867426032bbdb1106778c38557461ad1fa",
+    "outputs/cad/stl/lid_gasket_scenarioA_50x_provisional.stl": "97ef1dfceec2f1897b85ed42eef4d3867426032bbdb1106778c38557461ad1fa",
+    "outputs/cad/stl/lid_gasket_scenarioB.stl": "5f5a69d54036d078eb3ffcc02e0c0a0c3f830ad988ee401ce68aac1873979e0f",
+    "outputs/cad/stl/lid_port_insert_10x_scenarioA.stl": "17074c37255bc045833417a2fb2de016e410d7b44ebf7f07a7dd31723298a344",
+    "outputs/cad/stl/lid_port_insert_10x_scenarioB.stl": "33de048692bb82fbde6fb409311ecb5f18bf9ef6294d1a0175025e87f97e2a55",
+    "outputs/cad/stl/lid_port_insert_50x_scenarioA_50x_provisional.stl": "15248ea51171b756244c6801c675ac1a995567476327af785df75b12ee77713e",
+    "outputs/cad/stl/liquid_cold_plate_scenarioA.stl": "a5b3186710eecca437e62775a4bd901546edf1d3ceba5168ecf854970fd27f49",
+    "outputs/cad/stl/liquid_cold_plate_scenarioA_50x_provisional.stl": "a5b3186710eecca437e62775a4bd901546edf1d3ceba5168ecf854970fd27f49",
+    "outputs/cad/stl/liquid_cold_plate_scenarioB.stl": "c79cbf450730cd1a22ddbb9d2d11025eb5ba7b39bb7dd51f6176655ad4f601dc",
+    "outputs/cad/stl/methane_feed_stub_scenarioA.stl": "5070e41baeeaf98ad83ad9ba11ae608c64ea073e13e5574bb10919cd44845b54",
+    "outputs/cad/stl/methane_feed_stub_scenarioA_50x_provisional.stl": "5070e41baeeaf98ad83ad9ba11ae608c64ea073e13e5574bb10919cd44845b54",
+    "outputs/cad/stl/methane_feed_stub_scenarioB.stl": "5070e41baeeaf98ad83ad9ba11ae608c64ea073e13e5574bb10919cd44845b54",
+    "outputs/cad/stl/notch_seal_lower_inlet_scenarioA.stl": "fe2777343924005506537edbd636f6ef20e460d55b49f067bd98e0d7da43e4c3",
+    "outputs/cad/stl/notch_seal_lower_inlet_scenarioA_50x_provisional.stl": "fe2777343924005506537edbd636f6ef20e460d55b49f067bd98e0d7da43e4c3",
+    "outputs/cad/stl/notch_seal_lower_inlet_scenarioB.stl": "7653ccc32675e90891cc4d5469da5712e5f090b0b9b4f3d0ab85ddb1dc366d8f",
+    "outputs/cad/stl/notch_seal_lower_outlet_scenarioA.stl": "3eeb1ce1aff23c37158466175eab477d993e5ed87b29b79a758e4458157db1e9",
+    "outputs/cad/stl/notch_seal_lower_outlet_scenarioA_50x_provisional.stl": "3eeb1ce1aff23c37158466175eab477d993e5ed87b29b79a758e4458157db1e9",
+    "outputs/cad/stl/notch_seal_lower_outlet_scenarioB.stl": "c40c2bc57711857e70e5aec60cf9362f5f1093f331c842721b268ddea1f1211c",
+    "outputs/cad/stl/notch_seal_upper_inlet_scenarioA.stl": "2969592e65235a312fc2d67ea9af936df1f8ceaebb17b9e207a6905dc0b43eb7",
+    "outputs/cad/stl/notch_seal_upper_inlet_scenarioA_50x_provisional.stl": "2969592e65235a312fc2d67ea9af936df1f8ceaebb17b9e207a6905dc0b43eb7",
+    "outputs/cad/stl/notch_seal_upper_inlet_scenarioB.stl": "12e994020fd2472f74546488d924163350376d927df0b63c8da7b69fb2d70f17",
+    "outputs/cad/stl/notch_seal_upper_outlet_scenarioA.stl": "aa3cd2241b00dccb5e7588aeac355bebb719a7f0412ac0c209aae157934784f7",
+    "outputs/cad/stl/notch_seal_upper_outlet_scenarioA_50x_provisional.stl": "aa3cd2241b00dccb5e7588aeac355bebb719a7f0412ac0c209aae157934784f7",
+    "outputs/cad/stl/notch_seal_upper_outlet_scenarioB.stl": "7f2cf010949e27e055a4d284a9453deed6e95e43053e99ce508e354399c40101",
+    "outputs/cad/stl/objective_10x_envelope_scenarioA.stl": "4e0cdc43aa76103974a80c943eb512816327693fe027f026ccc501cb4dcd429a",
+    "outputs/cad/stl/objective_10x_envelope_scenarioB.stl": "3835484248e9a37aacdff970b3dd6ca1b8e47357bed11c98514bb0f9d24d4ba8",
+    "outputs/cad/stl/objective_50x_envelope_scenarioA_50x_provisional.stl": "c2a25f0989f7c5303294fbc474ca80a13c3101f3faaf9e31e5b61447e69837e4",
+    "outputs/cad/stl/optical_cover_scenarioA.stl": "f70d5cc1a008c48bab932f0f6fdc204676796f3e4132bc03870d0ab45d2aeb83",
+    "outputs/cad/stl/optical_cover_scenarioA_50x_provisional.stl": "f70d5cc1a008c48bab932f0f6fdc204676796f3e4132bc03870d0ab45d2aeb83",
+    "outputs/cad/stl/optical_cover_scenarioB.stl": "29b1252d545d9c00cb5b7e2dae23955a7277037563fa87bf54a5a1a4ccad0787",
+    "outputs/cad/stl/outlet_stub_to_bpr_scenarioA.stl": "cbff0d41e7632225d1f286a6971869a82a4309b778f699dde09da78ecc424303",
+    "outputs/cad/stl/outlet_stub_to_bpr_scenarioA_50x_provisional.stl": "cbff0d41e7632225d1f286a6971869a82a4309b778f699dde09da78ecc424303",
+    "outputs/cad/stl/outlet_stub_to_bpr_scenarioB.stl": "cbff0d41e7632225d1f286a6971869a82a4309b778f699dde09da78ecc424303",
+    "outputs/cad/stl/pressure_tap_scenarioA.stl": "00ff8782e984615cd8d4073725f574f581f54c6aa4a0b7e29591d114fddfbc1b",
+    "outputs/cad/stl/pressure_tap_scenarioA_50x_provisional.stl": "00ff8782e984615cd8d4073725f574f581f54c6aa4a0b7e29591d114fddfbc1b",
+    "outputs/cad/stl/pressure_tap_scenarioB.stl": "d5ea18609ebf478d851b7d50b4db56f8d8382c07efab97ffd4068437b6f0bd1c",
+    "outputs/cad/stl/pressure_tap_stub_scenarioA.stl": "354c5e5d7cc7f39676dd9e3ec0fe901a725c475d4ee714a30de4023058f2fc08",
+    "outputs/cad/stl/pressure_tap_stub_scenarioA_50x_provisional.stl": "354c5e5d7cc7f39676dd9e3ec0fe901a725c475d4ee714a30de4023058f2fc08",
+    "outputs/cad/stl/pressure_tap_stub_scenarioB.stl": "354c5e5d7cc7f39676dd9e3ec0fe901a725c475d4ee714a30de4023058f2fc08",
+    "outputs/cad/stl/pressure_transducer_downstream_scenarioA.stl": "735c6734468a1e2c858ed249c8d892226947a23e74c4489b6f95b5955522a498",
+    "outputs/cad/stl/pressure_transducer_downstream_scenarioA_50x_provisional.stl": "735c6734468a1e2c858ed249c8d892226947a23e74c4489b6f95b5955522a498",
+    "outputs/cad/stl/pressure_transducer_downstream_scenarioB.stl": "735c6734468a1e2c858ed249c8d892226947a23e74c4489b6f95b5955522a498",
+    "outputs/cad/stl/pressure_transducer_upstream_scenarioA.stl": "b2e2fc79b6f31f3692020361410849f18843a8b2e3fc083369cb54c8806a9037",
+    "outputs/cad/stl/pressure_transducer_upstream_scenarioA_50x_provisional.stl": "b2e2fc79b6f31f3692020361410849f18843a8b2e3fc083369cb54c8806a9037",
+    "outputs/cad/stl/pressure_transducer_upstream_scenarioB.stl": "b2e2fc79b6f31f3692020361410849f18843a8b2e3fc083369cb54c8806a9037",
+    "outputs/cad/stl/pt100_cable_inlet_scenarioA.stl": "a1ef548d9f7205ede2d37058206b76f03566a7aa2727d41665f853983650721b",
+    "outputs/cad/stl/pt100_cable_inlet_scenarioA_50x_provisional.stl": "a1ef548d9f7205ede2d37058206b76f03566a7aa2727d41665f853983650721b",
+    "outputs/cad/stl/pt100_cable_inlet_scenarioB.stl": "9310936173e819e496bc7b2c107725a1b58e171ca44617df1af67af4551b19cd",
+    "outputs/cad/stl/pt100_cable_mid_scenarioA.stl": "720e092ba4ba26224a2b1ee18d304104ed7edb6d454fe7af2f532ac36b67820b",
+    "outputs/cad/stl/pt100_cable_mid_scenarioA_50x_provisional.stl": "720e092ba4ba26224a2b1ee18d304104ed7edb6d454fe7af2f532ac36b67820b",
+    "outputs/cad/stl/pt100_cable_mid_scenarioB.stl": "71e196484ad908ff767977bc2471cc7c15454d12d66824f82789ac7086cfa820",
+    "outputs/cad/stl/pt100_cable_outlet_scenarioA.stl": "66a3678ba00b78051df8ead84ebb3c2234858c19f6ffbb6101f2cc52d262de23",
+    "outputs/cad/stl/pt100_cable_outlet_scenarioA_50x_provisional.stl": "66a3678ba00b78051df8ead84ebb3c2234858c19f6ffbb6101f2cc52d262de23",
+    "outputs/cad/stl/pt100_cable_outlet_scenarioB.stl": "69fa704e783ed164e48a15a62998be19bd35de94c7ee482c2d869709f47dabda",
+    "outputs/cad/stl/pt100_inlet_scenarioA.stl": "66a6a4a677b0c953c73c848cf1a97618245ba406822b64ac5a2d57acb440a9d6",
+    "outputs/cad/stl/pt100_inlet_scenarioA_50x_provisional.stl": "66a6a4a677b0c953c73c848cf1a97618245ba406822b64ac5a2d57acb440a9d6",
+    "outputs/cad/stl/pt100_inlet_scenarioB.stl": "deb5f91a126c6a132e30cb19db81552f6f4ba30c647d663f85d5c0b959b780e1",
+    "outputs/cad/stl/pt100_mid_scenarioA.stl": "1de5b0855a833e9c4aab78d9e3f426bf35b11f3cca56aa233d653e0909444e71",
+    "outputs/cad/stl/pt100_mid_scenarioA_50x_provisional.stl": "1de5b0855a833e9c4aab78d9e3f426bf35b11f3cca56aa233d653e0909444e71",
+    "outputs/cad/stl/pt100_mid_scenarioB.stl": "e25f8d83c829c61a0381ff9d1c655b6f379746354ec23e4ecf45407cf7e59d65",
+    "outputs/cad/stl/pt100_outlet_scenarioA.stl": "497b72b1eed45e3098199d42245b6d61dbe00c5e1afd629fb3e8b64cb8f9be57",
+    "outputs/cad/stl/pt100_outlet_scenarioA_50x_provisional.stl": "497b72b1eed45e3098199d42245b6d61dbe00c5e1afd629fb3e8b64cb8f9be57",
+    "outputs/cad/stl/pt100_outlet_scenarioB.stl": "beeda4b80500d5598ad23af426415d5027e2de8877bc495a1bca1e7e75cc2782",
+    "outputs/cad/stl/pt100_terminal_block_scenarioA.stl": "f77e208df241fb011e0bb0484decac40f32d83d625f2073902965de8a6f1f8ed",
+    "outputs/cad/stl/pt100_terminal_block_scenarioA_50x_provisional.stl": "f77e208df241fb011e0bb0484decac40f32d83d625f2073902965de8a6f1f8ed",
+    "outputs/cad/stl/pt100_terminal_block_scenarioB.stl": "aed869584f233b4c9db488511ea93b4f589c19ba5a2483ed5a88d3257e1a24ec",
+    "outputs/cad/stl/purge_inlet_scenarioA.stl": "b908747eaa2ae224be0602b4537deafd87aed7537228d1ffb5b5b2443da58309",
+    "outputs/cad/stl/purge_inlet_scenarioA_50x_provisional.stl": "b908747eaa2ae224be0602b4537deafd87aed7537228d1ffb5b5b2443da58309",
+    "outputs/cad/stl/purge_inlet_scenarioB.stl": "0d54978fd74e6e9cee9ac7185450977e6574ab89f61e7016d9a64d1b2281ac4b",
+    "outputs/cad/stl/purge_outlet_scenarioA.stl": "55eae1ba0dc945430681bc839ae086237163897ea9964f6860b01c4ad6a078c6",
+    "outputs/cad/stl/purge_outlet_scenarioA_50x_provisional.stl": "55eae1ba0dc945430681bc839ae086237163897ea9964f6860b01c4ad6a078c6",
+    "outputs/cad/stl/purge_outlet_scenarioB.stl": "11921a966abd148931e10bd0b52d39c25e79d438f6f7e190e1702b4ff61ab174",
+    "outputs/cad/stl/retaining_frame_scenarioA.stl": "078e889ee82fd042d06e4a8e9044f966473af79b7265604d2d81c46082fdff66",
+    "outputs/cad/stl/retaining_frame_scenarioA_50x_provisional.stl": "078e889ee82fd042d06e4a8e9044f966473af79b7265604d2d81c46082fdff66",
+    "outputs/cad/stl/retaining_frame_scenarioB.stl": "42d6978fcd09a12c9131991e1f39eaab48af15ac6809cf3a0747e243b4718de4",
+    "outputs/cad/stl/tec_envelope_scenarioA.stl": "4be4c5178b390d0b29cd483b388a180db2b35069ca436e37e3d1e796e1957431",
+    "outputs/cad/stl/tec_envelope_scenarioA_50x_provisional.stl": "4be4c5178b390d0b29cd483b388a180db2b35069ca436e37e3d1e796e1957431",
+    "outputs/cad/stl/tec_envelope_scenarioB.stl": "50555c79468ee3d126a0c8724d471f09b933fe6eb91d5847200d13b1dd08a9e1",
+    "outputs/cad/stl/tec_lead_1_scenarioA.stl": "b8979ce6e8c18ab595d7d41b543242dcd542bf8688d973760443562071e8de99",
+    "outputs/cad/stl/tec_lead_1_scenarioA_50x_provisional.stl": "b8979ce6e8c18ab595d7d41b543242dcd542bf8688d973760443562071e8de99",
+    "outputs/cad/stl/tec_lead_1_scenarioB.stl": "52811b484e5ffa36fa521ca83346246b70eb1f760dd7a972cd68ca629ae745bd",
+    "outputs/cad/stl/tec_lead_2_scenarioA.stl": "3eb757f72055f736f6777a71ec48c35f850d7345bad80a111bc37f713416e343",
+    "outputs/cad/stl/tec_lead_2_scenarioA_50x_provisional.stl": "3eb757f72055f736f6777a71ec48c35f850d7345bad80a111bc37f713416e343",
+    "outputs/cad/stl/tec_lead_2_scenarioB.stl": "b45977625014a08703fac8b287e5ba63f4783e5944e938bb824a2a0fc4175c0b",
+    "outputs/cad/stl/tec_terminal_block_scenarioA.stl": "24f79efdef4094a952dbc23f16fefb18bcfb68adec5cf0f43d7bdc786c2eaf75",
+    "outputs/cad/stl/tec_terminal_block_scenarioA_50x_provisional.stl": "24f79efdef4094a952dbc23f16fefb18bcfb68adec5cf0f43d7bdc786c2eaf75",
+    "outputs/cad/stl/tec_terminal_block_scenarioB.stl": "2084ea5d69700cec05967be3a63856faf28ed0ef8bdce7128425195a177b6886",
+    "outputs/cad/stl/tee_junction_scenarioA.stl": "f325709f4e3d8471178e0450fe697200fc653500b0f55d1249a45cfbc4029821",
+    "outputs/cad/stl/tee_junction_scenarioA_50x_provisional.stl": "f325709f4e3d8471178e0450fe697200fc653500b0f55d1249a45cfbc4029821",
+    "outputs/cad/stl/tee_junction_scenarioB.stl": "3c36781cdeed32fef75680b0603e8f5058eeb89fe215f4cafb19ae00585494ba",
+    "outputs/cad/stl/warm_downstream_block_scenarioA.stl": "f77124fec4a5f7fbe01fe611d4a6200a9badcab2be2100c2c08a17baf318a453",
+    "outputs/cad/stl/warm_downstream_block_scenarioA_50x_provisional.stl": "f77124fec4a5f7fbe01fe611d4a6200a9badcab2be2100c2c08a17baf318a453",
+    "outputs/cad/stl/warm_downstream_block_scenarioB.stl": "1d5f6d0b3c68ab4bad6dc6275eba0b7f5bd863accb99ad1c639de1a5a384fa4c",
+    "outputs/cad/stl/water_feed_stub_scenarioA.stl": "2f8be733fe551efb7189b937f9cb8992456811b2216ba8fadede80925905c7d8",
+    "outputs/cad/stl/water_feed_stub_scenarioA_50x_provisional.stl": "2f8be733fe551efb7189b937f9cb8992456811b2216ba8fadede80925905c7d8",
+    "outputs/cad/stl/water_feed_stub_scenarioB.stl": "2f8be733fe551efb7189b937f9cb8992456811b2216ba8fadede80925905c7d8",
+    "outputs/plots/cad_detail_window_scenarioA.png": "32ebb220f430d2faf2890c28dd8105b069a096b6e1a396dcf16c7df557e2fd38",
+    "outputs/plots/cad_detail_window_scenarioA_50x_provisional.png": "32ebb220f430d2faf2890c28dd8105b069a096b6e1a396dcf16c7df557e2fd38",
+    "outputs/plots/cad_detail_window_scenarioB.png": "11cd3e085b08af39819ad2c85e9e248383aec856f07b3269fdc594bff566656e",
+    "outputs/plots/cad_exploded_scenarioA.png": "a3bfd793149fcad8634fc64c4db20bd1e79112ceb6f2f06542062552cb91f9af",
+    "outputs/plots/cad_exploded_scenarioA_50x_provisional.png": "36e76e1cc15d28c779cbed6b78f0858b750acfb055bf9e7530115de9c0af6d9c",
+    "outputs/plots/cad_exploded_scenarioB.png": "29c22da25df2e1da361ec3d081496949503492e04003268bca018bbedc14f95e",
+    "outputs/plots/cad_isometric_scenarioA.png": "306485b0688b95e685d341c6f3bb58e75c46bf4cc59f63913c13fbc761d7c53c",
+    "outputs/plots/cad_isometric_scenarioA_50x_provisional.png": "22ae8edf23616039a15970922bdbe2cb95000523db00b0c846755b7f7fb70de1",
+    "outputs/plots/cad_isometric_scenarioB.png": "c2f4d908d24a3700b53c969c22f982889fb967bff8c434da8d03945de1a3dca7",
+    "outputs/plots/cad_plan_scenarioA.png": "698cf29d512e9760bb7b8bc6f8b11c8dafc31b702e8956ddc34c78384df7a17c",
+    "outputs/plots/cad_plan_scenarioA_50x_provisional.png": "e11799a8c727111d526d8783b5e5582a577b078ecbb2540efb9b0ad9e193e61f",
+    "outputs/plots/cad_plan_scenarioB.png": "3572c9b72e21e6c00b9ecf008480b80f032564529806f4157e3c0b4f07d116d4",
+    "outputs/plots/cad_section_x0_scenarioA.png": "aebddc8cb5e0c7e8b7e8e55a22c82ca653dfedb6bb1a7a38aa01acf51fe4cdf0",
+    "outputs/plots/cad_section_x0_scenarioA_50x_provisional.png": "024cfbf8fdb38fb65be28a64b8085894528919add15abfa5118a65bf377348d3",
+    "outputs/plots/cad_section_x0_scenarioB.png": "1b85bf7cef7031e9bf52afcbbb84bcc907e8f2aa1fcd201a4dc60e79e9567c4a",
+    "outputs/plots/cad_section_y0_scenarioA.png": "3385116b4d7b2e7b33ef19c2e1a2e4b55e79d0fd57e39de5147052f2db66f402",
+    "outputs/plots/cad_section_y0_scenarioA_50x_provisional.png": "d646344f6cfa86c63ec4cbdf28aaebd45cd9e35c0a8191c4844092248be2d9f9",
+    "outputs/plots/cad_section_y0_scenarioB.png": "a309f72bff013268f76d0c6b698d3f670597fc3d436338919075f31bf69ab749",
+    "outputs/plots/cad_section_y0_zoom_scenarioA.png": "a91c297ea334928b2f8e6cbc64755215c39008b612c72e4ba142f7c828ef7cf8",
+    "outputs/plots/cad_section_y0_zoom_scenarioA_50x_provisional.png": "d071e3f2c764a8895d018efd9ed1afa20ac36a4a88dc46214a3a63af4b9a3ac3",
+    "outputs/plots/cad_section_y0_zoom_scenarioB.png": "047826d53c698bc6a7ea5924f90b62c52845f70373a30c62e1914bf767fce340"
+  },
+  "archived_this_run": [
+    [
+      "outputs/cad/step/external_sink_block_scenarioA.step",
+      "outputs/cad/archive_superseded/step/external_sink_block_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/external_sink_block_scenarioB.step",
+      "outputs/cad/archive_superseded/step/external_sink_block_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/heat_rejection_block_scenarioA.step",
+      "outputs/cad/archive_superseded/step/heat_rejection_block_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/heat_rejection_block_scenarioB.step",
+      "outputs/cad/archive_superseded/step/heat_rejection_block_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/hot_side_strap_scenarioA.step",
+      "outputs/cad/archive_superseded/step/hot_side_strap_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/hot_side_strap_scenarioB.step",
+      "outputs/cad/archive_superseded/step/hot_side_strap_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/insulation_plate_scenarioA.step",
+      "outputs/cad/archive_superseded/step/insulation_plate_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/insulation_plate_scenarioB.step",
+      "outputs/cad/archive_superseded/step/insulation_plate_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/isolation_fastener_1_scenarioA.step",
+      "outputs/cad/archive_superseded/step/isolation_fastener_1_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/isolation_fastener_1_scenarioB.step",
+      "outputs/cad/archive_superseded/step/isolation_fastener_1_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/isolation_fastener_2_scenarioA.step",
+      "outputs/cad/archive_superseded/step/isolation_fastener_2_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/isolation_fastener_2_scenarioB.step",
+      "outputs/cad/archive_superseded/step/isolation_fastener_2_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/isolation_fastener_3_scenarioA.step",
+      "outputs/cad/archive_superseded/step/isolation_fastener_3_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/isolation_fastener_3_scenarioB.step",
+      "outputs/cad/archive_superseded/step/isolation_fastener_3_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/isolation_fastener_4_scenarioA.step",
+      "outputs/cad/archive_superseded/step/isolation_fastener_4_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/isolation_fastener_4_scenarioB.step",
+      "outputs/cad/archive_superseded/step/isolation_fastener_4_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/isolation_spacer_1_scenarioA.step",
+      "outputs/cad/archive_superseded/step/isolation_spacer_1_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/isolation_spacer_1_scenarioB.step",
+      "outputs/cad/archive_superseded/step/isolation_spacer_1_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/isolation_spacer_2_scenarioA.step",
+      "outputs/cad/archive_superseded/step/isolation_spacer_2_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/isolation_spacer_2_scenarioB.step",
+      "outputs/cad/archive_superseded/step/isolation_spacer_2_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/isolation_spacer_3_scenarioA.step",
+      "outputs/cad/archive_superseded/step/isolation_spacer_3_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/isolation_spacer_3_scenarioB.step",
+      "outputs/cad/archive_superseded/step/isolation_spacer_3_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/isolation_spacer_4_scenarioA.step",
+      "outputs/cad/archive_superseded/step/isolation_spacer_4_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/isolation_spacer_4_scenarioB.step",
+      "outputs/cad/archive_superseded/step/isolation_spacer_4_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/led_bar_oblique_scenarioA.step",
+      "outputs/cad/archive_superseded/step/led_bar_oblique_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/led_bar_oblique_scenarioB.step",
+      "outputs/cad/archive_superseded/step/led_bar_oblique_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/objective_50x_envelope_scenarioA.step",
+      "outputs/cad/archive_superseded/step/objective_50x_envelope_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/objective_50x_envelope_scenarioB.step",
+      "outputs/cad/archive_superseded/step/objective_50x_envelope_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/widefield_camera_body_scenarioA.step",
+      "outputs/cad/archive_superseded/step/widefield_camera_body_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/widefield_camera_body_scenarioB.step",
+      "outputs/cad/archive_superseded/step/widefield_camera_body_scenarioB.step"
+    ],
+    [
+      "outputs/cad/step/widefield_lens_scenarioA.step",
+      "outputs/cad/archive_superseded/step/widefield_lens_scenarioA.step"
+    ],
+    [
+      "outputs/cad/step/widefield_lens_scenarioB.step",
+      "outputs/cad/archive_superseded/step/widefield_lens_scenarioB.step"
+    ],
+    [
+      "outputs/cad/stl/external_sink_block_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/external_sink_block_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/external_sink_block_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/external_sink_block_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/heat_rejection_block_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/heat_rejection_block_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/heat_rejection_block_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/heat_rejection_block_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/hot_side_strap_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/hot_side_strap_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/hot_side_strap_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/hot_side_strap_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/insulation_plate_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/insulation_plate_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/insulation_plate_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/insulation_plate_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_fastener_1_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/isolation_fastener_1_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_fastener_1_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/isolation_fastener_1_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_fastener_2_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/isolation_fastener_2_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_fastener_2_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/isolation_fastener_2_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_fastener_3_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/isolation_fastener_3_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_fastener_3_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/isolation_fastener_3_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_fastener_4_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/isolation_fastener_4_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_fastener_4_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/isolation_fastener_4_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_spacer_1_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/isolation_spacer_1_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_spacer_1_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/isolation_spacer_1_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_spacer_2_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/isolation_spacer_2_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_spacer_2_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/isolation_spacer_2_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_spacer_3_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/isolation_spacer_3_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_spacer_3_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/isolation_spacer_3_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_spacer_4_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/isolation_spacer_4_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/isolation_spacer_4_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/isolation_spacer_4_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/led_bar_oblique_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/led_bar_oblique_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/led_bar_oblique_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/led_bar_oblique_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/objective_50x_envelope_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/objective_50x_envelope_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/objective_50x_envelope_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/objective_50x_envelope_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/widefield_camera_body_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/widefield_camera_body_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/widefield_camera_body_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/widefield_camera_body_scenarioB.stl"
+    ],
+    [
+      "outputs/cad/stl/widefield_lens_scenarioA.stl",
+      "outputs/cad/archive_superseded/stl/widefield_lens_scenarioA.stl"
+    ],
+    [
+      "outputs/cad/stl/widefield_lens_scenarioB.stl",
+      "outputs/cad/archive_superseded/stl/widefield_lens_scenarioB.stl"
+    ]
+  ],
+  "status": "PRELIMINARY geometry; every file here is generated, provisional and NOT fabrication-ready"
+}

@@ -37,8 +37,27 @@ def run(scenario: str, render=True, objective: str = "10x"):
     return res
 
 
-if __name__ == "__main__":
-    for s, obj in (("A", "10x"), ("B", "10x"), ("A", "50x")):
+VARIANTS = (("A", "10x"), ("B", "10x"), ("A", "50x"))
+
+
+def main(clean=True):
+    from . import clean as C
+    expected, variants = set(), []
+    for s, obj in VARIANTS:
         r = run(s, objective=obj)
+        tag = f"scenario{s}" + ("" if obj == "10x" else f"_{obj}_provisional")
+        parts = A.build_parts(Params.for_objective(obj, od_scenario=s))
+        exp = C.expected_files(tag, [x.name for x in parts])
+        for v in exp.values():
+            expected.update(v)
+        variants.append({"tag": tag, "scenario": s, "objective": obj, "thermal_topology": r["thermal_topology"], "n_parts": r["n_parts"]})
         print(s, obj, "parts:", r["n_parts"], "| interference:", r["interference"], "| cone hits:", r["cone_vignetting"],
               "| barrel hits:", r["barrel_collisions"], "| clearance:", {k: round(v, 3) if isinstance(v, float) else v for k, v in r["clearance"].items()})
+    moved = C.archive_stale(expected) if clean else []
+    man = C.write_manifest(variants, expected, moved)
+    print(f"manifest: {man['n_files']} current files; archived {len(moved)} superseded files to outputs/cad/archive_superseded")
+
+
+if __name__ == "__main__":
+    import sys
+    main(clean="--no-clean" not in sys.argv)

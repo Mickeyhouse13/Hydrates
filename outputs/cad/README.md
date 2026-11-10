@@ -1,0 +1,3 @@
+# outputs/cad (generated)
+
+Everything in `step/` and `stl/` (and `outputs/plots/cad_*.png`) is produced by `PYTHONPATH=src python -m mh100.cad.build` from the parametric model. `MANIFEST.json` lists exactly the current files (SHA-256), the variants and the parameters that produced them. Files of superseded geometry are moved to `archive_superseded/` by the same command and must not be used. Variants: `scenarioA` = Rev A primary (10x MPlanN, T2 cartridge, 363 um coated OD, provisional); `scenarioB` = legacy 393 um sensitivity only; `scenarioA_50x_provisional` = 50x variant (focus/WD/cover correction unvalidated).
