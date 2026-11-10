@@ -18,6 +18,7 @@
 | Tubing comparison (§3.2) | **Open** |
 | Mechanical (Lamé, thermal expansion) | Elastic estimate only, two OD scenarios; not a pressure rating |
 | Safety, seals, connectors | **Not started**; no pressure-system approval implied |
+| Phase 4 refinement | **Started**: stage-vs-fluid offset, contact strategy, cooling-load budget, clearances, replacement, mechanical, dead volume (`phase4_refinement.md`); thermal inputs are assumed, measurements needed |
 | CAD (Phase 3) | **Preliminary assembly built** (34 parts, two OD scenarios, STEP/STL, views, 24 tests): no interference, objective cone and 31 mm envelope clear; see `cad_model.md`. Provisional: groove, fittings, supports, seals, fasteners, wiring, tolerances |
 
 ## Items I could not find or confirm (to resolve before Phase 2 is closed)
@@ -36,3 +37,11 @@
 11. 30 mm opening gives only 27.3 mm vignetting-free scan at NA 0.65; 32.7 mm opening needed for 30 mm.
 12. Margin below the objective front-lens plane is 1.45 mm (WD 4.35); 0.86 mm if Edmund's 3.76 mm WD is correct; true safe margin unknown.
 13. Total glass in the path 1.0 mm (cover + enclosure window) vs 1.2 mm collar range, capillary wall not counted.
+
+## New findings from Phase 4
+14. Dry groove contact gives a fluid-to-rail offset comparable to the 1-2 K subcooling target (0.8-9 K over assumed ranges; 2.2 K at the design point); a conductive filler cuts it to about 0.3 K. A contact strategy is mandatory and conflicts with "no glue" unless a removable pad or paste is used.
+15. Cooling load is leak-dominated (0.3-3 W assumed); hydrate heat is under 1 % of it.
+16. Stack height budget above the cover is 3.35 mm with 0.45 mm to spare; a 3 mm frame, 2 mm lid gap or 3 mm lid breaks the objective clearance.
+17. Closed end-wall slots trapped the capillary (fixed with open-top notches; the seal is open).
+18. Fitting bores wider than the capillary add 0.18-0.20 uL per mm of open length (45-51 % of the cooled volume per mm).
+19. Supplier bend radius and strength unknown; keep one fitting floating (axial constraint).

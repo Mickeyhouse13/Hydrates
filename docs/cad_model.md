@@ -7,7 +7,7 @@
 py -3.12 -m venv .venv-cad && .venv-cad\Scripts\python -m pip install -r requirements-cad.txt   # CadQuery 2.8.0 loads on 3.12
 set PYTHONPATH=src
 .venv-cad\Scripts\python -m mh100.cad.build      # builds scenarios A and B, runs checks, exports STEP/STL/PNG/CSV/JSON
-.venv-cad\Scripts\python -m pytest               # 97 pass, 7 skip (live P2F tests need .venv312)
+.venv-cad\Scripts\python -m pytest               # 112 pass, 7 skip (live P2F tests need .venv312); Phase 4 checks: see phase4_refinement.md
 ```
 CadQuery's OCP is blocked by Application Control on the default Python 3.14 only; it loads on 3.12. `.venv312` (P2F pins numpy 1.26.4) and `.venv-cad` are kept separate on purpose.
 
@@ -30,7 +30,7 @@ The capillary is **not glued** and sits in a partial-contact groove (depth 0.6 �
 1. **Capillary longer than the base.** 200 mm tube vs 120 mm base → 40 mm overhang each end. Fittings, T-junction, pressure tap and warm block sit outside the base on L-brackets (outlet bracket 82 mm). Strain relief, bending and thermal expansion of the overhangs are unanalysed.
 2. **The 30 mm opening does not give a 30 mm scan.** At NA 0.65 the cone clips the frame edge: vignetting-free scan through a 30 mm opening is **27.3 mm**; a full 30 mm scan needs a **32.7 mm** opening (test: vignetted for 30 mm / clear for 27 mm and for 32.8 mm). The lid opening is derived from the cone: 34.1 × 8.1 mm. Default `visible_length` is now 27 mm.
 3. **Interference caught during build** (fixed): PT100 envelopes intruded into the lateral insulation; the insulation block overlapped the capillary beyond the rail ends. Added sensor pockets and a capillary relief channel.
-4. **Optical stack is tight.** Lid top must stay below the front-lens plane; the frame/lid are thin (1.6/1.5 mm) and flush-ish by necessity; any raised clamp or fitting within the 61 × 31 mm swept footprint above +4.35 mm collides with the 31 mm barrel envelope.
+4. **Closed end-wall slots trapped the capillary** (found by the Phase 4 removal sweep); the shell now has open-top notches. **Optical stack is tight.** Lid top must stay below the front-lens plane; the frame/lid are thin (1.6/1.5 mm) and flush-ish by necessity; any raised clamp or fitting within the 61 × 31 mm swept footprint above +4.35 mm collides with the 31 mm barrel envelope.
 5. **Both OD scenarios fit** the same stack (groove 0.473 mm vs 0.503 mm; cover bottom +0.187 vs +0.202 mm). Features are sized from the larger-OD bound; this is a placeholder, not a seal design.
 
 ## README §15 acceptance criteria

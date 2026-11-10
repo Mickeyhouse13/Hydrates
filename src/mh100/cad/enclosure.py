@@ -12,10 +12,11 @@ def build(p):
     w = p.enclosure_wall
     z0, z1 = p.z_base_top, p.z_lid_bottom
     shell = box(-ex / 2, ex / 2, -ey / 2, ey / 2, z0, z1).cut(box(-ex / 2 + w, ex / 2 - w, -ey / 2 + w, ey / 2 - w, z0 - 1, z1 + 1))
-    shell = shell.cut(box(-ex / 2 - 1, -ex / 2 + w + 1, -2.0, 2.0, -2.0, 2.0))   # capillary pass-through slot, inlet wall
-    shell = shell.cut(box(ex / 2 - w - 1, ex / 2 + 1, -2.0, 2.0, -2.0, 2.0))     # capillary pass-through slot, outlet wall
+    slot_top = z1 + 1 if p.enclosure_slot_open_top else 2.0   # open-top notch (lid closes it; seal NOT designed) vs closed slot
+    shell = shell.cut(box(-ex / 2 - 1, -ex / 2 + w + 1, -2.0, 2.0, -2.0, slot_top))   # capillary pass-through, inlet wall
+    shell = shell.cut(box(ex / 2 - w - 1, ex / 2 + 1, -2.0, 2.0, -2.0, slot_top))     # capillary pass-through, outlet wall
     parts = [Part("enclosure_shell", shell, "enclosure_polymer", "enclosure", transparent=False, provisional=True,
-                  notes="walls only; floor is the base; end-wall slots pass the capillary; seals omitted")]
+                  notes="walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)")]
     wx, wy = p.lid_opening_length, p.lid_opening_width   # derived from the objective cone at the lid top
     lid = box(-ex / 2, ex / 2, -ey / 2, ey / 2, p.z_lid_bottom, p.z_lid_top)
     lid = lid.cut(box(-wx / 2, wx / 2, -wy / 2, wy / 2, p.z_lid_bottom - 1, p.z_lid_top + 1))

@@ -24,3 +24,11 @@
 | A20 | Barrel envelope | Ø31.0 mm cylinder, 40.5 mm long | Edmund spec; nose profile unknown | manufacturer drawing |
 | A21 | Wall-film blockage | uniform film 10–30 µm | geometric illustration only | measure |
 | A22 | Chen Le upper bound 207 | not reproduced | D at subcooled T presumed | note only |
+| A23 | Enclosure gas h_amb | 5–30 W/m²K (design 10) | ASSUMED | measure/model purge flow |
+| A24 | Groove contact: arc 30–120° (design 60°), film 50 µm, dry N₂ k 0.024 | ASSUMED | measure contact; select paste/pad |
+| A25 | Thermal paste/pad k | 1–3 W/m·K | ASSUMED, unsourced | cite product |
+| A26 | Insulation k | 0.03–0.25 W/m·K | ASSUMED (material not selected) | select material |
+| A27 | Cold-side heat-leak areas | 17.1 cm² exposed + 12.1 cm² x 7 mm insulation | from CAD envelope | refine with real parts |
+| A28 | Cu 390, Al 200 W/m·K; densities, cp; E_silica 73 GPa; CTEs | textbook, unsourced | cite |
+| A29 | Cover-retention minimum | 0.5 mm | placeholder | mechanical design |
+| A30 | Enclosure end notches | open-top, unsealed | provisional | notch seal design |

@@ -23,6 +23,10 @@ Units mm unless stated. Unknown values stay explicit constraints; no guessed sup
 | objective_nose_profile, safe_margin | **unresolved** | unknown | manufacturer drawing |
 | air_gap_capillary_to_cover | 0 (best case) | assumed | cone radius, centreline height |
 | capillary_centerline_height | z = 0 reference; base bottom at −23.5 mm; front-lens plane at +5.04 mm | derived (CAD) | lid top +3.59 mm leaves 1.45 mm margin |
+| enclosure_slot_open_top | true (notches; seal not designed) | provisional | vertical cartridge removal |
+| cover_retention | >= 0.5 mm (placeholder); current 0.90 mm | placeholder | frame holds the cover |
+| stack_height_above_cover | <= 3.35 mm (WD 4.35 - 1.0 margin - 0.69); current 2.90 mm | derived | objective clearance |
+| groove_contact_strategy | UNSELECTED: dry or removable paste/pad | open (mandatory for 1-2 K work) | phase4_refinement.md section 1 |
 | cooling_rail | 60×12×4 | proposed; **narrower than the 31 mm barrel footprint** | keep all taller parts out of the 61×31 zone |
 | base | 120×70×8 | proposed | — |
 | sensor_positions | PT100 inlet / mid / outlet; differential pressure across capillary | proposed | stage-vs-fluid T; plug detection |

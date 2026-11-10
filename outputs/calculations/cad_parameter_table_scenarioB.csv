@@ -30,6 +30,7 @@ enclosure_lid_thickness,1.5
 enclosure_lid_gap,0.5
 enclosure_window_glass,0.5
 enclosure_inset,2.0
+enclosure_slot_open_top,True
 post_x,52.0
 post_size,"(4.0, 6.0)"
 bracket_length,45.0

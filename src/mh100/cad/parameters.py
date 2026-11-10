@@ -56,6 +56,7 @@ class Params:
     enclosure_lid_gap: float = 0.5              # frame top -> lid bottom
     enclosure_window_glass: float = 0.5
     enclosure_inset: float = 2.0                # shell outer = base - 2*inset
+    enclosure_slot_open_top: bool = True        # open-top end notches allow vertical cartridge removal (closed slots trap the capillary)
     # ---- supports / fittings (simplified, provisional) ----
     post_x: float = 52.0
     post_size: tuple = (4.0, 6.0)
@@ -165,6 +166,11 @@ class Params:
     def z_front_lens(self):
         """Conservative front-lens plane: cover top + minimum published WD."""
         return self.z_cover_top + self.obj_wd_min
+
+    @property
+    def cover_retention(self):
+        """Frame material above the cover top (holds the cover down). Minimum acceptable value is an UNKNOWN placeholder (0.5 mm)."""
+        return self.z_frame_top - self.z_cover_top
 
     @property
     def cone_tan(self):

@@ -176,3 +176,40 @@ def test_step_round_trip_preserves_volume(built, tmp_path):
         cq.exporters.export(part(parts, name).wp, str(f))
         back = cq.importers.importStep(str(f))
         assert back.val().Volume() == pytest.approx(part(parts, name).volume, rel=1e-6)
+
+
+# ---------- Phase 4: replacement and sensitivity ----------
+from mh100.cad import replacement as R  # noqa: E402
+from mh100.cad import sensitivity as S  # noqa: E402
+
+
+def test_cartridge_lifts_out_vertically_with_open_top_notches(built):
+    _, parts = built["A"]
+    assert R.lift_sweep(parts) == {}
+
+
+def test_closed_end_slots_trap_the_capillary():
+    p = Params(enclosure_slot_open_top=False)
+    blocked = R.lift_sweep(A.build_parts(p))
+    assert set(blocked) == {"capillary_silica", "capillary_coating"}
+    assert all(set(v) == {"enclosure_shell"} for v in blocked.values())
+
+
+def test_sensitivity_thick_frame_breaks_cone_and_barrel():
+    r = S.evaluate("frame 3.0", {"frame_thickness": 3.0})
+    assert r["cone_vignetted_parts"] >= 1 and r["barrel_collisions"] >= 1 and not r["scan_ok"]
+
+
+def test_sensitivity_tall_lid_stack_breaks_barrel_margin():
+    r = S.evaluate("lid gap 2.0", {"enclosure_lid_gap": 2.0})
+    assert r["barrel_collisions"] >= 1 and not r["margin_ok_vs_placeholder"]
+
+
+def test_cover_retention_flags_high_cover():
+    assert Params().cover_retention == pytest.approx(0.90, abs=0.01)
+    assert not S.evaluate("cover gap 1.0", {"cover_gap": 1.0})["cover_retained"]
+    assert not S.evaluate("frame 1.0", {"frame_thickness": 1.0})["cover_retained"]
+
+
+def test_collar_limit_enforced_in_sensitivity():
+    assert not S.evaluate("cover 1.0", {"cover_thickness": 1.0})["glass_within_collar"]

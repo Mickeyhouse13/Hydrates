@@ -25,7 +25,7 @@ capillary_post_inlet,structure,peek,4.0,6.0,15.46,370.627,True,grooved catch sup
 end_bracket_inlet,structure,aluminium,45.0,20.0,18.51,3630.582,True,L-bracket against the base end face; fasteners omitted
 capillary_post_outlet,structure,peek,4.0,6.0,15.46,370.627,True,grooved catch support; capillary free span between posts and rail is unanalysed
 end_bracket_outlet,structure,aluminium,85.0,20.0,18.51,6030.582,True,L-bracket against the base end face; fasteners omitted
-enclosure_shell,enclosure,enclosure_polymer,116.0,66.0,17.6,12467.2,True,walls only; floor is the base; end-wall slots pass the capillary; seals omitted
+enclosure_shell,enclosure,enclosure_polymer,116.0,66.0,17.6,12465.755,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
 enclosure_lid,enclosure,enclosure_polymer,116.0,66.0,1.5,11013.414,True,serviceable cover; fasteners and gasket omitted; kept below the objective front-lens plane
 enclosure_window,optical,optical_glass,36.342,10.342,0.5,187.921,True,second glass in the optical path: total glass cover + window must stay <= 1.2 mm collar range
 purge_inlet,enclosure,tubing,4.001,8.001,4.0,100.531,True,dry-N2 inlet; flow-induced thermal disturbance not yet analysed
