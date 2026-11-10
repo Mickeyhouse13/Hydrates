@@ -16,6 +16,7 @@ from .assembly import INTERFERENCE_TOL_MM3
 CARTRIDGE = ("capillary_silica", "capillary_coating", "fitting_inlet", "fitting_outlet")
 REMOVED_FIRST = ("enclosure_lid", "enclosure_window", "retaining_frame", "optical_cover")
 SEQUENCE = [
+    "Park the objective, wide-field camera and LED bar clear of the window (imaging envelopes are not in the lift path)",
     "Remove enclosure lid and lid window (fasteners/gasket not designed)",
     "Remove retaining frame and optical cover",
     "Disconnect inlet fitting from T-junction and outlet fitting from pressure tap (unions not designed)",
@@ -26,7 +27,7 @@ SEQUENCE = [
 def lift_sweep(parts, lift=40.0):
     """Return {cartridge piece: {blocking part: overlap mm3}} for a straight vertical lift."""
     byname = {x.name: x for x in parts}
-    fixed = [x for x in parts if x.name not in CARTRIDGE and x.name not in REMOVED_FIRST]
+    fixed = [x for x in parts if x.name not in CARTRIDGE and x.name not in REMOVED_FIRST and x.role != "imaging"]   # imaging envelopes are parked first
     out = {}
     for n in CARTRIDGE:
         b = byname[n].bbox()

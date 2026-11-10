@@ -41,3 +41,13 @@ Units mm unless stated. Unknown values stay explicit constraints; no guessed sup
 Rules: finished OD and tolerance regenerate groove and seal geometry; lengths derive from `cooled_length`, `visible_length`, `capillary_*`; no machining tolerances on unvalidated parts.
 
 CAD implementation: `src/mh100/cad/parameters.py` (`Params`, derived z-levels and scan limits); see `docs/cad_model.md`.
+
+Added 2026-11-10:
+| Parameter | Value | Status | Note |
+|---|---|---|---|
+| isolation_n / isolation_size | 4 / 5×5×5 mm PEEK spacers (decision, parametric concept) | decision; grade to verify | `thermal_phase4c.md` |
+| fastener_material | stainless (baseline); plastic screws recommended by the analysis | open | 4× thermal bridge |
+| imaging_config / oblique_deg | full / 50° wide-field camera and LED envelopes | placeholders; nose profile unknown | `imaging_requirements.md` |
+| lid_opening_width | derived 12.4 mm (imaging) vs 8.1 mm (50× only) | derived | oblique access |
+| camera_aperture_r, camera_wd_mm, led_aperture_r | 10 / 60 / 3 mm | placeholders | camera and lens not selected |
+| od_scenario | A (coated OD 0.363 mm, silica 0.333 mm) | provisional baseline; written Molex confirmation required | connectors and machining tolerances not finalized |

@@ -23,6 +23,13 @@ heat_block,"(60.0, 30.0, 6.0)"
 insulation_plate_t,2.0
 insulation_thickness,6.0
 insulation_length,100.0
+isolation_n,4
+isolation_size,"(5.0, 5.0, 5.0)"
+isolation_inset,4.0
+fastener_d,2.0
+fastener_hole_d,2.2
+fastener_embed,4.0
+fastener_material,stainless
 base,"(120.0, 70.0, 8.0)"
 frame_width,24.0
 frame_thickness,1.6
@@ -44,6 +51,17 @@ warm_block,"(30.0, 12.0, 8.0)"
 obj_wd_min,4.35
 obj_barrel_d,31.0
 obj_margin,1.0
+obj_na,0.65
+imaging_config,full
+oblique_deg,50.0
+camera_aperture_r,10.0
+camera_wd_mm,60.0
+camera_lens,"(30.0, 50.0)"
+camera_body,"(40.0, 40.0, 60.0)"
+led_deg,50.0
+led_dist_mm,45.0
+led_size,"(40.0, 6.0, 6.0)"
+led_aperture_r,3.0
 silica_od,0.363
 finished_od,0.393
 finished_od_max,0.403
@@ -55,10 +73,10 @@ z_cover_top,0.7015
 z_frame_top,1.5903
 z_lid_top,3.5903
 z_front_lens,5.0515
-z_base_top,-15.509699999999999
-z_base_bottom,-23.5097
+z_base_top,-18.5097
+z_base_bottom,-26.5097
 total_glass_in_path,1.0
 scan_limit_frame,27.279514490714245
 window_length_for_visible,29.720485509285755
 lid_opening_length,34.14183432307655
-lid_opening_width,8.141834323076553
+lid_opening_width,12.45401223644644

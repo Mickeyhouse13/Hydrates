@@ -47,6 +47,14 @@ class Params:
     insulation_plate_t: float = 2.0
     insulation_thickness: float = 6.0           # DECISION: 6 mm closed-cell AF/ArmaFlex (k 0.036 W/m.K) laterally around the cold stack; grade/installation to verify
     insulation_length: float = 100.0            # along X (posts abut at +/-50 mm)
+    # ---- thermal isolation supports (decision: PEEK spacers; starting concept 4 x 5x5x5 mm, parametric) ----
+    isolation_n: int = 4                        # 0 = old 2 mm insulation plate under the heat block
+    isolation_size: tuple = (5.0, 5.0, 5.0)     # a, b footprint and L (gap height) [mm]
+    isolation_inset: float = 4.0                # spacer centre inset from the stack edge [mm]
+    fastener_d: float = 2.0                     # simplified M2 screw through each spacer [mm]
+    fastener_hole_d: float = 2.2
+    fastener_embed: float = 4.0                 # blind-hole depth into the heat block and the base [mm]
+    fastener_material: str = "stainless"        # stainless | titanium | peek | nylon | none (a thermal bridge!)
     # ---- base (proposed) ----
     base: tuple = (120.0, 70.0, 8.0)
     # ---- retaining frame / enclosure ----
@@ -72,9 +80,27 @@ class Params:
     obj_wd_min: float = o.OBJ_WD_GLASS_MM[0]
     obj_barrel_d: float = o.OBJ_BARREL_D_MAX_MM
     obj_margin: float = 1.0                     # UNKNOWN safe margin; placeholder
+    obj_na: float = o.OBJ_NA
+    # ---- real-time imaging envelopes (simplified; camera, relay optics, illumination hardware UNKNOWN) ----
+    imaging_config: str = "full"                # "none" | "full": 50x objective envelope + oblique wide-field camera + oblique LED bar
+    oblique_deg: float = 50.0                   # wide-field camera axis from vertical (toward +Y)
+    camera_aperture_r: float = 10.0             # lens clear-aperture radius at its working distance [mm] (cone apex at the focus)
+    camera_wd_mm: float = 60.0                  # macro-lens working distance (placeholder)
+    camera_lens: tuple = (30.0, 50.0)           # lens barrel diameter, length [mm] (placeholder)
+    camera_body: tuple = (40.0, 40.0, 60.0)     # camera body envelope (placeholder)
+    led_deg: float = 50.0                       # oblique LED bar from -Y
+    led_dist_mm: float = 45.0
+    led_size: tuple = (40.0, 6.0, 6.0)
+    led_aperture_r: float = 3.0                 # LED beam radius at the LED distance (cone apex at the focus)
 
     # ---------------- derived ----------------
     def __post_init__(self):
+        if self.imaging_config not in ("none", "full"):
+            raise ValueError("imaging_config must be 'none' or 'full'")
+        if not 0 <= self.isolation_n <= 8:
+            raise ValueError("isolation_n must be 0..8")
+        if self.fastener_material not in ("stainless", "titanium", "peek", "nylon", "none"):
+            raise ValueError("unknown fastener_material")
         if self.od_scenario not in ("A", "B"):
             raise ValueError("od_scenario must be 'A' or 'B'")
         if self.capillary_id <= 0 or self.capillary_id >= self.silica_od:
@@ -86,6 +112,18 @@ class Params:
     def insulation_outer(self):
         """(x, y) footprint of the lateral insulation: fixed length along X, TEC width + 2 x thickness across Y."""
         return (self.insulation_length, self.tec_size[1] + 2 * self.insulation_thickness)
+
+    @property
+    def support_gap(self):
+        return self.isolation_size[2] if self.isolation_n > 0 else self.insulation_plate_t
+
+    @property
+    def isolation_positions(self):
+        """(x, y) [mm] of the spacer centres: corners of the heat-block footprint, then mid-sides (up to 8)."""
+        hx, hy = self.heat_block[0] / 2, self.heat_block[1] / 2
+        cx, cy = hx - self.isolation_inset, hy - self.isolation_inset
+        pat = [(-1, -1), (1, -1), (1, 1), (-1, 1), (0, -1), (0, 1), (-1, 0), (1, 0)]
+        return [(sx * cx, sy * cy) for sx, sy in pat[: self.isolation_n]]
 
     @property
     def silica_od(self):
@@ -138,7 +176,7 @@ class Params:
 
     @property
     def z_ins_bottom(self):
-        return self.z_heat_bottom - self.insulation_plate_t
+        return self.z_heat_bottom - self.support_gap
 
     @property
     def z_base_top(self):
@@ -180,7 +218,7 @@ class Params:
 
     @property
     def cone_tan(self):
-        return math.tan(math.asin(o.OBJ_NA))
+        return math.tan(math.asin(self.obj_na))
 
     def cone_radius_at_z(self, z):
         """Conservative air-cone radius at height z above the focus (capillary centreline)."""
@@ -202,7 +240,18 @@ class Params:
 
     @property
     def lid_opening_width(self):
-        return max(self.window_width, 2 * self.cone_radius_at_z(self.z_lid_top) + 2.0)
+        w = max(self.window_width, 2 * self.cone_radius_at_z(self.z_lid_top) + 2.0)
+        if self.imaging_config == "full":     # oblique camera and LED bundles must pass the lid opening
+            for deg, ap, dist in ((self.oblique_deg, self.camera_aperture_r, self.camera_wd_mm), (self.led_deg, self.led_aperture_r, self.led_dist_mm)):
+                w = max(w, 2 * self.oblique_half_width(self.z_lid_top, deg, ap, dist) + 1.0)
+        return w
+
+    @staticmethod
+    def oblique_half_width(z, deg, aperture_r, dist):
+        """Half-width across the capillary (y) of a converging oblique cone (apex at the focus, radius aperture_r at `dist` along its axis)
+        where it crosses the horizontal plane at height z: centre offset z tan(theta) + ellipse semi-axis (z/cos)(ap/dist)/cos."""
+        t = math.radians(deg)
+        return z * math.tan(t) + (z / math.cos(t)) * (aperture_r / dist) / math.cos(t)
 
     @property
     def total_glass_in_path(self):

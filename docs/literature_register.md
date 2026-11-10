@@ -11,6 +11,7 @@
 | Molex product page, part 1068150140 (TSU100375), generated 2026-11-09 (PDF supplied) | read | title says "OD 375 um"; table: OD 363 +/- 10 um, coating 15 um/side nominal, ID 100 +/- 4 um, proof test min 100 kpsi (100 %, strength), -65 to +125 C, 25 m min length, net weight 0.198 (unit basis not stated); no bend radius or pressure rating |
 | Linkam CAP500 page | read | ≤50 mm controlled length, ≤0.6 mm OD, WD 7.8 mm, 0.1 °C readout; no pressure rating |
 | NIST SRD #156, Sloan & Koh (ΔH 436.5 kJ/kg) | via Chen only | ΔH; NIST T_eq as printed by Chen |
+| Polymicro TSU technical drawing (UNI_TSU_3_08.pdf, unifibre-optoelettronica.com) cited by the owner | **not read by me** (image-based PDF; read guard) | owner's reading: the listed OD 363 ± 10 µm includes the coating |
 | Chen & Hartman 2018; Pinho 2017; Coley 2019; Mines 2024 poster; ISCRE25 Chen paper; CSMGem | not read / unavailable | none |
 
 Rule: nothing is attributed to a source marked not read.

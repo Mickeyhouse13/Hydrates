@@ -19,3 +19,12 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 2. ArmaFlex: confirm grade, k at the operating temperature, service range and installation (adhesive, vapour barrier).
 3. Evident/Olympus: front-lens profile, drawing, WD-vs-cover curve.
 4. Camera and relay optics.
+
+## Update 2026-11-10 (owner decisions)
+| # | Decision | Where implemented | Status |
+|---|---|---|---|
+| 7 | **TSU100375 provisional CAD dimensions:** finished coated OD 0.363 mm, coating 0.015 mm per side, inferred bare silica 0.333 mm, ID 0.100 ± 0.004 mm (scenario A is the baseline; B stays only as a sensitivity). The owner read the original Polymicro TSU drawing as showing that 363 µm includes the coating | `Params(od_scenario="A")`, `od_scenarios()` | Provisional. **I could not read the drawing myself** (image-based PDF; read guard). Written Molex confirmation is still required before connectors or machining tolerances |
+| 8 | **Net weight 0.198 g is not a verified mass per metre.** A geometry and density estimate gives about 0.20–0.21 g/m (scenario A) vs 0.24–0.25 g/m (B) | `geometry.mass_per_length_g_per_m` and its test, labelled weak evidence | Not hard-coded as verified; basis unconfirmed |
+| 9 | **No verified minimum bend radius.** The capillary stays straight through the observation region; routing bend radius unresolved | no bend in the CAD | Open: supplier |
+| 10 | **Thermally isolate the cooled assembly from the structural frame with PEEK spacers:** unfilled PEEK k ≈ 0.29 W/m·K (grade to verify), four 5×5×5 mm spacers as a parametric concept, illustrative 0.10 W at 17 K; sensitivity on area, length, number, fasteners and thermal bridges; heat leak and stiffness; cooling rail and frame as separate components with configurable supports; simplified fasteners; all parallel paths identified; load reported by mechanism | `isolation_supports.py`, `cooling_budget.py`, CAD `isolation_*` parameters, `thermal_phase4c.md` | Adopted. **Stainless fasteners bridge the isolation (4× the PEEK path).** The interpretation (base vs optical frame) needs your confirmation; the hot-side heat path is not designed |
+| 11 | **Real-time hydrate monitoring architecture** (video + Raman + T + P + flow; OpenCV-based pipeline; two-scale imaging; no hardware purchase before the existing microscope is characterized) | `imaging/`, `cad/imaging.py`, `imaging_requirements.md` | Adopted at requirement level. Camera, relay optics, illumination and acquisition interfaces UNKNOWN |

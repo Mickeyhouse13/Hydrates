@@ -1,0 +1,4 @@
+objective,mag,NA,WD_mm,Rayleigh_um_550nm,max_object_pixel_um,max_camera_pixel_at_mag_um,object_field_mm,OFN_assumed,t_leave_fov_fast_s,t_leave_fov_slow_min,fields_to_tile_30mm,fields_to_tile_50mm,status
+Olympus LCPLN50XIR,50.0,0.65,"(4.35, 5.09)",0.516,0.258,12.9,0.44,False,2.2,2.4,68.2,113.6,user-supplied listings (WD conflict with Edmund 3.76-4.50 mm)
+Olympus MPlanN 10x (Chen 2017),10.0,0.25,"(10.6, 10.6)",1.342,0.671,6.71,2.2,True,11.2,11.8,13.6,22.7,"NA and WD from Chen 2017; OFN not given, verify"
+5x (model unknown),,,,,,,,,,,,,UNKNOWN: choose only after datasheet and working-distance check

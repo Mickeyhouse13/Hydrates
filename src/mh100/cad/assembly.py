@@ -15,7 +15,7 @@ import pathlib
 import cadquery as cq
 
 from mh100.calculations import optics as o
-from . import base, cooling_block, capillary, optical_window, enclosure, supports, sensors
+from . import base, cooling_block, capillary, optical_window, enclosure, supports, sensors, imaging
 from .common import Part, overlap_volume
 from .parameters import Params
 
@@ -26,7 +26,7 @@ INTERFERENCE_TOL_MM3 = 1e-4
 
 def build_parts(p: Params) -> list[Part]:
     parts: list[Part] = []
-    for mod in (base, cooling_block, capillary, optical_window, supports, enclosure, sensors):
+    for mod in (base, cooling_block, capillary, optical_window, supports, enclosure, sensors, imaging):
         parts += mod.build(p)
     names = [x.name for x in parts]
     assert len(names) == len(set(names)), "duplicate part names"
@@ -53,7 +53,7 @@ def interference(parts: list[Part], tol=INTERFERENCE_TOL_MM3):
 def objective_cone(p: Params, x_focus=0.0, height_above_focus=None):
     """Conservative air cone from the focus (apex at capillary centreline) up to the front-lens plane."""
     h = height_above_focus if height_above_focus is not None else p.z_front_lens
-    na = o.OBJ_NA
+    na = p.obj_na
     r = h * math.tan(math.asin(na))
     return cq.Workplane("XY").add(cq.Solid.makeCone(0.0, r, h, pnt=cq.Vector(x_focus, 0, 0), dir=cq.Vector(0, 0, 1)))
 
@@ -65,7 +65,7 @@ def cone_vignetting(p: Params, parts: list[Part], x_positions=None):
     for x in xs:
         cone = objective_cone(p, x)
         for part in parts:
-            if part.transparent or part.role == "reference":
+            if part.transparent or part.role in ("reference", "imaging"):
                 continue
             v = overlap_volume(cone, part.wp)
             if v > INTERFERENCE_TOL_MM3:
@@ -85,6 +85,8 @@ def barrel_collisions(p: Params, parts: list[Part], margin=None):
         env = env.union(cq.Workplane("XY").add(cq.Solid.makeCylinder(R, zmax - z0, cq.Vector(x, 0, z0), cq.Vector(0, 0, 1))))
     hits = {}
     for part in parts:
+        if part.role == "imaging":
+            continue
         v = overlap_volume(env, part.wp)
         if v > INTERFERENCE_TOL_MM3:
             hits[part.name] = v
@@ -95,6 +97,8 @@ def clearance_summary(p: Params, parts: list[Part]):
     zmax_in_footprint = 0.0
     R = p.obj_barrel_d / 2
     for part in parts:
+        if part.role == "imaging":
+            continue
         b = part.bbox()
         if b[0] < p.visible_length / 2 + R and b[1] > -p.visible_length / 2 - R and b[2] < R and b[3] > -R:
             zmax_in_footprint = max(zmax_in_footprint, b[5])

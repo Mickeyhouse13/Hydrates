@@ -52,3 +52,13 @@
 22. Dry contact plus hydrate heat gives a fluid offset above 1 K subcooling in 66 % of Monte Carlo draws and above 2 K in 27 %; contact conductance must be measured.
 23. Seal leak rate sets the humidity margin: a leak of 0.05 sL/min needs more than the 0.2 sL/min design purge for a -5 C rail.
 24. Molex product page: title says OD 375 um, table says 363 um; net weight 0.198 (unit unstated) fits scenario A (0.20-0.21 g/m) better than B (0.24-0.25 g/m) if per metre. Weak evidence; finished OD stays unconfirmed.
+
+## New findings from Phase 4c (PEEK isolation) and the imaging architecture
+25. Stainless fasteners through the PEEK spacers carry 0.41 W at 17 K, four times the PEEK (0.10 W): thermal bridges dominate; plastic screws cut the total isolation conduction from 0.72 W to 0.32 W.
+26. The gas gap under the stack footprint (air, 5 mm) carries 0.14 W; filling it with ArmaFlex is worse than air.
+27. The earlier 0.34 W budget omitted the support-structure path; with isolation paths the load is 0.70 W (PEEK screws) to 1.10 W (stainless screws).
+28. A 5 mm spacer cannot isolate the optical frame (stack budget 0.45 mm); lifting the frame a small gap conducts 3-30 times the spacers.
+29. The rail top drops about 3.9 um on a 20 K cool-down (about 3 times the 1.3 um depth of focus): refocus after cool-down.
+30. Transmitted illumination from below is blocked by the cooled stack; an oblique wide-field view alongside the 50x needs an objective nose narrower than the 31 mm cylinder (unknown), 50 deg, and a 12.4 mm lid opening.
+31. The camera, relay optics, illumination and acquisition interfaces of the existing microscope are unknown: no camera is specified; bright-field plus Raman simultaneity is unverified.
+32. OpenCV could not be installed (command guard); the analysis core runs on numpy/scipy and is tested.

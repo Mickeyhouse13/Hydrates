@@ -36,6 +36,10 @@ CASES = [
     ("capillary_id 0.20", {"capillary_id": 0.200}),
     ("WD 3.76 (Edmund listing)", {"obj_wd_min": o.OBJ_WD_EDMUND_CONFLICT_MM[0]}),
     ("slots closed", {"enclosure_slot_open_top": False}),
+    ("10x objective (WD 10.6, NA 0.25; Chen)", {"obj_wd_min": 10.6, "obj_na": 0.25}),
+    ("imaging envelopes off", {"imaging_config": "none"}),
+    ("PEEK screws", {"fastener_material": "peek"}),
+    ("8 spacers 8x8x3", {"isolation_n": 8, "isolation_size": (8.0, 8.0, 3.0)}),
 ]
 
 

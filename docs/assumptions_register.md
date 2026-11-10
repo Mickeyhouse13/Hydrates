@@ -38,3 +38,11 @@
 | A34 | Leak ingress equivalent 0.0005-0.05 sL/min of 22 C, 50 % RH air; well mixed; no adsorption or seal diffusion | ASSUMED | seal design and leak test |
 | A35 | Frame cold fraction 1.0 (bare Al frame at rail temperature) or 0.25 (isolated) | ASSUMED | frame design |
 | A36 | Product-page net weight 0.198 read as g/m; silica 2200 kg/m3, Teflon AF 1600-2200 kg/m3 | ASSUMED | Molex clarification |
+| A37 | PEEK k 0.29 W/m.K (decision); E 3.6 GPa, CTE 47e-6/K, nu 0.4 | baseline / ASSUMED | grade to verify |
+| A38 | Fasteners: M2 stress area 2 mm2; stainless k 15, titanium 6.7, PEEK 0.29, nylon 0.25 W/m.K | ASSUMED | fastener selection |
+| A39 | Wiring: 3 PT100 x 4 AWG36 + 2 TEC AWG22 copper leads, 100 mm | ASSUMED | wiring design |
+| A40 | Structure at ambient (22 C) for the support-path load; emissivities 0.1 (frame), 0.9 (lid), 0.8 glass | ASSUMED | measure |
+| A41 | Objective nose profile unknown: conservative 31 mm cylinder vs hypothetical 25 deg cone for oblique access | UNKNOWN | manufacturer drawing |
+| A42 | Camera aperture 10 mm at 60 mm WD, oblique angle 50 deg, LED beam 3 mm at 45 mm | placeholders | camera/lens selection |
+| A43 | 10x objective OFN 22 mm for FOV arithmetic only | ASSUMED | datasheet |
+| A44 | Example sensor 1920x1200, 3.45 um pixel, 8 bit (data budget only) | EXAMPLE, not a selection | camera identification |

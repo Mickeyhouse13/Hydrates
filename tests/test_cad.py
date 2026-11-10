@@ -27,7 +27,7 @@ def part(parts, name):
 @pytest.mark.parametrize("s", ["A", "B"])
 def test_all_parts_are_valid_solids(built, s):
     p, parts = built[s]
-    assert len(parts) == 34
+    assert len(parts) == 45       # 34 + 4 PEEK spacers + 4 fasteners - 1 insulation plate + 4 imaging envelopes
     for x in parts:
         assert x.wp.val().isValid(), x.name
         assert x.volume > 0, x.name
@@ -163,7 +163,7 @@ def test_parameter_validation():
 # ---------- provisional flags and status ----------
 def test_provisional_parts_flagged_and_status_text(built):
     _, parts = built["A"]
-    unflagged = [x.name for x in parts if x.role in ("fluidic", "reference", "sensor", "enclosure", "thermal") and not x.provisional]
+    unflagged = [x.name for x in parts if x.role in ("fluidic", "reference", "sensor", "enclosure", "thermal", "structure") and not x.provisional]
     assert unflagged == ["capillary_silica", "capillary_coating"]   # datasheet-based, but their OD is still scenario-dependent
     assert part(parts, "cold_rail").notes.lower().count("provisional") >= 1
 
@@ -213,3 +213,97 @@ def test_cover_retention_flags_high_cover():
 
 def test_collar_limit_enforced_in_sensitivity():
     assert not S.evaluate("cover 1.0", {"cover_thickness": 1.0})["glass_within_collar"]
+
+
+# ---------- thermal isolation supports ----------
+def test_isolation_supports_geometry(built):
+    p, parts = built["A"]
+    names = [x.name for x in parts]
+    assert sum(n.startswith("isolation_spacer_") for n in names) == 4 and sum(n.startswith("isolation_fastener_") for n in names) == 4
+    assert "insulation_plate" not in names
+    sp = part(parts, "isolation_spacer_1").bbox()
+    assert (sp[1] - sp[0], sp[3] - sp[2], sp[5] - sp[4]) == pytest.approx((5.0, 5.0, 5.0), abs=1e-6)
+    assert p.z_ins_bottom == pytest.approx(p.z_heat_bottom - 5.0)
+
+
+@pytest.mark.parametrize("kw", [{"isolation_n": 6}, {"isolation_n": 8, "fastener_material": "peek"}, {"fastener_material": "none"},
+                                {"isolation_size": (8.0, 8.0, 3.0)}, {"isolation_n": 0}])
+def test_isolation_configurations_have_no_interference_and_keep_clearances(kw):
+    p = Params(**kw)
+    parts = A.build_parts(p)
+    assert A.interference(parts) == []
+    assert A.cone_vignetting(p, parts) == {} and A.barrel_collisions(p, parts) == {}
+    assert R.lift_sweep(parts) == {}
+
+
+def test_isolation_parameters_validated():
+    with pytest.raises(ValueError):
+        Params(isolation_n=9)
+    with pytest.raises(ValueError):
+        Params(fastener_material="brass")
+
+
+def test_isolation_does_not_change_optical_stack(built):
+    p = Params(isolation_n=0)
+    assert p.z_lid_top == pytest.approx(built["A"][0].z_lid_top)
+    assert p.z_front_lens == pytest.approx(built["A"][0].z_front_lens)
+
+
+# ---------- real-time imaging envelopes ----------
+from mh100.cad import imaging as IM  # noqa: E402
+from mh100.calculations import imaging_access as IA  # noqa: E402
+
+
+def test_imaging_envelopes_present_and_optional(built):
+    p, parts = built["A"]
+    names = {x.name for x in parts if x.role == "imaging"}
+    assert names == {"objective_50x_envelope", "widefield_lens", "widefield_camera_body", "led_bar_oblique"}
+    assert len(A.build_parts(Params(imaging_config="none"))) == 41
+
+
+def test_imaging_envelopes_do_not_overlap_physical_parts(built):
+    p, parts = built["A"]
+    assert A.interference(parts) == []
+    assert IM.imaging_checks(p, parts)["imaging_envelope_overlaps"] == []
+
+
+def test_transmitted_illumination_is_blocked_by_the_cooled_stack(built):
+    p, parts = built["A"]
+    blocked = IM.imaging_checks(p, parts)["transmission_from_below_blocked_by"]
+    assert {"cold_rail", "tec_envelope", "heat_rejection_block", "base"} <= set(blocked)
+
+
+def test_oblique_view_clears_physical_parts_but_not_the_conservative_objective_envelope(built):
+    p, parts = built["A"]
+    c = IM.imaging_checks(p, parts)
+    assert c["oblique_bundle_blocked_by"] == [] and c["led_bundle_blocked_by"] == []
+    assert c["oblique_bundle_hits_objective_envelope"] and c["led_bundle_hits_objective_envelope"]
+
+
+def test_steeper_oblique_angle_is_blocked_by_the_8mm_frame_opening():
+    p = Params(oblique_deg=60.0)
+    blocked = IM.imaging_checks(p, A.build_parts(p))["oblique_bundle_blocked_by"]
+    assert "retaining_frame" in blocked
+    assert Params(oblique_deg=60.0).lid_opening_width > Params(oblique_deg=50.0).lid_opening_width > Params(imaging_config="none").lid_opening_width
+
+
+def test_lid_opening_widens_for_oblique_access_only_when_imaging_is_on():
+    assert Params(imaging_config="none").lid_opening_width == pytest.approx(8.14, abs=0.05)
+    assert 11.5 < Params().lid_opening_width < 13.5
+
+
+def test_analytic_oblique_limits_match_the_envelope_story():
+    zf = Params().z_front_lens
+    r0 = zf * math.tan(math.asin(0.65))
+    cyl = IA.min_oblique_angle_deg(zf, r0, 0.0, 2.0)
+    cone = IA.min_oblique_angle_deg(zf, r0, 25.0, 2.0)
+    assert cyl > 70 and 40 < cone < 55
+    assert IA.foreshortening(cyl) < 0.35 < IA.foreshortening(cone)
+
+
+def test_10x_objective_has_more_clearance_and_longer_scan():
+    p10 = Params(obj_wd_min=10.6, obj_na=0.25)
+    assert p10.scan_limit_frame > Params().scan_limit_frame + 1.5
+    parts = A.build_parts(p10)
+    assert A.barrel_collisions(p10, parts) == {} and A.cone_vignetting(p10, parts) == {}
+    assert A.clearance_summary(p10, parts)["margin_to_front_plane"] > 5.0
