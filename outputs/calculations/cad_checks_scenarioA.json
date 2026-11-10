@@ -1,0 +1,29 @@
+{
+  "scenario": "A",
+  "n_parts": 34,
+  "interference": [],
+  "cone_vignetting": {},
+  "barrel_collisions": {},
+  "clearance": {
+    "z_front_lens": 5.036499999999999,
+    "z_highest_in_footprint": 3.5873,
+    "margin_to_front_plane": 1.4491999999999994,
+    "required_margin_placeholder": 1.0,
+    "total_glass_in_path_mm": 1.0,
+    "collar_range_mm": [
+      0.0,
+      1.2
+    ]
+  },
+  "provisional_items": [
+    "groove_width/depth (OD unconfirmed)",
+    "fitting/bore sizes",
+    "cover_gap (best case 0)",
+    "obj_margin (unknown)",
+    "TEC and heat-rejection envelopes (module not selected)",
+    "all supports, brackets, posts, T-junction",
+    "enclosure seals (omitted)",
+    "wiring (omitted)"
+  ],
+  "status": "PRELIMINARY: OD unconfirmed; groove/fittings/seals provisional; no tolerances; not for fabrication"
+}

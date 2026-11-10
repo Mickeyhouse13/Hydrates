@@ -1,6 +1,6 @@
 # Engineering Review (deliverable F) — Phase 1–2 status and gap report
 
-**Phase 2 is not marked complete.** Items below must close first.
+**Phase 2 is not marked complete; Phase 3 preliminary CAD started in parallel at the user's request.** Items below must close first.
 
 | Requirement | Status |
 |---|---|
@@ -18,7 +18,7 @@
 | Tubing comparison (§3.2) | **Open** |
 | Mechanical (Lamé, thermal expansion) | Elastic estimate only, two OD scenarios; not a pressure rating |
 | Safety, seals, connectors | **Not started**; no pressure-system approval implied |
-| CAD | **Not started** (CadQuery blocked by Application Control) |
+| CAD (Phase 3) | **Preliminary assembly built** (34 parts, two OD scenarios, STEP/STL, views, 24 tests): no interference, objective cone and 31 mm envelope clear; see `cad_model.md`. Provisional: groove, fittings, supports, seals, fasteners, wiring, tolerances |
 
 ## Items I could not find or confirm (to resolve before Phase 2 is closed)
 1. **Finished OD of TSU100375**: the official datasheet does not unambiguously state whether 363 µm includes the 15 µm coating. Needs Molex clarification (scenario A 363 µm finished / 333 µm silica vs B 393 µm finished).
@@ -30,3 +30,9 @@
 7. **Seal/ferrule/connector pressure ratings** for the coated capillary (none published in the datasheet).
 8. **Chen Le upper bound**: needs D at subcooled temperature; low priority.
 9. **Cooling-stage thermal contact and purge heat leak** (needs measurement or detailed model); Chen's IR map is the benchmark method.
+
+## New findings from Phase 3 (CAD)
+10. 200 mm capillary vs 120 mm base: 40 mm overhang each end (fittings on brackets); strain relief and thermal expansion unanalysed.
+11. 30 mm opening gives only 27.3 mm vignetting-free scan at NA 0.65; 32.7 mm opening needed for 30 mm.
+12. Margin below the objective front-lens plane is 1.45 mm (WD 4.35); 0.86 mm if Edmund's 3.76 mm WD is correct; true safe margin unknown.
+13. Total glass in the path 1.0 mm (cover + enclosure window) vs 1.2 mm collar range, capillary wall not counted.

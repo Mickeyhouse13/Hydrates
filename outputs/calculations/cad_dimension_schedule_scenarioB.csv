@@ -1,0 +1,35 @@
+part,role,material,x_mm,y_mm,z_mm,volume_mm3,provisional,notes
+base,structure,aluminium,120.0,70.0,8.001,66909.466,True,preliminary envelope; mounting holes are placeholders; stage interface not defined
+cold_rail,thermal,copper,60.0,12.0,4.0,2837.644,True,60 x 12 x 4 starting geometry; groove provisional (OD unconfirmed); partial-contact groove
+pt100_inlet,sensor,sensor,1.5,9.149,1.5,16.167,True,"PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"
+pt100_mid,sensor,sensor,1.5,9.149,1.5,16.167,True,"PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"
+pt100_outlet,sensor,sensor,1.5,9.149,1.5,16.167,True,"PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"
+tec_envelope,thermal,tec,60.0,30.0,3.5,6300.0,True,generic envelope; module not selected; cooling power unknown
+heat_rejection_block,thermal,aluminium,60.0,30.0,6.0,10800.0,True,placeholder for liquid/air heat sink; interface to be designed
+insulation_plate,thermal,insulation,100.0,44.0,2.0,8800.0,True,material not selected
+insulation_lateral,thermal,insulation,100.0,44.0,13.5,39197.988,True,"surrounds TEC, heat block and rail; sensor wiring slots omitted"
+capillary_silica,fluidic,fused_silica,200.0,0.363,0.363,19.127,False,"scenario B: silica OD 363 um, ID 100 um"
+capillary_coating,fluidic,teflon_af,200.0,0.393,0.393,3.563,False,Teflon AF 15 um/side nominal; exact grade unknown
+fitting_inlet,fluidic,peek,16.0,12.0,10.0,1916.821,True,simplified end fitting; bore from larger-OD bound + 0.1 mm; seal/ferrule NOT designed
+fitting_outlet,fluidic,peek,16.0,12.0,10.0,1916.821,True,simplified end fitting; bore from larger-OD bound + 0.1 mm; seal/ferrule NOT designed
+tee_junction,fluidic,stainless,10.0,10.0,10.0,998.013,True,low-dead-volume T placeholder (IDEX MicroTee candidates NOT confirmed compatible with this OD)
+methane_feed_stub,reference,tubing,1.588,18.0,1.588,35.628,True,reference stub to MFC/regulator
+water_feed_stub,reference,tubing,1.588,18.0,1.588,35.628,True,reference stub to metering pump
+pressure_tap,fluidic,stainless,10.0,10.0,10.0,998.013,True,differential-pressure tap location (transducer omitted)
+pressure_tap_stub,reference,tubing,1.588,18.0,1.588,35.628,True,reference line to downstream transducer
+warm_downstream_block,thermal,aluminium,30.0,12.0,8.0,2874.039,True,temperature-controlled section to avoid plugging outside the observation zone; heater omitted
+outlet_stub_to_bpr,reference,tubing,18.0,1.588,1.588,35.628,True,reference stub to back-pressure regulator / collection / approved vent
+optical_cover,optical,optical_glass,40.0,18.0,0.5,360.0,True,material and optical grade not selected; gap to capillary set by cover_gap (best case 0)
+retaining_frame,optical,aluminium,60.0,24.0,1.6,1567.744,True,clamp force path and fasteners omitted; thermal contact strategy open
+capillary_post_inlet,structure,peek,4.0,6.0,15.46,370.627,True,grooved catch support; capillary free span between posts and rail is unanalysed
+end_bracket_inlet,structure,aluminium,45.0,20.0,18.51,3630.582,True,L-bracket against the base end face; fasteners omitted
+capillary_post_outlet,structure,peek,4.0,6.0,15.46,370.627,True,grooved catch support; capillary free span between posts and rail is unanalysed
+end_bracket_outlet,structure,aluminium,85.0,20.0,18.51,6030.582,True,L-bracket against the base end face; fasteners omitted
+enclosure_shell,enclosure,enclosure_polymer,116.0,66.0,17.6,12467.2,True,walls only; floor is the base; end-wall slots pass the capillary; seals omitted
+enclosure_lid,enclosure,enclosure_polymer,116.0,66.0,1.5,11013.414,True,serviceable cover; fasteners and gasket omitted; kept below the objective front-lens plane
+enclosure_window,optical,optical_glass,36.342,10.342,0.5,187.921,True,second glass in the optical path: total glass cover + window must stay <= 1.2 mm collar range
+purge_inlet,enclosure,tubing,4.001,8.001,4.0,100.531,True,dry-N2 inlet; flow-induced thermal disturbance not yet analysed
+purge_outlet,enclosure,tubing,4.001,8.001,4.0,100.531,True,purge vent
+humidity_dewpoint_probe,sensor,sensor,8.002,14.002,8.0,703.717,True,"enclosure dew-point/humidity probe port; measures enclosure gas, NOT methane-feed moisture"
+pressure_transducer_upstream,sensor,sensor,8.002,16.002,8.0,804.248,True,upstream pressure marker (range/rating not selected)
+pressure_transducer_downstream,sensor,sensor,8.002,16.002,8.0,804.248,True,downstream pressure marker; dP = upstream - downstream

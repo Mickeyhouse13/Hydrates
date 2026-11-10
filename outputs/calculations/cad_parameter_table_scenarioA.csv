@@ -1,0 +1,62 @@
+parameter,value
+capillary_id,0.1
+capillary_id_tol,0.004
+datasheet_od,0.363
+od_tol,0.01
+coating,0.015
+od_scenario,A
+capillary_total_length,200.0
+cooled_length,50.0
+visible_length,27.0
+window_length,30.0
+window_width,8.0
+cover_thickness,0.5
+cover_margin,5.0
+cover_gap,0.0
+rail_margin,10.0
+rail_width,12.0
+rail_thickness,4.0
+groove_clearance,0.05
+groove_depth_fraction,0.6
+tec_size,"(60.0, 30.0, 3.5)"
+heat_block,"(60.0, 30.0, 6.0)"
+insulation_plate_t,2.0
+insulation_outer,"(100.0, 44.0)"
+base,"(120.0, 70.0, 8.0)"
+frame_width,24.0
+frame_thickness,1.6
+enclosure_wall,2.0
+enclosure_lid_thickness,1.5
+enclosure_lid_gap,0.5
+enclosure_window_glass,0.5
+enclosure_inset,2.0
+post_x,52.0
+post_size,"(4.0, 6.0)"
+bracket_length,45.0
+fitting_block,"(16.0, 12.0, 10.0)"
+fitting_x_inner,86.0
+tee_block,"(10.0, 10.0, 10.0)"
+tube_od,1.5875
+tube_stub,18.0
+warm_block,"(30.0, 12.0, 8.0)"
+obj_wd_min,4.35
+obj_barrel_d,31.0
+obj_margin,1.0
+silica_od,0.33299999999999996
+finished_od,0.363
+finished_od_max,0.373
+rail_length,60.0
+groove_width,0.473
+groove_depth,0.2238
+z_rail_top,-0.012699999999999989
+z_cover_top,0.6865
+z_frame_top,1.5873000000000002
+z_lid_top,3.5873
+z_front_lens,5.036499999999999
+z_base_top,-15.512699999999999
+z_base_bottom,-23.5127
+total_glass_in_path,1.0
+scan_limit_frame,27.28464651393493
+window_length_for_visible,29.71535348606507
+lid_opening_length,34.13670229985587
+lid_opening_width,8.136702299855866

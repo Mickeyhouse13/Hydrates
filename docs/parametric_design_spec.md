@@ -12,8 +12,9 @@ Units mm unless stated. Unknown values stay explicit constraints; no guessed sup
 | capillary_operating_temperature | −65…+125 °C | datasheet | — |
 | capillary_total_length | 200 | proposed | seals + T-junction + cooled length |
 | cooled_length | 50 | proposed | growth table (design_basis §5) |
-| visible_length | 30 | proposed, unvalidated | stage travel; 68 fields at 0.44 mm |
-| optical_window_width | 8 | proposed | opening clears NA 0.65 cone only if features ≤ 4.0 mm above cover |
+| visible_length | **27** (vignetting-free scan through a 30 mm opening; 30 mm scan needs a 32.7 mm opening) | derived | stage travel; ~61 fields at 0.44 mm |
+| optical_window_length | 30 (frame opening); lid opening derived 34.1 | proposed | cone clips frame edge at NA 0.65 |
+| optical_window_width | 8 (lid derived 8.1) | proposed | opening clears NA 0.65 cone only if features ≤ 4.0 mm above cover |
 | optical_cover_thickness | 0.5 | proposed | collar range 0–1.2 mm; WD 4.78 mm (interpolated) |
 | objective_wd | 4.35–5.09 (Evident); Edmund 3.76–4.50 | **conflict** | stack height above cover < WD − margin |
 | objective_barrel_diameter | 31.0 (max, conservative) | Edmund spec | flat zone (visible_length + 31) × 31 = 61 × 31 mm |
@@ -21,7 +22,7 @@ Units mm unless stated. Unknown values stay explicit constraints; no guessed sup
 | objective_thread | RMS W20.32×0.706 | spec | — |
 | objective_nose_profile, safe_margin | **unresolved** | unknown | manufacturer drawing |
 | air_gap_capillary_to_cover | 0 (best case) | assumed | cone radius, centreline height |
-| capillary_centerline_height | derived | open | ≤ WD − cover − margin |
+| capillary_centerline_height | z = 0 reference; base bottom at −23.5 mm; front-lens plane at +5.04 mm | derived (CAD) | lid top +3.59 mm leaves 1.45 mm margin |
 | cooling_rail | 60×12×4 | proposed; **narrower than the 31 mm barrel footprint** | keep all taller parts out of the 61×31 zone |
 | base | 120×70×8 | proposed | — |
 | sensor_positions | PT100 inlet / mid / outlet; differential pressure across capillary | proposed | stage-vs-fluid T; plug detection |
@@ -31,3 +32,5 @@ Units mm unless stated. Unknown values stay explicit constraints; no guessed sup
 | mount_spacing, enclosure_clearance | open | open | humidity analysis pending |
 
 Rules: finished OD and tolerance regenerate groove and seal geometry; lengths derive from `cooled_length`, `visible_length`, `capillary_*`; no machining tolerances on unvalidated parts.
+
+CAD implementation: `src/mh100/cad/parameters.py` (`Params`, derived z-levels and scan limits); see `docs/cad_model.md`.

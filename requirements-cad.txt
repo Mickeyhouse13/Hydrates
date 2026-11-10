@@ -1,0 +1,14 @@
+# Environment for the parametric CAD (Phase 3+). Python 3.12.10 (CadQuery/OCP loads here; OCP is blocked by Application
+# Control on this machine's default Python 3.14). Create with:
+#   py -3.12 -m venv .venv-cad && .venv-cad\Scripts\python -m pip install -r requirements-cad.txt
+# Kept separate from .venv312 because p2f-HydrateCalcLib pins numpy==1.26.4 / matplotlib==3.7.5.
+# Equilibrium numbers come from the cached P2F curve (config/equilibrium_p2f_klauda_sandler_ch4_water.*).
+cadquery==2.8.0
+cadquery-ocp==7.9.3.1.1
+numpy==2.5.4
+scipy==1.18.1
+pandas==3.1.1
+matplotlib==3.11.2
+PyYAML==6.0.3
+CoolProp==8.0.0
+pytest==9.2.0

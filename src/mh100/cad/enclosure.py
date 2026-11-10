@@ -1,0 +1,34 @@
+"""9.5 Environmental (dry-N2 purge) enclosure: shell, serviceable lid with observation window, purge and sensor ports.
+
+NOT a pressure containment: it must not be assumed to contain high-pressure methane (README 9.5). Seals are omitted.
+Lid height is derived so the lid stays below the conservative front-lens plane of the objective.
+"""
+from .common import Part, box, cyl_y
+
+
+def build(p):
+    L, W, _ = p.base
+    ex, ey = L - 2 * p.enclosure_inset, W - 2 * p.enclosure_inset
+    w = p.enclosure_wall
+    z0, z1 = p.z_base_top, p.z_lid_bottom
+    shell = box(-ex / 2, ex / 2, -ey / 2, ey / 2, z0, z1).cut(box(-ex / 2 + w, ex / 2 - w, -ey / 2 + w, ey / 2 - w, z0 - 1, z1 + 1))
+    shell = shell.cut(box(-ex / 2 - 1, -ex / 2 + w + 1, -2.0, 2.0, -2.0, 2.0))   # capillary pass-through slot, inlet wall
+    shell = shell.cut(box(ex / 2 - w - 1, ex / 2 + 1, -2.0, 2.0, -2.0, 2.0))     # capillary pass-through slot, outlet wall
+    parts = [Part("enclosure_shell", shell, "enclosure_polymer", "enclosure", transparent=False, provisional=True,
+                  notes="walls only; floor is the base; end-wall slots pass the capillary; seals omitted")]
+    wx, wy = p.lid_opening_length, p.lid_opening_width   # derived from the objective cone at the lid top
+    lid = box(-ex / 2, ex / 2, -ey / 2, ey / 2, p.z_lid_bottom, p.z_lid_top)
+    lid = lid.cut(box(-wx / 2, wx / 2, -wy / 2, wy / 2, p.z_lid_bottom - 1, p.z_lid_top + 1))
+    gx, gy = wx + 2.2, wy + 2.2
+    lid = lid.cut(box(-gx / 2 - 0.1, gx / 2 + 0.1, -gy / 2 - 0.1, gy / 2 + 0.1, p.z_lid_bottom - 1, p.z_lid_bottom + p.enclosure_window_glass))
+    parts.append(Part("enclosure_lid", lid, "enclosure_polymer", "enclosure", provisional=True,
+                      notes="serviceable cover; fasteners and gasket omitted; kept below the objective front-lens plane"))
+    parts.append(Part("enclosure_window", box(-gx / 2, gx / 2, -gy / 2, gy / 2, p.z_lid_bottom, p.z_lid_bottom + p.enclosure_window_glass),
+                      "optical_glass", "optical", transparent=True, provisional=True,
+                      notes="second glass in the optical path: total glass cover + window must stay <= 1.2 mm collar range"))
+    zp = (p.z_base_top + p.z_lid_bottom) / 2
+    parts.append(Part("purge_inlet", cyl_y(-ey / 2 - 8.0, -ey / 2, -40.0, zp, 4.0), "tubing", "enclosure", provisional=True,
+                      notes="dry-N2 inlet; flow-induced thermal disturbance not yet analysed"))
+    parts.append(Part("purge_outlet", cyl_y(ey / 2, ey / 2 + 8.0, 40.0, zp, 4.0), "tubing", "enclosure", provisional=True,
+                      notes="purge vent"))
+    return parts
