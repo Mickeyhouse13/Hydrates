@@ -21,7 +21,8 @@ groove_depth_fraction,0.6
 tec_size,"(60.0, 30.0, 3.5)"
 heat_block,"(60.0, 30.0, 6.0)"
 insulation_plate_t,2.0
-insulation_outer,"(100.0, 44.0)"
+insulation_thickness,6.0
+insulation_length,100.0
 base,"(120.0, 70.0, 8.0)"
 frame_width,24.0
 frame_thickness,1.6

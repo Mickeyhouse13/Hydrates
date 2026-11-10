@@ -45,3 +45,10 @@
 17. Closed end-wall slots trapped the capillary (fixed with open-top notches; the seal is open).
 18. Fitting bores wider than the capillary add 0.18-0.20 uL per mm of open length (45-51 % of the cooled volume per mm).
 19. Supplier bend radius and strength unknown; keep one fitting floating (axial constraint).
+
+## New findings from Phase 4b (decisions applied; see decisions_log.md and thermal_phase4b.md)
+20. Purge flow barely changes the stage load (0.344 W sealed vs 0.344 W at 0.2 sL/min); forced h is about 35x below natural h. Purge matters for humidity: a sealed enclosure without purge sits at the 11 C room dew point.
+21. The frame top (0.5 mm gas gap to the lid) and frame edges dominate the load (0.25 of 0.34 W); the 6 mm ArmaFlex covers only the non-optical stack (0.067 W). Thermally isolating the frame cuts the load to about 0.16 W.
+22. Dry contact plus hydrate heat gives a fluid offset above 1 K subcooling in 66 % of Monte Carlo draws and above 2 K in 27 %; contact conductance must be measured.
+23. Seal leak rate sets the humidity margin: a leak of 0.05 sL/min needs more than the 0.2 sL/min design purge for a -5 C rail.
+24. Molex product page: title says OD 375 um, table says 363 um; net weight 0.198 (unit unstated) fits scenario A (0.20-0.21 g/m) better than B (0.24-0.25 g/m) if per metre. Weak evidence; finished OD stays unconfirmed.

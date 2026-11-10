@@ -48,3 +48,13 @@ def test_cone_and_opening_limit():
 
 def test_collision_envelope():
     assert o.barrel_flat_zone_mm(30.0) == (61.0, 31.0)
+
+
+def test_net_weight_on_product_page_favours_scenario_A_if_per_metre():
+    """WEAK evidence only: weight basis is unstated and densities are assumed. Does not confirm the OD."""
+    sc = g.od_scenarios()
+    for rho in g.RHO_AF_RANGE:
+        a = g.mass_per_length_g_per_m(sc["A_od_is_coated"]["silica_od"], sc["A_od_is_coated"]["finished_od"], rho_af=rho)
+        b = g.mass_per_length_g_per_m(sc["B_od_is_bare"]["silica_od"], sc["B_od_is_bare"]["finished_od"], rho_af=rho)
+        assert abs(a - g.TSU_NET_WEIGHT_PAGE) / g.TSU_NET_WEIGHT_PAGE < 0.08
+        assert (b - g.TSU_NET_WEIGHT_PAGE) / g.TSU_NET_WEIGHT_PAGE > 0.15

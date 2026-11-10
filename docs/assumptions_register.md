@@ -32,3 +32,9 @@
 | A28 | Cu 390, Al 200 W/m·K; densities, cp; E_silica 73 GPa; CTEs | textbook, unsourced | cite |
 | A29 | Cover-retention minimum | 0.5 mm | placeholder | mechanical design |
 | A30 | Enclosure end notches | open-top, unsealed | provisional | notch seal design |
+| A31 | Insulation: 6 mm ArmaFlex, k 0.036 W/m.K (supersedes A26) | DECISION (user) | grade and installation to verify | confirm |
+| A32 | Enclosure heat transfer from correlations, not a fixed h (supersedes A23): Churchill-Chu natural, laminar flat-plate forced, outside natural plus radiation | model | textbook correlations at small scales | measure |
+| A33 | Shell k 0.2 W/m.K, wall 2 mm, lid 1.5 mm, emissivity 0.9, glass k 1.4 | ASSUMED | select materials |
+| A34 | Leak ingress equivalent 0.0005-0.05 sL/min of 22 C, 50 % RH air; well mixed; no adsorption or seal diffusion | ASSUMED | seal design and leak test |
+| A35 | Frame cold fraction 1.0 (bare Al frame at rail temperature) or 0.25 (isolated) | ASSUMED | frame design |
+| A36 | Product-page net weight 0.198 read as g/m; silica 2200 kg/m3, Teflon AF 1600-2200 kg/m3 | ASSUMED | Molex clarification |

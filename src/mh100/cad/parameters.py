@@ -45,7 +45,8 @@ class Params:
     tec_size: tuple = (60.0, 30.0, 3.5)         # generic envelope, not a selected module
     heat_block: tuple = (60.0, 30.0, 6.0)       # heat-rejection interface placeholder
     insulation_plate_t: float = 2.0
-    insulation_outer: tuple = (100.0, 44.0)
+    insulation_thickness: float = 6.0           # DECISION: 6 mm closed-cell AF/ArmaFlex (k 0.036 W/m.K) laterally around the cold stack; grade/installation to verify
+    insulation_length: float = 100.0            # along X (posts abut at +/-50 mm)
     # ---- base (proposed) ----
     base: tuple = (120.0, 70.0, 8.0)
     # ---- retaining frame / enclosure ----
@@ -80,6 +81,11 @@ class Params:
             raise ValueError("capillary_id must be >0 and < silica_od")
         if self.rail_length < self.window_length + 2.0:
             raise ValueError("rail too short for the optical window")
+
+    @property
+    def insulation_outer(self):
+        """(x, y) footprint of the lateral insulation: fixed length along X, TEC width + 2 x thickness across Y."""
+        return (self.insulation_length, self.tec_size[1] + 2 * self.insulation_thickness)
 
     @property
     def silica_od(self):

@@ -43,6 +43,18 @@ TSU_TEMP_RANGE_C = (-65.0, 125.0)   # datasheet operating temperature
 OD_STATUS = "UNCONFIRMED: datasheet does not unambiguously say whether OD 363 um includes the coating"
 
 
+TSU_NET_WEIGHT_PAGE = 0.198        # Molex product page 1068150140: "Net Weight 0.198/g" (unit basis NOT stated; per metre assumed)
+RHO_SILICA = 2200.0                # kg/m3, textbook (assumed)
+RHO_AF_RANGE = (1600.0, 2200.0)    # kg/m3, Teflon AF grades (assumed range; grade unknown)
+
+
+def mass_per_length_g_per_m(silica_od, finished_od, d_id=TSU_ID, rho_af=2000.0, rho_si=RHO_SILICA):
+    """Mass per metre [g/m] of silica tube + fluoropolymer coating (water-free)."""
+    a_si = math.pi / 4 * (silica_od**2 - d_id**2)
+    a_af = math.pi / 4 * (finished_od**2 - silica_od**2)
+    return (rho_si * a_si + rho_af * a_af) * 1e3
+
+
 def od_scenarios(od=TSU_OD_DATASHEET, tol=TSU_OD_TOL, coating=TSU_COATING, d_id=TSU_ID):
     """Two readings of the datasheet OD. Neither is verified; groove, ferrule and seal geometry must not be finalized.
     A: 'od' is the COATED outside diameter (datasheet figure appears to label it so) -> silica = od - 2 coating.

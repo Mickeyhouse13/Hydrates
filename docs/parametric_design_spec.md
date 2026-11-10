@@ -26,7 +26,10 @@ Units mm unless stated. Unknown values stay explicit constraints; no guessed sup
 | enclosure_slot_open_top | true (notches; seal not designed) | provisional | vertical cartridge removal |
 | cover_retention | >= 0.5 mm (placeholder); current 0.90 mm | placeholder | frame holds the cover |
 | stack_height_above_cover | <= 3.35 mm (WD 4.35 - 1.0 margin - 0.69); current 2.90 mm | derived | objective clearance |
-| groove_contact_strategy | UNSELECTED: dry or removable paste/pad | open (mandatory for 1-2 K work) | phase4_refinement.md section 1 |
+| groove_contact_strategy | **DRY contact (decision)**; no paste or pad in Rev A | decision; contact conductance unmeasured | thermal_phase4b.md section 5; groove tolerances NOT finalized |
+| insulation_thickness | 6 mm closed-cell AF/ArmaFlex, k 0.036 W/m.K (decision), lateral block y = 42 mm | decision; grade/installation to verify | optical frame cannot take it (0.45 mm spare) |
+| purge_flow | design 0.2 sL/min dry N2; maintenance 0-0.2 sL/min (decision) | decision | humidity margin set by seal leak rate |
+| frame_cold_fraction | 1.0 (bare Al frame); 0.25 if thermally isolated | open design lever | halves the cold load |
 | cooling_rail | 60×12×4 | proposed; **narrower than the 31 mm barrel footprint** | keep all taller parts out of the 61×31 zone |
 | base | 120×70×8 | proposed | — |
 | sensor_positions | PT100 inlet / mid / outlet; differential pressure across capillary | proposed | stage-vs-fluid T; plug detection |

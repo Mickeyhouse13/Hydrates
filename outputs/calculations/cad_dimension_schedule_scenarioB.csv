@@ -6,8 +6,8 @@ pt100_mid,sensor,sensor,1.5,9.149,1.5,16.167,True,"PT100 envelope near the capil
 pt100_outlet,sensor,sensor,1.5,9.149,1.5,16.167,True,"PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"
 tec_envelope,thermal,tec,60.0,30.0,3.5,6300.0,True,generic envelope; module not selected; cooling power unknown
 heat_rejection_block,thermal,aluminium,60.0,30.0,6.0,10800.0,True,placeholder for liquid/air heat sink; interface to be designed
-insulation_plate,thermal,insulation,100.0,44.0,2.0,8800.0,True,material not selected
-insulation_lateral,thermal,insulation,100.0,44.0,13.5,39197.988,True,"surrounds TEC, heat block and rail; sensor wiring slots omitted"
+insulation_plate,thermal,insulation,100.0,42.0,2.0,8400.0,True,material not selected
+insulation_lateral,thermal,insulation,100.0,42.0,13.5,36511.56,True,"surrounds TEC, heat block and rail; sensor wiring slots omitted"
 capillary_silica,fluidic,fused_silica,200.0,0.363,0.363,19.127,False,"scenario B: silica OD 363 um, ID 100 um"
 capillary_coating,fluidic,teflon_af,200.0,0.393,0.393,3.563,False,Teflon AF 15 um/side nominal; exact grade unknown
 fitting_inlet,fluidic,peek,16.0,12.0,10.0,1916.821,True,simplified end fitting; bore from larger-OD bound + 0.1 mm; seal/ferrule NOT designed
