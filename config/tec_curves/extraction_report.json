@@ -1,0 +1,326 @@
+{
+  "tool": "tools/extract_tec_curves.py (PyMuPDF 2.1)",
+  "modules": {
+    "CP50141": {
+      "model": "CP50141",
+      "pdf_url": "https://www.sameskydevices.com/product/resource/cp50.pdf",
+      "pdf_sha256": "6b318a56cd47fffca78294c68d75623b9033db3f5705177d4fc76cf07a0e7393",
+      "page": 3,
+      "panels": {
+        "27": {
+          "drawing_style": "outline",
+          "calibration": {
+            "V": {
+              "a": 258.979,
+              "b": -29.391,
+              "resid_pt": 0.028,
+              "labels": [
+                3.0,
+                2.0,
+                1.0,
+                0.0
+              ]
+            },
+            "Q": {
+              "a": 376.46667,
+              "b": -14.6825,
+              "resid_pt": 0.00333,
+              "labels": [
+                6.0,
+                4.0,
+                2.0
+              ]
+            },
+            "x": {
+              "a": 510.98857,
+              "b": -4.80489,
+              "resid_pt": 0.03714,
+              "dT_per_pt": 0.20812,
+              "x_tick_labels_were_text": true,
+              "x_right_edge_pt": 510.98857
+            }
+          },
+          "currents_A": [
+            1.0,
+            2.0,
+            3.0,
+            4.0,
+            5.0
+          ],
+          "uncertainty_estimate": {
+            "dT_K": 0.0285,
+            "V_V": 0.0044,
+            "Q_W": 0.007
+          },
+          "dropped_flat_lines": []
+        },
+        "50": {
+          "drawing_style": "outline",
+          "calibration": {
+            "V": {
+              "a": 595.892,
+              "b": -28.988,
+              "resid_pt": 0.024,
+              "labels": [
+                3.0,
+                2.0,
+                1.0,
+                0.0
+              ]
+            },
+            "Q": {
+              "a": 711.748,
+              "b": -14.486,
+              "resid_pt": 0.024,
+              "labels": [
+                6.0,
+                4.0,
+                2.0,
+                0.0
+              ]
+            },
+            "x": {
+              "a": 510.85286,
+              "b": -4.82061,
+              "resid_pt": 0.00464,
+              "dT_per_pt": 0.20744,
+              "x_tick_labels_were_text": true,
+              "x_right_edge_pt": 510.85286
+            }
+          },
+          "currents_A": [
+            1.0,
+            2.0,
+            3.0,
+            4.0,
+            5.0
+          ],
+          "uncertainty_estimate": {
+            "dT_K": 0.0217,
+            "V_V": 0.0043,
+            "Q_W": 0.0086
+          },
+          "dropped_flat_lines": []
+        }
+      }
+    },
+    "CP35147": {
+      "model": "CP35147",
+      "pdf_url": "https://www.sameskydevices.com/product/resource/cp35.pdf",
+      "pdf_sha256": "77ce9a547b30e261fa907e23bb0f47c9ab686fa8236a6d06021edbe147907059",
+      "page": 3,
+      "panels": {
+        "27": {
+          "drawing_style": "outline",
+          "calibration": {
+            "V": {
+              "a": 258.304,
+              "b": -46.978,
+              "resid_pt": 0.035,
+              "labels": [
+                2.0,
+                1.5,
+                1.0,
+                0.5,
+                0.0
+              ]
+            },
+            "Q": {
+              "a": 375.694,
+              "b": -23.482,
+              "resid_pt": 0.03,
+              "labels": [
+                4.0,
+                3.0,
+                2.0,
+                1.0,
+                0.0
+              ]
+            },
+            "x": {
+              "a": 511.29429,
+              "b": -4.81079,
+              "resid_pt": 0.03714,
+              "dT_per_pt": 0.20787,
+              "x_tick_labels_were_text": true,
+              "x_right_edge_pt": 511.29429
+            }
+          },
+          "currents_A": [
+            0.7,
+            1.4,
+            2.1,
+            2.8,
+            3.5
+          ],
+          "uncertainty_estimate": {
+            "dT_K": 0.0285,
+            "V_V": 0.0029,
+            "Q_W": 0.0055
+          },
+          "dropped_flat_lines": []
+        },
+        "50": {
+          "drawing_style": "outline",
+          "calibration": {
+            "V": {
+              "a": 596.72,
+              "b": -45.886,
+              "resid_pt": 0.004,
+              "labels": [
+                2.0,
+                1.5,
+                1.0,
+                0.5,
+                0.0
+              ]
+            },
+            "Q": {
+              "a": 711.432,
+              "b": -22.943,
+              "resid_pt": 0.004,
+              "labels": [
+                4.0,
+                3.0,
+                2.0,
+                1.0,
+                0.0
+              ]
+            },
+            "x": {
+              "a": 510.73429,
+              "b": -4.8115,
+              "resid_pt": 0.03571,
+              "dT_per_pt": 0.20784,
+              "x_tick_labels_were_text": true,
+              "x_right_edge_pt": 510.73429
+            }
+          },
+          "currents_A": [
+            0.7,
+            1.4,
+            2.1,
+            2.8,
+            3.5
+          ],
+          "uncertainty_estimate": {
+            "dT_K": 0.0282,
+            "V_V": 0.0023,
+            "Q_W": 0.0045
+          },
+          "dropped_flat_lines": [
+            {
+              "region": "Q",
+              "y_pt": 596.72,
+              "value_at_y": 5.0
+            }
+          ]
+        }
+      }
+    },
+    "CP20151": {
+      "model": "CP20151",
+      "pdf_url": "https://www.sameskydevices.com/product/resource/cp20.pdf",
+      "pdf_sha256": "7072ceda5ef3674644d1855ed1e2f1d1bbca64a68f9c1b4c0b40da04531c7b0b",
+      "page": 3,
+      "panels": {
+        "27": {
+          "drawing_style": "stroke",
+          "calibration": {
+            "V": {
+              "a": 199.91667,
+              "b": -18.18,
+              "resid_pt": 0.03333,
+              "labels": [
+                4.0,
+                2.0,
+                0.0
+              ]
+            },
+            "Q": {
+              "a": 381.708,
+              "b": -36.357,
+              "resid_pt": 0.031,
+              "labels": [
+                4.0,
+                3.0,
+                2.0,
+                1.0,
+                0.0
+              ]
+            },
+            "x": {
+              "a": 512.42571,
+              "b": -4.81871,
+              "resid_pt": 0.04286,
+              "dT_per_pt": 0.20752,
+              "x_tick_labels_were_text": false,
+              "x_right_edge_pt": 512.42571
+            }
+          },
+          "currents_A": [
+            0.4,
+            0.8,
+            1.2,
+            1.6,
+            2.0
+          ],
+          "uncertainty_estimate": {
+            "dT_K": 0.0296,
+            "V_V": 0.0073,
+            "Q_W": 0.0036
+          },
+          "dropped_flat_lines": []
+        },
+        "50": {
+          "drawing_style": "stroke",
+          "calibration": {
+            "V": {
+              "a": 539.98167,
+              "b": -18.1825,
+              "resid_pt": 0.00333,
+              "labels": [
+                4.0,
+                2.0,
+                0.0
+              ]
+            },
+            "Q": {
+              "a": 721.998,
+              "b": -36.394,
+              "resid_pt": 0.04,
+              "labels": [
+                4.0,
+                3.0,
+                2.0,
+                1.0,
+                0.0
+              ]
+            },
+            "x": {
+              "a": 508.51429,
+              "b": -4.76504,
+              "resid_pt": 0.04214,
+              "dT_per_pt": 0.20986,
+              "x_tick_labels_were_text": false,
+              "x_right_edge_pt": 508.51429
+            }
+          },
+          "currents_A": [
+            0.4,
+            0.8,
+            1.2,
+            1.6,
+            2.0
+          ],
+          "uncertainty_estimate": {
+            "dT_K": 0.0298,
+            "V_V": 0.0057,
+            "Q_W": 0.0038
+          },
+          "dropped_flat_lines": []
+        }
+      }
+    }
+  }
+}

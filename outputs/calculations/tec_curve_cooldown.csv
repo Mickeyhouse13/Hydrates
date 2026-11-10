@@ -1,0 +1,49 @@
+module,n_modules,case,cooldown_s_at_Imax_20C_coolant
+CP50141,1,"A 60 bar, 3 K",79.0
+CP50141,1,"B 45 bar, 5 K",110.0
+CP50141,1,"C 30 bar, 1 K (ice-limited)",110.0
+CP50141,1,"D 80 bar, 1 K",53.0
+CP50141,2,"A 60 bar, 3 K",38.0
+CP50141,2,"B 45 bar, 5 K",52.0
+CP50141,2,"C 30 bar, 1 K (ice-limited)",53.0
+CP50141,2,"D 80 bar, 1 K",26.0
+CP50141,3,"A 60 bar, 3 K",26.0
+CP50141,3,"B 45 bar, 5 K",34.0
+CP50141,3,"C 30 bar, 1 K (ice-limited)",35.0
+CP50141,3,"D 80 bar, 1 K",18.0
+CP50141,4,"A 60 bar, 3 K",19.0
+CP50141,4,"B 45 bar, 5 K",26.0
+CP50141,4,"C 30 bar, 1 K (ice-limited)",26.0
+CP50141,4,"D 80 bar, 1 K",13.0
+CP35147,1,"A 60 bar, 3 K",114.0
+CP35147,1,"B 45 bar, 5 K",161.0
+CP35147,1,"C 30 bar, 1 K (ice-limited)",162.0
+CP35147,1,"D 80 bar, 1 K",76.0
+CP35147,2,"A 60 bar, 3 K",54.0
+CP35147,2,"B 45 bar, 5 K",76.0
+CP35147,2,"C 30 bar, 1 K (ice-limited)",76.0
+CP35147,2,"D 80 bar, 1 K",37.0
+CP35147,3,"A 60 bar, 3 K",36.0
+CP35147,3,"B 45 bar, 5 K",49.0
+CP35147,3,"C 30 bar, 1 K (ice-limited)",50.0
+CP35147,3,"D 80 bar, 1 K",24.0
+CP35147,4,"A 60 bar, 3 K",27.0
+CP35147,4,"B 45 bar, 5 K",36.0
+CP35147,4,"C 30 bar, 1 K (ice-limited)",37.0
+CP35147,4,"D 80 bar, 1 K",18.0
+CP20151,1,"A 60 bar, 3 K",120.0
+CP20151,1,"B 45 bar, 5 K",170.0
+CP20151,1,"C 30 bar, 1 K (ice-limited)",172.0
+CP20151,1,"D 80 bar, 1 K",80.0
+CP20151,2,"A 60 bar, 3 K",58.0
+CP20151,2,"B 45 bar, 5 K",79.0
+CP20151,2,"C 30 bar, 1 K (ice-limited)",80.0
+CP20151,2,"D 80 bar, 1 K",39.0
+CP20151,3,"A 60 bar, 3 K",38.0
+CP20151,3,"B 45 bar, 5 K",52.0
+CP20151,3,"C 30 bar, 1 K (ice-limited)",52.0
+CP20151,3,"D 80 bar, 1 K",26.0
+CP20151,4,"A 60 bar, 3 K",28.0
+CP20151,4,"B 45 bar, 5 K",38.0
+CP20151,4,"C 30 bar, 1 K (ice-limited)",38.0
+CP20151,4,"D 80 bar, 1 K",20.0

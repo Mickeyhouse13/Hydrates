@@ -65,13 +65,13 @@ CANDIDATES = [
 ]
 
 
-SAMESKY = "Same Sky manufacturer product page retrieved 2026-11-10: ratings only; the datasheet PDF holds the curves and could not be read here"
+SAMESKY = "Same Sky manufacturer product page and datasheet rev. 09/12/2024 (ratings); the performance curves were extracted from the datasheet PDF later: see tec_curves.py, config/tec_curves/"
 PHASE7_CANDIDATES = [
-    Module("Same Sky CP50141", 27, 5.0, 2.1, 5.5, 68, (15, 15, 4.0), True, "manufacturer-page ratings; curves NOT extracted",
+    Module("Same Sky CP50141", 27, 5.0, 2.1, 5.5, 68, (15, 15, 4.0), True, "manufacturer-page ratings; curves extracted separately (config/tec_curves)",
            SAMESKY + " (https://www.sameskydevices.com/product/thermal-management/peltier-devices/single-stage-peltier-modules/cp50141 ; datasheet https://www.sameskydevices.com/product/resource/cp50.pdf)"),
-    Module("Same Sky CP35147", 27, 3.5, 2.1, 3.9, 68, (15, 15, 4.7), True, "manufacturer-page ratings; curves NOT extracted",
+    Module("Same Sky CP35147", 27, 3.5, 2.1, 3.9, 68, (15, 15, 4.7), True, "manufacturer-page ratings; curves extracted separately (config/tec_curves)",
            SAMESKY + " (.../single-stage-peltier-modules/cp35147 ; datasheet https://www.sameskydevices.com/product/resource/cp35.pdf)"),
-    Module("Same Sky CP20151", 27, 2.0, 3.8, 3.7, 66, (15, 15, 5.02), True, "manufacturer-page ratings; curves NOT extracted",
+    Module("Same Sky CP20151", 27, 2.0, 3.8, 3.7, 66, (15, 15, 5.02), True, "manufacturer-page ratings; curves extracted separately (config/tec_curves)",
            SAMESKY + " (.../single-stage-peltier-modules/cp20151 ; datasheet https://www.sameskydevices.com/product/resource/cp20.pdf)"),
     Module("Tark Thermal CP14-127-06-L1-W4.5 (56760-505)", 27, 6.0, 13.9, 49.3, 70.5, (40, 40, 3.81), None, "official datasheet supplied by the owner (curves are graphs)",
            "Tark Thermal Solutions datasheet rev 00 (06-01-2022), print 05-16-2025: 49.3 W / 70.5 K / 6.0 A / 13.9 V / 2.17 ohm at Th 27 C; 50.8 W / 73.5 K at 35 C; 53.5 W / 78.8 K at 50 C; max 80 C; unsealed"),

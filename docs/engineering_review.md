@@ -78,3 +78,13 @@
 45. Every penetration in the CAD is unsealed (83 mm²). Tight seals overpressurise without a restrictor vent; a vent holding 5–50 Pa needs C_vent 4.6×10⁻⁸–6.9×10⁻⁷ m³/s/Pa and gives −31 to −64 °C dew points. A 300 µm lid gap collapses the overpressure to 0.15 Pa.
 46. The LabSpec 6 observations (532/633/785 nm options, `x50_Nir` selected, Synapse BiDD) and the TE Technology software values are recorded as software observations only; the x50_Nir range (700–1300 nm) contains 785 nm and its 1016.8 nm Stokes line but not 532 nm or 633 nm excitation.
 40. The 35 µm lid-gap figure was a diffusion-only number under particular assumptions; a moisture balance gives 308 µm (outflow through the gap) to 66 µm (diffusion-only) at −20 °C / 0.2 sL/min, and shows the vent layout (an unplugged 31 mm² notch) matters more than the gap.
+
+## New findings from the TEC curve milestone
+47. The manufacturer curves of CP50141 and CP35147 reproduce their rated Q_max, ΔT_max and V_max at 27 and 50 °C; the CP20151 curves reach Q = 0 at 70/77 K against a table value of 66/72 K and give Q_max(50 °C) 4.20 W against 4.0 W (unreconciled).
+48. The curves are drawn at 5 currents (20–100 % of I_max) and Th = 27, 50 °C only; the design cases need 0.05–0.35 × I_max per module and a 15–26 °C hot side, so most operating points are extrapolated (spread ≤ 0.12 W). A constant-α/R/K model does not describe these curves (residuals up to 0.4 W).
+49. The rated-point screening of Phase 7 was within about 10 % of the curve-based currents and powers; the ranking conclusions stand, the final numbers do not.
+50. The design load at the coldest case (30 bar, 1 K, rail −0.1 °C) is 0.93 W, not 0.84 W; the 1.5× margin covers every assumed-input variant except stainless adjusters (1.09×).
+51. One or two 15×15 mm modules give 0.057–0.117 K variation across the visible length on the 12×4 mm rail; three or four give 0.024 / 0.007 K. A thicker rail helps (∝ 1/(k A)).
+52. Control sensitivity is 0.02–0.08 K per mA of module current: temperature stability to 10 mK needs about 0.1–0.3 mA current resolution and noise; coolant temperature moves the module power by 0.3–0.5 W per 5 K.
+53. **Assembly compression of 1 MPa (225 N per module) is incompatible with the Phase 6 spring envelope and with a gravity-seated kinematic cartridge**: the compression load path (and its thermal-bridge and focus-datum consequences) must be designed before the T2 repeatability benefit can be claimed.
+

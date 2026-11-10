@@ -60,3 +60,8 @@
 | A56 | Rail profile: 0.4 W distributed gain uniform along the rail, 43 mW per end (carrier upper bound), extraction uniform over the module span | ASSUMED | measurement |
 | A57 | Module interface resistances scale as 1/area (0.4 K/W at 15×15); plate-to-coolant 0.25 K/W | ASSUMED | cold plate and interface design |
 | A52 | Moisture balance: D 2.5e-5 m²/s, room 22 °C 50 % RH, purge gas 5 ppmv H₂O, lid path 2 mm, Δp cap 200 Pa, notch duct approximated as square | ASSUMED | leak test, gas certificate |
+| A58 | Module interface resistance 0.4 K/W per 15×15 mm module (cold and hot), plate-to-coolant 0.10 K/W, coolant rise 1/(2 ṁ c_p) | ASSUMED | cold-plate and interface design |
+| A59 | Cold mass 20 J/K (rail 9.9 + frame/cover ≈ 5 + carriers/sensors ≈ 5) for the module time constant and cool-down | ASSUMED | mass of the final assembly |
+| A60 | Axial-uniformity criterion: ≤ 0.05 K across the visible 27 mm (5 % of a 1 K step) | CRITERION chosen here | owner requirement |
+| A61 | 'Assembly compression 1 MPa' read as the recommended assembly pressure (table column ambiguous) | INTERPRETATION | Same Sky confirmation |
+

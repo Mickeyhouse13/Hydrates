@@ -59,3 +59,11 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 - 2.19 K offset decomposed: nitrogen film 89 %, silica 7 %, coating 4.5 %; ambient gain 56 % / hydrate heat 44 % of the load; the external-gain boundary condition (0 – 0.46 W/m between models) and the uniform-film assumption are the unresolved choices.
 - `docs/calculation_validation_matrix.md` (30 equations, sources, evidence, independent checks) and `docs/cad_dimension_traceability.md` added; independent verification tests in `tests/test_engineering_verification.py` (second-path derivations; they verify implementation, not physical accuracy).
 - No TEC finalised; no calculation here authorises pressurised operation.
+
+## TEC curve milestone (docs/tec_selection_curves.md)
+- Same Sky CP50141/CP35147/CP20151 performance curves extracted from the official PDFs (vector vertices, gridline-calibrated, uncertainty ≤ 0.03 K / 0.009 W / 0.007 V) into `config/tec_curves/*.csv` with source, page, method and uncertainty; cross-checked against the ratings (the CP20151 curves disagree with its table: documented, not reconciled).
+- Operating points recomputed from the curves (data-driven, quadratic in current at the operating ΔT; partly extrapolated below the lowest drawn current): the rated-point screening agreed within about 10 %.
+- 0.84 W was the 2 °C design load; the coldest case needs 0.93 W; the 1.5 × margin covers the assumed-input variants except stainless adjusters. Needs calorimetry.
+- Layouts: 1–2 modules fail the 0.05 K visible-axial criterion on the 12 × 4 mm rail; 3–4 pass. Ranking by uniformity/control/mounting: 4 × CP50141, 4 × CP35147, 3 × CP50141 (a power-weighted ranking puts CP20151 first, so power does not decide). **No TEC selected.**
+- New design driver: 1 MPa assembly compression = 225 N per module; the T2 load path must be redesigned/verified.
+

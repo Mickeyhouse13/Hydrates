@@ -1,0 +1,27 @@
+T_rail_C,variant,load_W,ratio_to_base,ratio_to_1p5x_budget
+2.0,"base (Phase 6/7 budget, T2)",0.562,1.0,0.667
+2.0,frame thermally isolated (frame_cold_fraction 0.25),0.332,0.592,0.395
+2.0,insulation k 0.030 W/m·K,0.553,0.985,0.657
+2.0,insulation k 0.050 W/m·K,0.577,1.027,0.685
+2.0,shell k 0.1 W/m·K,0.551,0.982,0.655
+2.0,shell k 0.4 W/m·K,0.567,1.01,0.673
+2.0,outside emissivity 0.5,0.517,0.921,0.614
+2.0,frame-to-lid gas gap 0.3 mm (instead of 0.5 mm),0.575,1.023,0.682
+2.0,frame-to-lid gas gap 1.0 mm,0.535,0.952,0.635
+2.0,purge 0 sL/min,0.555,0.988,0.659
+2.0,purge 0.5 sL/min,0.571,1.017,0.678
+2.0,stainless instead of PEEK adjusters (+0.36 W),0.918,1.635,1.09
+2.0,carrier exposed faces at half the isothermal bound,0.529,0.942,0.628
+5.0,"base (Phase 6/7 budget, T2)",0.476,1.0,0.667
+5.0,frame thermally isolated (frame_cold_fraction 0.25),0.282,0.593,0.395
+5.0,insulation k 0.030 W/m·K,0.469,0.986,0.657
+5.0,insulation k 0.050 W/m·K,0.489,1.026,0.684
+5.0,shell k 0.1 W/m·K,0.468,0.982,0.655
+5.0,shell k 0.4 W/m·K,0.481,1.01,0.673
+5.0,outside emissivity 0.5,0.439,0.921,0.614
+5.0,frame-to-lid gas gap 0.3 mm (instead of 0.5 mm),0.487,1.023,0.682
+5.0,frame-to-lid gas gap 1.0 mm,0.454,0.952,0.635
+5.0,purge 0 sL/min,0.471,0.988,0.659
+5.0,purge 0.5 sL/min,0.484,1.017,0.678
+5.0,stainless instead of PEEK adjusters (+0.36 W),0.833,1.749,1.166
+5.0,carrier exposed faces at half the isothermal bound,0.448,0.941,0.628
