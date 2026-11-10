@@ -61,4 +61,4 @@
 29. The rail top drops about 3.9 um on a 20 K cool-down (about 3 times the 1.3 um depth of focus): refocus after cool-down.
 30. Transmitted illumination from below is blocked by the cooled stack; an oblique wide-field view alongside the 50x needs an objective nose narrower than the 31 mm cylinder (unknown), 50 deg, and a 12.4 mm lid opening.
 31. The camera, relay optics, illumination and acquisition interfaces of the existing microscope are unknown: no camera is specified; bright-field plus Raman simultaneity is unverified.
-32. OpenCV could not be installed (command guard); the analysis core runs on numpy/scipy and is tested.
+32. OpenCV 5.0.0.93 (opencv-python-headless) is installed in `.venv-cad` and pinned; the video-I/O round-trip test passes. The analysis core runs on numpy/scipy and does not need it.
