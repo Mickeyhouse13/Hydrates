@@ -5,13 +5,13 @@ from __future__ import annotations
 import sys
 import time
 
-STEPS = ["fig1", "fig1b", "fig1c", "fig2", "fig3", "fig4", "fig5", "fig6", "glb", "schedule", "pdf"]
+STEPS = ["fig1", "fig1b", "fig1c", "fig1d", "fig2", "fig3", "fig4", "fig5", "fig6", "glb", "schedule", "pdf"]
 
 
 def run(step):
     from . import figures as F, figures2 as F2, figures3 as F3
     if step.startswith("fig1"):
-        return F.fig1({"fig1": "main", "fig1b": "hidden_lid", "fig1c": "transparent"}[step])
+        return F.fig1({"fig1": "main", "fig1b": "hidden_lid", "fig1c": "transparent", "fig1d": "unlabeled"}[step])
     if step == "fig2":
         return F.fig2()
     if step == "fig3":

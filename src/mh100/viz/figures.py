@@ -52,13 +52,15 @@ def fig1(variant="main"):
     stem, title = "fig01_assembly_isometric", "Figure 1 - MH-100 Rev A: fully assembled reactor (optical lid partly transparent)"
     if variant == "hidden_lid":
         hide = hide + ("enclosure_lid", "lid_port_insert_10x", "enclosure_window", "lid_gasket", "notch_seal_upper_inlet", "notch_seal_upper_outlet")
-        stem, title = "fig01b_assembly_lid_removed", "Figure 1b - lid, insert, window and upper notch plugs removed: retaining frame, cover glass and capillary visible"
+        stem, title = "fig01b_assembly_lid_removed", "Figure 1b - lid and insert removed: retaining frame, cover glass, capillary visible"
+    if variant == "unlabeled":
+        stem, title = "fig01d_assembly_unlabeled", None
     if variant == "transparent":
         alpha = {"enclosure_lid": 0.10, "lid_port_insert_10x": 0.10, "enclosure_window": 0.10, "enclosure_shell": 0.12}
         stem, title = "fig01c_assembly_transparent_enclosure", "Figure 1c - transparent enclosure: cold stack, cartridge and insulation inside the sealed shell"
     ms = M.build_meshes(P10, "scenarioA", alpha_override=alpha, hide=hide)
     pts = np.vstack([m.V for m in ms])
-    cam = iso_camera(pts, az_deg=-36, el_deg=27, margin=330, shift=(0, 30))
+    cam = iso_camera(pts, az_deg=-36, el_deg=27, margin=(60 if variant == 'unlabeled' else 215), shift=(0, 0 if variant == 'unlabeled' else 40), size=((2000, 1050) if variant == 'unlabeled' else SIZE))
     img = R.render(cam, ms, ss=SS)
 
     def draw(ax, cam):
@@ -70,27 +72,26 @@ def fig1(variant="main"):
         an.dim3d(ax, cam, (-25, 0, 3.4), (25, 0, 3.4), "50 mm cooled section", off=(0, 0, 22), fs=7.2)
         an.dim3d(ax, cam, (-15, 0, 3.4), (15, 0, 3.4), "30 mm opening", off=(0, 0, 8), fs=7.0, color="#a02020")
         items = [
-            (top_point(live, "enclosure_lid") + np.array([22, 8, 0]), "optical lid + 10x port insert + window (transparent)"),
-            (centre(live, "capillary_silica") + np.array([-75, 0, 0]), "removable capillary cartridge (fused silica, 0.36 mm)"),
-            (centre(live, "cold_rail"), "cold copper rail under the 50 mm cooled section"),
+            (top_point(live, "enclosure_lid") + np.array([22, 8, 0]) if variant != "hidden_lid" else top_point(live, "optical_cover"), "optical lid + 10x port insert + window" if variant != "hidden_lid" else "cover glass + retaining frame (lid removed)"),
+            (centre(live, "capillary_silica") + np.array([-75, 0, 0]), "removable capillary cartridge (0.36 mm)"),
+            (centre(live, "cold_rail"), "cold copper rail (50 mm cooled)"),
             (top_point(live, "base") + np.array([-48, -30, 0]), "structural base 120 x 70 x 8 mm"),
             (centre(live, "methane_feed_stub") + np.array([0, 10, 0]), "CH4 feed to the tee"),
             (centre(live, "water_feed_stub") + np.array([0, -10, 0]), "water feed to the tee"),
             (centre(live, "pressure_transducer_upstream"), "upstream pressure transducer"),
             (centre(live, "pressure_transducer_downstream"), "downstream pressure transducer"),
-            (centre(live, "outlet_stub_to_bpr") + np.array([6, 0, 0]), "line to the back-pressure regulator"),
-            (centre(live, "warm_downstream_block"), "warm downstream block"),
+            (centre(live, "warm_downstream_block"), "warm block and line to the BPR"),
             (centre(live, "external_coolant_manifold"), "coolant manifold (envelope)"),
-            (centre(live, "tec_terminal_block"), "TEC terminals (envelope)"),
-            (centre(live, "pt100_terminal_block"), "PT100 terminals (envelope)"),
             (centre(live, "purge_inlet"), "dry-N2 purge inlet"),
-            (centre(live, "purge_outlet"), "purge outlet"),
         ]
-        an.margin_callouts(ax, cam, items, W, H, top=125, bottom=60, col_w=300)
+        an.margin_callouts(ax, cam, items, W, H, top=120, bottom=70, col_w=300)
         ax.text(W - 24, H - 20, "dimensions in mm", fontsize=7, ha="right", color="#445566")
 
     png, pdf = _paths(stem)
-    an.compose(img, cam, draw, png, pdf, title=title, subtitle=FIG1_NOTE)
+    if variant == 'unlabeled':
+        an.compose(img, cam, None, png, pdf, footer='MH-100 Rev A: CAD render from the committed STEP parts (10x, T2, scenario A); no annotations. Provisional design.')
+    else:
+        an.compose(img, cam, draw, png, pdf, title=title, subtitle=FIG1_NOTE)
     return png
 
 
@@ -122,27 +123,46 @@ def fig2():
     live = M.part_meta(P10)
     ms = M.build_meshes(P10, "scenarioA", offsets=exploded_offsets(), alpha_override={"enclosure_shell": 0.5, "enclosure_lid": 0.45, "lid_port_insert_10x": 0.45})
     pts = np.vstack([m.V for m in ms])
-    cam = iso_camera(pts, az_deg=-46, el_deg=24, margin=135, fov=18, shift=(0, 25))
+    Wc, Hc, Wi = 2300, 1300, 1700
+    cam = iso_camera(pts, az_deg=-46, el_deg=24, margin=40, fov=18, shift=(0, 0), size=(Wi, Hc - 90))
     img = R.render(cam, ms, ss=SS)
+    canvas = an.paste_panels([(img, 0, 90)], (Wc, Hc))
+    cm = an.OffsetCam(cam, 0, 90)
     num = S.number_map()
     off = exploded_offsets()
     groups, missing = S.groups_of(set(live))
     assert not missing, missing
+    colour = {S.FULL: "#2ca02c", S.PARAM: "#e6c200", S.PLACE: "#ff7f0e", S.NONE: "#d62728"}
 
-    def draw(ax, cam):
-        W, H = cam.size
+    def draw(ax, _):
+        import matplotlib.patches as mp
         items = []
         for g in groups:
             names = [n for n in g[2] if n in live]
             anchors = np.array([centre(live, n) + np.array(off[n]) for n in names])
             a = anchors[0] if len(anchors) == 1 else anchors[len(anchors) // 2]
             items.append((num[g[0]], a))
-        an.numbered(ax, cam, items, W, H, top=115, bottom=60, pad=-10)
-        # assembly axis arrows
-        ax.text(W / 2, H - 22, "numbers refer to the component schedule (page 10 of the review PDF, docs/MH100_component_schedule.md)", fontsize=8, ha="center", color="#445566")
+        an.numbered(ax, cm, items, Wi, Hc, top=120, bottom=60, pad=60, left_x=70, right_x=Wi - 70, fs=7.6)
+        ax.plot([Wi + 10, Wi + 10], [100, Hc - 30], color="#aab4be", lw=0.8)
+        ax.text(Wi + 40, 118, "Component schedule", fontsize=9, fontweight="bold", color="#102030")
+        yy = 150
+        for g in S.GROUPS:
+            if g[0] not in {x[0] for x in groups}:
+                continue
+            ax.add_patch(mp.Circle((Wi + 52, yy - 4), 9, fc="#1f4e79", ec="white"))
+            ax.text(Wi + 52, yy - 4, str(num[g[0]]), fontsize=6.4, color="white", ha="center", va="center", fontweight="bold")
+            ax.add_patch(mp.Rectangle((Wi + 72, yy - 12), 14, 16, fc=colour[g[3]], ec="#333333", lw=0.5))
+            ax.text(Wi + 96, yy - 4, g[1][:52], fontsize=6.9, va="center", color="#111111")
+            yy += 25.6
+        ly = Hc - 82
+        ax.text(Wi + 40, ly - 14, "status colour:", fontsize=7.4, fontweight="bold")
+        for k, (lab, key) in enumerate((("parametric, awaiting validation", S.PARAM), ("placeholder envelope", S.PLACE), ("not yet modelled: see schedule", S.NONE))):
+            ax.add_patch(mp.Rectangle((Wi + 40, ly + k * 20 - 8), 14, 14, fc=colour[key], ec="#333333", lw=0.5))
+            ax.text(Wi + 62, ly + k * 20 - 1, lab, fontsize=7.2, va="center")
 
     png, pdf = _paths("fig02_exploded_assembly")
-    an.compose(img, cam, draw, png, pdf, title="Figure 2 - Exploded engineering assembly (numbered)", subtitle="Vertical offsets only show order of assembly; capillary and fluid path lifted as one unit; objective envelope = placeholder. " + FIG1_NOTE[:0])
+    an.compose(canvas, None, draw, png, pdf, title="Figure 2 - Exploded engineering assembly (numbered, schedule at right)",
+               subtitle="Vertical offsets only show the order of assembly; the capillary and fluid path are lifted as one unit; the objective envelope is a placeholder. No part is fully modelled.")
     return png
 
 

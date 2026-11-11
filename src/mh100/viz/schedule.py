@@ -60,6 +60,25 @@ NOT_MODELED = [
 ]
 
 
+# ---- amendments from the interface review (docs/rev_a_interface_review.md): the schedule text follows the corrected interfaces ----
+_AMEND = {
+    "rail": "groove floor seats the NOMINAL capillary (depth 168.8 um, width 473 um, side clearance 50 um): profile, flatness and the contact gap delta0 are unmeasured; round-bottom / V options evaluated, not chosen",
+    "capillary": "OD provisional (363 um coated pending Molex); seated on the groove floor in the CAD; pressure rating NOT obtained; bend radius unverified",
+    "cover": "NO cover seat or ledge exists (pocket cut through); nominal clearance 60 um from the tolerance stack (ASSUMED tolerances); the cover must not retain the capillary",
+    "frame": "1.4 mm frame is NOT load-bearing and cannot react the TEC preload (deflects mm); the clamp bridge is undesigned",
+    "springs": "envelope only and the WRONG SIZE: 3 modules x 225 N = 675 N needs ~169 N per spring; a 4 mm coil spring cannot supply it; disc springs / clamp bridge undesigned",
+    "tec": "no module selected; baseline layout 3 x 15 mm (46.2 mm span; 4 modules do not fit the 60 mm rail with body tolerance); 60 x 30 x 3.5 mm envelope is oversized",
+    "coldplate": "no flow channels, ports or seals; a plain serpentine gives ~0.8 K/W (Phase 7 assumed 0.1 K/W); leak path into the dry enclosure undesigned",
+}
+GROUPS = [(g[0], g[1], g[2], g[3], g[4], _AMEND.get(g[0], g[5])) for g in GROUPS]
+NOT_MODELED = NOT_MODELED + [
+    ("Compliant capillary retention pads (two, outside the 30 mm opening)", "specified in the interface review (20 N/m, ~0.4 N total); no CAD"),
+    ("Cover seat / ledge / adjustable shim", "required by the clearance stack; the CAD pocket has no ledge"),
+    ("Rigid clamp bridge + disc springs for the TEC preload", "required: end-reacted load path bows the rail ~309 um; bridge height vs the objective cone undesigned"),
+    ("Line relief, pump pressure limit, enclosure relief and approved vent", "pump range (690 bar) exceeds the fittings (345 bar) and the capillary is unrated: safety interfaces undesigned"),
+]
+
+
 def groups_of(part_names):
     seen = set()
     out = []

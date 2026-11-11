@@ -209,7 +209,7 @@ def test_sensitivity_tall_lid_stack_breaks_barrel_margin():
 
 
 def test_cover_retention_flags_high_cover():
-    assert Params().cover_retention == pytest.approx(0.70, abs=0.01)
+    assert Params().cover_retention == pytest.approx(0.65, abs=0.01)         # 0.70 mm before the 55 um cover-clearance increase (cover_gap 0.055)
     assert not S.evaluate("cover gap 1.0", {"cover_gap": 1.0})["cover_retained"]
     assert not S.evaluate("frame 1.0", {"frame_thickness": 1.0})["cover_retained"]
 

@@ -20,13 +20,13 @@ PAGE = (11.69, 8.27)          # A4 landscape
 
 SECTIONS = ["1 Cover", "2 Design objectives", "3 Fully assembled reactor", "4 Exploded assembly", "5 Longitudinal section", "6 Transverse section and capillary detail",
             "7 Thermal architecture", "8 Optical and Raman integration", "9 Complete flow and instrumentation diagram", "10 Component schedule and status",
-            "11 Limitations, unresolved items and future work"]
+            "11 Limitations, unresolved items and future work", "12 Interface review: corrections after the design review"]
 
 OBJECTIVES = [
     "Continuous-flow methane-hydrate capillary microreactor with in-situ Raman and video observation of nucleation and growth.",
     "Capillary: 100 um ID, 333 um silica OD, 363 um coated OD (provisional, pending Molex finished-OD confirmation), 200 mm in the cartridge.",
     "Cooled length 50 mm on a grooved copper rail, dry contact, TEC cold side + liquid-cooled hot side; T2 architecture (PEEK carriers carry the rail, springs preload the TEC).",
-    "Primary objective: Olympus 10x MPlanN (10.6 mm working distance). 50x LCPLN50XIR is retained as PROVISIONAL only (1.06 mm front-lens margin, not validated).",
+    "Primary objective: Olympus 10x MPlanN (10.6 mm working distance). 50x LCPLN50XIR is retained as PROVISIONAL only (1.11 mm front-lens margin against a 1.0 mm placeholder requirement, not validated).",
     "Sealed dry-N2 enclosure (0.2 sL/min design), removable lid with objective-specific port insert, removable capillary cartridge.",
     "Improvement targeted over the Linkam CAP500 (documented: <=50 mm controlled length, <=0.6 mm OD, 7.8 mm WD, 0.1 C readout, no pressure rating): this is design INTENT, not a demonstrated result.",
 ]
@@ -35,18 +35,28 @@ THERMAL = [
     "Heat path: fluid -> capillary wall/coating -> dry contact in the rail groove -> copper rail -> TEC cold face -> TEC hot face -> liquid cold plate -> coolant loop (pump/chiller not selected).",
     "Ambient heat gain enters through the lid/window and the enclosure; 6 mm closed-cell lateral insulation limits side gain. The N2 purge keeps the enclosure dry (no condensation on the window).",
     "Three PT100s (inlet, mid = control, outlet) sit on the rail: they measure RAIL temperature. Fluid temperature = rail temperature + an offset that has NOT been measured.",
-    "Modelled offset (assumed uniform-film contact) 2.19 K; wedge-contact estimate 0.33-0.70 K (floating bound 1.05 K). Neither is a calibrated correction; a measurement is required.",
+    "Offsets: assumed uniform-film scenario 2.19 K (original); wedge contact with the capillary SEATED on the groove floor 0.14-0.45 K by support strategy (delta0 0.3-5 um); 55 um floating bound 1.05 K. None is a calibrated correction; a measurement is required.",
     "TEC curves for CP50141 / CP35147 / CP20151 were extracted for comparison; no module is selected (compression path, hot side, supply and controller are open).",
-    "Not modelled in CAD: cold-plate channels, TEC modules, compression load path, fasteners, thermal interface materials, wiring.",
+    "Corrected interfaces: capillary seated on the groove floor; cover clearance 60 um nominal (tolerance stack); TEC preload must close through the rail thickness (end-reacted path bows the rail ~309 um); 3 x 15 mm baseline layout. See docs/rev_a_interface_review.md.",
+    "Not modelled in CAD: cold-plate channels, TEC modules, clamp bridge and disc springs, retention pads, cover seat, fasteners, thermal interface materials, wiring.",
 ]
 
 LIMITS = [
     "No fabrication drawings: groove, ferrule and seal dimensions are NOT final and wait for Molex finished-OD and bend-radius information (no verified minimum bend radius).",
     "No TEC, camera, pump, chiller, BPR or other component is selected or purchased.",
     "Every CAD part is PARAMETRIC (awaiting validation) or a PLACEHOLDER envelope; see section 10. Missing: seals, cooling channels, interfaces, restrictor vent, relief protection.",
-    "Microscope field of view is UNKNOWN (not the same as the 30 mm window length). The 50x configuration is not validated (0.06 mm spare).",
+    "Microscope field of view is UNKNOWN (not the same as the 30 mm window length). The 50x configuration is not validated (0.11 mm spare).",
     "Predicted liquid-film thickness (0.17 um) and the fluid-temperature offset are model results, unvalidated by experiment.",
     "Future (deferred Phase 8, after this review): external heat-gain model reconciliation, fluid-temperature calibration plan, two-phase hydrodynamics with sourced interfacial properties, validation / procurement-blocker register.",
+]
+
+INTERFACE = [
+    "Capillary support: the visual-review CAD floated the capillary 55 um above the groove floor (not a verified dry contact; bound 1.05 K). The CAD now seats the nominal capillary on the floor (capillary_seating = floor).",
+    "Thermal contact is a gas wedge with an unmeasured gap delta0: offset 0.39 K (flat floor, 2 um), 0.22 K (V-groove), 0.17 K (round bottom); the 50 um 'film' was a groove clearance, not a gas gap.",
+    "Cover clearance: 5 um nominal gives -43 .. +48 um worst case (interference possible). Adopted 60 um nominal: +12 .. +103 um worst case (ASSUMED tolerances). The cover never retains the capillary.",
+    "TEC: 3 x 15 mm baseline (46.2 mm); 4 do not fit the 60 mm rail. 225 N per module (1 MPa, to be confirmed): an end-reacted load path bows the rail ~309 um; the load must close through the rail thickness via a rigid clamp bridge.",
+    "Pressure boundary: ISCO 65DM 10,000 psi exceeds the documented 5000 psi fittings and the unrated capillary; hydrate-blockage, trapped-pressure dissociation and rupture scenarios need relief, pump limit, enclosure relief and vent (all undesigned).",
+    "No CAD interference in either objective configuration (10x and 50x provisional). Nothing here is fabrication-ready.",
 ]
 
 
@@ -93,6 +103,8 @@ def build(path=OUT):
         _page(pdf, "Design objectives", SECTIONS[1], bullets=OBJECTIVES)
         _page(pdf, "Fully assembled reactor", SECTIONS[2], image=R / "fig01_assembly_isometric.png")
         _page(pdf, "Fully assembled reactor - lid removed", SECTIONS[2], image=R / "fig01b_assembly_lid_removed.png")
+        if (R / "fig01d_assembly_unlabeled.png").exists():
+            _page(pdf, "Fully assembled reactor - unlabeled view", SECTIONS[2], image=R / "fig01d_assembly_unlabeled.png")
         _page(pdf, "Fully assembled reactor - transparent enclosure", SECTIONS[2], image=R / "fig01c_assembly_transparent_enclosure.png")
         _page(pdf, "Exploded assembly (numbers match the component schedule)", SECTIONS[3], image=R / "fig02_exploded_assembly.png")
         _page(pdf, "Longitudinal section", SECTIONS[4], image=R / "fig03_longitudinal_section.png")
@@ -133,6 +145,10 @@ def build(path=OUT):
         pdf.savefig(fig)
         plt.close(fig)
         _page(pdf, "Limitations, unresolved items and future work", SECTIONS[10], bullets=LIMITS)
+        _page(pdf, "Interface review: corrected interfaces and remaining blockers", SECTIONS[11], bullets=INTERFACE)
+        if (ROOT / "outputs" / "plots" / "interface_review.png").exists():
+            _page(pdf, "Interface review: contact offset, cover clearance, rail bow", SECTIONS[11], image=ROOT / "outputs" / "plots" / "interface_review.png",
+                  footer="Predicted, uncalibrated; tolerances ASSUMED. Source: docs/rev_a_interface_review.md (generated by mh100.validation.interface_review).")
         d = pdf.infodict()
         d["Title"] = "MH-100 Rev A 3D Design Review"
         d["Subject"] = "Generated by mh100.viz.review_pdf"

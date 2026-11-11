@@ -51,7 +51,7 @@ def fig4():
         top = [(anchor("enclosure_lid", y=28, z=2.6), "lid frame"), (anchor("lid_port_insert_10x", y=6.0, z=2.7), "lid insert + window"), (anchor("retaining_frame", y=9.5, z=0.7), "retaining frame"),
                (anchor("optical_cover", y=0, z=0.5), "cover glass"), (anchor("capillary_silica", y=0, z=0), "capillary (detail B)"), (anchor("enclosure_shell", y=-33, z=-9), "enclosure shell"),
                (anchor("insulation_lateral", y=-18, z=-6), "6 mm lateral insulation")]
-        an.row_labels(ax, cm, top, y_main + 40, min_gap=200, x_max=W - 110)
+        an.row_labels(ax, cm, top, y_main + 40, min_gap=235, x_max=W - 110)
         bot = [(anchor("cold_rail", y=-4.5, z=-2.0), "cold copper rail"), (anchor("tec_envelope", y=10, z=-5.8), "TEC (envelope)"), (anchor("liquid_cold_plate", y=-10, z=-10.5), "liquid cold plate"),
                (anchor("coolant_line_supply", z=-10.5), "coolant line (beyond plane)"), (anchor("pt100_cable_mid", y=-30, z=-2.0), "PT100 cable (mid)"), (anchor("base", y=0, z=-22.5), "structural base"),
                (anchor("cold_plate_spring_2", y=11, z=-16), "spring (envelope)")]
@@ -64,28 +64,34 @@ def fig4():
         an.dim3d(ax, ci, (0, ro_si, 0), (0, -ro_si, 0), "silica OD 333 um (derived)", off=(0, 0, 0.255), fs=7.0, ext=True)
         an.dim3d(ax, ci, (0, ro_f, 0), (0, -ro_f, 0), "coated OD 363 um (+/-10; provisional)", off=(0, 0, 0.335), fs=7.0, ext=True)
         an.dim3d(ax, ci, (0, gw, zb), (0, -gw, zb), f"groove {P.groove_width*1e3:.0f} um (provisional)", off=(0, 0, -0.10), fs=7.0, ext=True)
-        an.dim3d(ax, ci, (0, ro_f + 0.025, zb), (0, ro_f + 0.025, -ro_f), "55 um", off=(0, 0, 0), fs=6.4, color="#a02020", ext=False)
+        an.dim3d(ax, ci, (0, ro_f + 0.03, ro_f), (0, ro_f + 0.03, z_cov_bot), "", off=(0, 0, 0), fs=6.4, color="#a02020", ext=False)
+        _lab(ax, ci, np.array([0, ro_f + 0.03, (ro_f + z_cov_bot) / 2]), f"cover clearance {(z_cov_bot-ro_f)*1e3:.0f} um nominal\n(worst case +12 / +103 um)", (520, 25), fs=6.8, color="#a02020")
+        _lab(ax, ci, np.array([0, 0.0, -ro_f]), "seated: contact line on the floor\n(gap delta0 unmeasured)", (-215, 115), fs=6.8)
         sb = ci.project(np.array([[0, -0.55, -0.40], [0, -0.45, -0.40]]))[0]
         ax.plot([sb[0][0], sb[1][0]], [sb[0][1], sb[1][1]], color="k", lw=2.2)
         ax.text(sb[0][0], sb[0][1] - 16, "100 um scale bar", fontsize=7, ha="left")
         ax.text(0 + x_in + 3 * 0, 0, "", fontsize=1)
         yy = y_in + 40
         for txt, col in ((f"Cover glass underside: {z_cov_bot*1e3:.0f} um above the capillary axis", "#334455"),
-                         (f"({(z_cov_bot-ro_f)*1e3:+.0f} um relative to the nominal coated surface).", "#334455"),
+                         (f"= {(z_cov_bot-ro_f)*1e3:.0f} um above the nominal coated surface. Tolerance stack", "#334455"),
+                         ("(ASSUMED tolerances): +12 / +103 um worst case; a 5 um nominal", "#334455"),
+                         ("clearance would interfere (-43 um worst case).", "#334455"),
                          ("Coating 15 um nominal per side (blue ring); tolerance unspecified.", "#334455"),
                          ("The bore is hollow in the CAD: water and methane are not modelled.", "#334455"),
                          ("", "#334455"),
-                         ("CAD places the capillary AXIS at z = 0, i.e. 55 um above the", "#a02020"),
-                         ("groove bottom (red dimension). The real seating/contact is", "#a02020"),
-                         ("unmeasured: a uniform-film model gives a fluid-rail offset of", "#a02020"),
-                         ("2.2 K (assumed), a wedge-contact model 0.3-1.1 K. Neither is a", "#a02020"),
-                         ("calibrated correction until measured.", "#a02020"),
+                         ("The nominal capillary is SEATED on the groove floor (contact line,", "#a02020"),
+                         ("capillary_seating = floor). The previous geometry floated it 55 um", "#a02020"),
+                         ("above the floor: not a verified dry-contact arrangement.", "#a02020"),
+                         ("Thermal contact is a gas wedge with an unmeasured gap delta0:", "#a02020"),
+                         ("predicted fluid-rail offset 0.14-0.45 K by support strategy", "#a02020"),
+                         ("(uniform 50 um film assumption: 2.2 K). Not a calibrated", "#a02020"),
+                         ("correction until measured.", "#a02020"),
                          ("", "#334455"),
                          ("Panel A is at principal-assembly scale: the capillary there is", "#334455"),
                          ("a ~3 px line; panel B magnifies the same solids.", "#334455"),
                          ("", "#334455"),
-                         ("Not fabrication-ready: groove width/depth, cover seat, TEC and", "#a02020"),
-                         ("plate envelopes, springs, penetrations.", "#a02020")):
+                         ("Not fabrication-ready: groove width/depth/profile, cover seat,", "#a02020"),
+                         ("retention pads, TEC and plate envelopes, springs, penetrations.", "#a02020")):
             ax.text(1120, yy, txt, fontsize=8.2, color=col, ha="left")
             yy += 31
 
@@ -133,11 +139,26 @@ def fig5():
             f = cm.project(np.array([[0, 0, 0.0]]))[0][0]
             ax.plot([f[0]], [f[1]], marker="*", ms=11, color="#d62728", mec="white", zorder=9)
             label = "10x MPlanN / NA 0.25 / WD 10.6 mm (PRIMARY)" if k == 0 else "50x LCPLN50XIR / NA 0.65 / WD 3.76 mm (PROVISIONAL, NOT VALIDATED)"
-            ax.text(k * 1000 + 20, y0 - 14, label, fontsize=8.0, fontweight="bold", color="#102030" if k == 0 else "#a02020")
+            ax.text(k * 1000 + 20, y0 - 34, label, fontsize=8.0, fontweight="bold", color="#102030" if k == 0 else "#a02020")
             zc = P.z_cover_top
-            an.dim3d(ax, cm, (-20, 0, zc), (-20, 0, zf), f"WD {P.obj_wd_min:.2f} mm" + (" (published)" if k == 0 else " (conservative)"), off=(0, 0, 0), fs=6.8, color="#7a3e00", ext=False)
             hi = clr["z_highest_in_footprint"]
-            an.dim3d(ax, cm, (20, 0, hi), (20, 0, zf), f"margin {clr['margin_to_front_plane']:.2f} mm", off=(0, 0, 0), fs=7.0, color="#a02020" if k else "#0b6b2b", ext=False)
+            col_m = "#a02020" if k else "#0b6b2b"
+            an.dim3d(ax, cm, (-24, 0, zc), (-24, 0, zf), "", off=(0, 0, 0), fs=6.8, color="#7a3e00", ext=False)
+            an.dim3d(ax, cm, (24, 0, hi), (24, 0, zf), "", off=(0, 0, 0), fs=7.0, color=col_m, ext=False)
+            for xx, zz0, zz1, txt, colx, dx in ((-24, zc, zf, f"working distance\n{P.obj_wd_min:.2f} mm" + ("\n(published)" if k == 0 else "\n(conservative ref.,\nnot validated)"), "#7a3e00", -14),
+                                                (24, hi, zf, f"front-lens\nmargin\n{clr['margin_to_front_plane']:.2f} mm" + ("" if k == 0 else "\n(PROVISIONAL)"), col_m, 14)):
+                mid = cm.project(np.array([[xx, 0, (zz0 + zz1) / 2]]))[0][0]
+                ax.annotate(txt, xy=(mid[0], mid[1]), xytext=(mid[0] + dx * 1.0, mid[1] + (-150 if dx < 0 else -150)), fontsize=7.2, color=colx, ha="right" if dx < 0 else "left", va="center",
+                            bbox=an._box(), arrowprops=dict(arrowstyle="-", color=colx, lw=0.7))
+            # confirmed (published) versus provisional (assumed) legend and the envelope outline
+            lx, ly = k * 1000 + 28, y0 + 14
+            ax.add_patch(mp.Polygon([[lx, ly - 8], [lx + 34, ly - 8], [lx + 34, ly + 8], [lx, ly + 8]], closed=True, fc="#ff9800", ec="#e65100", alpha=0.45))
+            ax.text(lx + 46, ly, "PUBLISHED optical data: NA, nominal working distance, focus point", fontsize=7.2, va="center", color="#7a3e00")
+            ax.add_patch(mp.Rectangle((lx, ly + 14), 34, 16, fc="#cfd3d8", ec="#a02020", ls="--", lw=1.2))
+            ax.text(lx + 46, ly + 22, "PROVISIONAL collision envelope (shape, barrel, front-lens plane, collar)", fontsize=7.2, va="center", color="#a02020")
+            ob = live["objective_10x_envelope" if k == 0 else "objective_50x_envelope"].bbox()
+            q = cm.project(np.array([[ob[0], 0, ob[4]], [ob[1], 0, ob[5]]]))[0]
+            ax.add_patch(mp.Rectangle((q[0][0], q[1][1]), q[1][0] - q[0][0], q[0][1] - q[1][1], fill=False, ec="#a02020", ls="--", lw=1.1, zorder=6))
             an.dim3d(ax, cm, (-15, 0, 3.4), (15, 0, 3.4), "30 mm frame opening", off=(0, 0, 1.7), fs=6.2, color="#0b3d91")
             an.dim3d(ax, cm, (-13.5, 0, 3.4), (13.5, 0, 3.4), "27 mm scan (vignetting-free)", off=(0, 0, 3.7), fs=6.2, color="#0b3d91")
             an.dim3d(ax, cm, (-P.lid_opening_length / 2, 0, 3.4), (P.lid_opening_length / 2, 0, 3.4), f"lid opening {P.lid_opening_length:.1f} mm", off=(0, 0, 5.7), fs=6.2, color="#0b3d91")
@@ -158,7 +179,7 @@ def fig5():
                           f"Margin {clr['margin_to_front_plane']:.1f} mm to the highest enclosure part in the footprint: ample, but the envelope is assumed."]
                 cols += ["#a02020", "#0b6b2b"]
             else:
-                lines += [f"Stack margin {clr['margin_to_front_plane']:.2f} mm against a 1.0 mm placeholder requirement = 0.06 mm spare:",
+                lines += [f"Stack margin {clr['margin_to_front_plane']:.2f} mm against a 1.0 mm placeholder requirement = {clr['margin_to_front_plane']-1.0:.2f} mm spare:",
                           "NOT acceptable as validation. Unvalidated: focus, cover-correction collar, 532 nm use (x50_Nir is",
                           "corrected 700-1300 nm), mechanical interference. Nose face and barrel steps follow the Olympus drawing."]
                 cols += ["#a02020", "#a02020", "#a02020"]

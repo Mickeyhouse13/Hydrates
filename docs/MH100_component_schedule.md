@@ -9,7 +9,7 @@ No group is classed FULLY MODELED: every dimension is provisional or a placehold
 | FULLY MODELED | 0 |
 | PARAMETRIC - awaiting validation | 15 |
 | PLACEHOLDER envelope | 20 |
-| NOT YET MODELED | 10 |
+| NOT YET MODELED | 14 |
 
 ## Modelled groups
 
@@ -17,20 +17,20 @@ No group is classed FULLY MODELED: every dimension is provisional or a placehold
 |---|---|---|---|---|---|
 | 1 | Structural base 120 x 70 x 8 | base | PARAMETRIC - awaiting validation | carries every sub-assembly; microscope-stage interface holes | stage interface and fastener scheme not defined; 4 x M3 holes are placeholders |
 | 2 | End brackets (x2) | end_bracket_inlet, end_bracket_outlet | PARAMETRIC - awaiting validation | L-brackets carrying the fitting blocks beyond the base ends | fasteners and tolerances omitted |
-| 3 | Cold-plate preload springs (x4) | cold_plate_spring_1, cold_plate_spring_2, cold_plate_spring_3, cold_plate_spring_4 | PLACEHOLDER envelope | hold the TEC against the rail | envelope only: 1 MPa module compression (225 N per 15 mm module) cannot be met by this size; rate/preload undesigned |
-| 4 | Liquid-cooled hot-side plate | liquid_cold_plate | PLACEHOLDER envelope | rejects TEC heat to the coolant loop | no flow channels, ports or seals; resistance at 25-100 mL/min unknown |
-| 5 | TEC module envelope | tec_envelope | PLACEHOLDER envelope | Peltier cooling of the rail | no module selected; 60 x 30 x 3.5 mm envelope is oversized (15 x 15 mm modules under study) |
-| 6 | Cold rail (copper, grooved) | cold_rail | PARAMETRIC - awaiting validation | supports and cools the capillary by dry contact; carries the PT100s | groove from the provisional OD; contact seating unmeasured |
+| 3 | Cold-plate preload springs (x4) | cold_plate_spring_1, cold_plate_spring_2, cold_plate_spring_3, cold_plate_spring_4 | PLACEHOLDER envelope | hold the TEC against the rail | envelope only and the WRONG SIZE: 3 modules x 225 N = 675 N needs ~169 N per spring; a 4 mm coil spring cannot supply it; disc springs / clamp bridge undesigned |
+| 4 | Liquid-cooled hot-side plate | liquid_cold_plate | PLACEHOLDER envelope | rejects TEC heat to the coolant loop | no flow channels, ports or seals; a plain serpentine gives ~0.8 K/W (Phase 7 assumed 0.1 K/W); leak path into the dry enclosure undesigned |
+| 5 | TEC module envelope | tec_envelope | PLACEHOLDER envelope | Peltier cooling of the rail | no module selected; baseline layout 3 x 15 mm (46.2 mm span; 4 modules do not fit the 60 mm rail with body tolerance); 60 x 30 x 3.5 mm envelope is oversized |
+| 6 | Cold rail (copper, grooved) | cold_rail | PARAMETRIC - awaiting validation | supports and cools the capillary by dry contact; carries the PT100s | groove floor seats the NOMINAL capillary (depth 168.8 um, width 473 um, side clearance 50 um): profile, flatness and the contact gap delta0 are unmeasured; round-bottom / V options evaluated, not chosen |
 | 7 | PT100 sensors (x3: inlet, mid, outlet) | pt100_inlet, pt100_mid, pt100_outlet | PLACEHOLDER envelope | rail temperature (not fluid temperature) | sensor body is an envelope; calibration/wiring not designed |
 | 8 | PT100 cables (x3) and terminal block | pt100_cable_inlet, pt100_cable_mid, pt100_cable_outlet, pt100_terminal_block | PLACEHOLDER envelope | 4-wire leads leaving through the enclosure wall | gauge/connector/penetration seal undecided |
 | 9 | Lateral insulation (6 mm closed-cell AF) | insulation_lateral | PARAMETRIC - awaiting validation | limits ambient heat gain into the cold stack | grade/k to be verified; open-top PT100 slots and carrier cut-outs modelled |
 | 10 | PEEK end carriers (x2) | cartridge_end_inlet, cartridge_end_outlet | PARAMETRIC - awaiting validation | carry the rail independently of the TEC (T2) | clamp fasteners, creep and the compression load path undesigned |
 | 11 | Ball-end adjusters (x3: cone, vee, flat) | cartridge_adjuster_1, cartridge_adjuster_2, cartridge_adjuster_3 | PARAMETRIC - awaiting validation | kinematic seat of the removable cartridge | thread, lock and range undesigned; ceramic balls assumed |
 | 12 | Capillary support posts (x2) | capillary_post_inlet, capillary_post_outlet | PARAMETRIC - awaiting validation | catch supports for the capillary outside the cooled rail | free-span behaviour unanalysed beyond self-weight |
-| 13 | Fused-silica capillary (ID 100 um, silica OD 333 um) | capillary_silica | PARAMETRIC - awaiting validation | the reactor: methane + water flow and hydrate formation | OD provisional (363 um coated pending Molex); bend radius and pressure rating unconfirmed |
+| 13 | Fused-silica capillary (ID 100 um, silica OD 333 um) | capillary_silica | PARAMETRIC - awaiting validation | the reactor: methane + water flow and hydrate formation | OD provisional (363 um coated pending Molex); seated on the groove floor in the CAD; pressure rating NOT obtained; bend radius unverified |
 | 14 | Fluoropolymer coating (15 um per side) | capillary_coating | PARAMETRIC - awaiting validation | external coating of the capillary | nominal thickness, tolerance unspecified; grade unknown |
-| 15 | Optical cover glass | optical_cover | PARAMETRIC - awaiting validation | flat window pressed over the capillary in the cold stack | cover gap assumed 0; collar/correction for 50x unvalidated |
-| 16 | Retaining frame (30 x 8 mm opening) | retaining_frame | PARAMETRIC - awaiting validation | holds the cover; defines the 30 x 8 mm preliminary observation opening | clip/clamping and thermal contact undesigned |
+| 15 | Optical cover glass | optical_cover | PARAMETRIC - awaiting validation | flat window pressed over the capillary in the cold stack | NO cover seat or ledge exists (pocket cut through); nominal clearance 60 um from the tolerance stack (ASSUMED tolerances); the cover must not retain the capillary |
+| 16 | Retaining frame (30 x 8 mm opening) | retaining_frame | PARAMETRIC - awaiting validation | holds the cover; defines the 30 x 8 mm preliminary observation opening | 1.4 mm frame is NOT load-bearing and cannot react the TEC preload (deflects mm); the clamp bridge is undesigned |
 | 17 | Enclosure shell | enclosure_shell | PARAMETRIC - awaiting validation | sealed dry-N2 enclosure walls | seals, vent and penetration seals undesigned; polymer grade not selected |
 | 18 | Lid frame (standard objective port) | enclosure_lid | PARAMETRIC - awaiting validation | removable lid | fasteners and compression undesigned |
 | 19 | Lid port insert (10x primary) | lid_port_insert_10x | PARAMETRIC - awaiting validation | swappable objective-specific port carrying the window | retention and port seal undesigned |
@@ -65,3 +65,7 @@ No group is classed FULLY MODELED: every dimension is provisional or a placehold
 | Methane/water pumps, back-pressure regulator, collection/vent | outside the reactor CAD (historical Chen et al. equipment) |
 | Raman microscope body, turret, camera, relay and illumination hardware | installed hardware unidentified |
 | Restrictor vent, relief and trapped-pressure protection | safety requirement undesigned |
+| Compliant capillary retention pads (two, outside the 30 mm opening) | specified in the interface review (20 N/m, ~0.4 N total); no CAD |
+| Cover seat / ledge / adjustable shim | required by the clearance stack; the CAD pocket has no ledge |
+| Rigid clamp bridge + disc springs for the TEC preload | required: end-reacted load path bows the rail ~309 um; bridge height vs the objective cone undesigned |
+| Line relief, pump pressure limit, enclosure relief and approved vent | pump range (690 bar) exceeds the fittings (345 bar) and the capillary is unrated: safety interfaces undesigned |

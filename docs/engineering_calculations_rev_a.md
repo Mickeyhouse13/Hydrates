@@ -546,7 +546,7 @@ q'_amb is the largest *boundary-condition* assumption. The repository contains t
 |---|---|---|---|
 | (a) exposed half-cylinder, h_amb = 10 W/m²K (used for the 2.19 K) | 0.0995 | 2.19 | 0.36 |
 | (b) Churchill–Chu horizontal cylinder, free air, h = 46.7 W/m²K (Ra = 9.6e-02, Nu = 0.67) | 0.4647 | 6.69 | 1.11 |
-| (c) through the optical stack: cover touching, gas gap, lid window, outside (`capillary_gain_per_length`) | 0.0398 | 1.45 | 0.24 |
+| (c) through the optical stack: cover touching, gas gap, lid window, outside (`capillary_gain_per_length`) | 0.0404 | 1.46 | 0.24 |
 | (d) none (capillary surrounded by surfaces at rail temperature): hydrate heat only | 0.0000 | 0.96 | 0.16 |
 
 Model (b) is an *upper bound* for an exposed capillary (it assumes a warm 22 °C surrounding with nothing cold nearby); in the real assembly the capillary lies in the groove under a cover that is cooled with the rail, so the covered cooled section sees model (c) or less. Model (c) is the one used in the Phase 4d cover study (offset 1.45 K with the Phase 4 contact). **No measurement distinguishes (a), (c), (d).** The offset therefore spans 1.0–2.2 K with the uniform-film contact and 0.16–0.36 K with the wedge contact before any measurement.
@@ -605,7 +605,7 @@ T1 = rail on TEC on hot plate on PEEK spacers on base (Phase 4/5 CAD). T2 = rail
 
 | mechanism [W] | T1 5 °C | T2 5 °C | T1 2 °C | T2 2 °C |
 |---|---|---|---|---|
-| conduction through lid/window gas gaps (frame top, cover) | 0.178 | 0.178 | 0.210 | 0.210 |
+| conduction through lid/window gas gaps (frame top, cover) | 0.179 | 0.179 | 0.210 | 0.210 |
 | conduction through supports/leads (PT100 leads) | 0.010 | 0.010 | 0.012 | 0.012 |
 | T2 carriers: adjusters + 4 mm air gap (conduction) | — | 0.030 | — | 0.036 |
 | T2 carriers: exposed faces (convection, isothermal upper bound) | — | 0.056 | — | 0.066 |
@@ -613,7 +613,7 @@ T1 = rail on TEC on hot plate on PEEK spacers on base (Phase 4/5 CAD). T2 = rail
 | radiation | 0.028 | 0.028 | 0.033 | 0.033 |
 | purge enthalpy (0.2 sL/min) | 0.005 | 0.005 | 0.006 | 0.006 |
 | process heat (hydrate bound + feed sensible) | 0.004 | 0.004 | 0.004 | 0.004 |
-| **total cold-side load** | 0.390 | 0.476 | 0.460 | 0.562 |
+| **total cold-side load** | 0.390 | 0.477 | 0.461 | 0.562 |
 
 **Superseded** (Phase 4c/4d accounting, kept for traceability): counting four 5×5×5 mm PEEK spacers with stainless/PEEK screws as a cold-node load gave 1.05 / 0.65 W at 5 °C; in T1 those spacers sit under the *hot* plate and are a hot-side loss, not cold load. They are valid only for a rail carried on spacers in parallel with the TEC (the old 'T2').
 
@@ -623,7 +623,7 @@ T2 minus T1 = 0.086 W (+22 %) at 5 °C. With stainless adjusters it would be +0.
 
 | item | T1 | T2 |
 |---|---|---|
-| heat rejected Q_h = Q_c + P_el | 1.42 W (same module) | 1.42 W |
+| heat rejected Q_h = Q_c + P_el | 1.43 W (same module) | 1.43 W |
 | TEC electrical power P_el | 0.58 W | 0.58 W |
 | hot plate → base leak through spacers/gas (hot plate +2 K / +4 K above base) | 0.078 / 0.156 W | 0 (plate floats on springs, warm-to-warm) |
 | hot-side path | copper strap 0.71 K/W to an external sink (1.0 K rise before the contact resistance) | liquid cold plate; coolant rise 0.82 K at 25 mL/min |

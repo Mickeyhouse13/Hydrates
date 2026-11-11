@@ -1,0 +1,9 @@
+entry,reduces_um,increases_um,basis
+"finished OD (diameter +/-10 um, coating variation included)",10.0,10.0,CAD od_tol; Molex finished OD unconfirmed
+groove depth (floor to rail top),10.0,10.0,ASSUMED machining +/-10 um
+cover stand-off S (ledge / shim height),10.0,10.0,ASSUMED +/-10 um; the ledge does not exist yet
+rail floor flatness / particles lifting the capillary,5.0,0.0,ASSUMED 5 um peak-valley; one-sided (lift-off only)
+rail top (cover seat) flatness,2.5,2.5,ASSUMED 5 um peak-valley over the seat
+cover flatness and tilt over the 30 mm opening,5.0,5.0,ASSUMED
+"thermal displacement (rail, groove and 0.2 mm stand-off at -17 K)",0.5,0.5,"alpha_Cu 16.5e-6 x (4 mm + 0.17 mm + 0.2 mm) x 17 K = 1.2 um for the whole rail, 0.1 um differential across the stack"
+cartridge / cover re-seating repeatability,5.0,5.0,ASSUMED

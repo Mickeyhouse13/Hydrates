@@ -6,11 +6,11 @@ Parametric 3D design, engineering calculations, and simulation of a continuous-f
 
 ![MH-100 Rev A complete reactor (CAD render)](outputs/renderings/fig01_assembly_isometric.png)
 
-*Rendered from the committed STEP parts (10x MPlanN primary, T2 cartridge, Scenario A capillary). Provisional design, not fabrication-ready. Full visual review: [docs/MH100_RevA_3D_Design_Review.pdf](docs/MH100_RevA_3D_Design_Review.pdf); component status: [docs/MH100_component_schedule.md](docs/MH100_component_schedule.md); GLB: `outputs/renderings/MH100_RevA_assembly.glb`.*
+*Rendered from the committed STEP parts (10x MPlanN primary, T2 cartridge, Scenario A capillary). Provisional design, not fabrication-ready. Interface corrections after the design review (capillary seating, cover clearance, TEC load path, pressure boundary): [docs/rev_a_interface_review.md](docs/rev_a_interface_review.md). Full visual review: [docs/MH100_RevA_3D_Design_Review.pdf](docs/MH100_RevA_3D_Design_Review.pdf); component status: [docs/MH100_component_schedule.md](docs/MH100_component_schedule.md); GLB: `outputs/renderings/MH100_RevA_assembly.glb`.*
 
 | Figure | File |
 |---|---|
-| 1 Assembly (also lid removed, transparent enclosure) | `outputs/renderings/fig01*.png/.pdf` |
+| 1 Assembly (also lid removed, transparent enclosure, and an unlabeled view `fig01d`) | `outputs/renderings/fig01*.png/.pdf` |
 | 2 Exploded, numbered to the component schedule | `outputs/renderings/fig02_exploded_assembly.*` |
 | 3 Longitudinal section | `outputs/renderings/fig03_longitudinal_section.*` |
 | 4 Transverse section + true-scale capillary inset | `outputs/renderings/fig04_transverse_section.*` |
@@ -25,9 +25,9 @@ Regenerate everything: `PYTHONPATH=src python -m mh100.viz.build_renderings` (ne
 
 **Where hydrates form.** In the 50 mm cooled length of the capillary lying in the rail groove, under the 30 mm observation opening.
 
-**How the capillary is cooled.** Dry contact with the copper rail (N2 gas gap, no liquid or grease), cooled by TEC modules whose hot side is rejected to a liquid cold plate. TEC module, pump and chiller are not selected.
+**How the capillary is cooled.** Dry contact with the copper rail (the capillary rests on the groove floor; a thin N2 gas wedge carries the heat; no liquid or grease), cooled by TEC modules whose hot side is rejected to a liquid cold plate. TEC module, pump and chiller are not selected.
 
-**How temperature is measured.** Three PT100s on the rail (inlet, mid = control, outlet) measure RAIL temperature. Fluid temperature = rail + an offset that is predicted (0.3-2.2 K depending on contact assumptions) but not measured: calibration is required.
+**How temperature is measured.** Three PT100s on the rail (inlet, mid = control, outlet) measure RAIL temperature. Fluid temperature = rail + an offset that is predicted (0.14-0.45 K for the capillary seated on the groove floor, depending on the support strategy and the unmeasured contact gap; 2.2 K for the original uniform-film assumption) but not measured: calibration is required.
 
 **How Raman observes nucleation and growth.** A Raman microscope with a 10x MPlanN objective (10.6 mm WD) looks down through the lid window and cover glass at the capillary; video runs in parallel. The 50x objective is provisional only (1.06 mm front-lens margin, not validated); the microscope field of view is unknown.
 
@@ -35,7 +35,7 @@ Regenerate everything: `PYTHONPATH=src python -m mh100.viz.build_renderings` (ne
 
 **How it improves on the Linkam CAP500 (design intent, not demonstrated).** CAP500 documented limits: controlled length <= 50 mm, OD <= 0.6 mm, 7.8 mm working distance, 0.1 C readout, no pressure rating. Rev A targets higher pressure operation, continuous methane-water flow, and a defined 10.6 mm working-distance optical path.
 
-**Unfinished / unvalidated.** No part is fully modelled (see the schedule). Not modelled: ferrules and pressure seals, cold-plate channels, TEC modules and their compression path, fasteners, wiring and controller, sapphire/transmitted-light path, pumps/BPR/vent, microscope hardware, restrictor vent and relief. Unvalidated: capillary OD and groove, fluid-temperature offset, liquid-film thickness, 50x configuration, pressure rating.
+**Unfinished / unvalidated.** No part is fully modelled (see the schedule). Open fabrication blockers are listed in the interface review (Molex OD and rating, groove/pad/cover-seat drawings, TEC compression path and clamp bridge, cold-plate channels, pressure boundary and relief, enclosure relief and vent, contact calibration, facility safety review). Not modelled: ferrules and pressure seals, cold-plate channels, TEC modules and their compression path, fasteners, wiring and controller, sapphire/transmitted-light path, pumps/BPR/vent, microscope hardware, restrictor vent and relief. Unvalidated: capillary OD and groove, fluid-temperature offset, liquid-film thickness, 50x configuration, pressure rating.
 
 
 # MASTER PROJECT BRIEF

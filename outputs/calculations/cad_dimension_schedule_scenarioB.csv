@@ -1,6 +1,6 @@
 part,role,material,x_mm,y_mm,z_mm,volume_mm3,provisional,notes
 base,structure,aluminium,120.0,70.0,8.005,66896.136,True,preliminary envelope; mounting holes are placeholders; stage interface not defined
-cold_rail,thermal,copper,60.0,12.0,4.0,2837.644,True,60 x 12 x 4 starting geometry; groove provisional (OD unconfirmed); partial-contact groove
+cold_rail,thermal,copper,60.0,12.0,4.0,2839.304,True,60 x 12 x 4 starting geometry; groove provisional (OD unconfirmed); partial-contact groove
 pt100_inlet,sensor,sensor,1.5,9.149,1.5,16.167,True,"PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"
 pt100_mid,sensor,sensor,1.5,9.149,1.5,16.167,True,"PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"
 pt100_outlet,sensor,sensor,1.5,9.149,1.5,16.167,True,"PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"
@@ -10,9 +10,9 @@ cold_plate_spring_1,structure,stainless,4.001,4.0,5.001,62.832,True,preload spri
 cold_plate_spring_2,structure,stainless,4.001,4.0,5.001,62.832,True,preload spring ENVELOPE (warm plate to warm base; rate and preload NOT designed): holds the TEC in thermal contact with the rail
 cold_plate_spring_3,structure,stainless,4.001,4.0,5.001,62.832,True,preload spring ENVELOPE (warm plate to warm base; rate and preload NOT designed): holds the TEC in thermal contact with the rail
 cold_plate_spring_4,structure,stainless,4.001,4.0,5.001,62.832,True,preload spring ENVELOPE (warm plate to warm base; rate and preload NOT designed): holds the TEC in thermal contact with the rail
-insulation_lateral,thermal,insulation,100.0,42.001,13.5,32791.65,True,"surrounds TEC, heat block and rail; sensor wiring slots omitted"
-cartridge_end_inlet,structure,peek,8.0,14.0,14.5,1522.496,True,"PEEK end carrier butted to the rail end face (clamp fasteners omitted); carries the rail on kinematic adjusters, independent of the TEC; capillary clearance channel only: groove/ferrule/seal NOT designed"
-cartridge_end_outlet,structure,peek,8.0,14.0,14.5,1421.965,True,"PEEK end carrier butted to the rail end face (clamp fasteners omitted); carries the rail on kinematic adjusters, independent of the TEC; capillary clearance channel only: groove/ferrule/seal NOT designed"
+insulation_lateral,thermal,insulation,100.0,42.001,13.5,32792.314,True,"surrounds TEC, heat block and rail; sensor wiring slots omitted"
+cartridge_end_inlet,structure,peek,8.0,14.0,14.5,1522.717,True,"PEEK end carrier butted to the rail end face (clamp fasteners omitted); carries the rail on kinematic adjusters, independent of the TEC; capillary clearance channel only: groove/ferrule/seal NOT designed"
+cartridge_end_outlet,structure,peek,8.0,14.0,14.5,1422.186,True,"PEEK end carrier butted to the rail end face (clamp fasteners omitted); carries the rail on kinematic adjusters, independent of the TEC; capillary clearance channel only: groove/ferrule/seal NOT designed"
 cartridge_adjuster_1,structure,peek,3.003,3.002,16.561,113.512,True,"ball-end adjuster resting in a 90 deg cone seat (3 DOF); PEEK screw + ceramic ball ASSUMED (a stainless screw would add a large cold-node leak); thread, lock and range NOT designed"
 cartridge_adjuster_2,structure,peek,3.003,3.002,16.561,113.512,True,"ball-end adjuster resting in a 90 deg vee groove aimed at the cone (2 DOF); PEEK screw + ceramic ball ASSUMED (a stainless screw would add a large cold-node leak); thread, lock and range NOT designed"
 cartridge_adjuster_3,structure,peek,3.003,3.002,15.982,109.422,True,"ball-end adjuster resting in a flat (1 DOF); PEEK screw + ceramic ball ASSUMED (a stainless screw would add a large cold-node leak); thread, lock and range NOT designed"
@@ -28,10 +28,10 @@ pressure_tap_stub,reference,tubing,1.588,18.0,1.588,35.628,True,reference line t
 warm_downstream_block,thermal,aluminium,30.0,12.0,8.0,2874.039,True,temperature-controlled section to avoid plugging outside the observation zone; heater omitted
 outlet_stub_to_bpr,reference,tubing,18.0,1.588,1.588,35.628,True,reference stub to back-pressure regulator / collection / approved vent
 optical_cover,optical,optical_glass,36.0,14.0,0.5,252.0,True,material and optical grade not selected; gap to capillary set by cover_gap (best case 0)
-retaining_frame,optical,aluminium,60.0,24.0,1.4,1481.976,True,clamp force path and fasteners omitted; thermal contact strategy open
-capillary_post_inlet,structure,peek,4.0,6.0,18.46,442.627,True,grooved catch support; capillary free span between posts and rail is unanalysed
+retaining_frame,optical,aluminium,60.0,24.0,1.4,1466.904,True,clamp force path and fasteners omitted; thermal contact strategy open
+capillary_post_inlet,structure,peek,4.0,6.0,18.46,442.738,True,grooved catch support; capillary free span between posts and rail is unanalysed
 end_bracket_inlet,structure,aluminium,45.0,20.0,21.51,3810.582,True,L-bracket against the base end face; fasteners omitted
-capillary_post_outlet,structure,peek,4.0,6.0,18.46,442.627,True,grooved catch support; capillary free span between posts and rail is unanalysed
+capillary_post_outlet,structure,peek,4.0,6.0,18.46,442.738,True,grooved catch support; capillary free span between posts and rail is unanalysed
 end_bracket_outlet,structure,aluminium,85.0,20.0,21.51,6210.582,True,L-bracket against the base end face; fasteners omitted
 enclosure_shell,enclosure,enclosure_polymer,116.0,66.001,20.4,13954.08,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
 enclosure_lid,enclosure,enclosure_polymer,116.0,66.0,1.5,10644.0,True,serviceable lid FRAME with a standard objective port (lid_port); fasteners and gasket omitted; kept below the objective front-lens plane

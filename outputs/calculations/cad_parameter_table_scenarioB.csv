@@ -12,12 +12,13 @@ window_length,30.0
 window_width,8.0
 cover_thickness,0.5
 cover_margin,3.0
-cover_gap,0.0
+cover_gap,0.055
 rail_margin,10.0
 rail_width,12.0
 rail_thickness,4.0
 groove_clearance,0.05
 groove_depth_fraction,0.6
+capillary_seating,floor
 tec_size,"(60.0, 30.0, 3.5)"
 heat_block,"(60.0, 30.0, 6.0)"
 insulation_plate_t,2.0
@@ -91,12 +92,12 @@ finished_od,0.393
 finished_od_max,0.403
 rail_length,60.0
 groove_width,0.503
-groove_depth,0.24180000000000001
+groove_depth,0.18680000000000002
 z_rail_top,-0.009699999999999986
-z_cover_top,0.7015
+z_cover_top,0.7565
 z_frame_top,1.3902999999999999
 z_lid_top,3.3903
-z_front_lens,11.301499999999999
+z_front_lens,11.3565
 z_base_top,-18.5097
 z_base_bottom,-26.5097
 total_glass_in_path,1.0

@@ -1,0 +1,255 @@
+"""Rev A interface review: capillary support / thermal contact, optical-cover clearance, TEC mounting, high-pressure interfaces and system-safety scenarios.
+
+Run:  PYTHONPATH=src python -m mh100.validation.interface_review
+Writes docs/rev_a_interface_review.md, outputs/calculations/interface_*.csv and outputs/plots/interface_review.png. Every number comes from calculations/capillary_support.py,
+cover_clearance.py, tec_mounting.py, pressure_interfaces.py (and the extracted manufacturer TEC curves); ASSUMED inputs are labelled. Nothing here is a fabrication release.
+"""
+from __future__ import annotations
+
+import csv
+import pathlib
+
+from mh100.cad.parameters import Params
+from mh100.calculations import capillary_support as cs, cover_clearance as cc, fluid_temperature as ft, pressure_interfaces as pi, tec_curves as tcv, tec_mounting as tm
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+DOCS, OUTC, PLOTS = ROOT / "docs", ROOT / "outputs" / "calculations", ROOT / "outputs" / "plots"
+P = Params.for_objective("10x")
+N_BASE = 3                                  # baseline module count from the geometry check (4 modules do not fit the 60 mm rail with body tolerance)
+MODULE = "CP50141"                          # evaluated as the lead candidate of the shortlist; NOT selected
+RETENTION_N_PER_M = 20.0
+
+
+def _csv(name, rows):
+    OUTC.mkdir(parents=True, exist_ok=True)
+    keys = list(dict.fromkeys(k for r in rows for k in r))
+    with open(OUTC / name, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=keys)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def table(head, rows):
+    out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    out += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows]
+    return "\n".join(out)
+
+
+def f(v, n=2):
+    return f"{v:.{n}f}"
+
+
+# ------------------------------------------------------------------------------------------------------------------------ results
+def results():
+    r = {}
+    r["geom"] = {"axis_above_floor_legacy_um": 55.0, "groove_floor_gap_um": P.groove_floor_gap * 1e3, "groove_width_um": P.groove_width * 1e3, "depth_um": P.groove_depth * 1e3,
+                 "cover_clearance_nom_um": cc.nominal_um(P, 0.0)[0], "S_um": cc.nominal_um(P, 0.0)[1]}
+    r["compare"] = cs.compare(P, 2.0, RETENTION_N_PER_M)
+    r["sweep"] = cs.delta0_sweep(P)
+    r["float"] = cs.floating_bound(P)
+    r["move"] = cs.movement_and_forces(P, RETENTION_N_PER_M)
+    r["optics"] = cs.focus_and_field(P)
+    # phase-4 uniform film, from the existing model (traceability)
+    r["phase4"] = ft.offset_phase4(P)
+    r["legacy_wedge"] = ft.offset_wedge(P, 2e-6)
+    # TEC mounting
+    f_mod = tcv.compression_force_n(MODULE)
+    r["lay"] = {n: tm.layout(n, P.rail_length) for n in (3, 4)}
+    r["pre"] = tm.preload(MODULE, P.rail_width)
+    r["bow"] = {(n, s): tm.rail_bow_um(n, f_mod, P.rail_length, P.rail_width, P.rail_thickness, support=s) for n in (3, 4) for s in ("ends", "bridge")}
+    r["bow_cold"] = {s: tm.rail_bow_um(N_BASE, r["pre"]["F_cold_footprint_N"], P.rail_length, P.rail_width, P.rail_thickness, support=s) for s in ("ends", "bridge")}
+    r["stack_bridge"] = cc.stack(P, 0.0, cover_gap_mm=0.0)          # visual-review geometry: 5 um nominal
+    r["stack_ends"] = cc.stack(P, r["bow"][(N_BASE, "ends")])      # adopted 60 um nominal, load reacted at the rail ends
+    r["stack_new"] = cc.stack(P, 0.0)                              # adopted 60 um nominal, closed load path
+    r["clear_nominal_new"] = cc.nominal_um(P)[0]
+    r["req_nominal_wc"] = cc.nominal_for_minimum(10.0, P)
+    r["req_nominal_stat"] = cc.nominal_for_minimum(10.0, P, statistical=True)
+    return r
+
+
+def tec_operating(case_rows):
+    from . import tec_curve_report as tr
+    m = tcv.Module(MODULE)
+    rows = []
+    case = [c for c in case_rows if c["case"].startswith("C")][0]
+    q = case["design_W"] / tr.MARGIN
+    for label, rp in (("plate 0.10 K/W (Phase 7 assumption)", 0.10), ("2 mm serpentine estimate 0.83 K/W", tm.coldplate_channel(2.5)["R_wall_coolant_K_W"])):
+        for t_cool in (15.0, 20.0, 25.0):
+            op = tr.operate(m, N_BASE, q, case["T_rail_K"], t_cool, r_plate=rp)
+            rows.append({"plate": label, "R_plate_K_W": rp, "coolant_C": t_cool, **{k: (round(v, 3) if isinstance(v, float) else v) for k, v in op.items() if k in ("feasible", "I_A", "I_over_Imax", "P_el_W", "Qh_W", "Th_C", "dT_K", "capacity_ratio")}})
+    return rows, q, case
+
+
+# ------------------------------------------------------------------------------------------------------------------------ document
+def build():
+    from . import tec_curve_report as tr
+    r = results()
+    cases = tr.cases()
+    op_rows, q_case, case_c = tec_operating(cases)
+    pre, mv = r["pre"], r["move"]
+    L = ["# MH-100 Rev A - interface review: capillary support, cover clearance, TEC mounting, pressure boundary", "",
+         "Generated by `mh100.validation.interface_review` from `calculations/capillary_support.py`, `cover_clearance.py`, `tec_mounting.py`, `pressure_interfaces.py` and the extracted manufacturer TEC curves. "
+         "All inputs marked ASSUMED are placeholders to be replaced by supplier data or measurement. **Not a fabrication release**: groove, retention, ferrule and seal interfaces remain PROVISIONAL.", ""]
+    # ---------------- 0 summary
+    L += ["## 0. Corrected interfaces and remaining blockers (summary)", "",
+          table(["finding", "quantitative result", "consequence in the CAD / design"],
+                [["Capillary floated 55 um above the groove floor in the visual-review geometry", f"axis = r_max + 50 um clearance above the floor: 55 um bottom gap; wedge bound {f(r['float'][0])} K", "NOT a dry-contact arrangement. `capillary_seating = floor` is now the default: nominal capillary rests on the groove floor (depth 168.8 um, rail top unchanged); 55 um geometry kept as `legacy`"],
+                 ["Thermal contact is a gas wedge, not a 50 um film", f"flat floor, delta0 = 2 um: R'(contact+wall) {f(r['compare'][0]['per_od']['nom']['R_contact_wall'],2)} K.m/W, offset {f(r['compare'][0]['per_od']['nom']['offset_K'])} K (uniform 50 um film: {f(r['phase4']['offset_K'])} K)", "the 50/55 um value is a groove clearance, not a gas gap under the tube; offset is bracketed 0.14-0.45 K by strategy (delta0 0.3-5 um), calibration still required"],
+                 ["Optical-cover clearance of 5 um cannot be guaranteed", f"stack: worst case {f(r['stack_bridge']['worst_min_um'],0)} .. +{f(r['stack_bridge']['worst_max_um'],0)} um, statistical {f(r['stack_bridge']['stat_min_um'],0)} .. +{f(r['stack_bridge']['stat_max_um'],0)} um (nominal 5 um)", f"cover stand-off raised: nominal clearance {f(r['stack_new']['nominal_um'],0)} um (`cover_gap` 0.055 mm); worst-case minimum {f(r['stack_new']['worst_min_um'],0)} um, maximum {f(r['stack_new']['worst_max_um'],0)} um"],
+                 ["TEC preload cannot be reacted at the rail ends", f"{N_BASE} modules x {f(pre['F_hot_N'],0)} N: rail bow {f(r['bow'][(N_BASE, 'ends')],0)} um if the carriers react the load (vs cover clearance 60 um)", "load path must close through the rail thickness (clamp bridge opposite the modules); rail bow then ~0.04 um. The 1.4 mm retaining frame cannot carry it"],
+                 ["Four 15 mm modules do not fit the 60 mm rail with body tolerance", f"4 modules span {f(r['lay'][4]['span_mm'],1)} mm > 60 mm; 3 modules span {f(r['lay'][3]['span_mm'],1)} mm", "baseline 3 modules (46.2 mm); 4 modules need a longer rail"],
+                 ["Pump pressure range exceeds the documented fittings", f"ISCO 65DM 10,000 psi (690 bar) vs union 5000 psi (345 bar), BPR 200 bar, capillary unrated", "pump pressure limit + relief device are mandatory; undesigned"],
+                 ["Sealed enclosure has no relief for a capillary rupture", f"60 bar, 10 mL of connected gas -> +{f(pi.enclosure_overpressure_bar(60, 10, pi.enclosure_volume_ml(P)),1)} bar in a {f(pi.enclosure_volume_ml(P),0)} mL enclosure", "enclosure vent / relief path and gas-inventory limit are blockers"]]), ""]
+    # ---------------- 1 support
+    L += ["## 1. Priority 1 - capillary support and thermal contact", "",
+          "### 1.1 Reconciliation of the CAD with the thermal models", "",
+          f"* CAD (visual review): groove floor at z = -(r_max + 50 um) = -236.5 um; nominal capillary bottom at -181.5 um: **bottom gap 55 um**. Side clearance 50 um/side (groove 473 um). Capillary held by nothing in the groove.",
+          f"* Phase 4 model ('2.2 K'): uniform 50 um N2 film over a 60 deg arc - the **side** clearance reused as a film under the tube.",
+          f"* Phase 7 wedge model: capillary lies **on** the floor with an unmeasured effective gap delta0 and the gas gap grows as r(1 - cos theta) + delta0 - physically consistent with seating, inconsistent with the 55 um CAD.",
+          f"* Resolution: seat the nominal capillary on the floor (CAD: floor at -181.5 um, depth {f(r['geom']['depth_um'],1)} um, rail top fixed at -12.7 um so every other level is unchanged). The 55 um geometry is the floating bound {f(r['float'][0])} K, not a design value. "
+          f"With the actual depth the wedge offset at delta0 = 2 um is {f(r['compare'][0]['per_od']['nom']['offset_K'],3)} K (was {f(r['legacy_wedge']['offset_K'],3)} K with the 223.8 um wall assumed in Phase 7: the lower side walls remove a little side conduction).", "",
+          "### 1.2 Strategies compared (finished-OD tolerance +/-10 um, delta0 = 2 um, N2 k = 0.0245 W/m.K, wall resistance from the Phase 7 model)", ""]
+    rows = []
+    for c in r["compare"]:
+        for tag in ("min", "nom", "max"):
+            d = c["per_od"][tag]
+            rows.append([c["id"], c["label"], tag, f(d["arc_deg"], 1), f(d["lateral_play_um"], 0), f(d["G"], 3), f(d["R_contact_wall"], 3), f(d["offset_K"], 3)])
+    L += [table(["id", "strategy", "OD", "arc with gap <= 5 um [deg]", "lateral play +/- [um]", "G' [W/m.K]", "R' contact+wall [K.m/W]", "offset [K]"], rows), "",
+          "Arc = angular extent over which the gas gap is <= 5 um (geometry). Offsets use the Phase 7 heat gain (q' = 0.177 W/m: h_amb 10 W/m2K ASSUMED + 3.89 mW hydrate) and R'(water) = 0.122 K.m/W.", "",
+          table(["strategy", "contact locations", "mechanical contact (Hertz)", "axis shift over the OD tolerance", "assembly / damage"],
+                [["A flat floor", "line on the floor at the tube bottom; side walls touch only if the tube shifts 50-60 um", f"self-weight {mv['w_self_N_per_m']*1e3:.2f} mN/m: b = {cs.hertz_half_width(mv['w_self_N_per_m'], cs.radii_m(P)['nom'])[0]*1e9:.2f} nm (a line)", "10 um (1 per 1)", "none: lay in; free lateral play 50-60 um; corners/burrs are the only local risk"],
+                 ["B 90 deg V", "two lines at +/-45 deg from vertical; self-centring", "each flank carries 0.71 W; line contacts", "14.1 um (1/sin 45 deg per um of radius)", "wedging: a +10 um OD sits 7 um higher; groove must be much wider at the top (V depth > 256 um)"],
+                 ["C round-bottom R_g = r_max + 5 um", f"conformal over {f(r['compare'][2]['per_od']['nom']['arc_deg'],0)} deg at nominal; pinch if OD > 2 R_g - clearance", "line at the bottom + conformal wedge", "10 um", f"groove radius {f(mv['round_groove_radius_um'],1)} um must exceed r_max by a machined margin (5 um assumed): micro-ball-end machining capability UNCONFIRMED"],
+                 ["D flat + compliant retention", f"as A, plus two 10 mm pads at |x| = 15-25 mm (outside the 30 mm opening), F' = {RETENTION_N_PER_M:.0f} N/m ({mv['F_retention_total_N']:.1f} N total)",
+                  f"b = {r['compare'][3]['hertz_b_um']:.2f} um ({r['compare'][3]['hertz_arc_deg']:.2f} deg), p0 = {r['compare'][3]['hertz_p0_MPa']:.1f} MPa on the coating", "as A", f"pad force 0.4 N; friction axial {mv['friction_axial_N']:.2f} N ({mv['friction_stress_MPa']:.2f} MPa in the silica wall)"]]), "",
+          "### 1.3 Sensitivity to the unmeasured contact gap delta0 (nominal OD)", "",
+          table(["delta0 [um]"] + ["A flat [K]", "B V [K]", "C round [K]"], [[str(d), f(r["sweep"]["flat"][i][1], 3), f(r["sweep"]["vee"][i][1], 3), f(r["sweep"]["round"][i][1], 3)] for i, (d, _) in enumerate(r["sweep"]["flat"])]), "",
+          f"The offset is a function of delta0 (roughness, particles and rail flatness), not a number: delta0 = 5 um is the rail flatness assumed (5 um peak-valley). A gravity-seated tube bridges floor undulations shorter than lambda_c = {mv['lambda_gravity_mm']:.0f} mm "
+          f"(EI = {mv['EI_Nm2']*1e5:.2f}e-5 N.m2, self-weight {mv['w_self_N_per_m']*1e3:.2f} mN/m); under a distributed retention load of {RETENTION_N_PER_M:.0f} N/m it follows undulations longer than {mv['lambda_retention_mm']:.0f} mm. "
+          "The pads sit outside the opening, so the observed 30 mm is held by its ends; the flatness of the floor over the opening is therefore a drawing requirement (to be agreed with the supplier), not a calculated consequence.", "",
+          "### 1.4 Movement, deformation, forces and damage risk", "",
+          table(["quantity", "value", "comment"],
+                [["lateral play, flat groove", f"+/-{mv['lateral_play_min_od_um']:.0f} / {mv['lateral_play_nominal_um']:.0f} / {mv['lateral_play_max_od_um']:.0f} um (min / nom / max OD)", "re-centring needed after each cartridge exchange: 55 um is half the 100 um bore"],
+                 ["axial slip, copper rail under a pinned capillary (dT 20 K, 50 mm)", f"{mv['thermal_slip_um']:.0f} um", "(16.5 - 0.5) ppm; cycles with each temperature change: coating wear is a test item"],
+                 ["axial friction load if the pads press 0.4 N", f"{mv['friction_axial_N']:.2f} N = {mv['friction_stress_MPa']:.2f} MPa", "mu 0.15 ASSUMED; negligible against the silica"],
+                 ["global bending from a 100 um post-height error over 100 mm", f"{mv['bending_stress_MPa']:.1f} MPa", "negligible: damage is dominated by local contact, edges and handling, not by global bending"],
+                 ["Hertz pressure at 20 N/m on the coating", f"{r['compare'][3]['hertz_p0_MPa']:.1f} MPa over {2*r['compare'][3]['hertz_b_um']:.1f} um", "the 15 um coating (E 1 GPa ASSUMED) carries it; metal-on-silica contact must be avoided at the pad edges"],
+                 ["assembly force to seat the cartridge", "<= pad total 0.4 N plus handling", "no insertion force is needed in A/D; V and round grooves need a lowering fixture"]]), "",
+          "### 1.5 Optical alignment and repeatability", "",
+          table(["objective", "wave depth of field lambda/NA^2 [um]", "axis-height shift over the OD tolerance (A / C) [um]", "(B) [um]", "consequence"],
+                [["10x MPlanN (NA 0.25)", f(r["optics"]["10x MPlanN (NA 0.25)"]["dof_um"], 1), f(r["optics"]["axis_shift_um"]["flat"], 1), f(r["optics"]["axis_shift_um"]["vee"], 1), "refocus after a capillary change is routine; shift is comparable to one depth of field"],
+                 ["50x LCPLN50XIR (NA 0.65, PROVISIONAL)", f(r["optics"]["50x LCPLN50XIR (NA 0.65, provisional)"]["dof_um"], 1), f(r["optics"]["axis_shift_um"]["flat"], 1), f(r["optics"]["axis_shift_um"]["vee"], 1), "shift is ~8 depths of field: an adjustable focus/stage is mandatory; the 1.06 mm margin is not validated"]]), "",
+          "Both objective configurations keep an adjustable lid port insert and microscope focus; no repeatability better than the stack in section 2 is claimed.", "",
+          "### 1.6 Recommendation (provisional, nothing finalised)", "",
+          "Baseline: **A flat floor with D compliant retention** (two pads outside the opening), because it needs no capillary-specific machining, tolerates the OD uncertainty and keeps the capillary free to be exchanged. "
+          "**C round-bottom** is the best thermal option (offset 0.15-0.17 K) but depends on a machined radius vs the unconfirmed OD: keep it as the upgrade path once Molex gives the finished OD and a vendor confirms micro-machining. "
+          "**B V-groove** doubles the contact but couples OD to height by 1.41 and needs a wider top. The groove, pad and rail-flatness drawings stay PROVISIONAL until (i) Molex confirms the finished OD, (ii) the contact is measured (section 5 of the Phase 7 calibration plan).", ""]
+    # ---------------- 2 cover
+    st = r["stack_bridge"]
+    L += ["## 2. Priority 2 - optical-cover clearance (tolerance stack)", "",
+          f"Nominal CAD (floor seating, `cover_gap` = 0): cover underside is {f(r['geom']['S_um'],1)} um above the rail top; capillary top is 363 - 168.8 = 194.2 um above it: **clearance 5.0 um**. The CAD pocket has **no cover seat**: the stand-off S is an undefined interface.", "",
+          table(["entry", "reduces [um]", "increases [um]", "basis"], [[e[0], f(e[1], 1), f(e[2], 1), e[3]] for e in cc.STACK]), "",
+          table(["case", "minimum [um]", "nominal [um]", "maximum [um]"],
+                [["visual-review 5 um nominal: worst case (linear sum)", f(st["worst_min_um"], 1), f(st["nominal_um"], 1), f(st["worst_max_um"], 1)], ["visual-review 5 um nominal: statistical (RSS of half-ranges)", f(st["stat_min_um"], 1), f(st["nominal_um"], 1), f(st["stat_max_um"], 1)],
+                 ["ADOPTED 60 um nominal, closed load path", f(r["stack_new"]["worst_min_um"], 0), f(r["stack_new"]["nominal_um"], 0), f(r["stack_new"]["worst_max_um"], 0)],
+                 ["ADOPTED 60 um nominal but TEC load reacted at the rail ends (rail bow %.0f um added)" % r["bow"][(N_BASE, "ends")], f(r["stack_ends"]["worst_min_um"], 0), f(r["stack_ends"]["nominal_um"], 0), f(r["stack_ends"]["worst_max_um"], 0)]]), "",
+          f"A 5 um nominal clearance is interference in the worst case ({f(st['worst_min_um'],0)} um) and unlikely to hold statistically. To keep the minimum >= +10 um the nominal clearance must be >= {f(r['req_nominal_wc'],0)} um (worst case) or {f(r['req_nominal_stat'],0)} um (statistical). "
+          f"**Decision (provisional): nominal clearance 60 um**, i.e. `cover_gap` 0.055 mm; minimum {f(r['stack_new']['worst_min_um'],0)} um, maximum {f(r['stack_new']['worst_max_um'],0)} um (statistical {f(r['stack_new']['stat_min_um'],0)} .. {f(r['stack_new']['stat_max_um'],0)} um). "
+          "The air gap is a 60-100 um N2 layer: heat-gain models that assumed a touching cover are conservative in that respect; the optical path gains an air gap (focus shift ~ 0.06 mm / n, absorbed by refocusing). "
+          "The cover must never be a retainer: retention is by the pads (section 1). An adjustable shim/ledge under the cover is required (S +/-10 um is an assumption). The 10x and 50x lid-port inserts stay adjustable; the 50x remains provisional (front-lens margin changes by +0.055 mm).", ""]
+    # ---------------- 3 TEC
+    lay3, lay4 = r["lay"][3], r["lay"][4]
+    L += ["## 3. Priority 3 - TEC and cooling assembly (mechanical basis; no module selected)", "",
+          "### 3.1 Layout and contact geometry", "",
+          table(["modules", "pitch [mm]", "span [mm]", "fits 60 mm rail", "centres x [mm]"], [[3, f(lay3["pitch_mm"], 1), f(lay3["span_mm"], 1), lay3["fits_rail"], ", ".join(f(x, 1) for x in lay3["x_centres_mm"])],
+                                                                                       [4, f(lay4["pitch_mm"], 1), f(lay4["span_mm"], 1), lay4["fits_rail"], ", ".join(f(x, 1) for x in lay4["x_centres_mm"])]]), "",
+          f"Pitch 15.6 mm = 15 mm + 0.3 mm body tolerance + 0.3 mm assembly clearance (ASSUMED): modules cannot abut. Three modules cover +/-23.1 mm: the 30 mm opening (+/-15 mm) is covered with 8 mm to spare, the 50 mm cooled length to within 1.9 mm at each end. "
+          f"The rail is 12 mm wide, the module 15 mm: the cold-side contact footprint is {f(pre['F_cold_footprint_N']/1.0,0)} mm2 (12 x 15), overhanging by {pre['cold_overhang_each_side_mm']:.1f} mm each side; the hot face is the full 225 mm2.", "",
+          "### 3.2 Compression, load path, rail bow", "",
+          f"Datasheet assembly compression 1 MPa (column ambiguous: **to be confirmed with Same Sky**) -> {pre['F_hot_N']:.0f} N per module on the hot face ({pre['F_cold_footprint_N']:.0f} N if the cold footprint is held to 1 MPa; 1.25 MPa on the 12 mm footprint at 225 N). "
+          f"Three modules: {3*pre['F_hot_N']:.0f} N.", "",
+          table(["load path", "rail mid-span movement [um]", "consequence"],
+                [["carriers react the load at the rail ends (simple support, 60 mm span)", f(r["bow"][(3, "ends")], 0), "unacceptable: 5x the 60 um cover clearance and ~1.5 capillary diameters of rail curvature"],
+                 ["same, 180 N per module (cold-footprint basis)", f(r["bow_cold"]["ends"], 0), "still unacceptable"],
+                 ["closed loop through the rail thickness (clamp bridge opposite the modules)", f(r["bow"][(3, "bridge")], 2) + " (compression only)", "required"]]), "",
+          f"The clamp must be a **rigid bridge**, not the 1.4 mm retaining frame: a 24 mm x 1.4 mm aluminium frame over an 80 mm span deflects {f(tm.bridge_deflection_um(3*pre['F_hot_N'], 1.4),0)} um under {3*pre['F_hot_N']:.0f} N; "
+          f"a deflection of 10 um needs {f(tm.bridge_thickness_for_mm(3*pre['F_hot_N'], 10),0)} mm of aluminium (100 um: {f(tm.bridge_thickness_for_mm(3*pre['F_hot_N'], 100),0)} mm) - or a bridge with its load applied by Belleville springs so that bridge deflection is small compared with the spring travel. "
+          "Bridge height competes with the 10x cone (NA 0.25) and the opening: not drawn; open item.", "",
+          "### 3.3 Springs, fasteners, thickness mismatch, expansion", "",
+          table(["item", "result", "comment"],
+                [["spring envelope in the CAD (4 x dia 4 mm)", f"{3*pre['F_hot_N']/4:.0f} N each", "a 4 mm coil spring does not supply this: the CAD springs are placeholders and are wrong in size; Belleville stacks or screws with disc springs needed"],
+                 ["module thickness tolerance 0.1 mm", f"{f(tm.thickness_mismatch(pre['F_hot_N'], 50)['dF_fraction']*100,0)} % load change per module at 50 N/mm; max rate for 20 %: {tm.thickness_mismatch(pre['F_hot_N'], 50)['max_rate_for_20pct_N_per_mm']:.0f} N/mm", "module axial stiffness ~2.2e6 N/mm (ASSUMED 40 GPa): with a rigid rail and plate the thickest module takes the load -> each module needs its own compliance, or matched-thickness modules"],
+                 ["hold-down M3 screw heat leak (dT 15 K, 10 mm)", f"stainless {tm.screw_heat_leak_w('stainless',15,10):.3f} W, titanium {tm.screw_heat_leak_w('titanium',15,10):.3f} W, PEEK {tm.screw_heat_leak_w('peek',15,10):.4f} W each", "against a 0.56 W cold-side budget: stainless bridges are not acceptable if they cross the cold stack; titanium or isolated arrangements required"],
+                 ["screw tension (4 screws, 675 N)", f"{tm.screw_load(675,4,'stainless')['tension_N']:.0f} N: {tm.screw_load(675,4,'stainless')['utilisation']*100:.0f} % (stainless), {tm.screw_load(675,4,'peek')['utilisation']*100:.0f} % (PEEK, creep ignored)", "PEEK is marginal and creeps: preload loss is a test item"],
+                 ["differential expansion rail/plate at the outer module (3 modules)", f"{tm.thermal_expansion(3)['relative_shift_um']:.1f} um, shear strain {tm.thermal_expansion(3)['shear_strain']:.1e}", "4 modules: %.1f um; manufacturer shear limit unknown" % tm.thermal_expansion(4)["relative_shift_um"]]]), "",
+          "### 3.4 Cold plate, coolant, leads, sensing", "",
+          table(["quantity", "2 mm square serpentine, 140 mm path", "1 mm square"],
+                [["coolant flow for 2.5 W hot-side heat, 1 K rise [mL/min]", f(tm.coldplate_channel(2.5)["flow_ml_min"], 0), f(tm.coldplate_channel(2.5, 1.0)["flow_ml_min"], 0)],
+                 ["laminar Re / h [W/m2K]", f"{tm.coldplate_channel(2.5)['Re']:.0f} / {tm.coldplate_channel(2.5)['h_W_m2K']:.0f}", f"{tm.coldplate_channel(2.5, 1.0)['Re']:.0f} / {tm.coldplate_channel(2.5, 1.0)['h_W_m2K']:.0f}"],
+                 ["wall-to-coolant resistance [K/W]", f(tm.coldplate_channel(2.5)["R_wall_coolant_K_W"], 2), f(tm.coldplate_channel(2.5, 1.0)["R_wall_coolant_K_W"], 2)],
+                 ["pressure drop [Pa]", f(tm.coldplate_channel(2.5)["dp_Pa"], 0), f(tm.coldplate_channel(2.5, 1.0)["dp_Pa"], 0)]]), "",
+          f"The Phase 7 TEC study assumed R_plate = 0.10 K/W; a plain serpentine in the 46 x 15 mm footprint gives {f(tm.coldplate_channel(2.5)['R_wall_coolant_K_W'],2)} K/W (independent of channel size at fixed path, laminar). Effect on the lead candidate ({MODULE} x{N_BASE}, case C, q = {q_case:.2f} W) from the extracted curves:", "",
+          table(["plate", "coolant [C]", "feasible", "I [A]", "I/Imax", "P_el [W]", "Qh [W]", "Th [C]", "dT [K]", "capacity ratio"],
+                [[o["plate"], o["coolant_C"], o["feasible"], o.get("I_A", ""), o.get("I_over_Imax", ""), o.get("P_el_W", ""), o.get("Qh_W", ""), o.get("Th_C", ""), o.get("dT_K", ""), o.get("capacity_ratio", "")] for o in op_rows]), "",
+          "The capacity margin stays large, but the hot face runs higher and the required current rises: R_plate <= ~0.8 K/W is acceptable, ~0.1 K/W is not achievable with a plain serpentine. Channel, ports, seals and the leak path into the dry enclosure (a coolant leak onto a cold, powered stack) are undesigned: "
+          "coolant fittings should lie outside the sealed volume. Leads: CP50141 operating current 0.6-1.4 A: 20 AWG drop "
+          f"{tm.lead_requirements(1.4)['drop_V_per_m']*1e3:.0f} mV/m (negligible). Sensing required but not drawn: hot-face (over-temperature trip), plate/coolant inlet, rail (existing 3 x PT100), and a controller limit independent of the control loop.", ""]
+    # ---------------- 4 pressure
+    enc = pi.enclosure_volume_ml(P)
+    L += ["## 4. Priority 4 - high-pressure connections and system safety", "",
+          "### 4.1 Documented commercial options (sources; ratings are NOT confirmed for the 363 um coated OD)", "",
+          table(["element", "option", "documented rating [bar]", "source", "limitation"], [[o[0], o[1], f(o[2], 0) if o[2] else "none obtained", o[3], o[4]] for o in pi.OPTIONS]), "",
+          "No pressure-bearing part is selected. Open: Molex pressure rating and finished OD; whether a 360 um fitting seals a 363 um coated OD (or a stripped end); the facility pressure-system review; leak/rupture containment. "
+          "The CAD tee, fitting blocks and stubs remain **envelopes** and are labelled as such in every figure.", "",
+          "### 4.2 Credible scenarios (bounding, ASSUMED inputs)", "",
+          table(["scenario", "inputs", "result", "required interface"],
+                [["S1 hydrate plug blocks the capillary, liquid pump continues", "20 uL/min; liquid volume 1 mL / 10 mL / 68 mL", " / ".join(f"{pi.liquid_overpressure_rate_bar_s(20, v):.2f} bar/s" for v in (1, 10, 68)) + "; 60 -> 345 bar in " + " / ".join(f"{pi.time_to_pressure_s(60, 345, 20, v):.0f} s" for v in (1, 10, 68)), "pump set-point limit below the weakest fitting, pressure trip with independent transducer, relief"],
+                 ["S2 plug in the downstream line / BPR fouled", "same pump", "same as S1; the warm line is undesigned", "heated line setpoint above T_eq(P) with margin, over-pressure trip"],
+                 ["S3 trapped plug dissociates (both ends hydrate or valved), rigid liquid-full volume", "10 mm plug 1 / 10 / 100 uL trap; 200 mm plug 2 uL", " / ".join(f"{pi.trapped_dissociation_bar(10, v):.1f} bar" for v in (1, 10, 100)) + "; 200 mm in 2 uL: " + f"{pi.trapped_dissociation_bar(200, 2):.0f} bar", "upper bound (ideal gas, none dissolved), ADDED to the starting pressure: 200 mm in 2 uL is +%.0f bar (60 + %.0f exceeds the 200 bar BPR), in 0.5 uL +%.0f bar (above the 345 bar union); vent path, no isolating valves between the reactor and the relief" % (pi.trapped_dissociation_bar(200, 2), pi.trapped_dissociation_bar(200, 2), pi.trapped_dissociation_bar(200, 0.5))],
+                 ["S4 capillary rupture inside the enclosure", f"60 bar, connected gas 1 / 10 / 68 mL; enclosure {enc:.0f} mL (upper bound, internals not subtracted)", " / ".join(f"{pi.stored_gas_energy_j(60, v):.0f} J, +{pi.enclosure_overpressure_bar(60, v, enc):.1f} bar" for v in (1, 10, 68)), "enclosure relief and approved vent, limit on connected methane inventory (flow restriction upstream), containment of glass fragments, flammable-gas management"]]), "",
+          "These are order-of-magnitude bounds to size the interface requirements, not safety calculations: a facility safety review (relief sizing, flammable-gas handling, containment) is a precondition for any fabrication or operation.", ""]
+    # ---------------- 5 trace, blockers
+    L += ["## 5. Traceability to the engineering calculations", "",
+          table(["interface result", "model / code", "validation status"],
+                [["wedge conductance and offsets", "`capillary_support.conductance` (re-uses `fluid_temperature.g_wedge`, same equations as `offset_wedge`)", "NUMERICALLY-SIMULATED, EXPERIMENTALLY-UNVALIDATED (delta0, seating unmeasured)"],
+                 ["Hertz contact, conformity wavelength, bending", "`capillary_support.hertz_half_width`, `conformity_wavelength_m`", "ANALYTICALLY-CALCULATED; E_AF, mu, flatness ASSUMED"],
+                 ["cover clearance stack", "`cover_clearance.stack`", "ANALYTICALLY-CALCULATED; tolerances ASSUMED"],
+                 ["rail bow, spring/screw loads, channels", "`tec_mounting`", "ANALYTICALLY-CALCULATED; 1 MPa preload to be confirmed by the manufacturer; module stiffness ASSUMED"],
+                 ["TEC operating points", "extracted manufacturer curves via `tec_curve_report.operate`", "from the manufacturer curves (extrapolation flagged there)"],
+                 ["pressure scenarios", "`pressure_interfaces`", "bounding estimates; ASSUMED volumes"]]), "",
+          "## 6. Remaining fabrication blockers", "",
+          "1. Molex: finished coated OD, tolerance, pressure rating, minimum bend radius. 2. Groove profile, pad design and rail flatness drawing (depends on 1). 3. Cover seat / ledge and shim design. 4. Same Sky: confirm the 1 MPa assembly compression (and shear limits). "
+          "5. TEC load path: rigid clamp bridge + disc springs, per-module compliance, thermal isolation of fasteners, bridge height vs the objective cone. 6. Cold plate: channel design, ports, seals, coolant leak path. 7. Pressure boundary: fitting-to-capillary seal, tee, relief, pump limit, BPR, trapped-pressure protection, "
+          "enclosure relief and vent. 8. Experimental contact / offset calibration. 9. Safety review of the facility. 10. 50x objective: collision and collar validation.", ""]
+    path = DOCS / "rev_a_interface_review.md"
+    path.write_text("\n".join(L) + "\n", encoding="utf-8")
+    rows = [{"id": c["id"], "strategy": c["label"], "od": tag, **{k: round(v, 5) for k, v in c["per_od"][tag].items()}} for c in r["compare"] for tag in ("min", "nom", "max")]
+    _csv("interface_support_strategies.csv", rows)
+    _csv("interface_cover_stack.csv", [{"entry": e[0], "reduces_um": e[1], "increases_um": e[2], "basis": e[3]} for e in cc.STACK])
+    _csv("interface_tec_operating.csv", op_rows)
+    _plot(r)
+    return path
+
+
+def _plot(r):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    PLOTS.mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots(1, 3, figsize=(13, 3.8))
+    for key, lab, col in (("flat", "A flat floor", "#2171b5"), ("vee", "B V-groove", "#cb181d"), ("round", "C round bottom", "#238b45")):
+        ax[0].semilogx([d for d, _ in r["sweep"][key]], [o for _, o in r["sweep"][key]], "o-", label=lab, color=col)
+    ax[0].axhline(r["float"][0], color="gray", ls="--"); ax[0].text(0.3, r["float"][0] + 0.02, "55 um floating bound (legacy CAD)", fontsize=7, color="gray")
+    ax[0].set_xlabel("effective contact gap delta0 [um]"); ax[0].set_ylabel("fluid-to-rail offset [K]"); ax[0].legend(fontsize=7); ax[0].set_title("predicted offset by support strategy (uncalibrated)", fontsize=8)
+    st = r["stack_bridge"]
+    labs = ["5 um\n(visual review)", "60 um\n(adopted)"]
+    ax[1].bar([0, 1], [st["worst_max_um"] - st["worst_min_um"], st["worst_max_um"] - st["worst_min_um"]], bottom=[st["worst_min_um"], st["worst_min_um"] + 55], color="#9ecae1", label="worst-case range")
+    ax[1].bar([0, 1], [st["stat_max_um"] - st["stat_min_um"]] * 2, bottom=[st["stat_min_um"], st["stat_min_um"] + 55], color="#3182bd", width=0.4, label="statistical (RSS)")
+    ax[1].axhline(0, color="k"); ax[1].set_xticks([0, 1]); ax[1].set_xticklabels(labs); ax[1].set_ylabel("cover clearance [um]"); ax[1].legend(fontsize=7); ax[1].set_title("cover-clearance stack (negative = interference)", fontsize=8)
+    ax[2].bar(["ends-reacted\n3 modules", "ends-reacted\n180 N", "bridge"], [r["bow"][(3, "ends")], r["bow_cold"]["ends"], r["bow"][(3, "bridge")]], color=["#cb181d", "#fb6a4a", "#238b45"])
+    ax[2].axhline(60, color="k", ls="--"); ax[2].text(-0.4, 68, "60 um nominal cover clearance", fontsize=7); ax[2].set_ylabel("rail mid-span movement [um]"); ax[2].set_title("rail bow under the TEC preload", fontsize=8)
+    fig.tight_layout(); fig.savefig(PLOTS / "interface_review.png", dpi=150); plt.close(fig)
+
+
+if __name__ == "__main__":
+    print(build())

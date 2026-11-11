@@ -36,13 +36,15 @@ class Params:
     window_width: float = 8.0
     cover_thickness: float = 0.5                # within 0-1.2 mm collar range
     cover_margin: float = 3.0                   # glass overhang beyond the opening, each side
-    cover_gap: float = 0.0                      # air gap capillary top -> cover bottom (best case)
+    cover_gap: float = 0.055                    # cover underside above the r_max capillary top; nominal clearance to the NOMINAL capillary = 5 + 55 = 60 um (tolerance stack, docs/rev_a_interface_review.md; was 0.0 = 5 um)
     # ---- thermal stack (proposed envelopes; TEC NOT selected) ----
     rail_margin: float = 10.0                   # rail length = cooled_length + margin  (60 mm)
     rail_width: float = 12.0
     rail_thickness: float = 4.0
     groove_clearance: float = 0.05              # each side beyond the larger finished OD (provisional)
-    groove_depth_fraction: float = 0.6          # of the larger finished OD (provisional; partial contact)
+    groove_depth_fraction: float = 0.6          # of the larger finished OD (provisional; partial contact); only used by capillary_seating = "legacy"
+    capillary_seating: str = "floor"            # "floor": the nominal capillary rests on the groove floor (gravity + retention; contact line + gas wedge); rail top z unchanged.
+                                                # "legacy": Rev A visual-review geometry, capillary axis 55 um ABOVE the floor (r_max + clearance): NOT a verified contact arrangement
     tec_size: tuple = (60.0, 30.0, 3.5)         # generic envelope, not a selected module
     heat_block: tuple = (60.0, 30.0, 6.0)       # heat-rejection interface placeholder
     insulation_plate_t: float = 2.0
@@ -134,6 +136,8 @@ class Params:
             raise ValueError("unknown fastener_material")
         if self.od_scenario not in ("A", "B"):
             raise ValueError("od_scenario must be 'A' or 'B'")
+        if self.capillary_seating not in ("floor", "legacy"):
+            raise ValueError("capillary_seating must be 'floor' or 'legacy'")
         if self.capillary_id <= 0 or self.capillary_id >= self.silica_od:
             raise ValueError("capillary_id must be >0 and < silica_od")
         if self.rail_length < self.window_length + 2.0:
@@ -191,17 +195,31 @@ class Params:
         return self.finished_od_max + 2 * self.groove_clearance
 
     @property
+    def z_groove_bottom_legacy(self):
+        return -(self.r_max + self.groove_clearance)
+
+    @property
+    def z_rail_top_legacy(self):
+        """Rail top of the visual-review geometry; kept fixed so that every level above and below the rail is unchanged by the seating option."""
+        return self.z_groove_bottom_legacy + self.groove_depth_fraction * self.finished_od_max
+
+    @property
     def groove_depth(self):
-        return self.groove_depth_fraction * self.finished_od_max
+        return self.z_rail_top - self.z_groove_bottom
+
+    @property
+    def groove_floor_gap(self):
+        """Nominal-capillary bottom to groove floor [mm]: 0 (seated) or 0.055 (legacy)."""
+        return -self.finished_od / 2 - self.z_groove_bottom
 
     # z-levels (mm); centreline z = 0
     @property
     def z_groove_bottom(self):
-        return -(self.r_max + self.groove_clearance)
+        return -(self.finished_od / 2) if self.capillary_seating == "floor" else self.z_groove_bottom_legacy
 
     @property
     def z_rail_top(self):
-        return self.z_groove_bottom + self.groove_depth
+        return self.z_rail_top_legacy
 
     @property
     def z_rail_bottom(self):
