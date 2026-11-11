@@ -83,25 +83,28 @@ def plot_flow_geometry(s):
     a.annotate("", xy=(r_i, 0), xytext=(0, 0), arrowprops=dict(arrowstyle="<->")); a.text(8, 8, "50", fontsize=8)
     a.text(-190, -190, f"wall 116.5 µm silica + 15 µm coating", fontsize=8)
     b = ax[1]
-    L = 6.0; r = 1.0; d = s["delta"] / (50e-6) * r
-    d_vis = max(d, 0.04)
+    L = 6.0; r = 1.0
+    d_vis = 0.13                                                   # DRAWN film thickness (exaggerated; the predicted film is ~0.17 um on a 50 um radius = 0.0034 r)
     for x0, x1, kind in ((0.4, 1.6, "gas"), (1.6, 2.2, "liq"), (2.2, 3.7, "gas"), (3.7, 4.3, "liq"), (4.3, 5.7, "gas")):
         if kind == "gas":
-            b.add_patch(plt.Rectangle((x0, -r + d_vis), x1 - x0, 2 * (r - d_vis), fc="#fee391", ec="k", lw=0.6))
+            b.add_patch(plt.Rectangle((x0, -r), x1 - x0, 2 * r, fc="#6baed6", ec="none", zorder=1))            # annular liquid film (wall layer) around the bubble
+            b.add_patch(plt.Rectangle((x0, -r + d_vis), x1 - x0, 2 * (r - d_vis), fc="#fee391", ec="k", lw=0.6, zorder=2))
         else:
             b.add_patch(plt.Rectangle((x0, -r), x1 - x0, 2 * r, fc="#c6dbef", ec="none"))
     b.plot([0, L], [r, r], "k", lw=1.5); b.plot([0, L], [-r, -r], "k", lw=1.5)
     b.set_xlim(0, L); b.set_ylim(-2.0, 2.0); b.axis("off")
-    b.set_title("Taylor (slug) flow, schematic: CH4 slugs (yellow) separated by water slugs (blue); wall film δ exaggerated (actual δ = %.2f µm)" % (s["delta"] * 1e6), fontsize=9)
+    b.annotate("thin annular liquid film (darker blue)\nTHICKNESS GREATLY EXAGGERATED", xy=(2.9, r - d_vis / 2), xytext=(2.4, 1.55), fontsize=7.5, color="#08519c", ha="center", arrowprops=dict(arrowstyle="-", color="#08519c"))
+    b.set_title("Taylor (slug) flow, schematic: CH4 bubbles (yellow) wrapped in a thin liquid film, separated by water slugs (light blue)", fontsize=9)
+    b.text(0.4, -1.3, "Film: Bretherton prediction %.2f µm (r = 50 µm) - a model value, NOT measured: UNVALIDATED. Drawn at about 40x the predicted relative thickness." % (s["delta"] * 1e6), fontsize=7.8, color="#a02020")
     b.annotate("", xy=(5.9, 0), xytext=(5.3, 0), arrowprops=dict(arrowstyle="->")); b.text(5.3, 0.25, "flow", fontsize=8)
-    b.text(0.4, -1.6, f"j_l = {s['jl']*1e3:.2f} mm/s, j_g = {s['jg']*1e3:.2f} mm/s, j = {s['jt']*1e3:.2f} mm/s; Ca = {s['Ca']:.2e} (σ ASSUMED); no-slip gas fraction {s['beta']:.3f}; regime NOT predicted", fontsize=8)
+    b.text(0.4, -1.75, f"j_l = {s['jl']*1e3:.2f} mm/s, j_g = {s['jg']*1e3:.2f} mm/s, j = {s['jt']*1e3:.2f} mm/s; Ca = {s['Ca']:.2e} (σ ASSUMED); no-slip gas fraction {s['beta']:.3f}; regime NOT predicted", fontsize=8)
     fig.tight_layout(); fig.savefig(PLOTS / "eng_flow_geometry.png", dpi=150); plt.close(fig)
 
 
 def plot_thermal_network(net):
     plt = _plt()
     fig, ax = plt.subplots(figsize=(12, 4.2))
-    ax.axis("off"); ax.set_xlim(0, 12); ax.set_ylim(0, 4.2)
+    ax.axis("off"); ax.set_xlim(0, 12); ax.set_ylim(0, 4.4)
     nodes = [(0.7, "T_rail\n(PT100, copper)"), (3.3, "capillary outer wall\n(under the contact arc)"), (6.0, "silica / coating\ninterface"), (8.7, "bore wall"), (11.0, "T_fluid")]
     for x, t in nodes:
         ax.add_patch(plt.Circle((x, 2.5), 0.28, fc="#fdd0a2", ec="k")); ax.text(x, 1.7, t, ha="center", fontsize=8)
@@ -116,8 +119,40 @@ def plot_thermal_network(net):
     ax.add_patch(plt.Rectangle((9.2, 2.38), 1.3, 0.24, fc="#eeeeee", ec="gray", ls="--"))
     ax.annotate("", xy=(6.0, 1.1), xytext=(6.0, 0.35), arrowprops=dict(arrowstyle="->", lw=2, color="firebrick"))
     ax.text(6.1, 0.4, f"heat gains per length: q'_amb = {net['q_amb']:.4f} W/m (h_amb {net['h_amb']:g} ASSUMED) + q'_hyd = {net['q_hyd']:.4f} W/m (3.89 mW / 50 mm)  →  q' = {net['q']:.4f} W/m", fontsize=8)
-    ax.text(0.2, 3.9, f"ΔT_offset = q' (R'_contact + (R'_coating + R'_silica)/φ-equivalent)   φ = arc/360° = {net['phi']:.4f}   →   {net['offset']:.3f} K (Phase 4 uniform-film model)", fontsize=9)
+    ax.text(0.2, 3.75, f"ΔT_offset = q' (R'_contact + (R'_coating + R'_silica)/φ-equivalent)   φ = arc/360° = {net['phi']:.4f}   →   {net['offset']:.3f} K", fontsize=9)
+    ax.text(0.2, 4.1, "ORIGINAL ASSUMED UNIFORM-FILM SCENARIO (Phase 4: 50 µm N2 film under a 60° arc). One assumption among several - NOT the preferred or calibrated value.", fontsize=8.5, color="#a02020", fontweight="bold")
     fig.savefig(PLOTS / "eng_thermal_network.png", dpi=150, bbox_inches="tight"); plt.close(fig)
+
+
+def plot_wedge_network(rows):
+    """rows: [(delta0_um, G_contact, R_contact_wall, R_water, R_total, offset_K)] from fluid_temperature.offset_wedge. Not a preferred scenario: a second assumption set."""
+    plt = _plt()
+    fig, ax = plt.subplots(1, 2, figsize=(12, 4.4), gridspec_kw={"width_ratios": [1.7, 1]})
+    a = ax[0]; a.axis("off"); a.set_xlim(0, 10); a.set_ylim(0, 4.4)
+    a.text(0.1, 4.15, "WEDGE-CONTACT SCENARIO (Phase 7): capillary rests on the groove floor, N2 gap grows as a wedge each side", fontsize=8.5, color="#a02020", fontweight="bold")
+    mid = rows[min(2, len(rows) - 1)]
+    for x, t in ((0.6, "T_rail\n(PT100, copper)"), (4.0, "capillary wall\n(wedge contact)"), (6.6, "bore wall"), (9.2, "T_fluid")):
+        a.add_patch(plt.Circle((x, 2.5), 0.26, fc="#fdd0a2", ec="k")); a.text(x, 1.8, t, ha="center", fontsize=8)
+    for x0, x1, t in ((0.6, 4.0, "R'_contact+wall = 1/G'\n= %.3f K·m/W\n(delta0 = %g um)" % (mid[2], mid[0])), (6.6, 9.2, "R'_water (bore, Nu = 4.36)\n= %.3f K·m/W" % mid[3])):
+        a.plot([x0 + 0.26, x0 + 0.6], [2.5, 2.5], "k"); a.plot([x1 - 0.6, x1 - 0.26], [2.5, 2.5], "k")
+        a.add_patch(plt.Rectangle((x0 + 0.6, 2.36), x1 - x0 - 1.2, 0.28, fc="#c7e9c0", ec="k")); a.text((x0 + x1) / 2, 3.1, t, ha="center", fontsize=8)
+    a.plot([4.26, 6.34], [2.5, 2.5], "k")
+    a.annotate("", xy=(5.0, 2.2), xytext=(5.0, 1.25), arrowprops=dict(arrowstyle="->", lw=2, color="firebrick"))
+    a.text(5.15, 1.15, "heat gain q' (ambient + hydrate)", fontsize=8)
+    for k, t in enumerate(("Boundary conditions (ALL ASSUMED): rail isothermal at T_rail; ambient h_amb 10 W/m²K, exposed side;",
+                           "hydrate heat 3.89 mW / 50 mm; k_AF 0.15, k_Si 1.4 W/m·K; N2 in the wedge gap.",
+                           "G' = integral over the wedge of dθ / (a_wall + h(θ)/(k_N2 r)); delta0 (min gap) and seating UNMEASURED.",
+                           "Same q' as the uniform-film diagram; only the contact geometry differs.")):
+        a.text(0.1, 1.0 - 0.27 * k, t, fontsize=7.2)
+    b = ax[1]
+    d0 = [r[0] for r in rows]; off = [r[5] for r in rows]
+    b.semilogx(d0, off, "o-", color="#2171b5")
+    b.set_xlabel("delta0 minimum gap [µm]"); b.set_ylabel("predicted offset ΔT [K]"); b.set_title("wedge-model offset vs unmeasured gap", fontsize=9)
+    for x, y in zip(d0, off):
+        b.text(x, y, f" {y:.2f}", fontsize=7)
+    b.grid(alpha=0.3)
+    b.text(0.02, 0.97, "Predicted, uncalibrated. A wide offset range is not a\npreference for any value: a measurement is required.", transform=b.transAxes, fontsize=7, va="top", color="#a02020")
+    fig.tight_layout(); fig.savefig(PLOTS / "eng_wedge_network.png", dpi=150); plt.close(fig)
 
 
 def plot_offset_breakdown(rows, tornado):

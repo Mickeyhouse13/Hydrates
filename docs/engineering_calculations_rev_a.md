@@ -247,7 +247,7 @@ Bo = (1002.4 − 38.9) × 9.80665 × 1e-8 / 0.07 = 1.350e-03
 Ca^(2/3) = 2.5702e-03 ; δ/r = 1.34 × 2.5702e-03 / (1 + 3.35 × 2.5702e-03) = 3.4146e-03 ; δ = 0.171 µm
 ```
 
-**Result:** Re ≈ 0.14–1.3 (creeping flow), Ca = 1.30e-04, We = 5.2e-05, Bo = 1.3e-03; film δ = 0.17 µm (0.68 % of the cross-section).
+**Result:** Re ≈ 0.14–1.3 (creeping flow), Ca = 1.30e-04, We = 5.2e-05, Bo = 1.3e-03; film δ = 0.17 µm (0.68 % of the cross-section) (model prediction, EXPERIMENTALLY UNVALIDATED; the flow-geometry figure draws the film exaggerated).
 
 **Sensitivity and uncertainty:** σ is the unknown: see the sweep below (δ ∝ σ^(−2/3)); Re is independent of σ.
 
@@ -450,7 +450,13 @@ The fluid must be ≥ 0 °C for 1 / 2 / 3 / 4 / 5 K at P ≥ 29.3 / 32.0 / 35.3 
 
 ## 5. Thermal-resistance network: why the fluid is warmer than the rail
 
-![thermal network](../outputs/plots/eng_thermal_network.png)
+![thermal network - original assumed uniform-film scenario](../outputs/plots/eng_thermal_network.png)
+
+*Figure 5.1a: the ORIGINAL assumed uniform-film scenario. The 2.19 K it gives is one assumption set, not a preferred or calibrated value; the wedge-contact scenario follows in Figure 5.1b.*
+
+![thermal network - wedge contact scenario](../outputs/plots/eng_wedge_network.png)
+
+*Figure 5.1b: wedge-contact scenario (resistances shown for delta0 = 2 µm). Its predicted offset varies with the unmeasured gap; neither scenario is calibrated.*
 
 
 ### 5.1 Radial network and the 2.19 K offset (Phase 4 uniform-film model)

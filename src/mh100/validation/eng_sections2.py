@@ -124,7 +124,15 @@ def sec_thermal(d: Doc):
     d.h(2, "5. Thermal-resistance network: why the fluid is warmer than the rail")
     net = {"Rc": s["Rc"], "Rtot": s["Rtot"], "Rw_si": s["Rw_si"] / s["phi"], "Rw_af": s["Rw_af"] / s["phi"], "Rwater": s["Rwater"], "q_amb": s["q_amb"], "q_hyd": s["q_hyd"], "q": s["q"], "h_amb": s["h_amb"], "phi": s["phi"], "offset": s["offset"]}
     R.plot_thermal_network(net)
-    d.p("![thermal network](../outputs/plots/eng_thermal_network.png)")
+    d.p("![thermal network - original assumed uniform-film scenario](../outputs/plots/eng_thermal_network.png)")
+    d.p("*Figure 5.1a: the ORIGINAL assumed uniform-film scenario. The 2.19 K it gives is one assumption set, not a preferred or calibrated value; the wedge-contact scenario follows in Figure 5.1b.*")
+    wrows = []
+    for d0 in (0.3, 1, 2, 5, 10, 25, 55):
+        w = ft.offset_wedge(P, d0 * 1e-6)
+        wrows.append((d0, w["G_contact"], w["R_contact_wall"], w["R_water"], w["R_total"], w["offset_K"]))
+    R.plot_wedge_network(wrows)
+    d.p("![thermal network - wedge contact scenario](../outputs/plots/eng_wedge_network.png)")
+    d.p("*Figure 5.1b: wedge-contact scenario (resistances shown for delta0 = 2 µm). Its predicted offset varies with the unmeasured gap; neither scenario is calibrated.*")
     d.calc("5.1 Radial network and the 2.19 K offset (Phase 4 uniform-film model)",
            ["ANALYTICALLY-CALCULATED", "ASSUMED", EST],
            "T_fluid − T_rail = q' (R'_contact + R'_wall) ;  R'_wall = [ln(r_si/r_i)/(2π k_si) + ln(r_f/r_si)/(2π k_AF)] / φ ;  R'_contact = gap / (k_N2 r_f θ) ;  φ = θ/360° ;\n"

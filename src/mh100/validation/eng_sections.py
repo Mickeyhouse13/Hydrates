@@ -137,7 +137,7 @@ def sec_hydro(d: Doc, s):
             f"Ca = {s['mu_l']:.4e} × {s['jt']:.4e} / {R.SIGMA_ASSUMED} = {s['Ca']:.4e}", f"We = {s['rho_l']:.1f} × {s['jt']:.4e}² × 1e-4 / {R.SIGMA_ASSUMED} = {s['We']:.3e}",
             f"Bo = ({s['rho_l']:.1f} − {s['rho_g']:.1f}) × 9.80665 × 1e-8 / {R.SIGMA_ASSUMED} = {s['Bo']:.3e}",
             f"Ca^(2/3) = {s['Ca']**(2/3):.4e} ; δ/r = 1.34 × {s['Ca']**(2/3):.4e} / (1 + 3.35 × {s['Ca']**(2/3):.4e}) = {s['delta']/(dd/2):.4e} ; δ = {s['delta']*1e6:.3f} µm"],
-           f"Re ≈ 0.14–1.3 (creeping flow), Ca = {s['Ca']:.2e}, We = {s['We']:.1e}, Bo = {s['Bo']:.1e}; film δ = {s['delta']*1e6:.2f} µm ({100*2*s['delta']/(dd/2):.2f} % of the cross-section).",
+           f"Re ≈ 0.14–1.3 (creeping flow), Ca = {s['Ca']:.2e}, We = {s['We']:.1e}, Bo = {s['Bo']:.1e}; film δ = {s['delta']*1e6:.2f} µm ({100*2*s['delta']/(dd/2):.2f} % of the cross-section) (model prediction, EXPERIMENTALLY UNVALIDATED; the flow-geometry figure draws the film exaggerated).",
            "σ is the unknown: see the sweep below (δ ∝ σ^(−2/3)); Re is independent of σ.",
            "The same Re formula reproduces Chen's quoted channel Re = 0.7–69 (±12 %, tests/test_chen_benchmark.py); Chen operated in annular flow in a 200 µm square channel, a different geometry.",
            "Re ≪ 1, We ≪ 1, Bo ≪ 1 and Ca ≪ 1: viscous and capillary forces dominate; inertia and gravity are negligible, so orientation does not matter and surface tension controls the interface shape. **The flow regime (slug vs annular vs bubbly) is not predicted by these numbers; it is set by the gas–liquid mixing tee, which is not designed.**")

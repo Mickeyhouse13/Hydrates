@@ -1,6 +1,43 @@
 # Hydrates
 Parametric 3D design, engineering calculations, and simulation of a continuous-flow methane-hydrate microreactor featuring UV-transparent fused-silica capillaries, temperature-controlled cooling, extended optical observation, and in situ Raman spectroscopy.
 
+
+## MH-100 Rev A at a glance
+
+![MH-100 Rev A complete reactor (CAD render)](outputs/renderings/fig01_assembly_isometric.png)
+
+*Rendered from the committed STEP parts (10x MPlanN primary, T2 cartridge, Scenario A capillary). Provisional design, not fabrication-ready. Full visual review: [docs/MH100_RevA_3D_Design_Review.pdf](docs/MH100_RevA_3D_Design_Review.pdf); component status: [docs/MH100_component_schedule.md](docs/MH100_component_schedule.md); GLB: `outputs/renderings/MH100_RevA_assembly.glb`.*
+
+| Figure | File |
+|---|---|
+| 1 Assembly (also lid removed, transparent enclosure) | `outputs/renderings/fig01*.png/.pdf` |
+| 2 Exploded, numbered to the component schedule | `outputs/renderings/fig02_exploded_assembly.*` |
+| 3 Longitudinal section | `outputs/renderings/fig03_longitudinal_section.*` |
+| 4 Transverse section + true-scale capillary inset | `outputs/renderings/fig04_transverse_section.*` |
+| 5 Optical integration (10x primary, 50x provisional) | `outputs/renderings/fig05_optical_integration.*` |
+| 6 Flow and instrumentation diagram | `outputs/renderings/fig06_system_diagram.*` |
+
+Regenerate everything: `PYTHONPATH=src python -m mh100.viz.build_renderings` (needs CadQuery; `MH100_SS=1` for quick previews). STEP stays authoritative.
+
+**What it looks like.** A 120 x 70 mm base carrying a grooved copper cold rail (60 mm) with a 200 mm removable fused-silica capillary (100 um ID, 333 um silica OD, 363 um coated OD provisional), a 6 mm insulated sealed enclosure and a lid with an objective port (30 x 8 mm preliminary opening); TEC and a liquid-cooled hot-side plate sit under the rail.
+
+**How methane and water enter and leave.** Methane and water are metered separately (historical Chen et al. pumps), meet in a tee, flow +X through the capillary, then through a warm downstream block to the back-pressure regulator and an approved vent (BPR, pumps and vent are outside the CAD; the vent/relief protection is undesigned).
+
+**Where hydrates form.** In the 50 mm cooled length of the capillary lying in the rail groove, under the 30 mm observation opening.
+
+**How the capillary is cooled.** Dry contact with the copper rail (N2 gas gap, no liquid or grease), cooled by TEC modules whose hot side is rejected to a liquid cold plate. TEC module, pump and chiller are not selected.
+
+**How temperature is measured.** Three PT100s on the rail (inlet, mid = control, outlet) measure RAIL temperature. Fluid temperature = rail + an offset that is predicted (0.3-2.2 K depending on contact assumptions) but not measured: calibration is required.
+
+**How Raman observes nucleation and growth.** A Raman microscope with a 10x MPlanN objective (10.6 mm WD) looks down through the lid window and cover glass at the capillary; video runs in parallel. The 50x objective is provisional only (1.06 mm front-lens margin, not validated); the microscope field of view is unknown.
+
+**How the capillary is removed and replaced.** It is a cartridge on PEEK end carriers seated on three ball-end adjusters (kinematic); lift the lid, release the retaining frame/cover and lift the cartridge out. Clamp and fitting details are undesigned.
+
+**How it improves on the Linkam CAP500 (design intent, not demonstrated).** CAP500 documented limits: controlled length <= 50 mm, OD <= 0.6 mm, 7.8 mm working distance, 0.1 C readout, no pressure rating. Rev A targets higher pressure operation, continuous methane-water flow, and a defined 10.6 mm working-distance optical path.
+
+**Unfinished / unvalidated.** No part is fully modelled (see the schedule). Not modelled: ferrules and pressure seals, cold-plate channels, TEC modules and their compression path, fasteners, wiring and controller, sapphire/transmitted-light path, pumps/BPR/vent, microscope hardware, restrictor vent and relief. Unvalidated: capillary OD and groove, fluid-temperature offset, liquid-film thickness, 50x configuration, pressure rating.
+
+
 # MASTER PROJECT BRIEF
 ---
 # 1. PROJECT OVERVIEW

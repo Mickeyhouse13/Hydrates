@@ -1,0 +1,143 @@
+"""docs/MH100_RevA_3D_Design_Review.pdf: 11-section visual design review assembled from outputs/renderings/*.png and the component schedule."""
+from __future__ import annotations
+
+import pathlib
+import textwrap
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.image as mpimg
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
+
+from . import schedule as S
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+R = ROOT / "outputs" / "renderings"
+OUT = ROOT / "docs" / "MH100_RevA_3D_Design_Review.pdf"
+PAGE = (11.69, 8.27)          # A4 landscape
+
+SECTIONS = ["1 Cover", "2 Design objectives", "3 Fully assembled reactor", "4 Exploded assembly", "5 Longitudinal section", "6 Transverse section and capillary detail",
+            "7 Thermal architecture", "8 Optical and Raman integration", "9 Complete flow and instrumentation diagram", "10 Component schedule and status",
+            "11 Limitations, unresolved items and future work"]
+
+OBJECTIVES = [
+    "Continuous-flow methane-hydrate capillary microreactor with in-situ Raman and video observation of nucleation and growth.",
+    "Capillary: 100 um ID, 333 um silica OD, 363 um coated OD (provisional, pending Molex finished-OD confirmation), 200 mm in the cartridge.",
+    "Cooled length 50 mm on a grooved copper rail, dry contact, TEC cold side + liquid-cooled hot side; T2 architecture (PEEK carriers carry the rail, springs preload the TEC).",
+    "Primary objective: Olympus 10x MPlanN (10.6 mm working distance). 50x LCPLN50XIR is retained as PROVISIONAL only (1.06 mm front-lens margin, not validated).",
+    "Sealed dry-N2 enclosure (0.2 sL/min design), removable lid with objective-specific port insert, removable capillary cartridge.",
+    "Improvement targeted over the Linkam CAP500 (documented: <=50 mm controlled length, <=0.6 mm OD, 7.8 mm WD, 0.1 C readout, no pressure rating): this is design INTENT, not a demonstrated result.",
+]
+
+THERMAL = [
+    "Heat path: fluid -> capillary wall/coating -> dry contact in the rail groove -> copper rail -> TEC cold face -> TEC hot face -> liquid cold plate -> coolant loop (pump/chiller not selected).",
+    "Ambient heat gain enters through the lid/window and the enclosure; 6 mm closed-cell lateral insulation limits side gain. The N2 purge keeps the enclosure dry (no condensation on the window).",
+    "Three PT100s (inlet, mid = control, outlet) sit on the rail: they measure RAIL temperature. Fluid temperature = rail temperature + an offset that has NOT been measured.",
+    "Modelled offset (assumed uniform-film contact) 2.19 K; wedge-contact estimate 0.33-0.70 K (floating bound 1.05 K). Neither is a calibrated correction; a measurement is required.",
+    "TEC curves for CP50141 / CP35147 / CP20151 were extracted for comparison; no module is selected (compression path, hot side, supply and controller are open).",
+    "Not modelled in CAD: cold-plate channels, TEC modules, compression load path, fasteners, thermal interface materials, wiring.",
+]
+
+LIMITS = [
+    "No fabrication drawings: groove, ferrule and seal dimensions are NOT final and wait for Molex finished-OD and bend-radius information (no verified minimum bend radius).",
+    "No TEC, camera, pump, chiller, BPR or other component is selected or purchased.",
+    "Every CAD part is PARAMETRIC (awaiting validation) or a PLACEHOLDER envelope; see section 10. Missing: seals, cooling channels, interfaces, restrictor vent, relief protection.",
+    "Microscope field of view is UNKNOWN (not the same as the 30 mm window length). The 50x configuration is not validated (0.06 mm spare).",
+    "Predicted liquid-film thickness (0.17 um) and the fluid-temperature offset are model results, unvalidated by experiment.",
+    "Future (deferred Phase 8, after this review): external heat-gain model reconciliation, fluid-temperature calibration plan, two-phase hydrodynamics with sourced interfacial properties, validation / procurement-blocker register.",
+]
+
+
+def _page(pdf, title, section, body=None, image=None, bullets=None, footer=None):
+    fig = plt.figure(figsize=PAGE, dpi=150)
+    fig.text(0.04, 0.955, title, fontsize=15, fontweight="bold", color="#102030")
+    fig.text(0.04, 0.925, f"Section {section}  |  MH-100 Rev A 3D design review  |  CAD-derived; STEP assembly is authoritative", fontsize=7.5, color="#556677")
+    y0 = 0.90
+    if bullets:
+        y = 0.87
+        for b in bullets:
+            for i, line in enumerate(textwrap.wrap(b, 150)):
+                fig.text(0.05 + (0.015 if i else 0), y, ("- " if i == 0 else "") + line, fontsize=9.5, color="#111111")
+                y -= 0.035
+            y -= 0.012
+        y0 = y
+    if image is not None:
+        img = mpimg.imread(image)
+        h, w = img.shape[:2]
+        top, bot = y0, 0.05 if not footer else 0.08
+        ax = fig.add_axes([0.03, bot, 0.94, top - bot])
+        ax.imshow(img)
+        ax.axis("off")
+    if footer:
+        fig.text(0.04, 0.04, footer, fontsize=7.5, color="#6a1b1b")
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
+def build(path=OUT):
+    pdf_path = pathlib.Path(path)
+    with PdfPages(pdf_path) as pdf:
+        # 1 cover
+        fig = plt.figure(figsize=PAGE, dpi=150)
+        ax = fig.add_axes([0.02, 0.12, 0.96, 0.72])
+        ax.imshow(mpimg.imread(R / "fig01_assembly_isometric.png"))
+        ax.axis("off")
+        fig.text(0.04, 0.94, "MH-100 Rev A - 3D Design Review", fontsize=24, fontweight="bold", color="#102030")
+        fig.text(0.04, 0.895, "Methane-hydrate continuous-flow capillary microreactor: 10x MPlanN primary, T2 PEEK cartridge, Scenario A capillary", fontsize=11, color="#334455")
+        fig.text(0.04, 0.07, "Rendered from the committed STEP parts. Provisional design for review: not fabrication-ready. Placeholders and unvalidated items are labelled in every figure.", fontsize=8.5, color="#6a1b1b")
+        fig.text(0.04, 0.04, "Contents: " + "; ".join(SECTIONS[1:]), fontsize=5.8, color="#556677")
+        pdf.savefig(fig)
+        plt.close(fig)
+        _page(pdf, "Design objectives", SECTIONS[1], bullets=OBJECTIVES)
+        _page(pdf, "Fully assembled reactor", SECTIONS[2], image=R / "fig01_assembly_isometric.png")
+        _page(pdf, "Fully assembled reactor - lid removed", SECTIONS[2], image=R / "fig01b_assembly_lid_removed.png")
+        _page(pdf, "Fully assembled reactor - transparent enclosure", SECTIONS[2], image=R / "fig01c_assembly_transparent_enclosure.png")
+        _page(pdf, "Exploded assembly (numbers match the component schedule)", SECTIONS[3], image=R / "fig02_exploded_assembly.png")
+        _page(pdf, "Longitudinal section", SECTIONS[4], image=R / "fig03_longitudinal_section.png")
+        _page(pdf, "Transverse section and capillary detail", SECTIONS[5], image=R / "fig04_transverse_section.png")
+        _page(pdf, "Thermal architecture", SECTIONS[6], bullets=THERMAL)
+        _page(pdf, "Optical and Raman integration", SECTIONS[7], image=R / "fig05_optical_integration.png")
+        _page(pdf, "Complete flow and instrumentation diagram", SECTIONS[8], image=R / "fig06_system_diagram.png")
+        # 10 schedule (tables over pages)
+        rows = [(str(i), g[1], g[3], g[5]) for i, g in enumerate(S.GROUPS, 1)]
+        colors = {S.FULL: "#c7e9c0", S.PARAM: "#fff2b3", S.PLACE: "#fdd0a2", S.NONE: "#f4a6a6"}
+        per = 17
+        for pi in range(0, len(rows), per):
+            fig = plt.figure(figsize=PAGE, dpi=150)
+            fig.text(0.04, 0.955, "Component schedule and modelling status", fontsize=15, fontweight="bold", color="#102030")
+            fig.text(0.04, 0.925, f"Section {SECTIONS[9]}  |  no component is FULLY MODELED; colour = status", fontsize=7.5, color="#556677")
+            ax = fig.add_axes([0.03, 0.04, 0.94, 0.86])
+            ax.axis("off")
+            chunk = rows[pi:pi + per]
+            tb = ax.table(cellText=[[r[0], r[1], r[2], "\n".join(textwrap.wrap(r[3], 62))] for r in chunk], colLabels=["#", "Component", "Status", "Missing / why"], colWidths=[0.04, 0.30, 0.22, 0.44],
+                          loc="upper center", cellLoc="left")
+            tb.auto_set_font_size(False)
+            tb.set_fontsize(6.6)
+            tb.scale(1, 2.35)
+            for (r, c), cell in tb.get_celld().items():
+                if r == 0:
+                    cell.set_facecolor("#dde6ee")
+                elif c == 2:
+                    cell.set_facecolor(colors[chunk[r - 1][2]])
+            pdf.savefig(fig)
+            plt.close(fig)
+        fig = plt.figure(figsize=PAGE, dpi=150)
+        fig.text(0.04, 0.955, "Not yet modelled - gaps in the Rev A design", fontsize=15, fontweight="bold", color="#102030")
+        y = 0.88
+        for item, why in S.NOT_MODELED:
+            fig.text(0.05, y, "- " + item, fontsize=10, fontweight="bold", color="#8b1a1a")
+            fig.text(0.07, y - 0.027, why, fontsize=9, color="#333333")
+            y -= 0.075
+        pdf.savefig(fig)
+        plt.close(fig)
+        _page(pdf, "Limitations, unresolved items and future work", SECTIONS[10], bullets=LIMITS)
+        d = pdf.infodict()
+        d["Title"] = "MH-100 Rev A 3D Design Review"
+        d["Subject"] = "Generated by mh100.viz.review_pdf"
+    return pdf_path
+
+
+if __name__ == "__main__":
+    print(build())
