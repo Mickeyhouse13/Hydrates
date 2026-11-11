@@ -38,6 +38,8 @@ Regenerate everything: `PYTHONPATH=src python -m mh100.viz.build_renderings` (ne
 **Unfinished / unvalidated.** No part is fully modelled (see the schedule). Open fabrication blockers are listed in the interface review (Molex OD and rating, groove/pad/cover-seat drawings, TEC compression path and clamp bridge, cold-plate channels, pressure boundary and relief, enclosure relief and vent, contact calibration, facility safety review). Not modelled: ferrules and pressure seals, cold-plate channels, TEC modules and their compression path, fasteners, wiring and controller, sapphire/transmitted-light path, pumps/BPR/vent, microscope hardware, restrictor vent and relief. Unvalidated: capillary OD and groove, fluid-temperature offset, liquid-film thickness, 50x configuration, pressure rating.
 
 
+**Physics-driven design (next milestone, no CAD change yet):** [docs/physics_design/00_index.md](docs/physics_design/00_index.md) - requirements matrix, governing equations, geometry optimisation, multiphysics uncertainty, contact / cover / modular cartridge, mixing and operating modes, thermal / TEC justification, pressure-boundary requirements, supplier register and the CAD design-change specification. Regenerate with `PYTHONPATH=src python -m mh100.validation.physics_design`.
+
 # MASTER PROJECT BRIEF
 ---
 # 1. PROJECT OVERVIEW
