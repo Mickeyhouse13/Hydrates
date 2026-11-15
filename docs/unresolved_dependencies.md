@@ -45,4 +45,11 @@ Status: OPEN = waiting on an external fact; DECISION = a design choice not yet m
 | 31 | Measured cold-side load: design values 0.51–0.93 W (1.5 × the budget at each rail temperature; 0.84 W was the 2 °C value, not the bound for the coldest case) | OPEN (measurement) | all budget inputs assumed; no calorimetry | calorimetric measurement | TEC sizing margin |
 | 32 | Rail geometry for the module layout: 3–4 abutting 15×15 mm modules meet a 0.05 K visible-axial criterion on the 12×4 mm rail; 1–2 modules need a thicker rail (≈ 9.4 / 4.6 mm) | DECISION | criterion chosen here (5 % of a 1 K step) | owner decision on the uniformity requirement and rail thickness | CAD rail, TEC envelope |
 
+## Added in the 2026-11-15 review
+| # | Item | Type | What is known | What closes it | Blocks |
+|---|---|---|---|---|---|
+| 33 | In-capillary water contact angle of the TSU silica bore after the chosen cleaning protocol | OPEN (measurement) | glass capillary 41° → 5° after O₂ plasma (arXiv:1202.6582); fused-silica value at P, T under CH₄ not found | measure (meniscus angle in the capillary) | wettability claims, film/holdup interpretation |
+| 34 | Methane hydrate film lateral growth rate on a gas–water interface at 2.5–10 K (Kitamura & Mori 2013) | OPEN (literature, paywalled) | abstract only; reviews report initial rates of hundreds of µm/s (NOAA review citing Freer 2001); Chen 2017 3.1–196.3 µm/s remains the benchmark | obtain the paper's data table | 5 K growth extrapolation check |
+| 35 | Measured enclosure dew point under purge | OPEN (measurement) | requirement ≤ −5 °C for case C (`humidity_dewpoint.md`); model in `moisture_balance.py` | hygrometer in the enclosure | optics at rail ≈ 0 °C |
+
 No fabrication-ready drawings will be issued until the mechanical, optical, thermal and pressure acceptance criteria are satisfied.

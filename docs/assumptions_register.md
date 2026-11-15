@@ -64,4 +64,10 @@
 | A59 | Cold mass 20 J/K (rail 9.9 + frame/cover ≈ 5 + carriers/sensors ≈ 5) for the module time constant and cool-down | ASSUMED | mass of the final assembly |
 | A60 | Axial-uniformity criterion: ≤ 0.05 K across the visible 27 mm (5 % of a 1 K step) | CRITERION chosen here | owner requirement |
 | A61 | 'Assembly compression 1 MPa' read as the recommended assembly pressure (table column ambiguous) | INTERPRETATION | Same Sky confirmation |
-
+| A62 | CH₄ permeation through dense fused silica | 0 (negligible) | textbook, not quantified | none needed for the tubing decision (`tubing_comparison.md`) |
+| A63 | PFA CH₄ permeability | 0.77–5.4 Barrer | BOUNDED: upper = measured O₂ (MIT test report); lower = O₂ × vendor N₂/O₂, CH₄ ≈ N₂ ASSUMED | measured CH₄ value only if PFA is ever used |
+| A64 | Teflon AF1600 CH₄ permeability | 145 Barrer | ESTIMATED: AF2400 derived value × datasheet N₂ ratio | not needed: AF2400 alone excludes AF tubing |
+| A65 | Water–gas enhancement factor | 1 | ASSUMED (lower bound on water carried by the gas) | not needed: result is 10⁻⁵ of the feed |
+| A66 | Fused silica refractive index | 1.458 (n_D) | textbook, unsourced | cite with A7 |
+| A67 | Room states for the dew-point margin | 20–25 °C, 30–70 % RH | ASSUMED lab envelope | measure the lab |
+| A68 | Hypothetical PFA (1/16 in × 100 µm) and Teflon AF (100/200 µm) tube sizes | — | HYPOTHETICAL; availability not checked | only if a polymer tube is reconsidered |

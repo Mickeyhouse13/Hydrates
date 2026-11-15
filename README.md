@@ -40,6 +40,9 @@ Regenerate everything: `PYTHONPATH=src python -m mh100.viz.build_renderings` (ne
 
 **Physics-driven design (next milestone, no CAD change yet):** [docs/physics_design/00_index.md](docs/physics_design/00_index.md) - requirements matrix, governing equations, geometry optimisation, multiphysics uncertainty, contact / cover / modular cartridge, mixing and operating modes, thermal / TEC justification, pressure-boundary requirements, supplier register and the CAD design-change specification. Regenerate with `PYTHONPATH=src python -m mh100.validation.physics_design`.
 
+**Review 2026-11-15 (branch `review/tubing-humidity-reconcile`):** [docs/review_2026-11-15.md](docs/review_2026-11-15.md) - test run, spot-checks, findings; brief §3.2 closed as a model in [docs/tubing_comparison.md](docs/tubing_comparison.md) (Teflon AF tubing excluded by CH4 permeation, TSU100375 retained) and §8.13 in [docs/humidity_dewpoint.md](docs/humidity_dewpoint.md). Regenerate with `PYTHONPATH=src python -m mh100.validation.tubing_humidity_report`.
+
+
 # MASTER PROJECT BRIEF
 ---
 # 1. PROJECT OVERVIEW

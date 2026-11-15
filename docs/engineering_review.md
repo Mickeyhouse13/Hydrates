@@ -4,8 +4,8 @@
 
 | Requirement | Status |
 |---|---|
-| Calculation package, SI, unit and gauge handling, tests | **Met** (80 tests pass, 1 skip) |
-| Reproduce README numbers independently | **Met**; README's 0.72 mW sensible heat not reproduced (0.07–0.37 mW) |
+| Calculation package, SI, unit and gauge handling, tests | **Met** (re-run 2026-11-15: 337 pass + 7 equilibrium-env skips on Python 3.13 with CadQuery 2.8; the 7 pass with 14 more in a pinned Python 3.12 p2f env, 21/21; see `review_2026-11-15.md`) |
+| Reproduce README numbers independently | **Met**; README's 0.72 mW sensible heat not reproduced (0.07–0.37 mW for a 1–5 K pre-cool). Review 2026-11-15: a feed arriving at 22 °C into a 5 °C rail carries 1.24 mW; the 1–5 K basis understates the process term ~3× (no design impact, < 0.3 % of the 0.5–0.93 W cold load) |
 | Reproduce Chen benchmark (main text + ESI) | **Met** within stated tolerances (Re, residence, ΔH, D, M_H, Le lower bound, C_m, eq. 10 extremes); Le upper bound 207 not reproduced |
 | Equilibrium model, cited, with experimental validation | **Met**: P2F Klauda–Sandler vs Böttger (bias +0.17 K, max 0.21 K) and Chen (RMSE 0.18 K) |
 | CSMGem benchmark | **Not met**: licensed software unavailable |
@@ -14,8 +14,8 @@
 | Window and cooled-length adequacy | **Partly**: quantified vs subcooling and growth; depends on camera FOV and stage envelope |
 | Plugging / blockage | **Partly**: Chen's constriction onset (~4 min at 1 K) and geometric ΔP multipliers; no kinetic or recovery model |
 | Mass transfer, two-phase ΔP, holdup, flow regime | **Open** (Bretherton and a rough homogeneous estimate with placeholder σ) |
-| Humidity/condensation (§8.13) | **Open** |
-| Tubing comparison (§3.2) | **Open** |
+| Humidity/condensation (§8.13) | **Met (model)** 2026-11-15: three inventories separated, dew-point margins for the TEC cases, feed frost point, gas-carried water (`humidity_dewpoint.md`); purge/leak sizing already in Phase 4b/6; enclosure dew point not measured |
+| Tubing comparison (§3.2) | **Met (model)** 2026-11-15: permeation, Lamé, index, wall resistance, wettability from cited data (`tubing_comparison.md`); Teflon AF tubing excluded, PFA marginal, TSU100375 retained |
 | Mechanical (Lamé, thermal expansion) | Elastic estimate only, two OD scenarios; not a pressure rating |
 | Safety, seals, connectors | **Not started**; no pressure-system approval implied |
 | Phase 4 refinement | **Started**: stage-vs-fluid offset, contact strategy, cooling-load budget, clearances, replacement, mechanical, dead volume (`phase4_refinement.md`); thermal inputs are assumed, measurements needed |

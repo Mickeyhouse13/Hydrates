@@ -4,11 +4,22 @@ fused_silica:
   cte_per_K:                 {value: 5.5e-7, status: assumed-textbook, source: TODO}
   youngs_modulus_GPa:        {value: 73,    status: assumed-textbook, source: TODO}
 teflon_af:
-  thermal_conductivity_W_mK: {value: [0.1, 0.25], status: assumed-range, source: TODO, note: "grade (AF1600/AF2400) not established"}
+  thermal_conductivity_W_mK: {value: [0.1, 0.25], status: assumed-range, source: TODO, note: "grade (AF1600/AF2400) not established; the datasheet gives no value"}
+  refractive_index: {AF1600: 1.31, AF2400: 1.29, status: vendor, source: "Teflon AF product information (DuPont/Chemours)"}
+  water_contact_angle_deg: {AF1600: 104, AF2400: 105, status: vendor, source: "Teflon AF product information"}
+  permeability_barrer: {AF1600: {H2O: 1142, O2: 340, N2: 130}, AF2400: {H2O: 4026, O2: 990, N2: 490, CO2: 2800}, status: vendor, source: "Teflon AF product information"}
+  ch4_permeability_barrer: {AF2400: 545, AF1600: 145, status: "derived (AF2400) / estimated (AF1600)", source: "H2 2400 Barrer (US 7811362 citing Alentiev 1997) / H2:CH4 4.4 (US 6896717); AF1600 scaled by N2 ratio", note: "applies to Teflon AF TUBING only; the TSU coating is outside the silica"}
+  tensile_MPa: {AF1600: 26.9, AF2400: 26.4, status: vendor, source: "Teflon AF product information, 23 C"}
+pfa:
+  refractive_index: {value: 1.344, status: vendor, source: "Fluorotherm PFA properties (n_D 25)"}
+  thermal_conductivity_W_mK: {value: 0.209, status: vendor, source: "Fluorotherm PFA properties"}
+  tensile_MPa: {value: [28, 31], status: vendor, source: "Fluorotherm PFA properties, 23 C"}
+  o2_permeability_barrer: {value: 5.4, status: measured-third-party, source: "PFA film O2 test report, MIT labnetwork attachment 2015-07-31"}
+  ch4_permeability_barrer: {value: [0.77, 5.4], status: bounded, note: "upper = O2 value; lower = O2 x vendor N2/O2 ratio, CH4 ~ N2 ASSUMED"}
 water:
   properties: CoolProp IAPWS-95
 methane:
   properties: CoolProp pure-fluid EOS (no hydrate or mixture behavior)
 hydrate_sI:
   hydration_number_ideal: {value: 5.75, status: ideal-full-occupancy}
-  heat_of_formation_kJ_per_mol_CH4: {value: null, status: unknown, note: "verify from cited literature before use"}
+  heat_of_formation_kJ_per_mol_CH4: {value: 52.2, status: cited-secondary, source: "436.5 kJ/kg (Sloan & Koh via Chen 2017 ESI) x 0.1196 kg/mol", note: "matches assumptions register A14; primary not read"}

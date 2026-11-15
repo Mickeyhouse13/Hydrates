@@ -12,6 +12,17 @@
 | Linkam CAP500 page | read | ≤50 mm controlled length, ≤0.6 mm OD, WD 7.8 mm, 0.1 °C readout; no pressure rating |
 | NIST SRD #156, Sloan & Koh (ΔH 436.5 kJ/kg) | via Chen only | ΔH; NIST T_eq as printed by Chen |
 | Polymicro TSU technical drawing (UNI_TSU_3_08.pdf, unifibre-optoelettronica.com) cited by the owner | **not read by me** (image-based PDF; read guard) | owner's reading: the listed OD 363 ± 10 µm includes the coating |
+| Teflon AF product information (DuPont/Chemours; copy at imt.kit.edu) | **read** (property table) | AF1600/AF2400 n, contact angle, H₂O/O₂/N₂/CO₂ permeability, tensile; no k, no CH₄ (`tubing.py`) |
+| US 6896717 (AF2400 pure-gas permeation, H₂/CH₄ selectivity ≈ 4.4) and US 7811362 (AF2400 H₂ 2400 Barrer, citing Alentiev et al., J. Membr. Sci. 126 (1997) 123) | **read** (relevant passages) | derived AF2400 CH₄ ≈ 545 Barrer; Alentiev itself not read |
+| PFA film O₂ permeation test report (MIT labnetwork attachment, 2015-07-31) | **read** (summary) | PFA O₂ 5.4 Barrer = upper bound for CH₄ |
+| Fluorotherm PFA properties page | **read** | PFA n 1.344, k 0.209 W/m·K, tensile 28–31 MPa, N₂/O₂ permeability ratio |
+| arXiv:1202.6582 (SI), glass capillary contact angle | **read** (SI passage) | 41° after basic clean, 5° after O₂ plasma (glass, not fused silica) |
+| Airgas research-grade methane; Matheson methane grades PDF | **read** | supply H₂O ≤ 2 ppmv (Airgas research), ≤ 1 / ≤ 3 ppmv (Matheson 5N / 4N) |
+| Murphy & Koop, Q. J. R. Meteorol. Soc. 131 (2005) 1539 | equation quoted, **not re-read** | ice vapour pressure in `humidity.py` (checked against 611.7 Pa at 273.16 K) |
+| Li et al., AIChE J. 59 (2013) 2145, doi:10.1002/aic.13987 | **abstract read** | initial CH₄ hydrate film thickness tens of µm → ≈10 µm as subcooling 0.5 → 3 K |
+| Kitamura & Mori, Cryst. Res. Technol. 2013, doi:10.1002/crat.201300095 | **abstract read**; data not accessed | film growth rate measured at ≈2.5–10 K (values not extracted; unresolved #34) |
+| Wu et al., Energy Fuels 27 (2013) 2548 (CH₄–C₃H₈ films) | **summary read** | 0.009–0.034 mm/s/K on water (mixed gas, not pure CH₄) |
+| NOAA review, Timescales and Processes of Methane Hydrate Formation (repository.library.noaa.gov/view/noaa/27382) | **read** (passage) | initial interfacial growth "hundreds of µm/s" citing Freer 2001, Liu 2018, Peng 2007 (those not read) |
 | Chen & Hartman 2018; Pinho 2017; Coley 2019; Mines 2024 poster; ISCRE25 Chen paper; CSMGem | not read / unavailable | none |
 
 Rule: nothing is attributed to a source marked not read.
