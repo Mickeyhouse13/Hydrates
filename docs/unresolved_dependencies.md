@@ -52,4 +52,8 @@ Status: OPEN = waiting on an external fact; DECISION = a design choice not yet m
 | 34 | Methane hydrate film lateral growth rate on a gas–water interface at 2.5–10 K (Kitamura & Mori 2013) | OPEN (literature, paywalled) | abstract only; reviews report initial rates of hundreds of µm/s (NOAA review citing Freer 2001); Chen 2017 3.1–196.3 µm/s remains the benchmark | obtain the paper's data table | 5 K growth extrapolation check |
 | 35 | Measured enclosure dew point under purge | OPEN (measurement) | requirement ≤ −5 °C for case C (`humidity_dewpoint.md`); model in `moisture_balance.py` | hygrometer in the enclosure | optics at rail ≈ 0 °C |
 
+| 36 | PEEK carrier temperature (sets how much hydrate-capable capillary lies outside the view, ≈ carrier + 1 mm per side) | OPEN (measurement) | wall returns to ambient within 10 mm (fin model, h_o assumed) | thermocouple on a carrier | induction-time bias |
+| 37 | Outlet cold tail at higher liquid flows: fluid stays below T_eq for 1.4–7 cm past the rail at 20–80 µL/min | DECISION | `capillary_routing.md` §4; negligible at ≤ 5 µL/min | cap Q_l, or heat the outlet span on the capillary | plugging outside the view |
+| 38 | Fitting choice sets engagement length and L_min (≈ 164 mm with assumed clearances; 200 mm retained) | DECISION | `capillary_routing.md` §5 | fitting selection (Inner-Lok rating query to Molex pending) | final cut length |
+
 No fabrication-ready drawings will be issued until the mechanical, optical, thermal and pressure acceptance criteria are satisfied.

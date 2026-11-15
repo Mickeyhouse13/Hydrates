@@ -24,6 +24,9 @@
 | Kitamura & Mori, Cryst. Res. Technol. 2013, doi:10.1002/crat.201300095 | **abstract read**; data not accessed | film growth rate measured at ≈2.5–10 K (values not extracted; unresolved #34) |
 | Wu et al., Energy Fuels 27 (2013) 2548 (CH₄–C₃H₈ films) | **summary read** | 0.009–0.034 mm/s/K on water (mixed gas, not pure CH₄) |
 | NOAA review, Timescales and Processes of Methane Hydrate Formation (repository.library.noaa.gov/view/noaa/27382) | **read** (passage) | initial interfacial growth "hundreds of µm/s" citing Freer 2001, Liu 2018, Peng 2007 (those not read) |
+| Yasuda, Mori & Ohmura, Fluid Phase Equilib. 413 (2016) 170, doi:10.1016/j.fluid.2015.10.006 (NIST ThermoML JSON) | **data read** (57 points via NIST TRC; 278/283 K rows cross-checked twice) | σ(P,T) fit, `interfacial_tension.py`, `config/validation/yasuda2016_ift.csv` |
+| Bretherton, J. Fluid Mech. 10 (1961) 166 | **abstract read** | bubble pressure drop 3.58 (3Ca)^(2/3) σ/r, slip W = 1.29 (3Ca)^(2/3) |
+| Warnier et al., Microfluid. Nanofluid. 8 (2010) 33, doi:10.1007/s10404-009-0448-z | **passage read** | Bretherton cap term written as 7.16 (3Ca)^(2/3) σ/D_c (confirms the 2× correction) |
 | Chen & Hartman 2018; Pinho 2017; Coley 2019; Mines 2024 poster; ISCRE25 Chen paper; CSMGem | not read / unavailable | none |
 
 Rule: nothing is attributed to a source marked not read.

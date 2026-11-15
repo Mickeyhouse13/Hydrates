@@ -84,3 +84,32 @@ def test_water_carried_by_gas_negligible():
 def test_condensation_margin_sign():
     assert hu.condensation_margin_K(273.15, 295.15, 0.5) < 0
     assert hu.condensation_margin_K(293.15, 295.15, 0.3) > 0
+
+
+# ---- capillary routing ----
+from mh100.calculations import capillary_routing as cr, mechanical as mech
+
+
+def test_s_bend_geometry_consistent():
+    b = cr.s_bend(5e-3, 84.2e-3)
+    assert b["axial_m"] == pytest.approx(b["axial_check_m"], rel=1e-9)
+    assert 2 * 84.2e-3 * (1 - math.cos(b["theta_rad"])) == pytest.approx(5e-3, rel=1e-9)
+
+
+def test_lift_limit_formula():
+    a = 0.048
+    d = cr.max_lift_with_ends_held(a)
+    assert 6 * d / a**2 == pytest.approx(1 / mech.MIN_BEND_RADIUS_M)
+
+
+def test_fin_and_cold_extension():
+    m = cr.fin_parameter(20.0, 363e-6, 333e-6, 100e-6)
+    assert 400 < m < 500
+    assert cr.cold_extension_m(m, 22.0, 10.0, 5.0) == 0.0
+    assert cr.cold_extension_m(m, 22.0, 0.0, 5.0) == pytest.approx(math.log(22 / 17) / m)
+
+
+def test_advective_length_scales_with_flow():
+    l1 = cr.advective_length_m(1e-9 / 60, 20.0, 363e-6)
+    assert cr.advective_length_m(20e-9 / 60, 20.0, 363e-6) == pytest.approx(20 * l1)
+    assert l1 == pytest.approx(4.2e6 * 1e-9 / 60 / (20 * math.pi * 363e-6))

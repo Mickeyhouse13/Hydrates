@@ -22,7 +22,9 @@ from mh100.calculations import capillary_support as cs, fluid_temperature as ft,
 BAR = 1e5
 R_GAS = 8.314462618
 P_OP, T_OP = 50.0, 278.15                     # design case (MODELLED conditions; Rev A report): 50 bar, 5 C
-SIGMA_LO, SIGMA_HI = 0.060, 0.075             # N/m methane-water bracket (ASSUMED; Yasuda, Mori, Ohmura 2016 pendant-drop data not retrieved; pure water ~0.0749 at 278 K)
+from mh100.calculations import interfacial_tension as _ift
+SIGMA_OP = _ift.sigma(P_OP * BAR, T_OP)       # SOURCED: fit to Yasuda, Mori & Ohmura 2016 (57 pts), 0.0667 N/m at 50 bar, 5 C
+SIGMA_LO, SIGMA_HI = SIGMA_OP - 0.003, SIGMA_OP + 0.003   # bracket = ~u95 of a single point (2.5-3 mN/m); fit SE is 0.2 mN/m
 D_CH4_WATER = 1.5e-9                          # m2/s dissolved-methane diffusivity (ASSUMED order of magnitude)
 TAU_LO_S, TAU_HI_S = 0.4 * 60.0, 16.1 * 60.0  # SOURCED: Chen et al. 2017 residence-time range 0.4-16.1 min
 Q_MIN_UL_MIN = 0.05                           # ASSUMED requirement on pump capability (UNVERIFIED for the installed ISCO pumps)
@@ -104,10 +106,11 @@ def fluid_props(p_bar=P_OP, t_k=T_OP):
             "z": fl.z_factor(p, t_k), "p": p, "t": t_k}
 
 
-def hydro(c: Candidate, tau_s=60.0, p_bar=P_OP, t_k=T_OP, sigma=0.0675, beta=BETA):
+def hydro(c: Candidate, tau_s=60.0, p_bar=P_OP, t_k=T_OP, sigma=None, beta=BETA):
     """Flow state at residence time tau (volumetric, no-slip) and gas volume fraction beta. Taylor-flow unit cell from the squeezing scaling L_b/d = 1 + alpha Qg/Ql,
     L_s/d = 1 + Ql/Qg with alpha = 1 (Garstecki et al., Lab Chip 6, 437 (2006), rectangular channels: NOT validated for a circular capillary or for this mixer)."""
     fp = fluid_props(p_bar, t_k)
+    sigma = _ift.sigma(p_bar * BAR, t_k) if sigma is None else sigma
     d = c.id_um * 1e-6
     a = math.pi * d**2 / 4
     v = volume_m3(c)
@@ -121,7 +124,7 @@ def hydro(c: Candidate, tau_s=60.0, p_bar=P_OP, t_k=T_OP, sigma=0.0675, beta=BET
     lb, ls = d * (1 + beta / (1 - beta)), d * (1 + (1 - beta) / beta)
     n_b = c.l_cool_mm * 1e-3 / (lb + ls)
     dp_slugs = pdrop.hagen_poiseuille(fp["mu_l"], c.l_cool_mm * 1e-3 * (1 - beta), q_tot, d)     # liquid-slug friction, liquid fraction of the length at the mean velocity
-    dp_bubbles = n_b * 7.16 * (3 * ca) ** (2 / 3) * sigma / (d / 2)
+    dp_bubbles = n_b * hd.bretherton_bubble_dp(ca, sigma, d / 2)      # 3.58 (3Ca)^(2/3) sigma/r (Bretherton 1961; was 7.16 sigma/r, 2x high)
     n_dot = fp["p"] * qg / (fp["z"] * R_GAS * t_k)
     v_hyd = n_dot * (M_CH4 + N_HYD * M_W) / RHO_HYD                      # m3/s of hydrate if ALL methane converted
     return {"Q_tot_ul_min": q_tot * 6e10, "Q_g_ul_min": qg * 6e10, "Q_l_ul_min": ql * 6e10, "u_mm_s": u * 1e3, "Re_l": hd.reynolds(fp["rho_l"], (1 - beta) * u, d, fp["mu_l"]),

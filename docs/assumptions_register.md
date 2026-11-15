@@ -7,7 +7,7 @@
 | A3 | CH₄ feed, std. 0 °C/1 atm | 0.1 sccm | assumed | confirm MFC reference T |
 | A4 | Water feed | 1 µL/min | assumed | — |
 | A5 | CH₄ Z | CoolProp 0.891 | model | ignores water/hydrate |
-| A6 | Interfacial tension | 0.07 N/m | **placeholder** | cited value at P, T |
+| A6 | Interfacial tension | **0.0667 N/m at 50 bar, 5 °C** (σ = 0.07338 − 1.332×10⁻³·P[MPa] − 6.46×10⁻⁵·(T − 278.15)) | **SOURCED 2026-11-15**: weighted fit to Yasuda, Mori & Ohmura 2016 (57 pts, rms 0.7 mN/m); hydrate-region states are an extrapolation of the hydrate-free interface | — |
 | A7 | k fused silica | 1.4 W/m·K | textbook, unsourced | cite |
 | A8 | k Teflon AF | 0.1–0.25 W/m·K | assumed range | grade unknown; cite |
 | A9 | Full-circumference wall contact | — | best case | groove contact partial |
@@ -17,7 +17,7 @@
 | A12 | Chen rates 3.1–196.3 µm/s | published | silicon chip, annular flow; apparatus dependent | not transferable |
 | A13 | Equilibrium model | P2F Klauda–Sandler, pure CH₄/water | checked vs Böttger (+0.17 K) and Chen; CSMGem open | CSMGem |
 | A14 | Heat of formation | 436.5 kJ/kg = 52.2 kJ/mol CH₄ | cited via Chen/ESI (Sloan & Koh) | read primary |
-| A15 | Homogeneous two-phase ΔP | — | rough, not a bound | proper model |
+| A15 | Homogeneous two-phase ΔP | — | superseded by slug friction + Bretherton cap term (3.58 (3Ca)^(2/3) σ/r, corrected 2026-11-15) in `design/study.hydro` | measured ΔP vs bubble count |
 | A16 | C_m for Chen eq. 10 | from Table 2 β_B (ESI S9) | **closed**: 4 K/1 K agree within 2 %; matches stated ΔC at 60 bar | — |
 | A17 | Objective WD | 4.35–5.09 mm (Evident official); Edmund 3.76–4.50 conflicts | open conflict | official drawing |
 | A18 | WD at 0.5 mm cover | 4.78 mm | linear interpolation of endpoints | WD-vs-cover curve |
@@ -71,3 +71,6 @@
 | A66 | Fused silica refractive index | 1.458 (n_D) | textbook, unsourced | cite with A7 |
 | A67 | Room states for the dew-point margin | 20–25 °C, 30–70 % RH | ASSUMED lab envelope | measure the lab |
 | A68 | Hypothetical PFA (1/16 in × 100 µm) and Teflon AF (100/200 µm) tube sizes | — | HYPOTHETICAL; availability not checked | only if a polymer tube is reconsidered |
+| A69 | Outside coefficient on the free capillary span | 20–40 W/m²K | ASSUMED (natural convection + radiation, 0.36 mm cylinder) | `capillary_routing.md` fin and cold-tail lengths scale as h^-1/2 and h^-1 |
+| A70 | Tool clearance beyond the enclosure wall; fitting engagement | 10 mm; 14 mm (Rev A placeholder) | ASSUMED | fitting selection |
+| A71 | Feeds arrive at room temperature | 22 °C | MODELLED (free span ≥ 5 fin lengths, `capillary_routing.md` §4) | replaces the 1–5 K pre-cool basis (review R1) |

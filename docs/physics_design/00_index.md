@@ -28,7 +28,7 @@ Nothing here edits the CAD, selects or purchases a component, or releases a pres
 3. **Fluid-temperature target 0.1 K is not achievable by design alone**: the modelled 1-sigma is 0.16 K and the subcooling 0.26 K at 50 bar (equilibrium model RMS 0.18 K): in-situ calibration of the offset and of T_eq is required.
 4. **External gain**: only the stack path exists in the cooled section; q' = 0.04 W/m (2.5x below the 10 W/m2K model), so the offset is ~0.26 K (flat floor) and is dominated by the unmeasured contact gap.
 5. **Thermal entrance** is negligible at <= 5 uL/min but exceeds the cooled length at Chen-range flows: pre-cool the inlet.
-6. **Pressure signal** at the design point (ID 100, 27 mm, tau 60 s) is ~7 mbar (bubble caps dominate), far below the +/-1 bar of the historical transducer: a differential transducer is a requirement.
+6. **Pressure signal** at the design point (ID 100, 27 mm, tau 60 s) is ~3 mbar (bubble caps dominate), far below the +/-1 bar of the historical transducer: a differential transducer is a requirement.
 7. **The film (0.05-0.2 um) is not optically resolvable** below Ca ~ 5e-3; it is validated only by slip velocity or high-Ca runs.
 8. **Mixer**: no catalogue 360 um tee with a 100-150 um bore; the 250 um tees add 40-48 % dead volume; selection by bench measurement.
 9. **Pressure boundary**: ratings of fittings do not qualify the boundary; locked-liquid warming gives +41 bar for 5 -> 20 C; pump range exceeds the fittings; stopped-flow mode is not qualified.

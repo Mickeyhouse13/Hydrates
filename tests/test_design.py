@@ -35,7 +35,8 @@ def test_flow_state_against_hand_formulas():
     assert h["slip_fraction"] == pytest.approx(1 / (1 - 2 * delta / 100e-6) ** 2 - 1, rel=1e-9)
     lam = h["L_bubble_um"] + h["L_slug_um"]
     assert h["bubble_freq_Hz"] == pytest.approx(0.05 / 60.0 / (lam * 1e-6))
-    assert h["dP_bubbles_mbar"] == pytest.approx(h["N_bubbles"] * 7.16 * (3 * ca) ** (2 / 3) * 0.0675 / 50e-6 / 100.0)
+    # Bretherton 1961: 3.58 (3Ca)^(2/3) sigma / r per bubble (= 7.16 sigma / D); corrected 2026-11-15 from 7.16 sigma / r
+    assert h["dP_bubbles_mbar"] == pytest.approx(h["N_bubbles"] * 3.58 * (3 * ca) ** (2 / 3) * 0.0675 / 50e-6 / 100.0)
 
 
 def test_plug_bound_scales_with_residence_time_not_diameter():

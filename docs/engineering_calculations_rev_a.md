@@ -29,7 +29,7 @@ Rev A design case (README example, `config/rev_a.yaml`): **ASSUMED** operating s
 | temperature of the gas/liquid state | 5 °C | K | ASSUMED |
 | methane flow | 0.1 sccm at 273.15 K, 101 325 Pa | m³/s | ASSUMED |
 | water flow | 1.0 µL/min | m³/s | ASSUMED |
-| interfacial tension σ (CH4–water at the operating state) | 0.07 N/m (placeholder) | N/m | ASSUMED — no sourced value is embedded; results that use it are marked and swept (§3.5) |
+| interfacial tension σ (CH4–water at the operating state) | 0.0667 N/m | N/m | SOURCED — weighted linear fit σ(P,T) to Yasuda, Mori & Ohmura 2016 (57 pendant-drop points, rms 0.7 mN/m); 50 bar/5 °C is slightly outside the hydrate-free envelope (extrapolated) |
 | ambient / enclosure | 22 °C, h_amb 10 W/m²K (exposed-capillary model) | K, W/m²K | ASSUMED — see §5.5 for what this boundary condition does to the result |
 
 
@@ -224,7 +224,7 @@ Re = ρ u d / μ ;  Ca = μ u / σ ;  We = ρ u² d / σ ;  Bo = Δρ g d² / σ
 
 **Reference:** Aussillous & Quéré, Phys. Fluids 12, 2367 (2000) (film thickness behind a long bubble, wetting liquid, Ca ≪ 1; extends Bretherton, J. Fluid Mech. 10, 166 (1961)).
 
-**Physical assumptions:** fully wetting water on silica; long bubbles (Taylor flow); u = j for the liquid-slug velocity; σ is the ASSUMED 0.07 N/m; viscosities at 50 bar, 5 °C.
+**Physical assumptions:** fully wetting water on silica; long bubbles (Taylor flow); u = j for the liquid-slug velocity; σ = 0.0667 N/m from the Yasuda 2016 fit; viscosities at 50 bar, 5 °C.
 
 **Variables**
 
@@ -241,13 +241,13 @@ Re = ρ u d / μ ;  Ca = μ u / σ ;  We = ρ u² d / σ ;  Bo = Δρ g d² / σ
 ρ_l = 1002.36, μ_l = 1.5113e-03; ρ_g = 38.909, μ_g = 1.1568e-05
 Re_l = ρ_l j_l d/μ_l = 1002.4 × 2.1221e-03 × 1e-4 / 1.5113e-03 = 0.1407
 Re_g = ρ_g j_g d/μ_g = 1.3161 ;  Re_slug (liquid at j) = 0.4003
-Ca = 1.5113e-03 × 6.0351e-03 / 0.07 = 1.3030e-04
-We = 1002.4 × 6.0351e-03² × 1e-4 / 0.07 = 5.215e-05
-Bo = (1002.4 − 38.9) × 9.80665 × 1e-8 / 0.07 = 1.350e-03
-Ca^(2/3) = 2.5702e-03 ; δ/r = 1.34 × 2.5702e-03 / (1 + 3.35 × 2.5702e-03) = 3.4146e-03 ; δ = 0.171 µm
+Ca = 1.5113e-03 × 6.0351e-03 / 0.0667 = 1.3675e-04
+We = 1002.4 × 6.0351e-03² × 1e-4 / 0.0667 = 5.473e-05
+Bo = (1002.4 − 38.9) × 9.80665 × 1e-8 / 0.0667 = 1.417e-03
+Ca^(2/3) = 2.6542e-03 ; δ/r = 1.34 × 2.6542e-03 / (1 + 3.35 × 2.6542e-03) = 3.5253e-03 ; δ = 0.176 µm
 ```
 
-**Result:** Re ≈ 0.14–1.3 (creeping flow), Ca = 1.30e-04, We = 5.2e-05, Bo = 1.3e-03; film δ = 0.17 µm (0.68 % of the cross-section) (model prediction, EXPERIMENTALLY UNVALIDATED; the flow-geometry figure draws the film exaggerated).
+**Result:** Re ≈ 0.14–1.3 (creeping flow), Ca = 1.37e-04, We = 5.5e-05, Bo = 1.4e-03; film δ = 0.18 µm (0.71 % of the cross-section) (model prediction, EXPERIMENTALLY UNVALIDATED; the flow-geometry figure draws the film exaggerated).
 
 **Sensitivity and uncertainty:** σ is the unknown: see the sweep below (δ ∝ σ^(−2/3)); Re is independent of σ.
 
@@ -267,7 +267,7 @@ Ca^(2/3) = 2.5702e-03 ; δ/r = 1.34 × 2.5702e-03 / (1 + 3.35 × 2.5702e-03) = 3
 
 ### 3.4 Phase holdup: what is and is not known
 
-No-slip holdup is β = 0.648 (gas), 1 − β = 0.352 (liquid). For wetting Taylor flow the liquid left in the wall film occupies about 2δ/r = 0.68 % of the cross-section, so the gas holdup is within ≈1 % of β **if** slug flow with a fully wetting wall is established. If annular flow or a different slug topology forms (the mixing geometry is undesigned), holdup and the separate phase residence times are unknown. Classification: ANALYTICALLY-CALCULATED for β; EXPERIMENTALLY-UNVALIDATED for the slug assumption.
+No-slip holdup is β = 0.648 (gas), 1 − β = 0.352 (liquid). For wetting Taylor flow the liquid left in the wall film occupies about 2δ/r = 0.71 % of the cross-section, so the gas holdup is within ≈1 % of β **if** slug flow with a fully wetting wall is established. If annular flow or a different slug topology forms (the mixing geometry is undesigned), holdup and the separate phase residence times are unknown. Classification: ANALYTICALLY-CALCULATED for β; EXPERIMENTALLY-UNVALIDATED for the slug assumption.
 
 
 ### 3.5 Pressure drop: liquid-only (validated form) vs two-phase (provisional)
@@ -277,7 +277,7 @@ No-slip holdup is β = 0.648 (gas), 1 − β = 0.352 (liquid). For wetting Taylo
 **Governing equation**
 
 ```
-single phase: ΔP = 128 μ L Q / (π d⁴)  (Hagen–Poiseuille);  Taylor flow: ΔP ≈ ΔP_liquid-slugs + ΔP_gas-slugs + N · 7.16 (3Ca)^(2/3) σ / r  (Bretherton)
+single phase: ΔP = 128 μ L Q / (π d⁴)  (Hagen–Poiseuille);  Taylor flow: ΔP ≈ ΔP_liquid-slugs + ΔP_gas-slugs + N · 3.58 (3Ca)^(2/3) σ / r = N · 7.16 (3Ca)^(2/3) σ / D  (Bretherton 1961)
 ```
 
 **Reference:** Hagen–Poiseuille: Bird, Stewart & Lightfoot, Transport Phenomena (exact for laminar, fully developed, incompressible flow); Bretherton, J. Fluid Mech. 10, 166 (1961) (pressure drop across one long bubble).
@@ -300,10 +300,10 @@ single phase: ΔP = 128 μ L Q / (π d⁴)  (Hagen–Poiseuille);  Taylor flow: 
 ΔP_liquid-only = 128 × 1.5113e-03 × 0.05 × 1.6667e-11 / (π × (1e-4)⁴) = 513.14 Pa = 5.131 mbar
 liquid slugs at j: 32 μ_l j (1 − β) L / d² = 32 × 1.5113e-03 × 6.0351e-03 × 0.3516 × 0.05 / 1e-8 = 513.14 Pa (same as liquid-only: volume conservation)
 gas slugs: 32 μ_g j β L / d² = 7.24 Pa
-per bubble: 7.16 (3 Ca)^(2/3) σ / r = 7.16 × 5.3461e-03 × 0.07 / 5e-5 = 53.6 Pa
+per bubble: 3.58 (3 Ca)^(2/3) σ / r = 3.58 × 5.5211e-03 × 0.0667 / 5e-5 = 26.4 Pa
 ```
 
-**Result:** ΔP_liquid-only = 5.13 mbar (a lower bound for the two-phase flow); each bubble adds ≈ 0.54 mbar; N = 10, 25, 50 bubbles → 10.49, 18.53, 31.93 mbar total. The homogeneous 'mixture-viscosity' estimate in the code, 0.172 mbar, is **below the liquid-only value and is rejected for design** (it is not a bound).
+**Result:** ΔP_liquid-only = 5.13 mbar (a lower bound for the two-phase flow); each bubble adds ≈ 0.26 mbar; N = 10, 25, 50 bubbles → 7.77, 11.72, 18.31 mbar total. The homogeneous 'mixture-viscosity' estimate in the code, 0.172 mbar, is **below the liquid-only value and is rejected for design** (it is not a bound).
 
 **Sensitivity and uncertainty:** ΔP ∝ d⁻⁴ and ∝ μ_l(T): ID ±4 µm gives ΔP × 1.17/0.85; viscosity at 5 °C vs 20 °C changes ΔP by ≈ 1.5×; the bubble term scales with σ^(1/3) (via (3Ca)^(2/3) σ).
 
@@ -612,8 +612,8 @@ T1 = rail on TEC on hot plate on PEEK spacers on base (Phase 4/5 CAD). T2 = rail
 | convection (frame edges, insulated stack) | 0.164 | 0.164 | 0.195 | 0.195 |
 | radiation | 0.028 | 0.028 | 0.033 | 0.033 |
 | purge enthalpy (0.2 sL/min) | 0.005 | 0.005 | 0.006 | 0.006 |
-| process heat (hydrate bound + feed sensible) | 0.004 | 0.004 | 0.004 | 0.004 |
-| **total cold-side load** | 0.390 | 0.477 | 0.461 | 0.562 |
+| process heat (hydrate bound + feed sensible) | 0.005 | 0.005 | 0.005 | 0.005 |
+| **total cold-side load** | 0.391 | 0.478 | 0.462 | 0.563 |
 
 **Superseded** (Phase 4c/4d accounting, kept for traceability): counting four 5×5×5 mm PEEK spacers with stainless/PEEK screws as a cold-node load gave 1.05 / 0.65 W at 5 °C; in T1 those spacers sit under the *hot* plate and are a hot-side loss, not cold load. They are valid only for a rail carried on spacers in parallel with the TEC (the old 'T2').
 

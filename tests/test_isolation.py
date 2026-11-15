@@ -57,7 +57,8 @@ def test_breakdown_categories_sum_and_separate():
     tot = r["conduction_W"] + r["convection_W"] + r["radiation_W"] + r["purge_enthalpy_W"] + r["process_W"]
     assert tot == pytest.approx(r["TOTAL_W"])
     assert r["conduction_W"] == pytest.approx(r["conduction_gas_gaps_W"] + r["conduction_supports_W"])
-    assert r["process_W"] == pytest.approx(3.89e-3 + 0.365e-3)
+    # sensible feed load from room temperature (2026-11-15 review R1; was a 0.365 mW 1-5 K pre-cool constant)
+    assert r["process_W"] == pytest.approx(3.89e-3 + cb.FEED_W_PER_K * (cb.et.EnclosureAssumptions().t_amb - 278.15))
     assert r["process_W"] < 0.01 * r["TOTAL_W"]
     assert r["conduction_supports_W"] > r["conduction_gas_gaps_W"]                    # stainless screws + gas gap under the stack
 

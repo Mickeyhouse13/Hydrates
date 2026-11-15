@@ -74,3 +74,9 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 - The bend radius unblocks routing and `capillary_total_length` derivation (physics 09/10 rows marked "not derivable until the minimum bend radius is known"); not re-derived here.
 - Earlier phase documents that say "OD unconfirmed" or "bend radius unknown" are historical records and are superseded by this entry.
 
+## Incomplete-phase calculations (2026-11-15, review branch)
+- **σ sourced:** placeholder 0.07 N/m replaced by a fit to Yasuda et al. 2016 (0.0667 N/m at 50 bar, 5 °C); Ca, We, Bo and film thickness move by 4–5 %.
+- **Bretherton cap term corrected:** the code used 7.16 (3Ca)^(2/3) σ/r; Bretherton 1961 gives 3.58 (3Ca)^(2/3) σ/r (= 7.16 σ/D). Two-phase ΔP at the design point falls from ~7 to ~3 mbar; the conclusion (differential transducer required, ±1 bar transducer useless) is unchanged and stronger.
+- **Feed sensible load (R1) corrected:** computed from room temperature (7.3×10⁻⁵ W/K × ΔT; 1.24 mW at a 5 °C rail) instead of a 1–5 K pre-cool constant. TEC case loads change by ≤ 0.01 W (case A 0.71 → 0.72 W, B 0.92 → 0.93 W); no TEC conclusion changes.
+- **Routing derived** (`capillary_routing.md`): coaxial layout kept; design bends ≥ 84 mm (2 R_min); release one end fitting before lifting the cartridge (δ_max 9.1 mm at R_min over the 48 mm span); L_min ≈ 164 mm, 200 mm retained; outlet cold tail becomes a plugging risk above ~5 µL/min.
+- Hand-written phase documents (Phase 4–7) are historical; their cold-load figures predate the +0.9 mW sensible correction (< 0.3 %).

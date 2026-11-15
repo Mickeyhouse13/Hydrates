@@ -41,12 +41,12 @@ Fluid time constant tau_f = 0.072 s (negligible); the transient is the rail / co
 
 | plate R [K/W] | coolant [C] | I [A] | I/Imax | P_el [W] | Q_hot [W] | T_hot [C] | capacity ratio |
 |---|---|---|---|---|---|---|---|
-| 0.10 | 15 | 0.526 | 0.105 | 0.341 | 0.962 | 15.36 | 19.0 |
-| 0.10 | 20 | 0.668 | 0.134 | 0.618 | 1.239 | 20.47 | 17.7 |
-| 0.10 | 25 | 0.837 | 0.167 | 1.043 | 1.664 | 25.63 | 16.4 |
-| 0.83 | 15 | 0.545 | 0.109 | 0.373 | 0.994 | 16.10 | 18.8 |
-| 0.83 | 20 | 0.698 | 0.140 | 0.686 | 1.307 | 21.44 | 17.5 |
-| 0.83 | 25 | 0.885 | 0.177 | 1.183 | 1.804 | 26.99 | 16.1 |
+| 0.10 | 15 | 0.526 | 0.105 | 0.341 | 0.963 | 15.36 | 19.0 |
+| 0.10 | 20 | 0.669 | 0.134 | 0.619 | 1.241 | 20.47 | 17.7 |
+| 0.10 | 25 | 0.837 | 0.167 | 1.044 | 1.666 | 25.63 | 16.4 |
+| 0.83 | 15 | 0.545 | 0.109 | 0.374 | 0.996 | 16.10 | 18.8 |
+| 0.83 | 20 | 0.699 | 0.140 | 0.687 | 1.309 | 21.45 | 17.5 |
+| 0.83 | 25 | 0.885 | 0.177 | 1.185 | 1.807 | 27.00 | 16.0 |
 
 * **Thermal interface and preload.** 225 N per module (datasheet 1 MPa, to be confirmed with Same Sky); cold footprint 12 x 15 mm; the load must close through the rail thickness (end-reacted path bows the rail 309 um).
 * **Hot side.** 2.5 W heat rejection needs ~36 mL/min for a 1 K coolant rise; a 2 mm serpentine gives ~0.83 K/W wall-to-coolant (not the 0.1 K/W assumed earlier); the extracted curves keep a large capacity margin at that value. Coolant fittings outside the sealed volume.

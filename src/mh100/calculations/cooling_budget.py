@@ -16,6 +16,7 @@ from . import isolation_supports as iso
 from mh100.cad.parameters import Params
 
 SIGMA = et.SIGMA
+FEED_W_PER_K = 7.305e-5     # (m cp) of 1 uL/min water + 0.1 sccm CH4 at 50 bar, 5 C (heat_transfer.feed_capacity_rate; test-checked)
 
 
 def _rad_g(area, eps_eff, t_mean):
@@ -23,7 +24,7 @@ def _rad_g(area, eps_eff, t_mean):
 
 
 def breakdown(T_cold, purge_slpm, p: Params, a: et.EnclosureAssumptions = et.EnclosureAssumptions(), s: iso.Supports | None = None,
-              hydrate_w=3.89e-3, sensible_w=0.365e-3, t_struct=None, eps_frame=0.1, eps_lid=0.9, topology="T1", t_hot_excess=10.0,
+              hydrate_w=3.89e-3, sensible_w=None, t_struct=None, eps_frame=0.1, eps_lid=0.9, topology="T1", t_hot_excess=10.0,
               pt100_g_w_per_k=None):
     """Return load [W] by mechanism plus detail. t_struct = temperature of the structural frame (default ambient).
 
@@ -35,6 +36,8 @@ def breakdown(T_cold, purge_slpm, p: Params, a: et.EnclosureAssumptions = et.Enc
     TEC power leads attach to the hot side in both cases and are not a cold-node path."""
     ar = et.areas_from(p)
     T_amb = a.t_amb
+    if sensible_w is None:      # feeds arrive at room temperature (fittings sit at ambient: docs/capillary_routing.md §4); was a 1-5 K pre-cool constant 0.365 mW
+        sensible_w = FEED_W_PER_K * max(T_amb - T_cold, 0.0)
     t_struct = T_amb if t_struct is None else t_struct
     base = et.cold_load(T_cold, purge_slpm, p, a)
     # radiation in parallel with the gas-gap conduction paths (frame top -> lid, cover -> window): separate it out

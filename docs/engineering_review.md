@@ -13,7 +13,7 @@
 | Optical clearance model (WD, cone, barrel envelope) | **Preliminary**: WD conflict, nose profile, margin, camera FOV open |
 | Window and cooled-length adequacy | **Partly**: quantified vs subcooling and growth; depends on camera FOV and stage envelope |
 | Plugging / blockage | **Partly**: Chen's constriction onset (~4 min at 1 K) and geometric ΔP multipliers; no kinetic or recovery model |
-| Mass transfer, two-phase ΔP, holdup, flow regime | **Open** (Bretherton and a rough homogeneous estimate with placeholder σ) |
+| Mass transfer, two-phase ΔP, holdup, flow regime | **Partly met** 2026-11-15: σ sourced; slug + Bretherton cap ΔP (coefficient corrected), Bretherton slip/holdup functions; mass-transfer coefficient and regime map still open; nothing measured |
 | Humidity/condensation (§8.13) | **Met (model)** 2026-11-15: three inventories separated, dew-point margins for the TEC cases, feed frost point, gas-carried water (`humidity_dewpoint.md`); purge/leak sizing already in Phase 4b/6; enclosure dew point not measured |
 | Tubing comparison (§3.2) | **Met (model)** 2026-11-15: permeation, Lamé, index, wall resistance, wettability from cited data (`tubing_comparison.md`); Teflon AF tubing excluded, PFA marginal, TSU100375 retained |
 | Mechanical (Lamé, thermal expansion) | Elastic estimate only, two OD scenarios; not a pressure rating |
