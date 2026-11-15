@@ -62,7 +62,7 @@ def _tubes() -> dict[str, Tube]:
     return {
         "TSU100375": Tube(
             "TSU100375", "Molex TSU100375, fused silica + external Teflon AF coating (approved Rev A tube)", "fused silica",
-            50e-6, 166.5e-6, "supplier (ID) + PROVISIONAL (OD 363 um coated, silica OD 333 um derived; A10)",
+            50e-6, 166.5e-6, "supplier-confirmed (Molex 2026-11-15): ID 100, coated OD 363 +/-10, glass target OD 333 um (A10)",
             silica_perm, Value(0.0, "assumed-negligible", "silica wall"), silica_n, silica_ca, silica_k,
             notes=["The Teflon AF coating is OUTSIDE the silica: it is not wetted, is not the gas barrier and does not change permeation.",
                    "Coating index (1.29-1.31) is below water and silica: an index-matching medium outside should match silica, not the coating."]),
