@@ -11,7 +11,7 @@
 | A7 | k fused silica | 1.4 W/m·K | textbook, unsourced | cite |
 | A8 | k Teflon AF | 0.1–0.25 W/m·K | assumed range | grade unknown; cite |
 | A9 | Full-circumference wall contact | — | best case | groove contact partial |
-| A10 | TSU finished OD (ACTIVE) | 363 ± 10 µm finished coated OD; coating 15 µm/side (tolerance unspecified); silica OD 333 µm and silica wall 116.5 µm DERIVED; ID 100 ± 4 µm | **PROVISIONAL** — supported by the Molex TSU100375 table and Polymicro cross-section; not confirmed in writing; groove/ferrule/seal stay provisional; 100 kpsi proof test ≠ internal-pressure rating | written Molex confirmation; min. bend radius; sealing method |
+| A10 | TSU finished OD (ACTIVE) | 363 ± 10 µm finished coated OD; coating 15 µm/side (tolerance unspecified); silica OD 333 µm and silica wall 116.5 µm DERIVED; ID 100 ± 4 µm | **SUPPLIER-CONFIRMED** 2026-11-15 (Molex written reply to the owner): 363 ± 10 µm includes the coating; glass target OD 333 µm; min. bend radius 42.1 mm (40 kpsi, lifetime); 100 kpsi proof test is a flaw screen, ≠ allowable or internal-pressure rating | sealing method; pressure rating of the assembly; glass-OD tolerance |
 | A10-sup | SUPERSEDED interpretation (preserved, NOT active) | 363 µm = bare silica → finished 393 µm (silica 363) | Removed from the active Rev A configuration; kept only as the legacy `od_scenario="B"` sensitivity switch | — |
 | A11 | Hydration number 5.75 | ideal | P2F gives 6.0–6.2 at 30–80 bar | — |
 | A12 | Chen rates 3.1–196.3 µm/s | published | silicon chip, annular flow; apparatus dependent | not transferable |

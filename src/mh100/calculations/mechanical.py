@@ -38,6 +38,16 @@ def second_moment(d_out, d_in):
     return math.pi / 64 * (d_out**4 - d_in**4)
 
 
+MIN_BEND_RADIUS_M = 42.1e-3       # Molex written reply 2026-11-15: recommended minimum for lifetime (40 kpsi)
+BEND_STRESS_LIMIT_PA = 40e3 * 6894.757   # 40 kpsi, the stress Molex associates with that radius
+PROOF_TEST_PA = 100e3 * 6894.757         # 100 kpsi proof test: flaw screen only
+
+
+def bend_radius_ok(bend_radius, limit=MIN_BEND_RADIUS_M):
+    """True if a routing bend respects the Molex recommended minimum radius."""
+    return bend_radius >= limit
+
+
 def bending_stress(d_out, bend_radius, E=E_SILICA):
     """Surface bending stress for a tube bent to radius R: sigma = E (D/2)/R. Elastic; says nothing about allowable stress."""
     return E * (d_out / 2) / bend_radius

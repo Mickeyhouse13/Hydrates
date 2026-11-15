@@ -5,6 +5,7 @@
 | Chen, Pinho, Hartman, *Lab Chip* 2017, 17, 3051, doi:10.1039/C7LC00645D | **main text read**; **ESI read** (S1–S4 figures, S5–S11 derivations) | apparatus, protocol, Tables 1–2, eqs 2–11, IR uniformity 0.1033 K, constriction onset, C_m inversion; `chen_model.py` |
 | Böttger, Kamps, Maurer, *Fluid Phase Equilib.* 407 (2016) 209–216, doi:10.1016/j.fluid.2015.03.041 | **read** (PDF supplied) | Table 3 L–H–V data (13 pts) for model validation; eq. (1) |
 | NIST ThermoML record for Böttger (PDF + JSON supplied) | read | confirms it holds only the 14 solubility points (not used) |
+| Molex written reply to the owner, 2026-11-15 (TSU100375), relayed by the owner | **read** (text supplied) | OD 363 ± 10 µm includes coating; glass target OD 333 µm; min. bend radius 42.1 mm (40 kpsi) for lifetime; 100 kpsi proof test = industry flaw screen |
 | Molex/Polymicro "UV Transparent Fused Silica Capillary Tubing" datasheet 987651-3471 (2016.03) | **read** (official PDF supplied) | TSU100375 dimensions, temperature range, transmission; OD ambiguity |
 | Olympus/Evident LCPLN50XIR (user-supplied summary of Evident-China and Edmund Optics listings) | secondary summary; original drawing not seen | NA, OFN, WD 4.35–5.09 mm, cover range, barrel Ø31/L40.5 mm; WD conflict with Edmund 3.76–4.50 mm |
 | Kunneman & Sum, *SoftwareX* 2025, doi:10.1016/j.softx.2025.102422; p2f-HydrateCalcLib 0.1.0.9 (wheel inspected); web app amadeusum/P2F-HydrateCalc v1.4.2 (page only, natural-gas scope) | read | primary equilibrium model |

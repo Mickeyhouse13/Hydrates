@@ -22,7 +22,7 @@
 | CAD (Phase 3) | **Preliminary assembly built** (34 parts, two OD scenarios, STEP/STL, views, 24 tests): no interference, objective cone and 31 mm envelope clear; see `cad_model.md`. Provisional: groove, fittings, supports, seals, fasteners, wiring, tolerances |
 
 ## Items I could not find or confirm (to resolve before Phase 2 is closed)
-1. **Finished OD of TSU100375**: the official datasheet does not unambiguously state whether 363 µm includes the 15 µm coating. Needs Molex clarification (scenario A 363 µm finished / 333 µm silica vs B 393 µm finished).
+1. ~~**Finished OD of TSU100375**~~ **CLOSED 2026-11-15 (Molex: 363 ± 10 µm includes coating; bend radius 42.1 mm).** Original note: the official datasheet does not unambiguously state whether 363 µm includes the 15 µm coating. Needs Molex clarification (scenario A 363 µm finished / 333 µm silica vs B 393 µm finished).
 2. **Objective working distance conflict**: Evident-China 4.35–5.09 mm vs Edmund/Evident-EU 3.76–4.50 mm; and the WD-vs-cover curve (only endpoints known). Original Evident dimension drawing and nose profile.
 3. **CSMGem** or an equivalent licensed benchmark.
 4. **Camera model/sensor and relay magnification** (recorded FOV and µm/pixel).

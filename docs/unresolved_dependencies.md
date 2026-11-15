@@ -4,8 +4,8 @@ Status: OPEN = waiting on an external fact; DECISION = a design choice not yet m
 
 | # | Item | Type | What is known | What closes it | Blocks |
 |---|---|---|---|---|---|
-| 1 | Molex TSU100375 finished OD (363 ± 10 µm provisional), coating tolerance | OPEN (supplier) | table + Polymicro drawing support 363 coated; no written confirmation | written Molex confirmation | groove, ferrules, bores, seals |
-| 2 | Minimum bend radius, compatible pressure-sealing method | OPEN (supplier) | none; 100 kpsi proof test is not a pressure rating | Molex / fitting supplier | fittings, routing, pressure rating |
+| 1 | Molex TSU100375 finished OD, coating tolerance | **CLOSED 2026-11-15** (Molex written reply) | 363 ± 10 µm includes the coating; glass target OD 333 µm (tolerance not stated; coating tolerance not stated) | — | groove, ferrule, bore and seal now need only design, not supplier data |
+| 2 | Minimum bend radius, compatible pressure-sealing method | **PARTLY CLOSED 2026-11-15**: bend radius 42.1 mm (40 kpsi, lifetime; Molex) | sealing method and assembly pressure rating still OPEN; 100 kpsi proof test is a flaw screen, not a rating | fitting supplier + qualification test | fittings, pressure rating (routing now unblocked) |
 | 3 | Installed live-video camera (model, sensor, pixel size), relay magnification | OPEN (lab) | HORIBA standard config has a USB colour camera (manufacturer reference only) | label/manual of the installed system | FOV, µm/px, Nyquist |
 | 4 | Bright-field / transmitted illumination hardware, condenser NA and distance | OPEN (lab) | Abbe condenser in the HORIBA standard config (reference only) | identify the installed condenser | slot/aperture sizing (Phase 6 §4) |
 | 5 | Raman/video synchronisation, camera trigger, simultaneous acquisition | OPEN (lab) | manual supports mode switching only; simultaneity UNVERIFIED | test on the installed system | acquisition architecture |

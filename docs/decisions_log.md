@@ -67,3 +67,10 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 - Layouts: 1–2 modules fail the 0.05 K visible-axial criterion on the 12 × 4 mm rail; 3–4 pass. Ranking by uniformity/control/mounting: 4 × CP50141, 4 × CP35147, 3 × CP50141 (a power-weighted ranking puts CP20151 first, so power does not decide). **No TEC selected.**
 - New design driver: 1 MPa assembly compression = 225 N per module; the T2 load path must be redesigned/verified.
 
+## Molex confirmation (2026-11-15)
+- Molex (written reply to the owner): the 363 ± 10 µm OD **includes** the Teflon AF coating; glass target OD 333 µm; recommended minimum bend radius 42.1 mm (40 kpsi) to maximise lifetime; the 100 kpsi proof test is an industry flaw screen.
+- Scenario A becomes supplier-confirmed (A10, unresolved #1 closed, #2 partly closed). No CAD dimension changes: groove/bores were already sized from 363 + 10 µm.
+- Independent check: σ_b = E·(D_silica/2)/R = 73 GPa × 166.5 µm / 42.1 mm = 289 MPa = 41.9 kpsi, consistent with Molex's 40 kpsi (within the textbook-E uncertainty).
+- The bend radius unblocks routing and `capillary_total_length` derivation (physics 09/10 rows marked "not derivable until the minimum bend radius is known"); not re-derived here.
+- Earlier phase documents that say "OD unconfirmed" or "bend radius unknown" are historical records and are superseded by this entry.
+

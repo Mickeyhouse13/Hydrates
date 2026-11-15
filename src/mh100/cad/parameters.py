@@ -3,12 +3,13 @@
 Coordinate system (fixed): X along the capillary, flow from -X (inlet) to +X (outlet); Y across; Z up.
 Origin = capillary centreline at the middle of the cooled length. All other z-levels are derived from it.
 
-ACTIVE Rev A capillary (scenario A, PROVISIONAL - written Molex confirmation outstanding): finished coated OD 363 +/-10 um,
-coating 15 um/side, silica OD 333 um (derived), ID 100 +/-4 um, silica wall 116.5 um (derived).
+ACTIVE Rev A capillary (scenario A, CONFIRMED in writing by Molex 2026-11-15): finished coated OD 363 +/-10 um,
+coating 15 um/side, silica OD 333 um (Molex glass target), ID 100 +/-4 um, silica wall 116.5 um (derived).
 Scenario "B" (363 um = bare silica, finished 393 um) is NOT part of the active configuration; it is retained only as a legacy
 sensitivity switch (the 393 um interpretation is recorded in docs/assumptions_register.md A10).
-OD-dependent features (groove, bores, cover height) are sized from the larger-OD bound (363+10 um) and are PROVISIONAL:
-do not release groove, ferrule or seal drawings. The 100 kpsi proof test is not an internal-pressure rating.
+OD-dependent features (groove, bores, cover height) are sized from the larger-OD bound (363+10 um). The OD is now confirmed, but the
+groove, ferrule and seal are not yet designed: do not release those drawings. Molex minimum bend radius 42.1 mm (40 kpsi, lifetime).
+The 100 kpsi proof test is a flaw screen, not an allowable stress or an internal-pressure rating.
 """
 from __future__ import annotations
 
@@ -380,6 +381,6 @@ class Params:
         return rows
 
 
-PROVISIONAL = ["groove_width/depth (OD unconfirmed)", "fitting/bore sizes", "cover_gap (best case 0)", "obj_margin (unknown)",
+PROVISIONAL = ["groove_width/depth (OD confirmed 363 +/-10 um; profile not designed)", "fitting/bore sizes", "cover_gap (best case 0)", "obj_margin (unknown)",
                "TEC and heat-rejection envelopes (module not selected)", "all supports, brackets, posts, T-junction",
                "enclosure seals (omitted)", "wiring (omitted)"]
