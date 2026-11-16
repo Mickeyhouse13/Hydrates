@@ -19,6 +19,7 @@ import {
   IconTemperature,
   IconListCheck,
   IconArrowsLeftRight,
+  IconMathFunction,
 } from '@tabler/icons-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Mode } from '../types';
@@ -34,6 +35,7 @@ const NAV = [
   { to: '/experiments', label: 'Experiments', icon: IconChartLine },
   { to: '/protocols', label: 'Protocol Explorer', icon: IconListCheck },
   { to: '/comparison', label: 'Method Comparison', icon: IconArrowsLeftRight },
+  { to: '/kinetics', label: 'Kinetics & Figure Studio', icon: IconMathFunction },
   { to: '/setup', label: 'Instrument Setup', icon: IconSettings },
   { to: '/status', label: 'System Status', icon: IconServer },
 ];

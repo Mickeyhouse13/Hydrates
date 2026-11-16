@@ -156,3 +156,8 @@ which this module implements or assumes.
   runs side by side does not).
 - No separate operator/date fields on a `ProtocolRun` itself — only via a linked
   `experiment_id`'s `Experiment.operator`, if one is linked.
+
+Completed Protocol D runs' recorded evidence (growth velocity, Raman spectra,
+front-tracking data) feeds the **Kinetics & Figure Studio** (`docs/kinetics_studio.md`),
+which reproduces Chen et al.'s Figs. 3-8, compares MH-100 measurements against that
+published benchmark, and fits a separate MH-100-specific model.

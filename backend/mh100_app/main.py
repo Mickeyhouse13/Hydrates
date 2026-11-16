@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from . import __version__
 from .api import configure, router
 from .models import Mode
+from .kinetics_api import router as kinetics_router
 from .protocol_api import configure as configure_protocols
 from .protocol_api import router as protocol_router
 from .storage import Storage
@@ -90,6 +91,7 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(protocol_router)
+app.include_router(kinetics_router)
 
 # Serve frontend build if present
 _frontend = pathlib.Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"

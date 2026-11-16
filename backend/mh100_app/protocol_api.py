@@ -277,6 +277,22 @@ def _run_state(run_id: str) -> dict | None:
     return _store().get_protocol_run_state(run_id)
 
 
+def all_run_states(template_id: str | None = None) -> list[dict]:
+    """Every run's state dict (live run objects preferred over stored snapshots of the
+    same id), optionally filtered by template id. Used by the Kinetics & Figure Studio
+    to aggregate evidence across many Protocol D runs -- never mutates a run."""
+    ids = set(_runs.keys()) | {row["id"] for row in _store().list_protocol_runs()}
+    out = []
+    for rid in ids:
+        state = _run_state(rid)
+        if state is None:
+            continue
+        if template_id is not None and state["template"]["id"] != template_id:
+            continue
+        out.append(state)
+    return out
+
+
 @router.get("/runs/{run_id}/export/json")
 async def export_run(run_id: str):
     state = _run_state(run_id)

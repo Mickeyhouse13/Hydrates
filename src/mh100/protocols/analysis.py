@@ -95,3 +95,65 @@ def equilibrium_from_replicates(run: ProtocolRun) -> dict:
         out["difference_vs_chen2017_k"] = None
     out["csmgem_comparison"] = "deferred -- CSMGem is licensed software, not available in this repository"
     return out
+
+
+# ---------------------------------------------------------------------------
+# Protocol D growth-measurement extraction -- feeds the Kinetics & Figure Studio
+# (mh100.kinetics.model.fig8c_residuals, mh100.kinetics.mh100_fit.fit_power_law).
+# Works on a run's to_dict() snapshot (not just a live ProtocolRun) so it applies
+# equally to in-memory runs and runs reloaded from storage after a restart.
+# ---------------------------------------------------------------------------
+
+class GrowthExtractionError(ValueError):
+    pass
+
+
+def _step_by_id(state: dict, step_id: str) -> dict | None:
+    return next((s for s in state["steps"] if s["id"] == step_id), None)
+
+
+def growth_from_run_state(state: dict) -> dict:
+    """Pull (pressure, subcooling, measured growth velocity) from a Protocol D run's
+    recorded evidence: d1_conditions' target gives (p_bar, growth T), and d3_video's
+    video_analysis evidence gives the measured velocity -- the convention is a payload
+    dict with a numeric 'v_um_s' key (optionally 'sigma_v_um_s', from e.g. a
+    mh100.imaging.analysis.fit_velocity() result, or the equivalent POST /api/kinetics/track
+    computation). Raises GrowthExtractionError if this run is not Protocol D or that
+    evidence has not been recorded yet -- never fabricates a velocity.
+    """
+    if state["template"]["id"] != "D":
+        raise GrowthExtractionError(f"growth_from_run_state applies only to Protocol D runs, not '{state['template']['id']}'")
+    cond = _step_by_id(state, "d1_conditions")
+    if cond is None or not cond.get("target") or cond["target"].get("p_bar") is None or cond["target"].get("t_c") is None:
+        raise GrowthExtractionError("d1_conditions has no recorded (pressure, growth temperature) target")
+    p_bar = cond["target"]["p_bar"]
+    growth_t_c = cond["target"]["t_c"]
+    model_eq = defs.equilibrium_point(p_bar, published_only=False)
+    subcooling_k = model_eq["t_eq_c"] - growth_t_c
+
+    video = _step_by_id(state, "d3_video")
+    payload = video["evidence"].get("video_analysis") if video else None
+    if not isinstance(payload, dict) or not isinstance(payload.get("v_um_s"), (int, float)):
+        raise GrowthExtractionError(
+            "d3_video has no recorded video_analysis evidence with a numeric 'v_um_s' -- "
+            "attach front-tracking results (see POST /api/kinetics/track) before requesting this analysis"
+        )
+    return {
+        "run_id": state["run_id"], "experiment_id": state.get("experiment_id"),
+        "p_bar": p_bar, "subcooling_k": subcooling_k,
+        "measured_v_um_s": float(payload["v_um_s"]),
+        "measured_sigma_v_um_s": payload.get("sigma_v_um_s"),
+        "method": payload.get("method", "operator-recorded front-tracking (Protocol D, d3_video)"),
+    }
+
+
+def collect_growth_measurements(states: list[dict]) -> tuple[list[dict], list[str]]:
+    """Best-effort growth_from_run_state over many run states. Returns (measurements, skipped_notes)
+    -- runs missing the needed evidence are skipped with a note, never silently dropped."""
+    out, notes = [], []
+    for state in states:
+        try:
+            out.append(growth_from_run_state(state))
+        except GrowthExtractionError as e:
+            notes.append(f"run {state.get('run_id', '?')}: {e}")
+    return out, notes
