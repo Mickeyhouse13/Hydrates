@@ -1,6 +1,12 @@
-"""9.2 / 9.6 Thermal stack: cold rail (grooved), TEC envelope, heat-rejection interface, insulation, PT100 sensors.
+"""9.2 / 9.6 Thermal stack: cold rail (grooved), TEC module(s), heat-rejection interface, insulation, PT100 sensors.
 
-TEC and heat-rejection parts are generic ENVELOPES. No Peltier module is selected (README 9.2).
+TEC: docs/tec_integration_decision.md (2026-11-16) PROVISIONALLY selects "CP50141x3" (3x Same Sky CP50141,
+15x15x4.0 mm, centres -15.6/0/+15.6 mm) as the Rev A architecture, with "HP127_single" (Wenqi's existing
+62x62 mm TE Technology module) retained as a documented, drawn-but-unintegrated fallback. Neither path is
+fabrication-ready: the CP50141x3 preload/clamp-bridge load path is identified (rev_a_interface_review.md s0)
+but NOT drawn (its real envelope and clearance to the groove/sensor/optical features above the rail are not
+yet derivable without inventing geometry); controller compatibility and transmitted illumination through the
+small inter-module gaps are likewise not designed/demonstrated (see that doc's open items).
 The groove is sized from the larger finished-OD bound of the chosen OD scenario and is PROVISIONAL.
 """
 from .common import Part, box, cyl_x, cyl_y, cyl_z
@@ -26,10 +32,36 @@ def build(p):
         s = cyl_y(-p.rail_width / 2 - 4.0, y_in, x, zs, 1.5)
         parts.append(Part(f"pt100_{('inlet', 'mid', 'outlet')[i]}", s, "sensor", "sensor", provisional=True,
                           notes="PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"))
-    tx, ty, tz = p.tec_size
-    tx = min(tx, p.stack_x)
-    parts.append(Part("tec_envelope", box(-tx / 2, tx / 2, -ty / 2, ty / 2, p.z_tec_bottom, p.z_rail_bottom), "tec", "thermal",
-                      provisional=True, notes="generic envelope; module not selected; cooling power unknown"))
+    if p.tec_module == "CP50141x3":
+        ux, uy, uz = p.tec_unit
+        half_stack = p.stack_x / 2
+        for i, (x, y) in enumerate(p.tec_module_positions, start=1):
+            if x - ux / 2 < -half_stack or x + ux / 2 > half_stack:
+                continue    # this module's 15 mm footprint does not fit within the current rail/stack length (p.stack_x);
+                            # a short-rail configuration cannot physically carry the full 46.2 mm CP50141x3 row -- omit rather
+                            # than mis-draw an overhanging or resized module
+            parts.append(Part(f"tec_module_{i}", box(x - ux / 2, x + ux / 2, y - uy / 2, y + uy / 2, p.z_tec_bottom, p.z_rail_bottom),
+                              "tec", "thermal", provisional=True,
+                              notes=(f"Same Sky CP50141 (15x15x4.0 mm, sealed, 5A/2.1V/5.5W, dTmax 68K) active-area envelope, centre x={x:g} mm; "
+                                     "PROVISIONALLY selected (docs/tec_integration_decision.md); preload (~225 N/module, 1 MPa TBC with Same Sky) "
+                                     "and its clamp-bridge reaction path are NOT designed")))
+        # NOTE: rev_a_interface_review.md section 0 identifies that the ~675 N total CP50141x3 preload must be
+        # reacted through the rail thickness (a clamp bridge opposite the modules) rather than at the rail ends
+        # (rail bow 309 um end-reacted vs ~0.04 um bridge-reacted). That bridge is NOT drawn here: the rail-top
+        # z-level it would occupy already carries the capillary groove, PT100 sensor pockets, and (above) the
+        # optical window/retaining-frame opening, so its real envelope, clearance to those features, and its
+        # bolt pattern/stiffness cannot be specified without inventing geometry the repo has not derived. This
+        # remains an explicit open mechanical-design item (see docs/tec_integration_decision.md item 3) --
+        # fabrication is blocked on it, not assumed resolved by omission.
+    else:
+        tx, ty, tz = p.tec_size
+        tx = min(tx, p.stack_x)
+        parts.append(Part("tec_envelope_HP127_single", box(-tx / 2, tx / 2, -ty / 2, ty / 2, p.z_tec_bottom, p.z_rail_bottom), "tec", "thermal",
+                          provisional=True,
+                          notes=("Wenqi's existing TE Technology HP-127-1.4-1.5-74 active-area footprint (62x62 mm, MANUFACTURER_DOCUMENT). "
+                                 "Drawn for comparison only (docs/tec_integration_decision.md); this footprint does NOT fit the T2 rail/envelope "
+                                 "interface as currently modelled (60x12 mm rail in a 60x30 mm TEC envelope) -- the cartridge/base would need "
+                                 "redesigning around a heat-spreading interposer, which is NOT drawn here.")))
     hx, hy, hz = p.heat_block
     hx = p.stack_x
     t2 = p.thermal_topology == "T2"

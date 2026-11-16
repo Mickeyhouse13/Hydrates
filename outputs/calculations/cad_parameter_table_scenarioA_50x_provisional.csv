@@ -19,7 +19,10 @@ rail_thickness,4.0
 groove_clearance,0.05
 groove_depth_fraction,0.6
 capillary_seating,floor
-tec_size,"(60.0, 30.0, 3.5)"
+tec_module,CP50141x3
+tec_unit,"(15.0, 15.0, 4.0)"
+tec_centers_x,"(-15.6, 0.0, 15.6)"
+tec_single_size,"(62.0, 62.0, 3.5)"
 heat_block,"(60.0, 30.0, 6.0)"
 insulation_plate_t,2.0
 insulation_thickness,6.0
@@ -98,8 +101,8 @@ z_cover_top,0.7415
 z_frame_top,1.3873
 z_lid_top,3.3872999999999998
 z_front_lens,4.5015
-z_base_top,-18.5127
-z_base_bottom,-26.5127
+z_base_top,-19.0127
+z_base_bottom,-27.0127
 total_glass_in_path,1.0
 scan_limit_frame,27.626781395314012
 window_length_for_visible,29.373218604685988

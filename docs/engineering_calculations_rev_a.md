@@ -607,26 +607,26 @@ T1 = rail on TEC on hot plate on PEEK spacers on base (Phase 4/5 CAD). T2 = rail
 |---|---|---|---|---|
 | conduction through lid/window gas gaps (frame top, cover) | 0.179 | 0.179 | 0.210 | 0.210 |
 | conduction through supports/leads (PT100 leads) | 0.010 | 0.010 | 0.012 | 0.012 |
-| T2 carriers: adjusters + 4 mm air gap (conduction) | — | 0.030 | — | 0.036 |
-| T2 carriers: exposed faces (convection, isothermal upper bound) | — | 0.056 | — | 0.066 |
-| convection (frame edges, insulated stack) | 0.164 | 0.164 | 0.195 | 0.195 |
+| T2 carriers: adjusters + 4 mm air gap (conduction) | — | 0.030 | — | 0.035 |
+| T2 carriers: exposed faces (convection, isothermal upper bound) | — | 0.057 | — | 0.067 |
+| convection (frame edges, insulated stack) | 0.157 | 0.157 | 0.187 | 0.187 |
 | radiation | 0.028 | 0.028 | 0.033 | 0.033 |
 | purge enthalpy (0.2 sL/min) | 0.005 | 0.005 | 0.006 | 0.006 |
 | process heat (hydrate bound + feed sensible) | 0.005 | 0.005 | 0.005 | 0.005 |
-| **total cold-side load** | 0.391 | 0.478 | 0.462 | 0.563 |
+| **total cold-side load** | 0.384 | 0.471 | 0.453 | 0.556 |
 
 **Superseded** (Phase 4c/4d accounting, kept for traceability): counting four 5×5×5 mm PEEK spacers with stainless/PEEK screws as a cold-node load gave 1.05 / 0.65 W at 5 °C; in T1 those spacers sit under the *hot* plate and are a hot-side loss, not cold load. They are valid only for a rail carried on spacers in parallel with the TEC (the old 'T2').
 
-T2 minus T1 = 0.086 W (+22 %) at 5 °C. With stainless adjusters it would be +0.36 W: the adjuster material is a first-order choice.
+T2 minus T1 = 0.087 W (+23 %) at 5 °C. With stainless adjusters it would be +0.35 W: the adjuster material is a first-order choice.
 
 **Hot-side loads** (Rev A design load = 1.5 × the 2 °C budget; reference single 15×15 module, UNSELECTED, 20 °C coolant; rated-parameter model, §8):
 
 | item | T1 | T2 |
 |---|---|---|
-| heat rejected Q_h = Q_c + P_el | 1.43 W (same module) | 1.43 W |
+| heat rejected Q_h = Q_c + P_el | 1.41 W (same module) | 1.41 W |
 | TEC electrical power P_el | 0.58 W | 0.58 W |
 | hot plate → base leak through spacers/gas (hot plate +2 K / +4 K above base) | 0.078 / 0.156 W | 0 (plate floats on springs, warm-to-warm) |
-| hot-side path | copper strap 0.71 K/W to an external sink (1.0 K rise before the contact resistance) | liquid cold plate; coolant rise 0.82 K at 25 mL/min |
+| hot-side path | copper strap 0.71 K/W to an external sink (1.0 K rise before the contact resistance) | liquid cold plate; coolant rise 0.81 K at 25 mL/min |
 
 
 ### 6.1 Mechanical alignment effects
@@ -655,14 +655,14 @@ T2 minus T1 = 0.086 W (+22 %) at 5 °C. With stainless adjusters it would be +0.
 **Substitution and derivation**
 
 ```
-T2: PEEK adjusters L ≈ 14.9 mm, α 47e-6, mean ΔT 8.5 K, + copper rail 4 mm α 16.5e-6 ΔT 17 K  →  Δz = 7.06 µm
+T2: PEEK adjusters L ≈ 15.4 mm, α 47e-6, mean ΔT 8.5 K, + copper rail 4 mm α 16.5e-6 ΔT 17 K  →  Δz = 7.26 µm
 T1: rail 4 mm Cu (17 K) + TEC 3.5 mm ceramic (8.5 K) + hot plate/spacers (+2 K)  →  Δz = 2.08 µm
 DOF(532 nm): 10× (NA 0.25) = 8.51 µm ;  50× (NA 0.65) = 1.26 µm (manufacturer 0.65 µm)
 set-up repeatability RSS (ASSUMED chains): T1 122 µm ; T2 10.4 µm
 three PEEK adjusters in parallel: k = 3 E A/L = 5.09 N/µm → 0.5 N compresses 0.10 µm
 ```
 
-**Result:** focus drop on a 17 K cool-down: T1 2.1 µm, T2 7.1 µm (0.83 DOF at 10×, 5.6 DOF at 50×); set-up repeatability T1 ≈ 122 µm vs T2 ≈ 10 µm (prediction).
+**Result:** focus drop on a 17 K cool-down: T1 2.1 µm, T2 7.3 µm (0.85 DOF at 10×, 5.8 DOF at 50×); set-up repeatability T1 ≈ 122 µm vs T2 ≈ 10 µm (prediction).
 
 **Sensitivity and uncertainty:** The repeatability numbers are tolerance-chain *predictions* from assumed tolerances (TEC thickness ±0.1 mm, interface ±0.05 mm; ball-seat 3 µm, thread backlash 10 µm); T2 is not experimentally proven. PEEK creep under the cartridge weight is not assessed.
 
@@ -688,7 +688,7 @@ Method: T_fluid,target = T_eq(P) − ΔT_sub; rail setpoint = T_fluid,target −
 | 70 | 9.83 | 8.5 \| 6.9 | 7.5 \| 5.9 | 6.5 \| 4.8 | 5.5 \| 3.7 | 4.5 \| 2.7 |
 | 80 | 11.07 | 9.8 \| 8.3 | 8.8 \| 7.2 | 7.7 \| 6.1 | 6.7 \| 5.1 | 5.7 \| 4.0 |
 
-- **Thermodynamically/thermally achievable:** 32 of 40 (P, ΔT_sub) points are reachable with the fluid ≥ 0 °C and a module capacity ≥ 1.5× the (derated) load; the worst derated capacity ratio over the whole map is 2.9× (wedge offset) and 2.5× (Phase 4 offset). The cold rail is *not* the limit.
+- **Thermodynamically/thermally achievable:** 32 of 40 (P, ΔT_sub) points are reachable with the fluid ≥ 0 °C and a module capacity ≥ 1.5× the (derated) load; the worst derated capacity ratio over the whole map is 3.0× (wedge offset) and 2.5× (Phase 4 offset). The cold rail is *not* the limit.
 - **The limit is ice:** points marked ICE put the liquid water below 0 °C (rail below 0 °C whenever the fluid target is below ≈ 0.3 °C): 1 / 2 / 3 / 4 / 5 K need ≥ 29.3 / 32.0 / 35.3 / 39.0 / 43.0 bar. Whether supercooled water in a 100 µm bore survives (Chen reached −2.5 °C in a silicon channel) is not established for this apparatus.
 - **The limit on what can be *claimed* is the uncertainty:** expanded subcooling uncertainty (k = 2) is ±0.50 to ±0.63 K. A 1 K point is therefore not resolved (±0.5 K), 2 K only barely; 3–5 K are meaningful. The dominant terms are the equilibrium model (0.18 K), the pressure reading (0.07–0.21 K) and the controller (0.10 K, ASSUMED).
 - **Offset model matters for the setpoint, not for feasibility:** the Phase 4 uniform-film offset (2.19 K) lowers every rail setpoint by ≈ 1.8 K relative to the wedge offset (0.36 K): the real setpoint cannot be fixed before the offset is calibrated in situ.

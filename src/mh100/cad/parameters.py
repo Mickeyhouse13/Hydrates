@@ -46,7 +46,16 @@ class Params:
     groove_depth_fraction: float = 0.6          # of the larger finished OD (provisional; partial contact); only used by capillary_seating = "legacy"
     capillary_seating: str = "floor"            # "floor": the nominal capillary rests on the groove floor (gravity + retention; contact line + gas wedge); rail top z unchanged.
                                                 # "legacy": Rev A visual-review geometry, capillary axis 55 um ABOVE the floor (r_max + clearance): NOT a verified contact arrangement
-    tec_size: tuple = (60.0, 30.0, 3.5)         # generic envelope, not a selected module
+    # TEC decision (docs/tec_integration_decision.md, 2026-11-16): "CP50141x3" is the PROVISIONAL Rev A
+    # architecture (owner direction, pending the 5 verification items in that doc -- none complete; NOT
+    # fabrication-ready). "HP127_single" (Wenqi's existing TE Technology HP-127-1.4-1.5-74, 62x62 mm) is
+    # retained as a documented fallback and is NOT drawn to a real cartridge interface (Path A would need
+    # the cartridge/base redesigned around a 62x62 mm plate -- that redesign has not been done; the single
+    # envelope below is sized only for the comparison in the decision doc, not for fabrication).
+    tec_module: str = "CP50141x3"
+    tec_unit: tuple = (15.0, 15.0, 4.0)         # Same Sky CP50141 active footprint (SOURCED, docs/phase7_fluid_temperature_tec.md §4); used only if tec_module == "CP50141x3"
+    tec_centers_x: tuple = (-15.6, 0.0, 15.6)   # module centres along X (docs/physics_design/07_thermal_tec_configuration.md §4): 46.2 mm span, meets the <=0.05 K axial-uniformity criterion
+    tec_single_size: tuple = (62.0, 62.0, 3.5)  # HP127_single fallback footprint (62x62 mm active area, MANUFACTURER_DOCUMENT per docs/cooling_comparison.md; thickness still a PLACEHOLDER -- not on the datasheet page used)
     heat_block: tuple = (60.0, 30.0, 6.0)       # heat-rejection interface placeholder
     insulation_plate_t: float = 2.0
     insulation_thickness: float = 6.0           # DECISION: 6 mm closed-cell AF/ArmaFlex (k 0.036 W/m.K) laterally around the cold stack; grade/installation to verify
@@ -137,6 +146,8 @@ class Params:
             raise ValueError("unknown fastener_material")
         if self.od_scenario not in ("A", "B"):
             raise ValueError("od_scenario must be 'A' or 'B'")
+        if self.tec_module not in ("CP50141x3", "HP127_single"):
+            raise ValueError("tec_module must be 'CP50141x3' or 'HP127_single'")
         if self.capillary_seating not in ("floor", "legacy"):
             raise ValueError("capillary_seating must be 'floor' or 'legacy'")
         if self.capillary_id <= 0 or self.capillary_id >= self.silica_od:
@@ -145,9 +156,34 @@ class Params:
             raise ValueError("rail too short for the optical window")
 
     @property
+    def tec_size(self):
+        """Overall bounding footprint (x, y, z) of the selected TEC arrangement -- kept as a derived
+        property (not a stored field) so existing consumers that read p.tec_size[0..2] as "the TEC row's
+        overall footprint" (enclosure_thermal.py, illumination.py, eng_matrix.py) do not need to change
+        when the module selection changes. CP50141x3: x-span covers all 3 module centres + one module
+        width each end (-> 46.2 mm, matching the documented span); y/z = one module's width/thickness
+        (all 3 sit at the same y, z). HP127_single: the single module's own footprint."""
+        if self.tec_module == "HP127_single":
+            return self.tec_single_size
+        ux, uy, uz = self.tec_unit
+        span_x = (max(self.tec_centers_x) - min(self.tec_centers_x)) + ux
+        return (span_x, uy, uz)
+
+    @property
+    def tec_module_positions(self):
+        """(x, y) centre of each physical TEC module, y always 0 (modules sit on the rail centreline).
+        Empty list for HP127_single (drawn as one envelope in cooling_block.py, not per-module)."""
+        if self.tec_module == "HP127_single":
+            return []
+        return [(x, 0.0) for x in self.tec_centers_x]
+
+    @property
     def insulation_outer(self):
-        """(x, y) footprint of the lateral insulation: fixed length along X, TEC width + 2 x thickness across Y."""
-        return (self.insulation_length, self.tec_size[1] + 2 * self.insulation_thickness)
+        """(x, y) footprint of the lateral insulation: fixed length along X, (widest of the TEC row or the
+        heat-rejection block) + 2 x thickness across Y. Uses max(...) rather than tec_size[1] alone because
+        the insulation must wrap the whole cold-to-hot stack, and the two widths can now differ (e.g. the
+        CP50141x3 row is 15 mm wide, narrower than the 30 mm heat_block it sits under)."""
+        return (self.insulation_length, max(self.tec_size[1], self.heat_block[1]) + 2 * self.insulation_thickness)
 
     @property
     def stack_x(self):
@@ -382,5 +418,8 @@ class Params:
 
 
 PROVISIONAL = ["groove_width/depth (OD confirmed 363 +/-10 um; profile not designed)", "fitting/bore sizes", "cover_gap (best case 0)", "obj_margin (unknown)",
-               "TEC and heat-rejection envelopes (module not selected)", "all supports, brackets, posts, T-junction",
+               "TEC module CP50141x3 PROVISIONALLY selected (docs/tec_integration_decision.md); preload/clamp-bridge mechanism, "
+               "controller compatibility and transmitted-illumination-through-the-gaps are NOT designed/demonstrated",
+               "heat-rejection envelope (hot-side plate design not finalized for either TEC path)",
+               "all supports, brackets, posts, T-junction",
                "enclosure seals (omitted)", "wiring (omitted)"]

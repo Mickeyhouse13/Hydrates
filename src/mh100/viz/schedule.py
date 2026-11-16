@@ -13,7 +13,9 @@ GROUPS = [
     ("brackets", "End brackets (x2)", ["end_bracket_inlet", "end_bracket_outlet"], PARAM, "L-brackets carrying the fitting blocks beyond the base ends", "fasteners and tolerances omitted"),
     ("springs", "Cold-plate preload springs (x4)", ["cold_plate_spring_1", "cold_plate_spring_2", "cold_plate_spring_3", "cold_plate_spring_4"], PLACE, "hold the TEC against the rail", "envelope only: 1 MPa module compression (225 N per 15 mm module) cannot be met by this size; rate/preload undesigned"),
     ("coldplate", "Liquid-cooled hot-side plate", ["liquid_cold_plate"], PLACE, "rejects TEC heat to the coolant loop", "no flow channels, ports or seals; resistance at 25-100 mL/min unknown"),
-    ("tec", "TEC module envelope", ["tec_envelope"], PLACE, "Peltier cooling of the rail", "no module selected; 60 x 30 x 3.5 mm envelope is oversized (15 x 15 mm modules under study)"),
+    ("tec", "TEC modules (x3, CP50141)", ["tec_module_1", "tec_module_2", "tec_module_3"], PLACE, "Peltier cooling of the rail",
+     "PROVISIONALLY selected (docs/tec_integration_decision.md); the preload clamp-bridge load path (rev_a_interface_review.md s0), "
+     "controller compatibility, and transmitted illumination through the inter-module gaps are open design items, not yet drawn/demonstrated"),
     ("rail", "Cold rail (copper, grooved)", ["cold_rail"], PARAM, "supports and cools the capillary by dry contact; carries the PT100s", "groove from the provisional OD; contact seating unmeasured"),
     ("pt100", "PT100 sensors (x3: inlet, mid, outlet)", ["pt100_inlet", "pt100_mid", "pt100_outlet"], PLACE, "rail temperature (not fluid temperature)", "sensor body is an envelope; calibration/wiring not designed"),
     ("pt100cab", "PT100 cables (x3) and terminal block", ["pt100_cable_inlet", "pt100_cable_mid", "pt100_cable_outlet", "pt100_terminal_block"], PLACE, "4-wire leads leaving through the enclosure wall", "gauge/connector/penetration seal undecided"),

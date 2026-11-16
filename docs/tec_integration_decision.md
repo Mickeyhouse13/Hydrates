@@ -1,0 +1,157 @@
+# TEC integration decision — Path A vs Path B, and the illumination-architecture reassessment
+
+Status: **PRELIMINARY — neither TEC path, nor an illumination architecture, is fabrication-ready.** This
+document consolidates three rounds of owner direction (2026-11-16) with the CAD geometry and the existing
+engineering docs. It supersedes the standalone recommendation in `docs/cooling_comparison.md` §8 but does not
+delete that document; it is still the primary source for the underlying manufacturer numbers.
+
+## 0. How we got here (chronology, so the reasoning is traceable)
+
+1. The CAD audit found the cooling block's TEC part (`tec_envelope`, a single generic box) had never had a
+   module selected — `docs/cooling_comparison.md`, `docs/rev_a_interface_review.md`, `docs/tec_selection_curves.md`,
+   `docs/phase7_fluid_temperature_tec.md`, and `docs/physics_design/07_thermal_tec_configuration.md` had already
+   analyzed Path A (Wenqi's existing TE Technology HP-127-1.4-1.5-74, 62×62 mm) vs Path B (3× Same Sky CP50141,
+   15×15×4.0 mm, centres −15.6/0/+15.6 mm) in detail but left the choice open.
+2. **Owner decision 1:** provisionally select Path B as the Rev A default, retain Path A as a documented
+   fallback, and treat five items as open blockers (TEC A dimensions/controller compatibility; Path B
+   transmitted illumination; the 675 N preload/clamp-bridge load path; A-vs-B uniformity/cost comparison;
+   a CAD+BOM comparison for both). Path B was drawn as three discrete, correctly-dimensioned/positioned
+   modules (`tec_module_1/2/3` in `cooling_block.py`); Path A was drawn as a comparison-only envelope
+   (`tec_envelope_HP127_single`) that is **not** integrated into the cartridge/base.
+3. **Owner decision 2 (revision):** do not freeze either architecture. Prioritize Path A for an initial
+   bench-validation prototype (lower integration risk) while retaining Path B as the efficiency candidate for
+   a later custom stage; design and compare actual 3D assemblies for both; demonstrate optical access; design
+   the Path B clamp bridge without loading the capillary/PEEK supports; confirm Path A's controller/voltage/
+   current/preload; keep everything PRELIMINARY.
+4. **Owner decision 3 (optical-architecture correction):** the mandatory-transmitted-illumination assumption
+   itself needs re-examination. The HORIBA microscope's actual illumination mode in use has not been confirmed;
+   reflected-light (Köhler, coaxial through the Raman objective) may be adequate and needs no slot through the
+   cooling stack, in which case the split-TEC / through-stage-aperture work this document was about to recommend
+   is unnecessary. Transmitted illumination becomes an optional provision rather than a requirement, pending a
+   lab check (image a glass capillary under LabSpec 6's white-light reflected mode and see if the gas-liquid
+   interface resolves).
+
+Section 1 below addresses decision 3 first, because it changes what "optical access" means for the TEC
+comparison in Section 2.
+
+## 1. Illumination architecture — reassessed
+
+**This was already an open decision in the repo, not something newly discovered:**
+`docs/phase5_instrumentation_hotside.md` §8 "Illumination finding" (written before this TEC work started)
+already states: "reflected Köhler passes through the objective and needs no extra CAD. Transmitted (Abbe
+condenser) light would need a through-aperture under the capillary, which the opaque rail/TEC/heat block/base
+stack does not have. Not modelled; open design decision (slot through the stack vs. reflected-only)." And
+`docs/phase6_architecture.md` §(O1/O2) already concluded: "the CAD keeps a continuous rail: no slot through the
+TEC or hot-side plate until this architecture is confirmed." So the owner's decision 3 above is picking up a
+thread the repo had already flagged, not creating a new one.
+
+**What the CAD confirms today** (`mh100.cad.imaging.imaging_checks`, run against both TEC paths, both
+objectives, 2026-11-16):
+
+| Check | 10× | 50× | TEC-path dependence |
+|---|---|---|---|
+| `transmission_from_below_blocked_by` | `base, cold_rail, liquid_cold_plate, pt100_mid`, + the TEC part (`tec_module_2` for Path B / `tec_envelope_HP127_single` for Path A) | same | **None** — blocked identically either way; it is a property of the rail/cold-plate/base stack, not the TEC choice |
+| `oblique_bundle_blocked_by` (72° wide-field camera/LED port, `imaging_config="full"`) | `[]` (unobstructed by the stack) | `[]` | None |
+| `oblique_bundle_hits_objective_envelope` | `False` | `True` (already-documented: the 50× stepped nose needs ≥71° and a 46 mm lid opening, `docs/imaging_requirements.md`) | None |
+
+Two findings follow directly from this, and neither was obvious before running the checks:
+
+1. **The "TEC blocks transmitted light" problem is not a Path A vs Path B question.** Both paths block the
+   vertical from-below ray identically, because the obstruction is the rail/cold-plate/base, not the specific
+   TEC module. Path B's earlier-identified center module (`tec_module_2`, centred at x=0, directly under the
+   capillary) adds nothing new here — Path A's single envelope blocked the same ray before any module was
+   selected. So TEC selection should **not** be decided on this axis; it was never a differentiator.
+2. **Reflected/coaxial illumination through the objective is unaffected by TEC choice or the stack below the
+   capillary** — it only interacts with the objective envelope and the cover/window above, both of which are
+   already checked and pass for both objectives (the existing `test_10x_objective_has_more_clearance...` /
+   `test_objective_cone_not_vignetted_over_scan` tests, unaffected by this TEC work).
+
+**Decision, pending the lab check below:** adopt reflected-light (top-down, coaxial with the Raman objective)
+as the Rev A default illumination assumption. Keep a transmitted-illumination provision in the design notes
+(the open lid window and `imaging_config="full"` oblique port already provide *some* wide-field option without
+further CAD work) but do not pursue the split-TEC/sapphire-insert architecture (`docs/phase6_architecture.md`
+options O1/O2) unless the lab check below shows reflected light is inadequate. This removes a substantial,
+previously-identified source of mechanical complexity (a TEC gap + sapphire insert, neither of which has ever
+been drawn or dimensioned in this repo) from both paths.
+
+**Owner action items — these require the physical lab and cannot be resolved from this repository:**
+- [ ] Confirm the actual HORIBA BX41/LabRAM configuration in use: is the installed condenser an Abbe
+  transmitted-light type, or is illumination reflected-only through the objective? (`docs/unresolved_dependencies.md`
+  item 4 already lists the condenser as OPEN/lab-only; this is the same open item, not a new one.)
+- [ ] **The specific check requested:** in LabSpec 6, use the white-light illumination to image a transparent
+  glass capillary from above (reflected mode) and assess whether the gas–liquid interface and hydrate front
+  resolve adequately. If yes, the cooling-stage design simplifies (no transmitted-light aperture needed in
+  either TEC path). If no, the split-TEC/sapphire-insert question (O1/O2) has to be reopened and designed in
+  detail — not assumed away.
+
+## 2. TEC path comparison (Path A vs Path B), with the illumination axis now removed
+
+| | Path A — existing TE Technology HP-127-1.4-1.5-74 | Path B — 3× Same Sky CP50141 |
+|---|---|---|
+| Hardware status | Owned, installed, running (`OWNER_CONFIRMED_REUSE` / `OBSERVED_SOFTWARE_SETTING`: setpoint 10.00 °C, reading 9.82 °C) | Not purchased; shortlist only (`docs/phase7_fluid_temperature_tec.md` §4) |
+| Active area | 62×62 mm (part-number estimate) | 3×(15×15) mm, 46.2 mm span (centres −15.6/0/+15.6) |
+| Capacity vs 0.84 W design load | ~77× oversized (COP ≈0.1–0.2 at this duty) | 16–19× (COP better, exact value module-current-dependent) |
+| Fits current T2 cartridge (60×12 mm rail in a 60×30 mm TEC envelope) | **No** — needs the cartridge/base redesigned around a heat-spreading interposer; not drawn | Yes, as drawn (`tec_module_1/2/3`), subject to item 3 below |
+| Preload / mechanical load path | Not characterized by this module's mounting; existing hardware, presumably already running without a measured preload problem | ~225 N/module, 675 N total (1 MPa assembly compression, **unconfirmed with Same Sky**); clamp-bridge concept identified (`docs/rev_a_interface_review.md` §0) but **not drawn** (see §3) |
+| Controller | Existing RS-485 PID (model/protocol not identified in the repo); compatibility with 3×5A/2.1V modules in series/parallel is **unconfirmed** | Same open question — no controller selected either |
+| Illumination | No longer a differentiator (§1) | No longer a differentiator (§1) |
+| Integration risk for a first bench prototype | **Lower** — no new TEC procurement, controller already running, only the interposer/mount is new | Higher — new procurement, new controller sizing/verification, new preload mechanism |
+| Efficiency / long-term custom-stage fit | Poor COP, oversized, but proven | Better COP, compact, matches the compact custom-stage goal, but everything about it is still unverified |
+
+This table reflects the owner's stated framing directly: **Path A is prioritized for the first working
+bench-validation prototype** (lower integration risk, reuses Wenqi's running equipment) while **Path B remains
+the preferred candidate for the eventual compact custom stage**, pending the items in §3.
+
+## 3. Open blockers (do not resolve by invented numbers)
+
+These are carried forward from the owner's original five items, plus the items raised in the two follow-up
+messages. None are resolved in this document or in the CAD; each needs either a lab measurement, a vendor
+response, or an owner decision.
+
+1. **Path A dimensions/controller/mounting.** Confirm the HP-127-1.4-1.5-74's actual active-area dimensions
+   (62×62 mm is a part-number estimate, not a verified datasheet figure in this repo), the controller's
+   model/voltage/current rating, and its physical mounting interface.
+2. **Path A thermal interposer.** Can a copper (or other) interposer carry the HP-127's 62×62 mm footprint down
+   to the 60×12 mm rail without compromising the observation window (it sits at the same z-level as the groove/
+   PT100 pockets) or introducing a temperature-uniformity penalty large enough to violate the ≤0.05 K axial
+   criterion? **Not designed.** This is the direct successor to the item flagged in `docs/cooling_comparison.md`
+   §7 ("does the 62 mm module actually fit any feasible base layout?") and is now the controlling question for
+   whether Path A can ever be more than a bench-validation stopgap.
+3. **Path B clamp-bridge load path.** `docs/rev_a_interface_review.md` §0 identifies that the ~675 N CP50141×3
+   preload must be reacted through the rail thickness (not at the rail ends, and not through the capillary or
+   the PEEK kinematic adjusters, which would creep/compress under that load). No bridge geometry is drawn: the
+   rail-top z-level it would occupy already carries the capillary groove, the PT100 sensor pockets, and (above)
+   the optical window/retaining-frame opening, so its real envelope and clearance to those features cannot be
+   specified without inventing geometry this repo has not derived.
+4. **Controller compatibility, both paths.** Whether the existing RS-485 PID controller can drive either the
+   HP-127 (Path A, presumably yes, since it already does) or three series/parallel CP50141 modules (Path B,
+   unconfirmed) at the correct voltage/current.
+5. **Same Sky preload rating.** The 1 MPa assembly-compression figure behind the 225 N/module, 675 N/3-module
+   preload is **not confirmed with Same Sky** — flagged as such since `docs/physics_design/07_thermal_tec_configuration.md`
+   §4 first raised it.
+6. **Illumination mode** (§1): confirm reflected-light adequacy in the lab before deciding whether either path
+   needs a through-stage optical aperture.
+7. **Simulated vs actual temperature uniformity, cooling response, and cost** for both paths — the comparisons
+   in `docs/tec_selection_curves.md` and `docs/physics_design/07_thermal_tec_configuration.md` are model-based
+   (MODELLED + SOURCED curves), not measured.
+
+## 4. What this document does NOT do
+
+- It does not select a final TEC. Both paths stay PRELIMINARY.
+- It does not draw the Path A interposer or the Path B clamp bridge — both need design work this document only
+  scopes (§3 items 2 and 3).
+- It does not resolve the illumination mode — that is an owner-executed lab check (§1).
+- It does not release any drawing for fabrication. `src/mh100/validation/pd_docs_d.py` and `eng_matrix.py` carry
+  the per-dimension status (DRAWN/PRELIMINARY/OPEN) consistent with this document.
+
+## 5. Next CAD/engineering steps, once the lab checks land
+
+- If reflected-only is confirmed adequate: close the illumination-architecture question, drop the split-TEC
+  (O1/O2) options from active consideration, and proceed to detail either the Path A interposer or the Path B
+  clamp bridge (whichever path the bench-validation results favor) without further optical redesign.
+- If transmitted illumination turns out to be required: reopen `docs/phase6_architecture.md` §(O1/O2) and
+  design the split-TEC gap/sapphire-insert geometry properly (not as a provisional box), for whichever TEC path
+  is still live at that point.
+- Either way: produce the CAD+BOM comparison for both paths (§2 table is the preliminary version; a real BOM
+  needs vendor quotes, which have not been obtained) once the controller/preload/interposer items in §3 are
+  closed, and bring that to the owner for final Rev A sign-off. No sign-off has occurred yet.

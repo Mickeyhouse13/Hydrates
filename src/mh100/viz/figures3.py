@@ -52,7 +52,7 @@ def fig4():
                (anchor("optical_cover", y=0, z=0.5), "cover glass"), (anchor("capillary_silica", y=0, z=0), "capillary (detail B)"), (anchor("enclosure_shell", y=-33, z=-9), "enclosure shell"),
                (anchor("insulation_lateral", y=-18, z=-6), "6 mm lateral insulation")]
         an.row_labels(ax, cm, top, y_main + 40, min_gap=235, x_max=W - 110)
-        bot = [(anchor("cold_rail", y=-4.5, z=-2.0), "cold copper rail"), (anchor("tec_envelope", y=10, z=-5.8), "TEC (envelope)"), (anchor("liquid_cold_plate", y=-10, z=-10.5), "liquid cold plate"),
+        bot = [(anchor("cold_rail", y=-4.5, z=-2.0), "cold copper rail"), (anchor("tec_module_2", y=10, z=-5.8), "TEC (envelope)"), (anchor("liquid_cold_plate", y=-10, z=-10.5), "liquid cold plate"),
                (anchor("coolant_line_supply", z=-10.5), "coolant line (beyond plane)"), (anchor("pt100_cable_mid", y=-30, z=-2.0), "PT100 cable (mid)"), (anchor("base", y=0, z=-22.5), "structural base"),
                (anchor("cold_plate_spring_2", y=11, z=-16), "spring (envelope)")]
         an.row_labels(ax, cm, bot, y_main + h_main - 38, min_gap=190, x_max=W - 110)
