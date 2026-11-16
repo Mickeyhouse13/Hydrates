@@ -74,15 +74,36 @@ options O1/O2) unless the lab check below shows reflected light is inadequate. T
 previously-identified source of mechanical complexity (a TEC gap + sapphire insert, neither of which has ever
 been drawn or dimensioned in this repo) from both paths.
 
-**Owner action items — these require the physical lab and cannot be resolved from this repository:**
-- [ ] Confirm the actual HORIBA BX41/LabRAM configuration in use: is the installed condenser an Abbe
-  transmitted-light type, or is illumination reflected-only through the objective? (`docs/unresolved_dependencies.md`
-  item 4 already lists the condenser as OPEN/lab-only; this is the same open item, not a new one.)
-- [ ] **The specific check requested:** in LabSpec 6, use the white-light illumination to image a transparent
-  glass capillary from above (reflected mode) and assess whether the gas–liquid interface and hydrate front
-  resolve adequately. If yes, the cooling-stage design simplifies (no transmitted-light aperture needed in
-  either TEC path). If no, the split-TEC/sapphire-insert question (O1/O2) has to be reopened and designed in
-  detail — not assumed away.
+**Owner action items — these require the physical lab and cannot be resolved from this repository.**
+`docs/unresolved_dependencies.md` item 4 already lists the installed condenser type as OPEN/lab-only; the
+protocol below is the specific, executable version of closing that item, defined 2026-11-16:
+
+**MH-100 optical verification protocol** (not yet run):
+1. Mount an unpressurized fused-silica capillary under the existing HORIBA microscope, ideally in a
+   representative copper support.
+2. Select the 10× objective and activate reflected white-light illumination in LabSpec 6, without activating
+   the Raman laser.
+3. Introduce a visible air–water interface using a safe, unpressurized test and determine whether both phases
+   and the meniscus can be clearly distinguished.
+4. Repeat with the proposed upper optical window, including its intended thickness and spacing.
+5. Record video and determine the actual camera frame rate, field of view, pixel calibration, image contrast
+   and focus stability.
+6. Repeat with the 50× objective if mechanically and optically compatible, checking its shorter working
+   distance.
+
+**Decision criteria:**
+- *If reflected illumination works:* retain top-down microscopy as the Rev A baseline; compare Path A and
+  Path B on thermal, mechanical, electrical and integration performance (§2) without reopening the optical
+  architecture. Note that a successful air–water test demonstrates static interface visibility only — a
+  later hydrate-growth imaging test is still needed to establish whether the system can track a moving
+  crystalline front, which is a different (slower, lower-contrast) imaging problem.
+- *If contrast is insufficient:* investigate top-side oblique or dark-field illumination (the existing
+  `imaging_config="full"` 72° oblique camera/LED port already in the CAD, unobstructed by the stack per the
+  check above) before reopening transmitted-light / split-TEC redesign.
+
+The evidence to bring back from the lab: a LabSpec 6 screenshot and a short microscope video showing the
+air–water interface in the capillary under reflected illumination. That is what lets this document move from
+"illumination mode assumed" to "illumination mode confirmed."
 
 ## 2. TEC path comparison (Path A vs Path B), with the illumination axis now removed
 
@@ -134,6 +155,18 @@ response, or an owner decision.
 7. **Simulated vs actual temperature uniformity, cooling response, and cost** for both paths — the comparisons
    in `docs/tec_selection_curves.md` and `docs/physics_design/07_thermal_tec_configuration.md` are model-based
    (MODELLED + SOURCED curves), not measured.
+
+The TEC decision does not stand alone — these broader, already-tracked fabrication blockers apply regardless
+of which TEC path is chosen, and gate the final Rev A release independently:
+
+| Open item | Required evidence | Already tracked at |
+|---|---|---|
+| Capillary support (thermal contact, retention) | Measured contact seating/offset, bend radius, sealing method | `docs/phase7_fluid_temperature_tec.md` §10 ("Molex finished OD/bend radius/sealing method... measured"); `src/mh100/validation/pd_docs_d.py` capillary_total_length row (OPEN) |
+| Pressure fittings | Manufacturer qualification and approved pressure testing | `src/mh100/validation/pd_docs_d.py` "pressure relief / vent / pump limit" row (status: BLOCKER); constraint #9 of the original CAD assignment ("do not invent pressure fittings, seals, manufacturer ratings, or mechanical tolerances") |
+| Environmental enclosure | Dew-point, sealing and purge validation | `docs/phase5_instrumentation_hotside.md` §6 (lid-seal budget is MODELLED; "penetration seals, material, compression NOT designed; do not fabricate") |
+
+None of these three are newly discovered here — they are carried forward from existing docs so this decision
+record doesn't imply the TEC/illumination questions are the only things standing between Rev A and fabrication.
 
 ## 4. What this document does NOT do
 
