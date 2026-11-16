@@ -1,0 +1,145 @@
+/** Experiments page — create, manage, browse experiments. */
+import { useEffect, useState, useCallback } from 'react';
+import {
+  Stack, Title, Card, Button, TextInput, Textarea,
+  Table, Badge, Group, Text, ActionIcon, Modal,
+} from '@mantine/core';
+import { IconTrash, IconDownload, IconPlayerPlay, IconPlayerStop } from '@tabler/icons-react';
+import { get, post, del } from '../utils/api';
+import type { Experiment } from '../types';
+
+export function Experiments() {
+  const [experiments, setExperiments] = useState<Experiment[]>([]);
+  const [name, setName] = useState('');
+  const [operator, setOperator] = useState('');
+  const [notes, setNotes] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+
+  const fetchExperiments = useCallback(async () => {
+    try {
+      const list = await get<Experiment[]>('/api/experiments');
+      setExperiments(list);
+    } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => {
+    fetchExperiments();
+  }, [fetchExperiments]);
+
+  const create = async () => {
+    setCreating(true);
+    try {
+      await post('/api/experiments', { name, operator: operator || undefined, notes: notes || undefined });
+      setName('');
+      setOperator('');
+      setNotes('');
+      setShowCreate(false);
+      fetchExperiments();
+    } catch { /* ignore */ }
+    setCreating(false);
+  };
+
+  const start = async (id: string) => {
+    await post(`/api/experiments/${id}/start`, {});
+    fetchExperiments();
+  };
+
+  const stop = async (id: string) => {
+    await post(`/api/experiments/${id}/stop`, {});
+    fetchExperiments();
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm('Delete this experiment and its data?')) return;
+    await del(`/api/experiments/${id}`);
+    fetchExperiments();
+  };
+
+  return (
+    <Stack gap="md">
+      <Group justify="space-between">
+        <Title order={3}>Experiments</Title>
+        <Button onClick={() => setShowCreate(true)}>New Experiment</Button>
+      </Group>
+
+      <Modal opened={showCreate} onClose={() => setShowCreate(false)} title="Create Experiment">
+        <Stack gap="sm">
+          <TextInput label="Name" required value={name} onChange={(e) => setName(e.target.value)} />
+          <TextInput label="Operator" value={operator} onChange={(e) => setOperator(e.target.value)} />
+          <Textarea label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <Button onClick={create} loading={creating} disabled={!name}>Create</Button>
+        </Stack>
+      </Modal>
+
+      <Card withBorder p={0}>
+        <Table striped highlightOnHover>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Name</Table.Th>
+              <Table.Th>Status</Table.Th>
+              <Table.Th>Operator</Table.Th>
+              <Table.Th>Created</Table.Th>
+              <Table.Th>Actions</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {experiments.map((exp) => (
+              <Table.Tr key={exp.id}>
+                <Table.Td>
+                  <Text size="sm" fw={500}>{exp.title}</Text>
+                </Table.Td>
+                <Table.Td>
+                  <Badge
+                    color={exp.status === 'running' ? 'green' : exp.status === 'stopped' ? 'gray' : 'blue'}
+                    size="sm"
+                  >
+                    {exp.status}
+                  </Badge>
+                </Table.Td>
+                <Table.Td>
+                  <Text size="sm">{exp.operator ?? '—'}</Text>
+                </Table.Td>
+                <Table.Td>
+                  <Text size="xs" c="dimmed">{exp.created_utc}</Text>
+                </Table.Td>
+                <Table.Td>
+                  <Group gap={4}>
+                    {exp.status === 'created' && (
+                      <ActionIcon color="green" variant="light" onClick={() => start(exp.id)} title="Start recording">
+                        <IconPlayerPlay size={16} />
+                      </ActionIcon>
+                    )}
+                    {exp.status === 'running' && (
+                      <ActionIcon color="orange" variant="light" onClick={() => stop(exp.id)} title="Stop recording">
+                        <IconPlayerStop size={16} />
+                      </ActionIcon>
+                    )}
+                    <ActionIcon
+                      component="a"
+                      href={`/api/experiments/${exp.id}/export?format=json`}
+                      variant="light"
+                      title="Export JSON"
+                    >
+                      <IconDownload size={16} />
+                    </ActionIcon>
+                    <ActionIcon color="red" variant="light" onClick={() => remove(exp.id)} title="Delete">
+                      <IconTrash size={16} />
+                    </ActionIcon>
+                  </Group>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+            {experiments.length === 0 && (
+              <Table.Tr>
+                <Table.Td colSpan={5}>
+                  <Text ta="center" c="dimmed" py="md">No experiments yet</Text>
+                </Table.Td>
+              </Table.Tr>
+            )}
+          </Table.Tbody>
+        </Table>
+      </Card>
+    </Stack>
+  );
+}

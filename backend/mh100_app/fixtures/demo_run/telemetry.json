@@ -1,0 +1,8 @@
+{
+  "kind": "simulated",
+  "source": "generate_demo.py",
+  "offsets_s": {
+    "raman": 0.0,
+    "video": 0.0
+  }
+}

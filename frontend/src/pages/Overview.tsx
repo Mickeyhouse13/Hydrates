@@ -1,0 +1,86 @@
+/** Overview dashboard — key indicators at a glance. */
+import { Grid, Card, Title, Text, Group, Stack, Badge } from '@mantine/core';
+import { SampleDisplay } from '../components/SampleDisplay';
+import { TimeChart } from '../components/TimeChart';
+import type { Series } from '../components/TimeChart';
+import type { TelemetryFrame, InstrumentStatus } from '../types';
+import { useEffect, useState } from 'react';
+import { get } from '../utils/api';
+
+const TEMP_SERIES: Series[] = [
+  { label: 'T rail', unit: '°C', color: '#e03131', channel: 'T_rail_C' },
+  { label: 'T eq', unit: '°C', color: '#1c7ed6', channel: 'T_eq_C' },
+];
+const PRESSURE_SERIES: Series[] = [
+  { label: 'P upstream', unit: 'bar', color: '#f08c00', channel: 'p_up_bar' },
+  { label: 'dP', unit: 'mbar', color: '#ae3ec9', channel: 'dP_mbar' },
+];
+
+interface Props {
+  frames: TelemetryFrame[];
+  mode: string;
+}
+
+export function Overview({ frames }: Props) {
+  const [instruments, setInstruments] = useState<Record<string, InstrumentStatus>>({});
+  const latest = frames.length > 0 ? frames[frames.length - 1] : null;
+
+  useEffect(() => {
+    get<Record<string, InstrumentStatus>>('/api/instruments').then(setInstruments).catch(() => {});
+  }, []);
+
+  return (
+    <Stack gap="md">
+      <Title order={3}>Overview</Title>
+
+      {/* Key values */}
+      <Grid>
+        {['T_rail_C', 'p_up_bar', 'dP_mbar', 'q_g_uL_min', 'q_l_uL_min'].map((ch) => {
+          const sample = latest?.values[ch] ?? null;
+          return (
+            <Grid.Col key={ch} span={{ base: 6, sm: 4, md: 2 }}>
+              <SampleDisplay
+                sample={sample}
+                label={ch.replace(/_/g, ' ')}
+              />
+            </Grid.Col>
+          );
+        })}
+      </Grid>
+
+      {/* Charts */}
+      <Grid>
+        <Grid.Col span={{ base: 12, md: 6 }}>
+          <Card withBorder p="sm">
+            <TimeChart frames={frames} series={TEMP_SERIES} title="Temperature" />
+          </Card>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, md: 6 }}>
+          <Card withBorder p="sm">
+            <TimeChart frames={frames} series={PRESSURE_SERIES} title="Pressure" />
+          </Card>
+        </Grid.Col>
+      </Grid>
+
+      {/* Instrument status */}
+      <Card withBorder p="sm">
+        <Title order={5} mb="xs">Instruments</Title>
+        <Group gap="sm" wrap="wrap">
+          {Object.entries(instruments).map(([name, st]) => (
+            <Badge
+              key={name}
+              color={st.state === 'ok' ? 'green' : st.state === 'degraded' ? 'yellow' : 'red'}
+              variant="light"
+              size="lg"
+            >
+              {name}: {st.state}
+            </Badge>
+          ))}
+          {Object.keys(instruments).length === 0 && (
+            <Text size="sm" c="dimmed">Loading instrument status…</Text>
+          )}
+        </Group>
+      </Card>
+    </Stack>
+  );
+}
