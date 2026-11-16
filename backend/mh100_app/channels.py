@@ -4,12 +4,16 @@ from __future__ import annotations
 from .models import ChannelDef, Kind
 
 CHANNELS: dict[str, ChannelDef] = {c.id: c for c in [
-    ChannelDef(id="p_up_bar", label="Upstream pressure (tee)", unit="bar abs", kind=Kind.MEASURED, pressure_reference="absolute",
-               description="PT-1 at the gas/water tee", uncertainty_note="transducer class per instrument setup; Rev A requirement ±0.05 bar"),
+    ChannelDef(id="p_up_bar", label="Upstream pressure", unit="bar abs", kind=Kind.MEASURED, pressure_reference="absolute",
+               description="WIKA A-10 at the upstream tee (owner-confirmed); ±0.5% of span",
+               uncertainty_note="±1.25 bar for 250 bar range variant; exact installed range unverified"),
     ChannelDef(id="p_down_bar", label="Downstream pressure (BPR inlet)", unit="bar abs", kind=Kind.MEASURED, pressure_reference="absolute",
-               description="at the outlet fitting / BPR inlet"),
-    ChannelDef(id="dp_mbar", label="Differential pressure (capillary)", unit="mbar", kind=Kind.MEASURED, pressure_reference="differential",
-               description="dPT-1 across the cooled capillary; requirement ≤ 1 mbar resolution"),
+               description="WIKA A-10 downstream of capillary / BPR inlet (owner-confirmed); ±0.5% of span"),
+    ChannelDef(id="dp_mbar", label="Differential pressure (COMPUTED)", unit="mbar", kind=Kind.ESTIMATED, pressure_reference="differential",
+               description="Computed as p_up − p_down from two WIKA A-10 absolute transducers. "
+                           "Resolution ±1770 mbar — NOT suitable for plugging onset detection (signal ~5-40 mbar). "
+                           "Gross blockage alarm only. See docs/wika_a10_dp_assessment.md.",
+               uncertainty_note="±1.77 bar (RSS of two ±0.5% span sensors). A dedicated DP transducer is recommended for quantitative plugging measurements."),
     ChannelDef(id="t_rail_c", label="Cooling rail temperature", unit="°C", kind=Kind.MEASURED, description="PT100 in the copper rail (IEC 60751 class A)"),
     ChannelDef(id="t_rail_setpoint_c", label="Rail setpoint", unit="°C", kind=Kind.MEASURED, description="controller setpoint (read-back, not actuated here)"),
     ChannelDef(id="t_fluid_est_c", label="Fluid temperature (ESTIMATE)", unit="°C", kind=Kind.ESTIMATED,
@@ -21,8 +25,10 @@ CHANNELS: dict[str, ChannelDef] = {c.id: c for c in [
     ChannelDef(id="t_hot_c", label="TEC hot side", unit="°C", kind=Kind.MEASURED, description="hot-plate sensor, if instrumented"),
     ChannelDef(id="t_coolant_in_c", label="Coolant inlet", unit="°C", kind=Kind.MEASURED),
     ChannelDef(id="tec_current_a", label="TEC current", unit="A", kind=Kind.MEASURED, description="controller read-back"),
-    ChannelDef(id="q_ch4_sccm", label="Methane flow", unit="sccm (0 °C, 1 atm)", kind=Kind.MEASURED, description="MFC read-back"),
-    ChannelDef(id="q_h2o_ul_min", label="Water flow", unit="µL/min", kind=Kind.MEASURED, description="pump read-back"),
+    ChannelDef(id="q_ch4_sccm", label="Methane flow", unit="sccm (0 °C, 1 atm)", kind=Kind.MEASURED,
+               description="Teledyne ISCO 65DM syringe pump (methane) — read-back via serial; volumetric converted to sccm at STP"),
+    ChannelDef(id="q_h2o_ul_min", label="Water flow", unit="µL/min", kind=Kind.MEASURED,
+               description="Teledyne ISCO 65DM syringe pump (water) — read-back via serial"),
     ChannelDef(id="purge_slpm", label="N₂ purge", unit="sL/min", kind=Kind.MEASURED),
     ChannelDef(id="enclosure_dewpoint_c", label="Enclosure dew point", unit="°C", kind=Kind.MEASURED),
     ChannelDef(id="hydrate_status", label="Hydrate status (INFERRED)", unit="-", kind=Kind.INFERRED,

@@ -114,20 +114,50 @@ export function InstrumentSetup({ mode }: Props) {
         </Table>
       </Card>
 
-      {/* Known hardware info */}
+      {/* Existing laboratory hardware */}
       <Card withBorder p="sm">
-        <Title order={5} mb="xs">Known Hardware (Unverified)</Title>
+        <Title order={5} mb="xs">Existing Laboratory Hardware (Owner-Confirmed)</Title>
         <Text size="xs" c="dimmed" mb="xs">
-          The following hardware interfaces have been stubbed but not verified
-          against physical instruments. Connection parameters are based on
-          observations and documentation, not confirmed operation.
+          The following instruments are the existing Chen et al. (2017) apparatus,
+          confirmed by the laboratory owner as the current setup. Physical labels,
+          electrical interfaces, and COM ports have NOT been individually verified.
+          See config/equipment.yaml for full provenance tags.
         </Text>
         <Stack gap="xs">
-          <Text size="xs">• TE Tech TC-720 TEC controller — COM9, addr 99 (Modbus RTU, observed but unverified)</Text>
-          <Text size="xs">• PixeLink PL-D755MU camera — USB3 (resolution calibration required)</Text>
-          <Text size="xs">• LabSpec 6 Raman — file export watcher (directory path unverified)</Text>
-          <Text size="xs">• Alicat mass flow controllers — RS-232 (address scheme unverified)</Text>
-          <Text size="xs">• Omega pressure transducer — analog input (ADC card unverified)</Text>
+          <Text size="xs" fw={600}>Fluid Delivery</Text>
+          <Text size="xs">• 2× Teledyne ISCO 65DM syringe pumps (methane + DI water) — 10,000 psi, RS-232 serial (COM ports unverified)</Text>
+          <Text size="xs">• Equilibar ZF1SNN8 back-pressure regulator — rated 200 bar</Text>
+          <Text size="xs" fw={600}>Pressure</Text>
+          <Text size="xs">• 2× WIKA A-10 pressure transducers (upstream + downstream) — 207 bar range, ±0.5% span, analog output to NI DAQ</Text>
+          <Text size="xs" c="orange">  ⚠ ΔP from two absolute sensors: ±1770 mbar resolution — gross blockage alarm only, not plugging onset</Text>
+          <Text size="xs" fw={600}>Data Acquisition</Text>
+          <Text size="xs">• National Instruments cDAQ-9171 USB chassis — installed modules UNKNOWN (need physical inspection)</Text>
+          <Text size="xs">• Existing LabVIEW acquisition programme — channels and export format UNKNOWN</Text>
+          <Text size="xs" fw={600}>Raman Spectroscopy</Text>
+          <Text size="xs">• HORIBA LabRAM HR Evolution — LabSpec 6 software, 532 nm laser (observed), Synapse BiDD detector (observed)</Text>
+          <Text size="xs">• Integration: file-based export watcher (primary); automation licence unknown</Text>
+          <Text size="xs" fw={600}>Thermal Control</Text>
+          <Text size="xs">• TE Technology HP-127-1.4-1.5-74 TEC — 65 W rated (oversized for MH-100 load)</Text>
+          <Text size="xs">• TE Technology MP-2444 thermistor + RS485 PID controller — COM9, addr 99 (observed; model/protocol unverified)</Text>
+          <Text size="xs" fw={600}>Imaging</Text>
+          <Text size="xs">• Microscope CCD camera (existing Raman system) — model, sensor, and interface UNKNOWN</Text>
+          <Text size="xs">• ICI 9640P thermal camera — availability unverified</Text>
+        </Stack>
+      </Card>
+
+      {/* MH-100 Microsystem (what we are designing) */}
+      <Card withBorder p="sm">
+        <Title order={5} mb="xs">MH-100 Microsystem (Custom Design)</Title>
+        <Text size="xs" c="dimmed" mb="xs">
+          MH-100 designs only the microsystem box: the custom capillary reactor
+          and its immediate support. Everything outside this box is existing
+          apparatus used as-is.
+        </Text>
+        <Stack gap="xs">
+          <Text size="xs">• Fused-silica capillary reactor (Molex TSU100375, 100 µm ID, 375 µm OD) — replaces the original silicon-Pyrex chip</Text>
+          <Text size="xs">• PEEK-supported cooling cartridge with kinematic mounting and enlarged optical window</Text>
+          <Text size="xs">• Inlet transition (micro tee or custom manifold) — combining CH₄/H₂O streams before capillary</Text>
+          <Text size="xs">• Cooling assembly reuses existing TE Technology hardware in MH-100 cartridge geometry</Text>
         </Stack>
       </Card>
     </Stack>

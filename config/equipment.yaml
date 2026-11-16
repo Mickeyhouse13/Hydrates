@@ -2,13 +2,28 @@
 #
 # provenance values:
 #   CONFIRMED_CURRENT              identified from the current laboratory (photograph, label, manual)
+#   OWNER_CONFIRMED_REUSE          owner confirms the historical apparatus is the intended existing setup;
+#                                  NOT equivalent to individually verified model labels, electrical interfaces,
+#                                  or pressure ratings — physical check still required before CONFIRMED_CURRENT
 #   PUBLISHED_HISTORICAL_APPARATUS apparatus reported in the cited paper; NOT verified to exist in the current laboratory
+#   OBSERVED_SOFTWARE_SETTING      observed on laboratory computer screens (owner report); software state, not physical verification
 #   MANUFACTURER_DOCUMENT          taken from a manufacturer drawing/listing (specification, not a lab fact)
 #   UNKNOWN                        value is null; do not infer
 #
-# Chen, Pinho, Hartman, Lab Chip 2017, 17, 3051-3060, doi:10.1039/C7LC00645D (main text, Sec. 2.1-2.3).
-registry_version: 2026-11-10
+# Primary reference: Chen, Pinho, Hartman, Lab Chip 2017, 17, 3051-3060, doi:10.1039/C7LC00645D (main text, Sec. 2.1-2.3).
+# Design-basis correction 2026-11-16: owner confirms this is the existing laboratory apparatus.
+# The primary change is replacing the silicon-Pyrex microreactor with a custom fused-silica capillary reactor.
+#
+# CUSTOMIZATION SCOPE (from Chen 2017 Figure 2 P&ID):
+#   MH-100 designs ONLY the "Microsystem" box: the capillary reactor, PEEK cartridge,
+#   TEC cooling, thermistor, and Raman observation window. Everything outside that box
+#   (pumps, control panel, valves, check valves, pressure relief valves, filters,
+#   pressure transducers, BPR, waste vial, tubing) is existing apparatus — used as-is.
+registry_version: 2026-11-16
 
+# ==========================================================================
+# CURRENT LABORATORY — physically identified items
+# ==========================================================================
 current_laboratory:
   objective_50x:
     provenance: CONFIRMED_CURRENT
@@ -16,13 +31,159 @@ current_laboratory:
     evidence: "identified from laboratory photographs (owner); Edmund/Evident listings and Olympus drawing for specifications"
     note: "IR-corrected (700-1300 nm). Compatibility with a 532 nm Raman pathway is NOT assumed."
 
+# ==========================================================================
+# OWNER-CONFIRMED REUSE — the Chen et al. apparatus is the existing lab
+# ==========================================================================
+# Owner confirmation (2026-11-16): the historical apparatus reported in Chen, Pinho & Hartman (2017)
+# is the intended existing experimental setup for MH-100. These are expected existing instruments,
+# not hypothetical equipment to purchase. Physical labels, electrical interfaces, and pressure
+# ratings must still be checked before treating each specification as verified.
+owner_confirmed_reuse:
+  source: {citation: "Chen, Pinho, Hartman 2017", doi: "10.1039/C7LC00645D"}
+  confirmation: "Owner confirms (2026-11-16) this is the existing laboratory apparatus. Reuse intended."
+
+  methane_pump:
+    provenance: OWNER_CONFIRMED_REUSE
+    model: "Teledyne ISCO 65DM"
+    type: "high-pressure syringe pump"
+    fluid: "methane"
+    max_pressure_psi: 10000      # from ISCO spec; 690 bar
+    note: "Reuse confirmed. Pressure limit and relief device are mandatory safety items (see safety section). Check physical label and COM port."
+
+  water_pump:
+    provenance: OWNER_CONFIRMED_REUSE
+    model: "Teledyne ISCO 65DM"
+    type: "high-pressure syringe pump"
+    fluid: "deionized water"
+    max_pressure_psi: 10000
+    note: "Reuse confirmed. Same model as methane pump. Check physical label and COM port."
+
+  back_pressure_regulator:
+    provenance: OWNER_CONFIRMED_REUSE
+    model: "Equilibar ZF1SNN8"
+    reported_max_bar: 200
+    note: "Reuse confirmed. The reference fluid-handling architecture (Chen 2017 Figure 2) uses this BPR downstream. Check diaphragm condition and pressure rating label."
+
+  pressure_transducers:
+    provenance: OWNER_CONFIRMED_REUSE
+    model: "WIKA A-10"
+    count: 2
+    positions: ["upstream (tee)", "downstream (BPR inlet)"]
+    reported_range_bar: 207
+    reported_accuracy_percent: 0.5
+    reported_output: "4-20 mA or 0-10 V (check installed version)"
+    note: "Reuse confirmed for absolute pressure monitoring. Differential-pressure resolution for plugging measurements is a separate open question (see docs/wika_a10_dp_assessment.md). Check labels, wiring, and NI module connection."
+
+  daq_system:
+    provenance: OWNER_CONFIRMED_REUSE
+    chassis: "National Instruments cDAQ-9171"
+    software: "LabVIEW (existing acquisition programme)"
+    note: "Reuse confirmed. Installed NI modules NOT identified — need to open the chassis and read labels. The existing LabVIEW programme is a primary integration path for T/P/flow telemetry to MH-100."
+
+  raman_spectrometer:
+    provenance: OWNER_CONFIRMED_REUSE
+    instrument: "HORIBA LabRAM HR Evolution (Jobin-Yvon)"
+    software: "LabSpec 6"
+    laser: {type: "DPSS", wavelength_nm: 532, reported_source_power_mw: 48}
+    laser_note: "48 mW is the REPORTED SOURCE power, not the power at the sample; 532 nm is published evidence, not confirmation that this is the currently active laser"
+    objective_published: {model: "Olympus MPlanN", magnification: 10, na: 0.25, working_distance_mm: 10.6}
+    detector_published: "Synapse EM CCD"
+    grating_grooves_per_mm: 1800
+    spectral_exposure_s: 10
+    note: "Reuse confirmed. LabSpec 6 file-based integration is the primary path. Automation (Script/ActiveX) availability unknown — ask HORIBA. The installed laser, detector and objective may differ from the 2017 publication (LabSpec 6 observations show Synapse BiDD detector, x50_Nir objective, and three laser options)."
+
+  tec_module:
+    provenance: OWNER_CONFIRMED_REUSE
+    model: "TE Technology HP-127-1.4-1.5-74"
+    reported_max_w: 65
+    note: "Reuse subject to compatibility with the MH-100 custom PEEK-supported cartridge. The existing module is 62x62 mm — grossly oversized for the MH-100 cold load (~0.84 W). Smaller modules (15 mm class) may be better matched but the existing module works if the efficiency penalty is acceptable. See docs/cooling_comparison.md."
+
+  thermistor:
+    provenance: OWNER_CONFIRMED_REUSE
+    model: "TE Technology MP-2444"
+    note: "Reuse confirmed for controller feedback. Retained with the existing PID controller."
+
+  tec_controller:
+    provenance: OWNER_CONFIRMED_REUSE
+    description: "TE Technology RS485 PID controller"
+    observed_com_port: "COM9"
+    observed_address: 99
+    note: "Reuse confirmed. Exact controller model is unidentified — the RS485 PID descriptor comes from the paper, COM9/addr 99 from LabSpec screenshots. Communication protocol (Modbus RTU or proprietary) needs verification."
+
+  ir_camera:
+    provenance: OWNER_CONFIRMED_REUSE
+    model: "ICI 9640P"
+    note: "Reuse if still available. Availability and condition unverified."
+
+  microscope_camera:
+    provenance: OWNER_CONFIRMED_REUSE
+    description: "CCD camera for propagation tracking (existing Raman microscope system)"
+    pixel_scale_um_published: 2.78
+    frame_rate_fps_published: 15
+    note: "Camera model, sensor and optics NOT stated in the paper. LabSpec 6 shows video controls. The camera is part of the existing Raman microscope system."
+
+# ==========================================================================
+# MH-100 MICROSYSTEM — the custom assembly we are designing
+# ==========================================================================
+# This is the ONLY part of the apparatus that MH-100 customizes.
+# It replaces the original silicon-Pyrex microreactor chip inside the
+# "Microsystem" box of the Chen 2017 P&ID (Figure 2). Everything outside
+# that box is existing apparatus used as-is.
+mh100_microsystem:
+  capillary_reactor:
+    provenance: MANUFACTURER_DOCUMENT
+    description: "Custom fused-silica capillary reactor replacing the original silicon-Pyrex chip"
+    supplier: "Molex / Polymicro Technologies"
+    part_number: "TSU100375"
+    id_um: 100
+    od_um: 375
+    material: "fused silica, polyimide-coated"
+    note: "Published performance (cooling rates, growth kinetics, thermal uniformity, pressure qualification) from the original chip does NOT apply to this geometry."
+  peek_cartridge:
+    provenance: MANUFACTURER_DOCUMENT
+    description: "Custom PEEK-supported cooling cartridge with kinematic mounting"
+    material: "PEEK"
+    features: ["capillary support channel", "enlarged optical observation area", "TEC mounting face", "kinematic alignment features"]
+    note: "MH-100 Rev A design. Provides mechanical support, thermal interface, and optical access for the capillary."
+  inlet_transition:
+    provenance: UNKNOWN
+    description: "Inlet transition from separate CH4/H2O high-pressure lines to capillary"
+    note: "The original chip had integrated on-chip mixing. The capillary has no mixing zone — a custom inlet manifold or tee is needed to combine the two streams before the capillary entrance. Design pending."
+  cooling_assembly:
+    provenance: OWNER_CONFIRMED_REUSE
+    description: "TEC cooling for the microsystem — reuses existing TE Technology hardware"
+    tec: "TE Technology HP-127-1.4-1.5-74 (existing, owner-confirmed)"
+    thermistor: "TE Technology MP-2444 (existing, owner-confirmed)"
+    controller: "TE Technology RS485 PID (existing, model unidentified)"
+    note: "The existing 62x62 mm TEC is oversized for the MH-100 cold load (~0.84 W) but functional. Retained unless compatibility or thermal calculations justify replacement. See docs/cooling_comparison.md."
+  optical_window:
+    provenance: MANUFACTURER_DOCUMENT
+    description: "Enlarged optical observation area in the PEEK cartridge"
+    note: "Must accommodate Raman excitation/collection and brightfield imaging through the fused-silica capillary wall. Optical path design depends on objective selection."
+
+# ==========================================================================
+# PUBLISHED HISTORICAL APPARATUS — kept as scientific reference
+# ==========================================================================
+# This section is retained as the scientific reference record.
+# It describes the apparatus as published, not as it exists now.
+# The owner_confirmed_reuse section above is the current engineering reference.
 published_historical_apparatus:
   source: {citation: "Chen, Pinho, Hartman 2017", doi: "10.1039/C7LC00645D"}
+  note: "SCIENTIFIC REFERENCE ONLY. For current engineering use, see owner_confirmed_reuse."
+  reactor:
+    provenance: PUBLISHED_HISTORICAL_APPARATUS
+    type: "silicon-Pyrex microfluidic chip"
+    manufacturer: "Little Things Factory"
+    channel_cross_section_um: "200 x 200"
+    mixing_zone_volume_ul: 4.5
+    crystallization_zone_volume_ul: 27.7
+    equivalent_length_mm: 692
+    note: "REPLACED in MH-100 by custom fused-silica capillary reactor (100 um ID). Published cooling rates, growth kinetics, thermal uniformity, and pressure qualification do NOT apply to the new geometry."
   raman_system:
     provenance: PUBLISHED_HISTORICAL_APPARATUS
     instrument: "Horiba LabRAM HR Evolution (Jobin-Yvon)"
     laser: {type: "DPSS", wavelength_nm: 532, reported_source_power_mw: 48}
-    laser_note: "48 mW is the REPORTED SOURCE power, not the power at the sample; 532 nm is published evidence, not confirmation of the installed laser"
+    laser_note: "48 mW is the REPORTED SOURCE power, not the power at the sample"
     objective: {model: "Olympus MPlanN", magnification: 10, na: 0.25, working_distance_mm: 10.6}
     detector: "Synapse EM CCD"
     grating_grooves_per_mm: 1800
@@ -46,7 +207,9 @@ published_historical_apparatus:
     controller: "TE Technology RS485 PID"
     ir_camera: "ICI 9640P"
 
-# Phase 7: settings OBSERVED on the laboratory computer screens / photographs (owner report). They are software states, NOT proof of physical hardware or operating status.
+# ==========================================================================
+# OBSERVED SOFTWARE SETTINGS — from laboratory computer screenshots
+# ==========================================================================
 current_laboratory_observations:
   labspec6:
     provenance: OBSERVED_SOFTWARE_SETTING
@@ -77,6 +240,9 @@ current_laboratory_observations:
     nominal_range: "0-30 V, 0-5 A"
     note: "Present in the photographs. Its connection to the thermal system is UNVERIFIED: do not assume it is the TEC supply."
 
+# ==========================================================================
+# MANUFACTURER REFERENCE — from datasheets and manuals
+# ==========================================================================
 manufacturer_reference_config:
   source: {citation: "HORIBA LabRAM HR Evolution user manual, p.26 (as summarised by the project owner; the PDF is encrypted and its text was NOT independently read)",
            url: "https://www.dartmouth.edu/emlab/docs/horiba_scientific_labram_hr_evolution_raman_spectrometer_manual.pdf"}
@@ -96,25 +262,52 @@ manufacturer_reference_config:
     documented: "HORIBA lists 'Script and ActiveX': in-application VBS scripting and ActiveX components for external programmes (product page); separate EzSpec-SDK (Python/C++/C#/LabVIEW) targets spectrometers/detectors (iHR, MicroHR, Synapse, Syncerity)"
     urls: ["https://www.horiba.com/twn/products/detail/action/show/Product/script-and-activex-1658/", "https://www.rdworldonline.com/horiba-releases-sdk-for-third-party-control-of-its-spectrometers-and-detectors/"]
     note: "Python control of LabSpec 6 itself is NOT documented in what was found; a COM bridge is a possibility only. Licence/availability of the ActiveX/SDK options on the installed system is unknown. Ask HORIBA."
+  isco_65dm:
+    provenance: MANUFACTURER_DOCUMENT
+    model: "Teledyne ISCO 65DM"
+    max_pressure_psi: 10000
+    max_pressure_bar: 690
+    capacity_ml: 65
+    flow_range: "0.001 to 25 mL/min"
+    communication: "RS-232 serial; some models support RS-485 or IEEE-488"
+    note: "Manufacturer specification. Communication interface on installed units must be verified."
+  wika_a10:
+    provenance: MANUFACTURER_DOCUMENT
+    model: "WIKA A-10"
+    range_options_bar: [100, 160, 250, 400, 600]
+    accuracy_percent_span: 0.5
+    output_options: ["4-20 mA", "0-10 V", "0-5 V"]
+    supply_voltage: "10-30 VDC"
+    note: "Generic model specification. The installed range (207 bar reported) suggests a 250 bar range variant. Exact range, output type, and wiring must be verified on the installed units."
 
-verified_installed_config: {}   # EMPTY until equipment is physically identified (label, manual, measurement)
+# ==========================================================================
+# VERIFIED INSTALLED — physically identified (label, manual, measurement)
+# ==========================================================================
+verified_installed_config: {}   # EMPTY until equipment is physically identified
 
-unknown:   # null = UNKNOWN; do not fill without a label, manual or measurement
+# ==========================================================================
+# UNKNOWN — null until identified
+# ==========================================================================
+unknown:
   laser_physical_operating_status_532_633_785: null
-  te_technology_controller_model: null
-  te_technology_sensor_type: null
-  te_technology_tec_rating: null
-  te_technology_communication_protocol: null
+  te_technology_controller_model: null           # RS485 PID is the paper's description; exact model (TC-720? TC-36-25?) unknown
+  te_technology_communication_protocol: null      # Modbus RTU or proprietary? baud rate?
   lavolta_bps305_function_in_thermal_system: null
   labspec6_script_activex_licensed_and_usable: null
   python_control_of_labspec6_supported: null
-  existing_raman_instrument_installed: null        # whether the historical Raman system remains installed
-  raman_laser_wavelength_installed_nm: null
-  raman_laser_power_at_sample_mw: null             # distinct from the reported 48 mW source power
+  raman_laser_wavelength_installed_nm: null       # may differ from the published 532 nm
+  raman_laser_power_at_sample_mw: null            # distinct from the reported 48 mW source power
   live_video_camera: {manufacturer: null, model: null, sensor: null, pixel_um: null, interface: null}
   camera_relay_magnification: null
   brightfield_illumination: null
   raman_control_interface_or_api: null
   camera_trigger_and_synchronization: null
-  simultaneous_video_and_raman: null               # UNVERIFIED
-  historical_instruments_still_installed: null
+  simultaneous_video_and_raman: null              # UNVERIFIED
+  ni_cdaq_installed_modules: null                 # need to open chassis and read module labels
+  isco_pump_communication_ports: null             # RS-232 addresses and COM ports
+  isco_pump_serial_numbers: null
+  wika_a10_installed_range_bar: null              # check label: 160? 250? 400?
+  wika_a10_output_type: null                      # 4-20 mA or 0-10 V?
+  wika_a10_ni_module_connection: null             # which NI module slot?
+  existing_labview_programme_capabilities: null   # what does the current VI read and log?
+  labview_data_export_format: null                # CSV? TDMS? shared variable?

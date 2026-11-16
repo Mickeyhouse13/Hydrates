@@ -82,19 +82,28 @@ export function SystemStatus() {
 
         <Grid.Col span={{ base: 12, md: 6 }}>
           <Card withBorder p="sm">
-            <Title order={5} mb="sm">Architecture</Title>
+            <Title order={5} mb="sm">Integration Architecture</Title>
             <Stack gap="xs">
               <Text size="xs">
                 <strong>Backend:</strong> FastAPI + uvicorn, async WebSocket broadcast,
                 ring-buffer telemetry store, sqlite experiment metadata.
               </Text>
               <Text size="xs">
-                <strong>Adapters:</strong> Abstract sensor/camera/Raman adapters with
-                per-mode implementations (SIMULATION, REPLAY, LIVE).
+                <strong>LabVIEW / NI DAQ Bridge:</strong> Reads T/P/flow from the existing
+                LabVIEW programme (cDAQ-9171) via shared file export. Read-only — does not
+                send commands to the DAQ.
               </Text>
               <Text size="xs">
-                <strong>Telemetry Bus:</strong> Async sampling loop → ring buffer →
-                WebSocket broadcast. Stale detection at 2× sample interval.
+                <strong>Raman (LabSpec 6):</strong> File-based integration — watches the
+                LabSpec export directory for new .txt/.spc spectra. No automation API.
+              </Text>
+              <Text size="xs">
+                <strong>Pumps (ISCO 65DM):</strong> RS-232 serial read-only queries for
+                pressure, flow, and volume. Setpoints remain on the pump front panel.
+              </Text>
+              <Text size="xs">
+                <strong>TEC Controller:</strong> RS-485 read-only (COM9, addr 99) for
+                temperature setpoint, sensor reading, output %. Model and protocol unverified.
               </Text>
               <Text size="xs">
                 <strong>Frontend:</strong> React + TypeScript + Vite, Mantine UI,
@@ -104,10 +113,6 @@ export function SystemStatus() {
                 <strong>Physics Bridge:</strong> Connects to existing scientific code
                 in src/mh100 for equilibrium calculations, Taylor flow analysis,
                 and Raman classification.
-              </Text>
-              <Text size="xs">
-                <strong>Storage:</strong> Local-first. sqlite for metadata,
-                CSV/JSON/npz for bulk telemetry and media.
               </Text>
             </Stack>
           </Card>

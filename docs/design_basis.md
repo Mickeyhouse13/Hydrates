@@ -3,6 +3,14 @@
 Status: **DRAFT — Phase 2 not marked complete** (open items in §8). Pressures absolute; SI internally. Nothing here establishes pressure-system approval.
 Reproduce: `PYTHONPATH=src` + `python -m mh100.validation.{rev_a_report,phase2_report}`; equilibrium in the pinned `.venv312` (see `equilibrium_model.md`). Tests: 80 pass, 1 skip (pinned env).
 
+## 0. MH-100 Customization Scope
+
+**MH-100 designs only the microsystem** — the dashed "Microsystem" box in the Chen 2017 P&ID (Figure 2). This comprises: the custom fused-silica capillary reactor (replacing the original silicon-Pyrex chip), the PEEK-supported cooling cartridge, the TEC/thermistor assembly, the inlet transition, and the Raman/optical observation window.
+
+Everything outside the microsystem box is **existing apparatus used as-is**: both Teledyne ISCO 65DM pumps, all valves (pressure relief, check, on/off), the control panel, inline filters, both WIKA A-10 pressure transducers, the Equilibar ZF1SNN8 back-pressure regulator, the waste collection, and all interconnecting tubing. The NI cDAQ-9171, LabVIEW acquisition programme, HORIBA LabRAM HR Evolution, and TE Technology cooling hardware are also existing — MH-100 integrates with them but does not redesign them.
+
+Owner confirmation (2026-11-16): the historical apparatus reported in Chen, Pinho & Hartman (2017) is the existing laboratory setup. See `config/equipment.yaml` for the full provenance-tagged registry.
+
 ## 1. Chen, Pinho & Hartman 2017 (main text and ESI both read)
 **Apparatus:** silicon microchannels 200×200 µm (Little Things Factory), 1 mm Pyrex lid; mixing 4.5 µL + crystallization 27.7 µL zones (≈692 mm equivalent length, serpentine) separated by through-etch insulation; flow 2–80 µL/min → 0.4–16.1 min (reproduced). TEC TE Technology HP-127-1.4-1.5-74 (65 W max), 1.05 K/s, thermistor MP-2444 + PID, dry-air heat-sink purge. **IR map: temperature distribution across the observation zone 0.1033 K** (ESI Fig S2; zone size not stated). ISCO 65DM pumps, Equilibar ZF1SNN8 BPR, WIKA A-10 transducers (±0.5 %). Raman 532 nm/48 mW, 10×/0.25 NA/10.6 mm WD; camera 2.78 µm/px, 15 fps (rate accuracy 0.20 µm/s). Annular flow (CH₄ core, wall water film). Protocol: ice at 263.15 K → 273.65 K (hydrate from melt, memory effect) → T_eq+1 K → target subcooling (±0.05 K). Propagation rate independent of CH₄ flow; increases with subcooling and pressure.
 **Model (main text + ESI S5–S11):** r_t⁻¹ = r_h⁻¹ + r_c⁻¹ with r_h = h′ΔT^2.5/(ρ_HΔH) and r_c = k′k_C/(k′+k_C)·M/(ωρ_H)·C_m; ρ_H 920 kg/m³, ΔH 436.5 kJ/kg, ω 0.13, n = 2.5 fitted, E_a 64.83 kJ/mol, A 3.25×10⁹ m/s, δ_s 0.13 µm. **C_m(P) is not tabulated but follows from Table 2 β_B (ESI S9):** 750, 990, 1232, 1518, 1783, 2033 mol/m³ at 30.0–80.9 bar; the 4 K and 1 K inversions agree within 2 %, and 1518 at 60.8 bar matches the paper's stated ΔC ≈ 1.5×10³.
