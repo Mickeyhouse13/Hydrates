@@ -4,22 +4,25 @@
  * instrument: pressure, temperature, and flow changes happen manually at the
  * instrument; this page only records what the operator observed and confirmed.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Stack, Title, Text, Card, Group, Badge, Button, Select, NumberInput,
-  Progress, Textarea, Alert, Grid, Divider, ActionIcon, Tooltip, Checkbox, Loader,
+  Progress, Textarea, Alert, Grid, Divider, ActionIcon, Tooltip, Checkbox, Table,
 } from '@mantine/core';
 import {
   IconPlayerPlay, IconPlayerPause, IconPlayerStop, IconChevronLeft, IconChevronRight,
-  IconAlertTriangle, IconDownload, IconFlask,
+  IconAlertTriangle, IconDownload, IconFlask, IconCalculator, IconFileSpreadsheet, IconFileTypeTxt,
 } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
+import uPlot from 'uplot';
+import 'uplot/dist/uPlot.min.css';
 import { VideoStream } from '../components/VideoStream';
 import { TimeChart } from '../components/TimeChart';
 import type { Series } from '../components/TimeChart';
-import { protocolApi } from '../utils/api';
+import { get, protocolApi } from '../utils/api';
 import type {
   ProtocolId, ProtocolTemplateMeta, ProtocolRunDTO, StepRecordDTO, TelemetryFrame, Mode, EvidenceKey,
+  RamanSpectrum,
 } from '../types';
 
 interface Props {
@@ -44,6 +47,18 @@ const EVIDENCE_LABEL: Record<EvidenceKey, string> = {
   equilibrium_replicate: 'Equilibrium replicate recorded',
   operator_confirmation: 'Operator confirmation',
 };
+
+function fmtElapsed(s: number | null): string {
+  if (s === null || !Number.isFinite(s)) return '—';
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return m > 0 ? `${m}m ${sec}s` : `${sec}s`;
+}
+
+function fmtClock(tS: number | null): string {
+  if (tS === null) return '—';
+  return `t=${tS.toFixed(1)}s`;
+}
 
 export function ProtocolExplorer({ frames, mode }: Props) {
   const [templates, setTemplates] = useState<ProtocolTemplateMeta[]>([]);
@@ -75,6 +90,70 @@ export function ProtocolExplorer({ frames, mode }: Props) {
       setRun(r.run as ProtocolRunDTO);
     } catch { /* ignore */ }
   }, []);
+
+  // Poll the run while it is actively running so elapsed-time display stays live —
+  // elapsed_s is computed server-side at read time, not ticked client-side.
+  useEffect(() => {
+    if (!run || run.status !== 'running') return;
+    const id = setInterval(() => refreshRun(run.run_id), 2000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run?.run_id, run?.status]);
+
+  // Raman spectrum (for the live panel) — polled independently of the run, same
+  // cadence as the dedicated Raman page.
+  const [spectrum, setSpectrum] = useState<RamanSpectrum | null>(null);
+  const ramanPlotRef = useRef<HTMLDivElement>(null);
+  const ramanChartRef = useRef<uPlot | null>(null);
+
+  useEffect(() => {
+    const fetchSpectrum = () => get<RamanSpectrum>('/api/raman/latest').then(setSpectrum).catch(() => {});
+    fetchSpectrum();
+    const id = setInterval(fetchSpectrum, 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!ramanPlotRef.current || !spectrum) return;
+    const el = ramanPlotRef.current;
+    if (ramanChartRef.current) {
+      ramanChartRef.current.destroy();
+      ramanChartRef.current = null;
+    }
+    const x = new Float64Array(spectrum.x_cm1);
+    const y = new Float64Array(spectrum.y);
+    const u = new uPlot({
+      width: el.clientWidth || 440,
+      height: 160,
+      scales: { x: { time: false } },
+      axes: [
+        { label: 'cm⁻¹', stroke: '#888', size: 30 },
+        { label: 'a.u.', stroke: '#888', size: 40 },
+      ],
+      series: [{ label: 'Wavenumber' }, { label: 'Intensity', stroke: '#40c057', width: 1.2 }],
+      legend: { show: false },
+    }, [x, y], el);
+    ramanChartRef.current = u;
+    const ro = new ResizeObserver(() => { if (el.clientWidth > 0) u.setSize({ width: el.clientWidth, height: 160 }); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [spectrum]);
+
+  // Protocol C: on-demand equilibrium analysis from recorded replicates.
+  const [eqAnalysis, setEqAnalysis] = useState<Record<string, unknown> | null>(null);
+  const [eqBusy, setEqBusy] = useState(false);
+  const runEquilibriumAnalysis = async (runId: string) => {
+    setEqBusy(true);
+    try {
+      const r = await protocolApi.equilibriumAnalysis(runId);
+      setEqAnalysis(r.analysis);
+    } catch (e) {
+      notifications.show({ message: String(e), color: 'red' });
+    }
+    setEqBusy(false);
+  };
+
+  useEffect(() => { setEqAnalysis(null); }, [run?.run_id]);
 
   const createRun = async () => {
     setBusy(true);
@@ -233,9 +312,19 @@ export function ProtocolExplorer({ frames, mode }: Props) {
           {run.experiment_id && <Badge variant="outline">exp: {run.experiment_id}</Badge>}
         </Group>
         <Group gap="xs">
-          <Tooltip label="Export run JSON">
-            <ActionIcon component="a" href={protocolApi.exportUrl(run.run_id)} variant="light" target="_blank">
+          <Tooltip label="Export run as JSON">
+            <ActionIcon component="a" href={protocolApi.exportJsonUrl(run.run_id)} variant="light" target="_blank">
               <IconDownload size={16} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label="Export run as CSV (one row per step)">
+            <ActionIcon component="a" href={protocolApi.exportCsvUrl(run.run_id)} variant="light" target="_blank">
+              <IconFileSpreadsheet size={16} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label="Export a human-readable summary report">
+            <ActionIcon component="a" href={protocolApi.exportSummaryUrl(run.run_id)} variant="light" target="_blank">
+              <IconFileTypeTxt size={16} />
             </ActionIcon>
           </Tooltip>
           {run.status === 'running' && (
@@ -280,9 +369,16 @@ export function ProtocolExplorer({ frames, mode }: Props) {
             <Stack gap="xs">
               <Group justify="space-between">
                 <Title order={4}>{step.title}</Title>
-                <Badge color={step.status === 'completed' ? 'green' : step.status === 'skipped' ? 'gray' : 'blue'}>
-                  {step.status}
-                </Badge>
+                <Group gap={6}>
+                  {step.started_t_s !== null && (
+                    <Tooltip label={`Started ${fmtClock(step.started_t_s)}${step.completed_t_s !== null ? `, completed ${fmtClock(step.completed_t_s)}` : ''}`}>
+                      <Text size="xs" c="dimmed">⏱ {fmtElapsed(step.elapsed_s)}</Text>
+                    </Tooltip>
+                  )}
+                  <Badge color={step.status === 'completed' ? 'green' : step.status === 'skipped' ? 'gray' : 'blue'}>
+                    {step.status}
+                  </Badge>
+                </Group>
               </Group>
               {step.historical_reference_only && (
                 <Badge color="yellow" variant="light" size="sm" style={{ alignSelf: 'flex-start' }}>
@@ -414,14 +510,80 @@ export function ProtocolExplorer({ frames, mode }: Props) {
               <VideoStream mode={mode} width={520} height={360} />
             </Card>
             <Card withBorder p="sm">
-              <Group justify="space-between">
-                <Text size="sm" fw={600}>Raman status</Text>
+              <Group justify="space-between" mb={4}>
+                <Text size="sm" fw={600}>Raman</Text>
                 <Badge variant="light">{latest?.values['hydrate_status']?.kind ?? 'unknown'}</Badge>
               </Group>
-              <Text size="xs" c="dimmed">
+              <Text size="xs" c="dimmed" mb={6}>
                 hydrate_status = {latest?.values['hydrate_status']?.value ?? '—'} (0 none, 1 optical change, 2 Raman-confirmed)
               </Text>
+              {spectrum ? (
+                <div ref={ramanPlotRef} style={{ width: '100%' }} />
+              ) : (
+                <Text size="xs" c="dimmed">No spectrum available</Text>
+              )}
             </Card>
+
+            {run.template.id === 'C' && (
+              <Card withBorder p="sm">
+                <Group justify="space-between" mb={4}>
+                  <Text size="sm" fw={600}>Equilibrium analysis (Protocol C)</Text>
+                  <Button
+                    size="xs" variant="light" leftSection={<IconCalculator size={14} />}
+                    loading={eqBusy} onClick={() => runEquilibriumAnalysis(run.run_id)}
+                  >
+                    Compute
+                  </Button>
+                </Group>
+                <Text size="xs" c="dimmed" mb={6}>
+                  Combines the recorded replicate temperatures into a mean T_eq with uncertainty,
+                  compared against the repository model and the Chen 2017 table.
+                </Text>
+                {eqAnalysis && (
+                  <Table withTableBorder={false} verticalSpacing={2} fz="xs">
+                    <Table.Tbody>
+                      <Table.Tr>
+                        <Table.Td>Replicates (n)</Table.Td>
+                        <Table.Td>{String(eqAnalysis.n_replicates)}</Table.Td>
+                      </Table.Tr>
+                      <Table.Tr>
+                        <Table.Td>Measured T_eq</Table.Td>
+                        <Table.Td>
+                          {(eqAnalysis.measured_t_eq_c as number).toFixed(3)} °C
+                          {eqAnalysis.measured_uncertainty_k != null && ` ± ${(eqAnalysis.measured_uncertainty_k as number).toFixed(3)} K`}
+                        </Table.Td>
+                      </Table.Tr>
+                      <Table.Tr>
+                        <Table.Td>Model T_eq</Table.Td>
+                        <Table.Td>{(eqAnalysis.model_t_eq_c as number).toFixed(3)} °C ({String(eqAnalysis.model_source)})</Table.Td>
+                      </Table.Tr>
+                      <Table.Tr>
+                        <Table.Td>vs. model</Table.Td>
+                        <Table.Td>{(eqAnalysis.difference_vs_model_k as number) >= 0 ? '+' : ''}{(eqAnalysis.difference_vs_model_k as number).toFixed(3)} K</Table.Td>
+                      </Table.Tr>
+                      <Table.Tr>
+                        <Table.Td>Chen 2017 table</Table.Td>
+                        <Table.Td>
+                          {eqAnalysis.chen2017_t_eq_c != null
+                            ? `${(eqAnalysis.chen2017_t_eq_c as number).toFixed(3)} °C`
+                            : String(eqAnalysis.chen2017_source)}
+                        </Table.Td>
+                      </Table.Tr>
+                      {eqAnalysis.difference_vs_chen2017_k != null && (
+                        <Table.Tr>
+                          <Table.Td>vs. Chen 2017</Table.Td>
+                          <Table.Td>{(eqAnalysis.difference_vs_chen2017_k as number) >= 0 ? '+' : ''}{(eqAnalysis.difference_vs_chen2017_k as number).toFixed(3)} K</Table.Td>
+                        </Table.Tr>
+                      )}
+                      <Table.Tr>
+                        <Table.Td>CSMGem</Table.Td>
+                        <Table.Td c="dimmed">{String(eqAnalysis.csmgem_comparison)}</Table.Td>
+                      </Table.Tr>
+                    </Table.Tbody>
+                  </Table>
+                )}
+              </Card>
+            )}
           </Stack>
         </Grid.Col>
       </Grid>

@@ -67,5 +67,8 @@ export const protocolApi = {
   addNote: (runId: string, note: string, stepIndex?: number) =>
     post<{ run: unknown }>(`/api/protocols/runs/${runId}/note`, { note, step_index: stepIndex }),
   deleteRun: (runId: string) => del<{ deleted: string }>(`/api/protocols/runs/${runId}`),
-  exportUrl: (runId: string) => `${BASE}/api/protocols/runs/${runId}/export/json`,
+  exportJsonUrl: (runId: string) => `${BASE}/api/protocols/runs/${runId}/export/json`,
+  exportCsvUrl: (runId: string) => `${BASE}/api/protocols/runs/${runId}/export/csv`,
+  exportSummaryUrl: (runId: string) => `${BASE}/api/protocols/runs/${runId}/export/summary`,
+  equilibriumAnalysis: (runId: string) => get<{ analysis: Record<string, unknown> }>(`/api/protocols/runs/${runId}/equilibrium_analysis`),
 };

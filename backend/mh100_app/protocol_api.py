@@ -14,13 +14,17 @@ that references the same experiment_id -- there is no hidden auto-resume).
 """
 from __future__ import annotations
 
+import csv
+import io
+import json
 import time
 import uuid
 from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Body, Query
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
+from mh100.protocols import analysis as ana
 from mh100.protocols import comparison as comp
 from mh100.protocols import definitions as defs
 from mh100.protocols import runner as rn
@@ -266,12 +270,113 @@ async def add_note(run_id: str, body: dict = Body(...)):
     return _mutate(run_id, lambda r: r.add_note(note, step_index=step_index))
 
 
-@router.get("/runs/{run_id}/export/json")
-async def export_run(run_id: str):
+def _run_state(run_id: str) -> dict | None:
     run = _runs.get(run_id)
     if run is not None:
         return run.to_dict()
-    state = _store().get_protocol_run_state(run_id)
+    return _store().get_protocol_run_state(run_id)
+
+
+@router.get("/runs/{run_id}/export/json")
+async def export_run(run_id: str):
+    state = _run_state(run_id)
     if state is None:
         return _error(KeyError(run_id), 404)
     return state
+
+
+@router.get("/runs/{run_id}/export/csv")
+async def export_run_csv(run_id: str):
+    """One row per step: identity, status, timestamps, evidence (as JSON), notes/deviations.
+    Raw telemetry stays in the per-experiment CSV from storage.append_telemetry -- this
+    export is the protocol bookkeeping record, not a duplicate of the sensor history."""
+    state = _run_state(run_id)
+    if state is None:
+        return _error(KeyError(run_id), 404)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow([
+        "run_id", "template_id", "experiment_id", "step_index", "step_id", "title", "status",
+        "started_t_s", "completed_t_s", "elapsed_s", "operator_confirmed",
+        "required_evidence", "evidence_json", "notes", "deviations",
+    ])
+    for i, s in enumerate(state["steps"]):
+        w.writerow([
+            state["run_id"], state["template"]["id"], state["experiment_id"] or "", i, s["id"], s["title"], s["status"],
+            s["started_t_s"], s["completed_t_s"], s["elapsed_s"], s["operator_confirmed"],
+            ";".join(s["required_evidence"]), json.dumps(s["evidence"]), s["notes"], s["deviations"],
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]), media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={run_id}_protocol.csv"},
+    )
+
+
+@router.get("/runs/{run_id}/export/summary")
+async def export_run_summary(run_id: str):
+    """A short human-readable report: template identity/version/reference, overall
+    status, and a per-step digest. The "experiment-summary" export format alongside
+    the structured JSON/CSV exports."""
+    state = _run_state(run_id)
+    if state is None:
+        return _error(KeyError(run_id), 404)
+    tpl = state["template"]
+    lines = [
+        "MH-100 Experimental Protocol Run Summary",
+        "=" * 42,
+        f"Run ID: {state['run_id']}",
+        f"Protocol: {tpl['id']} -- {tpl['name']} (v{tpl['version']})",
+        f"Reference: {tpl['reference']}",
+        f"Historical reference only: {'yes' if tpl['historical_reference'] else 'no'}",
+        f"Validated for MH-100: {'yes' if tpl['validated_for_mh100'] else 'no'}",
+        f"Experiment ID: {state['experiment_id'] or '(none linked)'}",
+        f"Run status: {state['status']}",
+        f"Progress: {state['progress']['completed']}/{state['progress']['total']} steps",
+        f"Safety note: {tpl['safety_note']}",
+        "",
+        f"Run notes: {state['run_notes'] or '(none)'}",
+        "",
+        "Steps:",
+    ]
+    for i, s in enumerate(state["steps"], 1):
+        lines.append(f"  {i}. [{s['status'].upper()}] {s['title']}")
+        if s["target"]:
+            t = s["target"]
+            bits = []
+            if t["t_c"] is not None:
+                bits.append(f"{t['t_c']:.2f} degC ({t['label']}, {t['t_eq_source'] or 'fixed target'})")
+            if t["p_bar"] is not None:
+                bits.append(f"{t['p_bar']:.1f} bar abs")
+            if bits:
+                lines.append(f"       target: {', '.join(bits)}")
+        if s["evidence"]:
+            lines.append(f"       evidence: {', '.join(sorted(s['evidence']))}")
+        if s["notes"]:
+            lines.append(f"       notes: {s['notes']}")
+        if s["deviations"]:
+            lines.append(f"       deviations: {s['deviations']}")
+    text = "\n".join(lines) + "\n"
+    return PlainTextResponse(
+        text, headers={"Content-Disposition": f"attachment; filename={run_id}_summary.txt"},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Protocol C analysis — computed only on request, from recorded evidence
+# ---------------------------------------------------------------------------
+
+@router.get("/runs/{run_id}/equilibrium_analysis")
+async def equilibrium_analysis(run_id: str):
+    """Mean/uncertainty of T_eq from Protocol C's recorded replicate evidence, compared
+    against the repository model and (if in range) the Chen 2017 table. Computed only
+    when requested -- never silently inferred as part of step confirmation."""
+    try:
+        run = _get_run(run_id)
+    except KeyError as e:
+        return _error(e, 404)
+    try:
+        result = ana.equilibrium_from_replicates(run)
+    except ana.AnalysisError as e:
+        return _error(e)
+    return {"analysis": result}

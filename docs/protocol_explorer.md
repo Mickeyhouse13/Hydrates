@@ -121,7 +121,26 @@ control path is added, the design basis requires verified hardware interfaces, a
 approved experiment-control architecture, and independent safety protections — none of
 which this module implements or assumes.
 
-## 7. Known gaps / left for the operator
+## 7. Exports and the Protocol C equilibrium analysis
+
+- `GET /api/protocols/runs/{id}/export/{json,csv,summary}` — the CSV is one row per
+  step (identity, status, timestamps, evidence as JSON, notes/deviations); the summary
+  is a short human-readable report (template identity, status, per-step digest). Raw
+  telemetry (temperature/pressure/flow history) stays in the experiment's own
+  `telemetry.csv` from `storage.append_telemetry` — the protocol export is the
+  step-by-step bookkeeping record, not a duplicate of the sensor history.
+- `src/mh100/protocols/analysis.py::equilibrium_from_replicates` computes the actual
+  mean/uncertainty T_eq from a Protocol C run's recorded `c3_replicate_*` evidence
+  (requires >= 3 numeric replicates), and compares it against both the repository's
+  model and the Chen 2017 table (when the pressure is in range). It is **computed only
+  on request** (`GET /api/protocols/runs/{id}/equilibrium_analysis`, or the "Compute"
+  button in the Protocol C panel) — never computed automatically as a side effect of
+  confirming a step.
+- The Protocol Explorer page also shows a live Raman spectrum (polled from
+  `/api/raman/latest`, same cadence as the dedicated Raman page) and per-step elapsed
+  time, polling the run every 2 s while it is `running` so the timer stays live.
+
+## 8. Known gaps / left for the operator
 
 - `protocol_api.py` keeps live `ProtocolRun` objects in memory for the process's
   lifetime; a restart loses live navigation state (a JSON snapshot survives in
@@ -132,3 +151,8 @@ which this module implements or assumes.
   current `p_up_bar` reading) as a convenience, but the operator must still explicitly
   check the box and click "Confirm step complete" — the auto-fill never confirms the
   step by itself.
+- No cross-run comparison or run-replay viewer yet (viewing a past run's step-by-step
+  history works via `GET /api/protocols/runs/{id}` or the exports above; comparing two
+  runs side by side does not).
+- No separate operator/date fields on a `ProtocolRun` itself — only via a linked
+  `experiment_id`'s `Experiment.operator`, if one is linked.

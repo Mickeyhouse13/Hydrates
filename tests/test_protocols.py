@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from mh100.protocols import analysis as ana
 from mh100.protocols import comparison as comp
 from mh100.protocols import definitions as defs
 from mh100.protocols import runner as rn
@@ -225,3 +226,65 @@ def test_comparison_as_dicts_serializable():
     rows = comp.compare_as_dicts(50.0, 2.0)
     json.dumps(rows)  # must not raise
     assert len(rows) >= 10
+
+
+# ---------------------------------------------------------------------------
+# analysis.py
+# ---------------------------------------------------------------------------
+
+def _run_protocol_c_to_replicates(pressure_bar=60.8, temps=(8.15, 8.22, 8.18)):
+    t = defs.build("C", pressure_bar=pressure_bar, n_replicates=len(temps))
+    run = rn.ProtocolRun(t, run_id="cx", clock=_fake_clock())
+    run.start()
+    run.attach_evidence("pressure_stable", {"p_up_bar": pressure_bar})
+    run.confirm_step(operator_confirmed=True)
+    run.next()
+    run.attach_evidence("temperature_stable", {"t_fluid_est_c": temps[0]})
+    run.attach_evidence("microscope_observation", "stable")
+    run.confirm_step(operator_confirmed=True)
+    run.next()
+    for i, temp in enumerate(temps):
+        run.attach_evidence("temperature_stable", {"t_fluid_est_c": temp})
+        run.attach_evidence("microscope_observation", "stable")
+        run.attach_evidence("equilibrium_replicate", True)
+        run.confirm_step(operator_confirmed=True)
+        if i < len(temps) - 1:
+            run.next()
+    return run
+
+
+def test_equilibrium_from_replicates_rejects_wrong_template():
+    t = defs.build("B")
+    run = rn.ProtocolRun(t, run_id="bx", clock=_fake_clock())
+    run.start()
+    with pytest.raises(ana.AnalysisError):
+        ana.equilibrium_from_replicates(run)
+
+
+def test_equilibrium_from_replicates_requires_three_numeric_temps():
+    t = defs.build("C", pressure_bar=60.8, n_replicates=3)
+    run = rn.ProtocolRun(t, run_id="cy", clock=_fake_clock())
+    run.start()
+    run.attach_evidence("pressure_stable", {"p_up_bar": 60.8})
+    run.confirm_step(operator_confirmed=True)
+    with pytest.raises(ana.AnalysisError):
+        ana.equilibrium_from_replicates(run)  # no replicate temps attached yet
+
+
+def test_equilibrium_from_replicates_computes_mean_and_compares_to_chen_table():
+    run = _run_protocol_c_to_replicates(60.8, (8.15, 8.22, 8.18))
+    out = ana.equilibrium_from_replicates(run)
+    assert out["n_replicates"] == 3
+    assert out["measured_t_eq_c"] == pytest.approx(8.1833, abs=1e-3)
+    assert out["measured_uncertainty_k"] is not None
+    assert out["chen2017_t_eq_c"] == pytest.approx(8.20, abs=0.01)   # 60.8 bar is an exact Table 1 point
+    assert out["chen2017_source"] == "Chen 2017 Table 1"
+    assert out["model_t_eq_c"] is not None
+    assert out["csmgem_comparison"].startswith("deferred")
+
+
+def test_equilibrium_from_replicates_outside_chen_range_has_no_table_comparison():
+    run = _run_protocol_c_to_replicates(85.0, (9.0, 9.2, 9.1))
+    out = ana.equilibrium_from_replicates(run)
+    assert out["chen2017_t_eq_c"] is None
+    assert "outside Chen 2017 Table 1 range" in out["chen2017_source"]

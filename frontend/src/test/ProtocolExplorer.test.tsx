@@ -28,7 +28,10 @@ vi.mock('../utils/api', async () => {
       skip: vi.fn(),
       addNote: vi.fn(),
       deleteRun: vi.fn(),
-      exportUrl: vi.fn(() => '/export'),
+      exportJsonUrl: vi.fn(() => '/export.json'),
+      exportCsvUrl: vi.fn(() => '/export.csv'),
+      exportSummaryUrl: vi.fn(() => '/export.txt'),
+      equilibriumAnalysis: vi.fn(),
     },
   };
 });
@@ -129,6 +132,50 @@ describe('ProtocolExplorer', () => {
     });
     fireEvent.click(confirmBtn);
     await waitFor(() => expect(protocolApi.confirm).toHaveBeenCalledWith('run1', true, '', ''));
+  });
+
+  it('shows elapsed time for a step that has started, and export links', async () => {
+    const run = makeRun({
+      steps: [
+        { ...makeRun().steps[0], started_t_s: 10, completed_t_s: null, elapsed_s: 42 },
+        makeRun().steps[1],
+      ],
+    });
+    vi.mocked(protocolApi.createRun).mockResolvedValue({ run } as any);
+    renderWithMantine(<ProtocolExplorer frames={[]} mode="SIMULATION" />);
+    await waitFor(() => expect(screen.getByText(/Create guided run/)).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/Create guided run/));
+    await waitFor(() => expect(screen.getByText(/42s/)).toBeInTheDocument());
+    expect(protocolApi.exportJsonUrl).toHaveBeenCalledWith('run1');
+    expect(protocolApi.exportCsvUrl).toHaveBeenCalledWith('run1');
+    expect(protocolApi.exportSummaryUrl).toHaveBeenCalledWith('run1');
+  });
+
+  it('shows a Compute button for Protocol C runs and renders the equilibrium analysis', async () => {
+    const runC = makeRun({
+      template: {
+        id: 'C', name: 'Hydrate Phase-Equilibrium Measurement', version: '1.0', reference: 'ref',
+        historical_reference: false, validated_for_mh100: false, summary: 'summary',
+        safety_note: 'Guided monitoring and data recording only.',
+      },
+    });
+    vi.mocked(protocolApi.createRun).mockResolvedValue({ run: runC } as any);
+    vi.mocked(protocolApi.equilibriumAnalysis).mockResolvedValue({
+      analysis: {
+        n_replicates: 3, replicate_temps_c: [8.15, 8.22, 8.18], measured_t_eq_c: 8.1833,
+        measured_uncertainty_k: 0.035, model_t_eq_c: 8.48, model_source: 'P2F Klauda-Sandler (cached)',
+        difference_vs_model_k: -0.30, chen2017_t_eq_c: 8.2, chen2017_source: 'Chen 2017 Table 1',
+        difference_vs_chen2017_k: -0.017, csmgem_comparison: 'deferred -- CSMGem is licensed software',
+      },
+    } as any);
+
+    renderWithMantine(<ProtocolExplorer frames={[]} mode="SIMULATION" />);
+    await waitFor(() => expect(screen.getByText(/Create guided run/)).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/Create guided run/));
+    await waitFor(() => expect(screen.getByText('Compute')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('Compute'));
+    await waitFor(() => expect(protocolApi.equilibriumAnalysis).toHaveBeenCalledWith('run1'));
+    await waitFor(() => expect(screen.getByText(/8.183/)).toBeInTheDocument());
   });
 
   it('shows a historical-reference warning for Protocol A', async () => {

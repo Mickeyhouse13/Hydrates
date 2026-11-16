@@ -151,3 +151,76 @@ async def test_create_run_rejects_bad_template(client):
 async def test_create_run_rejects_non_table_pressure_for_protocol_a(client):
     r = await client.post("/api/protocols/runs", json={"template_id": "A", "pressure_bar": 55.0})
     assert r.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_export_csv_and_summary(client):
+    r = await client.post("/api/protocols/runs", json={"template_id": "B", "pressure_bar": 50.0})
+    run_id = r.json()["run"]["run_id"]
+    await client.post(f"/api/protocols/runs/{run_id}/start")
+
+    r = await client.get(f"/api/protocols/runs/{run_id}/export/csv")
+    assert r.status_code == 200
+    assert "text/csv" in r.headers["content-type"]
+    body = r.text
+    assert "run_id,template_id" in body.splitlines()[0]
+    assert "b1_prime" in body
+
+    r = await client.get(f"/api/protocols/runs/{run_id}/export/summary")
+    assert r.status_code == 200
+    assert "text/plain" in r.headers["content-type"]
+    assert "MH-100 Experimental Protocol Run Summary" in r.text
+    assert "MH-100 Continuous-Flow Hydrate Formation" in r.text
+
+
+@pytest.mark.asyncio
+async def test_export_missing_run_404s(client):
+    r = await client.get("/api/protocols/runs/doesnotexist/export/csv")
+    assert r.status_code == 404
+    r = await client.get("/api/protocols/runs/doesnotexist/export/summary")
+    assert r.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_equilibrium_analysis_requires_protocol_c(client):
+    r = await client.post("/api/protocols/runs", json={"template_id": "B", "pressure_bar": 50.0})
+    run_id = r.json()["run"]["run_id"]
+    await client.post(f"/api/protocols/runs/{run_id}/start")
+    r = await client.get(f"/api/protocols/runs/{run_id}/equilibrium_analysis")
+    assert r.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_equilibrium_analysis_full_flow(client):
+    r = await client.post("/api/protocols/runs", json={"template_id": "C", "pressure_bar": 60.8, "n_replicates": 3})
+    run_id = r.json()["run"]["run_id"]
+    await client.post(f"/api/protocols/runs/{run_id}/start")
+
+    # too early: no replicate evidence yet
+    r = await client.get(f"/api/protocols/runs/{run_id}/equilibrium_analysis")
+    assert r.status_code == 400
+
+    # c1_pressure
+    await client.post(f"/api/protocols/runs/{run_id}/evidence", json={"evidence_key": "pressure_stable", "payload": {"p_up_bar": 60.8}})
+    await client.post(f"/api/protocols/runs/{run_id}/confirm", json={"operator_confirmed": True})
+    await client.post(f"/api/protocols/runs/{run_id}/next")
+    # c2_approach
+    await client.post(f"/api/protocols/runs/{run_id}/evidence", json={"evidence_key": "temperature_stable", "payload": {"t_fluid_est_c": 8.3}})
+    await client.post(f"/api/protocols/runs/{run_id}/evidence", json={"evidence_key": "microscope_observation", "payload": "stable"})
+    await client.post(f"/api/protocols/runs/{run_id}/confirm", json={"operator_confirmed": True})
+    await client.post(f"/api/protocols/runs/{run_id}/next")
+    # c3_replicate_1..3
+    for i, temp in enumerate([8.15, 8.22, 8.18]):
+        await client.post(f"/api/protocols/runs/{run_id}/evidence", json={"evidence_key": "temperature_stable", "payload": {"t_fluid_est_c": temp}})
+        await client.post(f"/api/protocols/runs/{run_id}/evidence", json={"evidence_key": "microscope_observation", "payload": "stable"})
+        await client.post(f"/api/protocols/runs/{run_id}/evidence", json={"evidence_key": "equilibrium_replicate", "payload": True})
+        await client.post(f"/api/protocols/runs/{run_id}/confirm", json={"operator_confirmed": True})
+        if i < 2:
+            await client.post(f"/api/protocols/runs/{run_id}/next")
+
+    r = await client.get(f"/api/protocols/runs/{run_id}/equilibrium_analysis")
+    assert r.status_code == 200
+    analysis = r.json()["analysis"]
+    assert analysis["n_replicates"] == 3
+    assert analysis["measured_t_eq_c"] == pytest.approx(8.1833, abs=1e-3)
+    assert analysis["chen2017_t_eq_c"] == pytest.approx(8.20, abs=0.01)
