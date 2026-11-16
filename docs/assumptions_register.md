@@ -74,3 +74,11 @@
 | A69 | Outside coefficient on the free capillary span | 20–40 W/m²K | ASSUMED (natural convection + radiation, 0.36 mm cylinder) | `capillary_routing.md` fin and cold-tail lengths scale as h^-1/2 and h^-1 |
 | A70 | Tool clearance beyond the enclosure wall; fitting engagement | 10 mm; 14 mm (Rev A placeholder) | ASSUMED | fitting selection |
 | A71 | Feeds arrive at room temperature | 22 °C | MODELLED (free span ≥ 5 fin lengths, `capillary_routing.md` §4) | replaces the 1–5 K pre-cool basis (review R1) |
+| A72 | CH₄ partial molar volume in water v∞ | 35 cm³/mol | ASSUMED (literature order 32–37) | Böttger's own value if the paper is read |
+| A73 | Solubility at 278 K | extrapolated 5 K below the Böttger isotherms along 1/T | MODEL (rel. rms 5 % on the data) | Chapoy et al. 2004 low-T data (275–313 K) would close it |
+| A74 | Initial hydrate film thickness and bubble length for stopped-flow sizing | 10 µm; 0.71 mm | from Li 2013 (≥ 3 K) and Garstecki scaling | video measurement |
+| A75 | Induction-time distribution | exponential (memoryless), independent runs | ASSUMED; Weibull CV sensitivity given | measured distribution per condition |
+| A76 | Enclosure gas volume; purge 0.2 sL/min; LFL 4.4 % | ≈ 0.12 L | ESTIMATE from Phase 4b purge cross-section | CAD or measurement |
+| A77 | Choked-flow discharge coefficient of a sheared 100 µm bore | 0.6–0.8; capillary friction ignored (upper bound) | ASSUMED | not needed: any plausible value gives seconds to the LFL |
+| A78 | Gas-side volumes at pressure (lines, pump cylinder) | 0.8 µL – 65 mL cases | ILLUSTRATIVE; real schematic not yet drawn | fluidic schematic |
+| A79 | Hydrate–water optical contrast; minimum detectable film = 3 px or Rayleigh | — | ASSUMED detection rule | test images of a known film |

@@ -80,3 +80,9 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 - **Feed sensible load (R1) corrected:** computed from room temperature (7.3×10⁻⁵ W/K × ΔT; 1.24 mW at a 5 °C rail) instead of a 1–5 K pre-cool constant. TEC case loads change by ≤ 0.01 W (case A 0.71 → 0.72 W, B 0.92 → 0.93 W); no TEC conclusion changes.
 - **Routing derived** (`capillary_routing.md`): coaxial layout kept; design bends ≥ 84 mm (2 R_min); release one end fitting before lifting the cartridge (δ_max 9.1 mm at R_min over the 48 mm span); L_min ≈ 164 mm, 200 mm retained; outlet cold tail becomes a plugging risk above ~5 µL/min.
 - Hand-written phase documents (Phase 4–7) are historical; their cold-load figures predate the +0.9 mW sensible correction (< 0.3 %).
+
+## Gap closure (2026-11-16, review branch)
+- Six calculation modules added with docs and tests: `stopped_flow`, `induction_statistics`, `safety_release`, `solubility`, `startup`, `detection` (`python -m mh100.validation.gap_report`).
+- Findings that change the fluidic design (not the CAD): the gas feed must be pressure-controlled with a small gas volume at pressure (#39); a bore break is a flammable-atmosphere event in seconds and needs an excess-flow element, trip and extracted vent (#40); stopped-flow must run at constant pressure (#41).
+- Findings that change the experimental plan: ≈ 150 runs per condition for a ±20 % mean induction time (#42); onset detection is optical, ΔP is plug detection only (#43).
+- Solubility sourced (Böttger 2016): dissolved gas converts 0.9 % of the water; Chen's 1/571 ratio reproduced to 5 %.

@@ -56,4 +56,10 @@ Status: OPEN = waiting on an external fact; DECISION = a design choice not yet m
 | 37 | Outlet cold tail at higher liquid flows: fluid stays below T_eq for 1.4–7 cm past the rail at 20–80 µL/min | DECISION | `capillary_routing.md` §4; negligible at ≤ 5 µL/min | cap Q_l, or heat the outlet span on the capillary | plugging outside the view |
 | 38 | Fitting choice sets engagement length and L_min (≈ 164 mm with assumed clearances; 200 mm retained) | DECISION | `capillary_routing.md` §5 | fitting selection (Inner-Lok rating query to Molex pending) | final cut length |
 
+| 39 | Gas-feed architecture: constant-flow ISCO on a large gas volume cannot regulate pressure (τ_c = V_g/Q_g up to weeks) | DECISION | `startup_dead_volume.md`; regulator + MFC + short line, BPR sets P, proposed | fluidic schematic | all operation, safety |
+| 40 | Excess-flow / restrictor element, pump trip, extracted vent for the enclosure | OPEN (safety) | a bore break vents ~60–80 mL/s; enclosure past the LFL in < 1 s (`safety_release.md`) | component selection + lab safety review | first methane run |
+| 41 | Stopped-flow run configuration must hold constant pressure (no double isolation): 0.3 K subcooling lost per bubble film in a rigid charge | DECISION | `stopped_flow.md` | protocol + valve layout | subcooling accuracy |
+| 42 | Campaign size: ≈ 150 runs per condition for a ±20 % mean induction time; memory-effect reset protocol | DECISION | `induction_statistics.md` | choose precision target; define water renewal / reset hold | schedule, cartridge cycle life |
+| 43 | ΔP trip level and pump pressure limit as run-termination logic | DECISION | `detection_limits.md`: onset is optical; ΔP is binary plug detection | control logic | run automation |
+
 No fabrication-ready drawings will be issued until the mechanical, optical, thermal and pressure acceptance criteria are satisfied.

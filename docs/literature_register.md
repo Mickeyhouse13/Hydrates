@@ -27,6 +27,9 @@
 | Yasuda, Mori & Ohmura, Fluid Phase Equilib. 413 (2016) 170, doi:10.1016/j.fluid.2015.10.006 (NIST ThermoML JSON) | **data read** (57 points via NIST TRC; 278/283 K rows cross-checked twice) | σ(P,T) fit, `interfacial_tension.py`, `config/validation/yasuda2016_ift.csv` |
 | Bretherton, J. Fluid Mech. 10 (1961) 166 | **abstract read** | bubble pressure drop 3.58 (3Ca)^(2/3) σ/r, slip W = 1.29 (3Ca)^(2/3) |
 | Warnier et al., Microfluid. Nanofluid. 8 (2010) 33, doi:10.1007/s10404-009-0448-z | **passage read** | Bretherton cap term written as 7.16 (3Ca)^(2/3) σ/D_c (confirms the 2× correction) |
+| Böttger, Kamps & Maurer 2016 — solubility part (NIST ThermoML JSON, 14 molality points at 283.14/298.15 K) | **data read** | `solubility.py`, `config/validation/boettger2016_solubility.csv`; hydrate Table 3 was already in the repo |
+| Epstein 1960 (exact χ² interval for exponential life tests) | textbook result, **not re-read** | `induction_statistics.py` |
+| Duan & Mao 2006 (CH₄ solubility model, 273–523 K) | **abstract read**; model not implemented | 5 % accuracy claim 273–283 K; alternative to the 1/T extrapolation |
 | Chen & Hartman 2018; Pinho 2017; Coley 2019; Mines 2024 poster; ISCRE25 Chen paper; CSMGem | not read / unavailable | none |
 
 Rule: nothing is attributed to a source marked not read.
