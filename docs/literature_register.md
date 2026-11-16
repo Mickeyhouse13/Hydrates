@@ -30,6 +30,8 @@
 | Böttger, Kamps & Maurer 2016 — solubility part (NIST ThermoML JSON, 14 molality points at 283.14/298.15 K) | **data read** | `solubility.py`, `config/validation/boettger2016_solubility.csv`; hydrate Table 3 was already in the repo |
 | Epstein 1960 (exact χ² interval for exponential life tests) | textbook result, **not re-read** | `induction_statistics.py` |
 | Duan & Mao 2006 (CH₄ solubility model, 273–523 K) | **abstract read**; model not implemented | 5 % accuracy claim 273–283 K; alternative to the 1/T extrapolation |
+| Bronkhorst EL-FLOW Prestige FG-210CV catalogue page | **read** | 0.014–0.7 mln/min lowest range, up to 100 bar; MFC-1 class |
+| Equilibar ZF zero-flow BPR product page and press material | **read** | 1/16 in ports, 200 bar, Cv 0.015, holds pressure at true zero flow; BPR-1 class |
 | Chen & Hartman 2018; Pinho 2017; Coley 2019; Mines 2024 poster; ISCRE25 Chen paper; CSMGem | not read / unavailable | none |
 
 Rule: nothing is attributed to a source marked not read.

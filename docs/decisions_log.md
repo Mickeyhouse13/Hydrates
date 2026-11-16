@@ -86,3 +86,4 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 - Findings that change the fluidic design (not the CAD): the gas feed must be pressure-controlled with a small gas volume at pressure (#39); a bore break is a flammable-atmosphere event in seconds and needs an excess-flow element, trip and extracted vent (#40); stopped-flow must run at constant pressure (#41).
 - Findings that change the experimental plan: ≈ 150 runs per condition for a ±20 % mean induction time (#42); onset detection is optical, ΔP is plug detection only (#43).
 - Solubility sourced (Böttger 2016): dissolved gas converts 0.9 % of the water; Chen's 1/571 ratio reproduced to 5 %.
+- **Fluidic schematic proposed** (`fluidic_schematic.md/.svg`): flow-controlled gas side with ≈ 15 µL at pressure, zero-flow BPR sets P, ISCO on water only, four trips, relief at 88 bar. Replaces the historical two-ISCO layout. Awaiting owner acceptance and vendor confirmations (A80, A81).

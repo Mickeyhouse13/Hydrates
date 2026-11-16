@@ -88,3 +88,11 @@ def test_detection_pixels_and_annulus():
     assert dp > 1e7
     assert det.constriction_dp_ratio(10e-6, 50e-6, 1.0) == pytest.approx((50 / 40) ** 4)
     assert det.min_film_pressure_m(1000.0, 100.0, 50e-6, 1.0) < det.min_film_pressure_m(1000.0, 100.0, 50e-6, 0.1)
+
+
+def test_schematic_sizing_keeps_vent_below_lfl():
+    from mh100.validation import fluidic_schematic as fs
+    s = fs.sizing()
+    assert s["std_line"] < 0.5 * s["v_lfl"]                 # full vent of the gas line < 50 % of enclosure LFL
+    assert fs.MFC_FS_SCCM < 0.2 * s["lfl_leak_sccm"]        # wide-open MFC far below the purge-dilutable leak
+    assert s["tau"] < 600                                   # gas-side time constant under 10 min

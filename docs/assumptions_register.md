@@ -82,3 +82,5 @@
 | A77 | Choked-flow discharge coefficient of a sheared 100 µm bore | 0.6–0.8; capillary friction ignored (upper bound) | ASSUMED | not needed: any plausible value gives seconds to the LFL |
 | A78 | Gas-side volumes at pressure (lines, pump cylinder) | 0.8 µL – 65 mL cases | ILLUSTRATIVE; real schematic not yet drawn | fluidic schematic |
 | A79 | Hydrate–water optical contrast; minimum detectable film = 3 px or Rayleigh | — | ASSUMED detection rule | test images of a known film |
+| A80 | Gas volume at pressure downstream of MFC-1 | 14.7 µL (0.25 mm ID × 0.3 m) plus component internals (not yet counted) | SCHEMATIC ASSUMPTION | component internal volumes once selected |
+| A81 | MFC-1 wide-open flow ≤ a few × 0.7 sccm | — | ASSUMED (valve Cv not published on the catalogue page) | vendor |
