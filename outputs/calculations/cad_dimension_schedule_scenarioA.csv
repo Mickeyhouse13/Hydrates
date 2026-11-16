@@ -35,7 +35,7 @@ capillary_post_inlet,structure,peek,4.0,6.0,18.963,454.856,True,grooved catch su
 end_bracket_inlet,structure,aluminium,45.0,20.0,22.013,3840.762,True,L-bracket against the base end face; fasteners omitted
 capillary_post_outlet,structure,peek,4.0,6.0,18.963,454.856,True,grooved catch support; capillary free span between posts and rail is unanalysed
 end_bracket_outlet,structure,aluminium,85.0,20.0,22.013,6240.762,True,L-bracket against the base end face; fasteners omitted
-enclosure_shell,enclosure,enclosure_polymer,116.0,66.001,20.9,14310.128,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
+enclosure_shell,enclosure,enclosure_polymer,116.0,66.001,20.9,14318.128,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
 enclosure_lid,enclosure,enclosure_polymer,116.0,66.0,1.5,10644.0,True,serviceable lid FRAME with a standard objective port (lid_port); fasteners and gasket omitted; kept below the objective front-lens plane
 lid_port_insert_10x,enclosure,enclosure_polymer,39.8,13.8,1.5,418.691,True,"swappable port insert for the 10x objective (aperture from its cone); the PRIMARY 10x MPlanN (published WD 10.6 mm; envelope PLACEHOLDER) variant; retention, port seal and window bond NOT designed"
 enclosure_window,optical,optical_glass,31.949,10.2,0.5,162.941,True,second glass in the optical path: total glass cover + window must stay <= 1.2 mm collar range
@@ -49,7 +49,7 @@ coolant_line_return,thermal,tubing,4.001,25.001,4.0,314.159,True,"liquid-cooling
 external_coolant_manifold,thermal,aluminium,30.0,14.0,14.0,5880.0,True,"external manifold / quick-connect ENVELOPE; pump, chiller or radiator, coolant and connector NOT selected"
 tec_lead_1,sensor,copper,1.6,25.0,1.6,50.265,True,TEC power lead from the HOT side to an external terminal; gauge from the Joule/voltage-drop sweep; module current UNKNOWN
 tec_lead_2,sensor,copper,1.6,25.0,1.6,50.265,True,TEC power lead from the HOT side to an external terminal; gauge from the Joule/voltage-drop sweep; module current UNKNOWN
-tec_terminal_block,sensor,peek,12.0,8.0,8.0,768.0,True,external terminal envelope; connector not selected
+tec_terminal_block,sensor,peek,11.0,8.0,8.0,704.0,True,external terminal envelope; connector not selected
 pt100_cable_inlet,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed
 pt100_cable_mid,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed
 pt100_cable_outlet,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed

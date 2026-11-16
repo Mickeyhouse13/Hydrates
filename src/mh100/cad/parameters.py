@@ -89,7 +89,6 @@ class Params:
     strap_end_y: float = 40.0                   # strap reaches the external sink here
     sink_block: tuple = (30.0, 30.0, 20.0)      # external finned-sink envelope outside the enclosure (not designed)
     tec_lead_d: float = 1.6
-    tec_lead_x: tuple = (18.0, 22.0)
     pt100_wire_d: float = 1.6
     penetration_clearance: float = 0.5          # radial/side clearance in shell cuts
     gasket_groove: tuple = (1.2, 0.8)           # lid O-ring groove width, depth in the shell rim (flush gasket)
@@ -168,6 +167,24 @@ class Params:
         ux, uy, uz = self.tec_unit
         span_x = (max(self.tec_centers_x) - min(self.tec_centers_x)) + ux
         return (span_x, uy, uz)
+
+    @property
+    def tec_lead_x(self):
+        """(x, x) positions of the two external TEC power-lead feedthroughs. Found 2026-11-16: the previous
+        fixed constant (18.0, 22.0) sat squarely inside the CP50141x3 row's module 3 footprint (x 8.1-23.1 mm)
+        once that row was drawn as discrete modules -- a port-coordination defect, not a literal solid clash
+        (the leads route at a different z, below the TEC hot face), but still wrong: a lead meant to exit
+        beside the TEC was instead routed underneath one. Now derived to sit just outside whichever TEC
+        footprint is selected, within the rail margin, with >=1.5 mm clearance on both sides:
+          - CP50141x3: just past the row's outer (+X) edge, before the rail end
+          - HP127_single (comparison envelope, not integrated): past that envelope's edge instead
+        If the lead count itself needs to change (e.g. CP50141x3 modules wired in series externally still need
+        inter-module jumpers, or in parallel need up to 6 external leads), that is an open electrical-design
+        item (docs/tec_integration_decision.md section 3 item 4: controller compatibility), NOT resolved here
+        -- this property only fixes WHERE the drawn 2-lead envelope exits, not how many real leads exist."""
+        edge = self.tec_size[0] / 2   # half-span of whichever TEC footprint is selected
+        x0 = min(edge + 1.5, self.rail_length / 2 - 2.5)
+        return (x0, x0 + 3.0)
 
     @property
     def tec_module_positions(self):

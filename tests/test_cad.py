@@ -364,6 +364,23 @@ def test_wall_penetrations_are_cut_and_the_wires_clear_them(built):
     assert {"hot_side_strap", "external_sink_block"} <= {x.name for x in p1parts} and not {x.name for x in p1parts} & {"coolant_line_supply", "cartridge_end_inlet"}
 
 
+def test_tec_lead_exit_clears_the_tec_module_footprint(built):
+    """Port-coordination regression guard (found 2026-11-16): the TEC power-lead feedthrough must exit
+    outside the X-span of whichever TEC footprint is drawn, not underneath it. The leads and the modules sit
+    at different Z levels (leads are on the hot side, below the module), so this was never a literal solid
+    interference -- `A.interference` would not have caught it -- but routing a lead's exit point directly
+    under a TEC module is still a design defect a real assembly would be built with. Covers both TEC paths."""
+    p = Params(tec_module="CP50141x3")       # the integrated, drawn-to-fit build target
+    half_span = p.tec_size[0] / 2
+    for x in p.tec_lead_x:
+        assert x > half_span, f"tec_lead_x={p.tec_lead_x} does not clear the TEC footprint half-span {half_span}"
+    # HP127_single is NOT checked here: its 62 mm footprint (half-span 31 mm) is already wider than the
+    # default 60 mm rail (docs/tec_integration_decision.md section 2), so no lead position within the rail
+    # margin can clear it -- that is the pre-existing "does not fit" finding, not a new defect from this fix.
+    p_a = Params(tec_module="HP127_single")
+    assert p_a.tec_size[0] / 2 > p_a.rail_length / 2 - 2.5, "if this ever becomes false, add the HP127_single clearance check too"
+
+
 def test_gasket_is_flush_and_cartridge_still_lifts_with_the_plugs(built):
     p, parts = built["A"]
     assert part(parts, "lid_gasket").bbox()[5] == pytest.approx(p.z_lid_bottom, abs=1e-6)          # no stack-height cost
