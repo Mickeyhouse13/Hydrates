@@ -19,6 +19,7 @@ from mh100_app.adapters.simulation import Scenario, SimCamera, SimRaman, SimSens
 from mh100_app.api import configure
 from mh100_app.main import app
 from mh100_app.models import Mode
+from mh100_app.protocol_api import configure as configure_protocols
 from mh100_app.storage import Storage
 from mh100_app.telemetry import TelemetryBus
 
@@ -47,6 +48,7 @@ def storage(tmp_path):
 @pytest_asyncio.fixture
 async def client(bus, storage):
     configure(bus, storage)
+    configure_protocols(storage)
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac

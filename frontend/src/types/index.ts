@@ -82,3 +82,93 @@ export interface StatusResponse {
   ws_clients: number;
   instruments: InstrumentStatus[];
 }
+
+// ---------------------------------------------------------------------------
+// Experimental Protocol Explorer
+// ---------------------------------------------------------------------------
+
+export type ProtocolId = 'A' | 'B' | 'C' | 'D';
+
+export interface ProtocolTemplateMeta {
+  id: ProtocolId;
+  name: string;
+  version: string;
+  reference: string;
+  historical_reference: boolean;
+  validated_for_mh100: boolean;
+  summary: string;
+  n_steps: number;
+}
+
+export interface StepTarget {
+  t_c: number | null;
+  p_bar: number | null;
+  label: string;
+  t_eq_source: string;
+  t_eq_kind: string;
+}
+
+export type EvidenceKey =
+  | 'microscope_observation'
+  | 'raman_confirmation'
+  | 'video_analysis'
+  | 'temperature_stable'
+  | 'pressure_stable'
+  | 'equilibrium_replicate'
+  | 'operator_confirmation';
+
+export type StepStatus = 'pending' | 'active' | 'completed' | 'skipped';
+export type RunStatus = 'not_started' | 'running' | 'paused' | 'ended';
+
+export interface StepRecordDTO {
+  id: string;
+  title: string;
+  purpose: string;
+  scientific_basis: string;
+  target: StepTarget | null;
+  measurement_requirements: string[];
+  expected_observations: string;
+  required_evidence: EvidenceKey[];
+  apparatus_note: string;
+  historical_reference_only: boolean;
+  status: StepStatus;
+  started_t_s: number | null;
+  completed_t_s: number | null;
+  elapsed_s: number | null;
+  operator_confirmed: boolean;
+  evidence: Record<string, unknown>;
+  notes: string;
+  deviations: string;
+  missing_evidence: string[];
+  can_complete: boolean;
+}
+
+export interface ProtocolRunDTO {
+  run_id: string;
+  experiment_id: string | null;
+  template: {
+    id: ProtocolId;
+    name: string;
+    version: string;
+    reference: string;
+    historical_reference: boolean;
+    validated_for_mh100: boolean;
+    summary: string;
+    safety_note: string;
+  };
+  status: RunStatus;
+  current_index: number;
+  created_t_s: number;
+  ended_t_s: number | null;
+  run_notes: string;
+  progress: { completed: number; total: number; fraction: number; current_index: number };
+  steps: StepRecordDTO[];
+}
+
+export interface ComparisonRow {
+  dimension: string;
+  chen_2017: string;
+  mh100: string;
+  note: string;
+  basis: string;
+}

@@ -23,6 +23,8 @@ from fastapi.staticfiles import StaticFiles
 from . import __version__
 from .api import configure, router
 from .models import Mode
+from .protocol_api import configure as configure_protocols
+from .protocol_api import router as protocol_router
 from .storage import Storage
 from .telemetry import TelemetryBus
 
@@ -87,6 +89,7 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(protocol_router)
 
 # Serve frontend build if present
 _frontend = pathlib.Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
@@ -99,6 +102,7 @@ async def startup():
     storage = Storage(DATA_DIR)
     bus = _make_bus()
     configure(bus, storage)
+    configure_protocols(storage)
     await bus.start()
     logger.info("MH-100 app started — mode=%s, version=%s", MODE.value, __version__)
 

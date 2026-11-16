@@ -51,6 +51,16 @@ def _db(base: pathlib.Path) -> sqlite3.Connection:
         channel TEXT,
         FOREIGN KEY (experiment_id) REFERENCES experiments(id)
     )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS protocol_runs (
+        id TEXT PRIMARY KEY,
+        template_id TEXT NOT NULL,
+        template_params TEXT,
+        experiment_id TEXT,
+        status TEXT NOT NULL,
+        created_utc TEXT NOT NULL,
+        updated_utc TEXT NOT NULL,
+        state_json TEXT NOT NULL
+    )""")
     db.commit()
     return db
 
@@ -99,6 +109,41 @@ class Storage:
         d = self._exp_dir(eid)
         if d.exists():
             shutil.rmtree(d)
+
+    # -- protocol runs --------------------------------------------------------
+    # Full state is stored as a JSON snapshot (state_json) on every mutation, the same
+    # pattern used for Experiment.sample/conditions above. This module does not try to
+    # reconstruct a live ProtocolRun object from storage; the API layer keeps the live
+    # objects in memory for the lifetime of the process and uses storage for durability,
+    # listing, and export.
+
+    def save_protocol_run(self, run_id: str, template_id: str, template_params: dict,
+                           experiment_id: str | None, status: str, state: dict):
+        now = datetime.now(timezone.utc).isoformat()
+        exists = self.db.execute("SELECT 1 FROM protocol_runs WHERE id=?", (run_id,)).fetchone()
+        if exists:
+            self.db.execute(
+                "UPDATE protocol_runs SET template_id=?, template_params=?, experiment_id=?, status=?, updated_utc=?, state_json=? WHERE id=?",
+                (template_id, json.dumps(template_params), experiment_id, status, now, json.dumps(state), run_id),
+            )
+        else:
+            self.db.execute(
+                "INSERT INTO protocol_runs (id,template_id,template_params,experiment_id,status,created_utc,updated_utc,state_json) VALUES (?,?,?,?,?,?,?,?)",
+                (run_id, template_id, json.dumps(template_params), experiment_id, status, now, now, json.dumps(state)),
+            )
+        self.db.commit()
+
+    def get_protocol_run_state(self, run_id: str) -> dict | None:
+        r = self.db.execute("SELECT * FROM protocol_runs WHERE id=?", (run_id,)).fetchone()
+        return json.loads(r["state_json"]) if r else None
+
+    def list_protocol_runs(self) -> list[dict]:
+        rows = self.db.execute("SELECT id,template_id,experiment_id,status,created_utc,updated_utc FROM protocol_runs ORDER BY created_utc DESC").fetchall()
+        return [dict(r) for r in rows]
+
+    def delete_protocol_run(self, run_id: str):
+        self.db.execute("DELETE FROM protocol_runs WHERE id=?", (run_id,))
+        self.db.commit()
 
     # -- telemetry persistence ----------------------------------------------
 

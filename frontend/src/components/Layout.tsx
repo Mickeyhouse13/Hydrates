@@ -17,6 +17,8 @@ import {
   IconSettings,
   IconWaveSine,
   IconTemperature,
+  IconListCheck,
+  IconArrowsLeftRight,
 } from '@tabler/icons-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Mode } from '../types';
@@ -30,6 +32,8 @@ const NAV = [
   { to: '/hydrate', label: 'Hydrate Growth', icon: IconFlask },
   { to: '/thermal', label: 'Thermal & Pressure', icon: IconTemperature },
   { to: '/experiments', label: 'Experiments', icon: IconChartLine },
+  { to: '/protocols', label: 'Protocol Explorer', icon: IconListCheck },
+  { to: '/comparison', label: 'Method Comparison', icon: IconArrowsLeftRight },
   { to: '/setup', label: 'Instrument Setup', icon: IconSettings },
   { to: '/status', label: 'System Status', icon: IconServer },
 ];
