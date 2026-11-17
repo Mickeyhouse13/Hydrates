@@ -30,12 +30,16 @@ def test_microscope_mount_row_does_not_overclaim_a_blocker():
     assert "test-fit" in mic["action_items"] or "Measure" in mic["action_items"]
 
 
-def test_tc720_row_distinguishes_model_identification_from_protocol_resolution():
+def test_tc720_row_reflects_the_resolved_protocol_and_the_open_rs485_discrepancy():
+    """UPDATED 2026-11-17: the register-level protocol this row used to call UNKNOWN is now RESOLVED --
+    TE Technology's own manual documents it (USB/FTDI ASCII packets, not Modbus), implemented in
+    tc720_protocol.py and verified against the manual's worked examples. The row must still flag the
+    separate, NOT-resolved discrepancy that the source paper describes the controller as "RS485"."""
     rows = M.integration_rows()
     tc = next(r for r in rows if "TC-720" in r["system"])
-    assert "PARTIALLY RESOLVED" in tc["data_status"]
-    assert "model" in tc["data_status"].lower()
-    assert "protocol" in tc["data_status"].lower() and "UNKNOWN" in tc["data_status"]
+    assert "RESOLVED 2026-11-17" in tc["data_status"]
+    assert "tec_current_a" in tc["data_status"] and "unmapped" in tc["data_status"]
+    assert "RS485" in tc["data_status"] and "discrepancy" in tc["data_status"].lower()
 
 
 def test_new_v1_sensors_row_is_distinguished_from_existing_instrument_rows():

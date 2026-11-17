@@ -112,36 +112,55 @@ MH-100 PumpAdapter → RS-232 serial → query pump status → parse response �
 ## 4. TE Technology Controller (Temperature Control)
 
 ### Current State
-- Controller: **TE Technology TC-720** (RS-485 PWM TEC controller) — IDENTIFIED 2026-11-16 from the source
-  paper (Chen et al., *Lab Chip* 2017, 17, 3051); see `docs/tec_integration_decision.md` item 4 and
-  `docs/tec_electrical_topology.md`. This supersedes the "model unknown" note this section carried before
-  that date (OWNER_CONFIRMED_REUSE).
+- Controller: **TE Technology TC-720** — IDENTIFIED 2026-11-16 from the source paper (Chen et al., *Lab
+  Chip* 2017, 17, 3051); see `docs/tec_integration_decision.md` item 4 and `docs/tec_electrical_topology.md`.
 - Observed: COM9, address 99 (OBSERVED_SOFTWARE_SETTING)
 - Setpoint/reading: 10.00 / 9.82 °C (observed)
-- Communication protocol: **still UNKNOWN** (Modbus RTU or TE Technology proprietary) — the model is now
-  identified, but the register-level protocol is not; this remains a lab/vendor fact, not resolved by model
-  identification alone (`docs/tec_integration_decision.md` item 4, "Controller identification and regulation
-  at sub-ampere ... remain BLOCKED").
-- Control-loop note (new, from `docs/tec_integration_decision.md` §6 / `docs/tec_electrical_topology.md` §5):
+- **Communication protocol: RESOLVED 2026-11-17.** It is neither Modbus RTU nor an unknown proprietary
+  scheme (both guessed at below as of the previous revision) — TE Technology's own TC-720 Instruction
+  Manual (drawing #5252, publicly downloadable from www.tetech.com) publishes the actual protocol in its
+  Appendix B: an ASCII hex/checksum packet format (`(stx)CCDDDDSS(etx)`) over a USB virtual COM port (the
+  controller has an onboard FTDI FT232RL chip) at 230400 baud, no parity, 1 start/stop bit. This is
+  consistent with the "COM9" observation above — an FTDI chip is exactly what shows up as a Windows COM
+  port over USB. `backend/mh100_app/adapters/tc720_protocol.py` implements this protocol and is verified
+  byte-for-byte against the manual's own two worked examples (`backend/tests/test_tc720_protocol.py`).
+  **"address 99" does not fit this packet structure** (there is no address/node field — it is a direct
+  point-to-point USB link, not a multi-drop bus) and is left here as an unresolved, unexplained observation
+  rather than invented away.
+- Control-loop note (from `docs/tec_integration_decision.md` §6 / `docs/tec_electrical_topology.md` §5):
   the TC-720 controls on a **thermistor**, not the PT100 array this section's §5 below assumes feeds it —
   see Part E's integration matrix for how this reconciles with the DAQ telemetry path.
 
 ### Integration Path
 
-If the controller speaks Modbus RTU (common for TE Technology controllers), MH-100 can read temperature setpoint, sensor reading, and output percentage via `pymodbus`.
+`backend/mh100_app/adapters/live.py` `LiveTETemperatureController` sends the Appendix B query packets and
+parses the responses for `t_rail_c` (command `01`, actual/sensed temperature) and `t_rail_setpoint_c`
+(command `06`, set-temperature readback). **`tec_current_a` is deliberately NOT implemented**: the
+manual's only power-related read (`MANUAL OUTPUT PWM COUNT`) reports a -100%..+100% power-output count,
+not a current in amps, and converting one to the other needs the supply voltage and TEC resistance, which
+are not verified anywhere in this repo — it stays honestly missing rather than estimated.
 
-**Read-only monitoring:**
 ```
-MH-100 TECAdapter → RS-485 (via USB-RS485 adapter) → Modbus read registers → t_rail_c, tec_output_pct → TelemetryFrame → WebSocket
+MH-100 LiveTETemperatureController → USB-FTDI virtual COM port → TC-720 Appendix B packets →
+    t_rail_c, t_rail_setpoint_c → TelemetryFrame → WebSocket
 ```
 
-**Safety constraint:** MH-100 does NOT change the temperature setpoint. The operator sets it via the controller's own interface or the TE Technology software.
+**Safety constraint:** MH-100 does NOT change the temperature setpoint. The write command (`1c`) exists in
+the protocol implementation for completeness (and is tested against the manual's own worked example) but
+is never called by the read-only adapter — the operator still sets the setpoint via the controller's own
+interface or the TE Technology software, same as every other adapter in this file.
 
 ### Action Items
-- [ ] Identify the controller model (open the enclosure, read the label)
-- [ ] Determine the communication protocol (Modbus RTU registers? TE Technology proprietary?)
-- [ ] Test Modbus read from Python at COM9, address 99, 9600 baud (common TE Tech default)
-- [ ] If proprietary: check if TE Technology provides a communication manual or DLL
+- [x] Identify the controller model — **DONE 2026-11-16** (TC-720)
+- [x] Determine the communication protocol — **DONE 2026-11-17**: TE Technology's own published Appendix B
+  packet protocol (not Modbus); see above
+- [ ] Run `LiveTETemperatureController` against the real controller on the real COM port and confirm the
+  parsed `t_rail_c`/`t_rail_setpoint_c` values match the TC-720's own front-panel display — a lab
+  verification step, not further coding; the packet protocol itself is already verified against the
+  manufacturer's own worked examples
+- [ ] Resolve what "address 99" actually refers to, since it does not fit anywhere in the documented
+  packet protocol (a different setting entirely? a misread of some other field?) — ask TE Technology or
+  re-check the controller's own display if this matters for anything downstream
 
 ## 5. WIKA A-10 Pressure Transducers
 

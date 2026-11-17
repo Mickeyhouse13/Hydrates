@@ -50,6 +50,10 @@ PORT = int(os.environ.get("MH100_PORT", "8100"))
 # Unset by default: LiveRaman then stays "disconnected" exactly as before, same as the other LIVE adapters,
 # until someone actually points it at a real export folder.
 LIVE_RAMAN_WATCH_DIR = os.environ.get("MH100_LIVE_RAMAN_WATCH_DIR") or None
+# Serial port the TE Technology TC-720 controller's USB-FTDI virtual COM port shows up on. Defaults to the
+# repo's own prior observation (COM9, docs/tec_integration_decision.md item 4) but is overridable since
+# that assignment can change across reboots/machines.
+LIVE_TE_CONTROLLER_PORT = os.environ.get("MH100_LIVE_TE_CONTROLLER_PORT", "COM9")
 
 # ---------------------------------------------------------------------------
 # Adapter factory
@@ -70,8 +74,13 @@ def _make_bus() -> TelemetryBus:
         camera = ReplayCamera(rs)
         raman = ReplayRaman(rs)
     elif MODE == Mode.LIVE:
-        from .adapters.live import LiveCamera, LiveRaman, LiveSerialSensors
-        sensors = LiveSerialSensors()
+        from .adapters.live import (LiveCamera, LiveCompositeSensors, LiveRaman, LiveSerialSensors,
+                                     LiveTETemperatureController)
+        # LiveSerialSensors listed first so the TE controller's real t_rail_c/t_rail_setpoint_c values
+        # take priority over its still-stubbed versions of the same two channels (see
+        # LiveCompositeSensors' docstring); LiveSerialSensors alone still owns the DAQ-only channels
+        # (pressure/flow), which stay honestly missing until a real DAQ is selected.
+        sensors = LiveCompositeSensors((LiveSerialSensors(), LiveTETemperatureController(port=LIVE_TE_CONTROLLER_PORT)))
         camera = LiveCamera()
         raman = LiveRaman(watch_dir=LIVE_RAMAN_WATCH_DIR)
     else:
