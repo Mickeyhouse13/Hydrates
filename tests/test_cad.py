@@ -393,3 +393,4 @@ def test_10x_primary_assembly_has_no_interference_and_wide_margin():
     assert any(x.name == "objective_10x_envelope" for x in parts)
     assert A.interference(parts) == [] and A.barrel_collisions(p, parts) == {} and A.cone_vignetting(p, parts) == {}
     assert A.clearance_summary(p, parts)["margin_to_front_plane"] > 7.0
+
