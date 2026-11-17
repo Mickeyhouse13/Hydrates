@@ -206,3 +206,35 @@ record doesn't imply the TEC/illumination questions are the only things standing
 - Either way: produce the CAD+BOM comparison for both paths (§2 table is the preliminary version; a real BOM
   needs vendor quotes, which have not been obtained) once the controller/preload/interposer items in §3 are
   closed, and bring that to the owner for final Rev A sign-off. No sign-off has occurred yet.
+
+## 6. Sensor architecture decision — PROVISIONAL (2026-11-16), reversible by the owner
+
+`docs/tec_electrical_topology.md` §5 identified that the existing TC-720 controls on a **thermistor**, while
+the port map's rail sensing (IN-03) is **PT100** — two sensor types, not automatically the same input. A choice
+is needed before connector/terminal selection can proceed (different sensors need different terminations).
+**Provisional decision, in the same spirit as the Path B TEC selection — adopted to let detailed design continue,
+not a final answer:**
+
+- **Thermistor (MP-2444 or equivalent) is the TC-720's control input**, placed at the rail centre (co-located
+  with the existing `pt100_cable_mid` position, same −Y exit). This reuses the existing controller — the
+  project's stated objective is to use as much of Wenqi's functioning equipment as reasonably possible — rather
+  than sourcing a PT100-input controller and losing that reuse.
+- **PT100 ×3 stays exactly as drawn, as an independent monitoring/characterization channel**, not the control
+  loop. This is not a downgrade: a single-point thermistor control loop cannot itself verify the ≤0.05 K
+  axial-uniformity design criterion (`docs/physics_design/07_thermal_tec_configuration.md` §4) — only a spatial
+  array can, which is exactly what the 3-point PT100 design already provides. The pattern mirrors the source
+  paper's own apparatus, which also used one control sensor (MP-2444 + PID) *and* a separate spatial
+  characterization instrument (IR camera, 0.1033 K uniformity map) rather than one sensor doing both jobs.
+- **Why this is reversible, not a hard commitment:** if the owner instead wants PT100 as the control input, a
+  PT100-input controller replaces the TC-720 and the reuse advantage is lost — a real trade-off for the owner to
+  weigh, not one this document resolves. Nothing drawn below depends on the control sensor choice surviving
+  unchanged; it only needs *a* coherent pairing to let connector/terminal selection proceed.
+
+**What is explicitly NOT done here:** the control thermistor's own physical envelope is not drawn. The only MP-2444
+dimensions found (TE Technology TC-720 manual, Appendix A) are drawing callouts shared across three thermistor
+styles in one figure (MP-2444/MP-3193/MP-2542) with no unambiguous per-model attribution in the extracted text —
+the same "don't trust an ambiguous extracted figure" rule already applied to the CP20151 curve discrepancy
+(`docs/tec_selection_curves.md`) and the CP50141 preload column. Confirming the probe's actual size against the
+real datasheet page is a lab/vendor item, not invented here; `docs/interface_control_port_map.md` records the
+control-thermistor port as co-located with the existing PT100-mid exit, envelope not drawn, pending that
+confirmation.

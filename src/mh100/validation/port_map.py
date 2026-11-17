@@ -95,9 +95,16 @@ REGISTRY = (
          "process-wetted sensor body at the inlet end; transducer envelope, model per wika_a10_dp_assessment.md (assessment, not selected)"),
     Port("IN-02", "Downstream pressure transducer", ("pressure_transducer_downstream",), "+X", "P-DN", "instrument", True,
          "process-wetted sensor body at the outlet end; differential P = (IN-02 - IN-01) or a dedicated DP cell (wika_a10_dp_assessment.md); NOT selected"),
-    Port("IN-03", "Rail PT100 sensing (x3)", ("pt100_cable_inlet", "pt100_cable_mid", "pt100_cable_outlet", "pt100_terminal_block"),
+    Port("IN-03", "Rail PT100 sensing (x3) -- MONITORING", ("pt100_cable_inlet", "pt100_cable_mid", "pt100_cable_outlet", "pt100_terminal_block"),
          "-Y", "RTD-RAIL", "instrument", False,
-         "4-wire PT100 x3 along the rail; manganin leads recommended; hole seal NOT designed. Carrier/capillary-wall temperature sensing is NOT yet in the CAD (open)"),
+         "4-wire PT100 x3 along the rail, independent MONITORING channel (tec_integration_decision.md §6, PROVISIONAL): "
+         "verifies axial uniformity, is NOT the TC-720 control input. Manganin leads recommended; hole seal NOT designed. "
+         "Carrier/capillary-wall temperature sensing is NOT yet in the CAD (open)"),
+    Port("IN-03b", "TC-720 control thermistor -- CONTROL", ("pt100_cable_mid",), "-Y", "THERM-CTRL", "instrument", False,
+         "co-located with the pt100_cable_mid exit (same -Y wall, shares the EMI-separation invariant); PROVISIONAL "
+         "pairing with the existing TC-720 controller (tec_integration_decision.md §6). The probe's OWN envelope is "
+         "NOT drawn: the only MP-2444 dimensions found (TC-720 manual Appendix A) are drawing callouts shared across "
+         "three thermistor styles with no unambiguous per-model attribution in the extracted text -- not invented here"),
     Port("IN-04", "Humidity / dew-point probe", ("humidity_dewpoint_probe",), "+Y", "RH-DP", "instrument", False,
          "enclosure dew-point monitor (humidity_dewpoint.md); probe at enclosure level (z offset from the power rail); not pressure-wetted"),
     Port("PW-01", "TEC power leads (x2) + terminal", ("tec_lead_1", "tec_lead_2", "tec_terminal_block"), "+Y", "TEC-PWR", "power", False,
@@ -323,17 +330,18 @@ def _electrical_md(parts):
     body.append("**Residual (genuinely needs the lab, not invented):** the end-to-end rail stability actually achieved "
                 "in linear mode with a given supply and sensor — the repo does not claim ±0.05 K / 10 mK until measured.")
     body.append("")
-    body.append("## 5. Control-sensor reconciliation (thermistor vs PT100)")
+    body.append("## 5. Control-sensor reconciliation (thermistor vs PT100) — ADOPTED PROVISIONALLY 2026-11-16")
     body.append("")
     body.append("The port map specifies **PT100** rail sensing (IN-03), but the existing TC-720 controls on a "
-                "**thermistor** (the paper used the MP-2444). The control loop and the monitoring chain are therefore "
-                "not automatically the same sensor. Two clean options, for owner decision — not silently merged:")
-    body.append("")
-    body.append("- **Reuse the controller as-is:** use a TC-720-compatible thermistor (e.g. MP-2444) as the *control* "
-                "sensor on the rail, and keep PT100 + the NI DAQ for independent *monitoring/calibration*. No new "
-                "controller; the PT100 design becomes a monitoring channel, not the control input.")
-    body.append("- **Keep PT100 as the control sensor:** then the TC-720 cannot be the controller — a PT100-input TEC "
-                "controller would be required instead. This drops the reuse-existing-hardware advantage.")
+                "**thermistor** (the paper used the MP-2444) — not automatically the same sensor. "
+                "`docs/tec_integration_decision.md` §6 adopts, provisionally and reversibly (same standing as the "
+                "Path B TEC selection): a **TC-720-compatible thermistor is the control input** (port IN-03b, "
+                "co-located with the PT100-mid exit), and **PT100 ×3 (IN-03) stays as an independent monitoring "
+                "channel** rather than the control loop — chosen because a single-point thermistor cannot itself "
+                "verify the ≤0.05 K axial-uniformity criterion that the 3-point PT100 array already provides, and "
+                "because it reuses the existing controller rather than sourcing a PT100-input replacement. "
+                "**Reversible:** choosing PT100 as the control input instead means replacing the TC-720. The control "
+                "thermistor's own physical envelope is NOT drawn (§4) pending a confirmed, unambiguous MP-2444 size.")
     body.append("")
     body.append("## 6. Remaining non-controller open items (unchanged)")
     body.append("")

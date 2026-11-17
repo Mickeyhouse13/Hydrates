@@ -27,7 +27,8 @@ The enclosure faces are assigned by service type so that incompatible services d
 | FL-07 | Reactor outlet to BPR | outlet_stub_to_bpr | +X | (151,0,-0) | OUT-BPR | process | wetted | to back-pressure regulator (not modelled); fitting NOT qualified |
 | IN-01 | Upstream pressure transducer | pressure_transducer_upstream | -X | (-107,31,0) | P-UP | instrument | wetted | process-wetted sensor body at the inlet end; transducer envelope, model per wika_a10_dp_assessment.md (assessment, not selected) |
 | IN-02 | Downstream pressure transducer | pressure_transducer_downstream | +X | (107,31,0) | P-DN | instrument | wetted | process-wetted sensor body at the outlet end; differential P = (IN-02 - IN-01) or a dedicated DP cell (wika_a10_dp_assessment.md); NOT selected |
-| IN-03 | Rail PT100 sensing (x3) | pt100_cable_inlet, pt100_cable_mid, pt100_cable_outlet, pt100_terminal_block | -Y | (-22,-26,-2) | RTD-RAIL | instrument | dry | 4-wire PT100 x3 along the rail; manganin leads recommended; hole seal NOT designed. Carrier/capillary-wall temperature sensing is NOT yet in the CAD (open) |
+| IN-03 | Rail PT100 sensing (x3) -- MONITORING | pt100_cable_inlet, pt100_cable_mid, pt100_cable_outlet, pt100_terminal_block | -Y | (-22,-26,-2) | RTD-RAIL | instrument | dry | 4-wire PT100 x3 along the rail, independent MONITORING channel (tec_integration_decision.md §6, PROVISIONAL): verifies axial uniformity, is NOT the TC-720 control input. Manganin leads recommended; hole seal NOT designed. Carrier/capillary-wall temperature sensing is NOT yet in the CAD (open) |
+| IN-03b | TC-720 control thermistor -- CONTROL | pt100_cable_mid | -Y | (-0,-26,-2) | THERM-CTRL | instrument | dry | co-located with the pt100_cable_mid exit (same -Y wall, shares the EMI-separation invariant); PROVISIONAL pairing with the existing TC-720 controller (tec_integration_decision.md §6). The probe's OWN envelope is NOT drawn: the only MP-2444 dimensions found (TC-720 manual Appendix A) are drawing callouts shared across three thermistor styles with no unambiguous per-model attribution in the extracted text -- not invented here |
 | IN-04 | Humidity / dew-point probe | humidity_dewpoint_probe | +Y | (-40,40,-9) | RH-DP | instrument | dry | enclosure dew-point monitor (humidity_dewpoint.md); probe at enclosure level (z offset from the power rail); not pressure-wetted |
 | PW-01 | TEC power leads (x2) + terminal | tec_lead_1, tec_lead_2, tec_terminal_block | +Y | (25,27,-11) | TEC-PWR | power | dry | series-array drive pair; gauge from the Joule/drop sweep; connector UNDECIDED; feedthrough seal NOT designed |
 | TH-01 | Coolant supply | coolant_line_supply | +Y | (-26,27,-11) | COOL-S | thermal | dry | liquid-cooling line envelope; hose/tube, fitting and penetration seal NOT designed |
@@ -38,7 +39,7 @@ The enclosure faces are assigned by service type so that incompatible services d
 
 ## 3. Verification
 
-All 17 ports verified: each declared exit direction matches its CAD part centroid, and the TEC-power / PT100-sensing separation holds.
+All 18 ports verified: each declared exit direction matches its CAD part centroid, and the TEC-power / PT100-sensing separation holds.
 
 ## 4. What is explicitly NOT resolved here
 

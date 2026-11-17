@@ -51,12 +51,9 @@ So capacity, voltage and bidirectional drive are not constraints. Two things are
 
 **Residual (genuinely needs the lab, not invented):** the end-to-end rail stability actually achieved in linear mode with a given supply and sensor — the repo does not claim ±0.05 K / 10 mK until measured.
 
-## 5. Control-sensor reconciliation (thermistor vs PT100)
+## 5. Control-sensor reconciliation (thermistor vs PT100) — ADOPTED PROVISIONALLY 2026-11-16
 
-The port map specifies **PT100** rail sensing (IN-03), but the existing TC-720 controls on a **thermistor** (the paper used the MP-2444). The control loop and the monitoring chain are therefore not automatically the same sensor. Two clean options, for owner decision — not silently merged:
-
-- **Reuse the controller as-is:** use a TC-720-compatible thermistor (e.g. MP-2444) as the *control* sensor on the rail, and keep PT100 + the NI DAQ for independent *monitoring/calibration*. No new controller; the PT100 design becomes a monitoring channel, not the control input.
-- **Keep PT100 as the control sensor:** then the TC-720 cannot be the controller — a PT100-input TEC controller would be required instead. This drops the reuse-existing-hardware advantage.
+The port map specifies **PT100** rail sensing (IN-03), but the existing TC-720 controls on a **thermistor** (the paper used the MP-2444) — not automatically the same sensor. `docs/tec_integration_decision.md` §6 adopts, provisionally and reversibly (same standing as the Path B TEC selection): a **TC-720-compatible thermistor is the control input** (port IN-03b, co-located with the PT100-mid exit), and **PT100 ×3 (IN-03) stays as an independent monitoring channel** rather than the control loop — chosen because a single-point thermistor cannot itself verify the ≤0.05 K axial-uniformity criterion that the 3-point PT100 array already provides, and because it reuses the existing controller rather than sourcing a PT100-input replacement. **Reversible:** choosing PT100 as the control input instead means replacing the TC-720. The control thermistor's own physical envelope is NOT drawn (§4) pending a confirmed, unambiguous MP-2444 size.
 
 ## 6. Remaining non-controller open items (unchanged)
 

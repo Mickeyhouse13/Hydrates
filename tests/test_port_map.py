@@ -76,6 +76,31 @@ def test_electrical_doc_identifies_the_controller_and_keeps_the_measured_caveat(
     assert "Not a fabrication release" in txt
 
 
+def test_control_sensor_decision_separates_control_from_monitoring(parts):
+    # PROVISIONAL 2026-11-16: thermistor is the TC-720 control input; PT100 x3 is independent monitoring.
+    # Both ports co-locate on the same -Y wall (same part), so the EMI-separation invariant is unaffected.
+    ids = {p.pid: p for p in pm.REGISTRY}
+    assert "IN-03" in ids and "IN-03b" in ids
+    assert "MONITORING" in ids["IN-03"].function and "CONTROL" in ids["IN-03b"].function
+    assert ids["IN-03b"].parts == ("pt100_cable_mid",)          # co-located, no separately drawn envelope
+    assert pm.verify(parts) == []                                # still verifies cleanly against real geometry
+
+
+def test_control_thermistor_envelope_is_not_invented():
+    # the MP-2444 dimensions found are ambiguous drawing callouts shared across three thermistor styles;
+    # the decision must say so rather than asserting a precise size
+    port = next(p for p in pm.REGISTRY if p.pid == "IN-03b")
+    assert "NOT drawn" in port.status and ("ambiguous" in port.status.lower() or "no unambiguous" in port.status.lower())
+    txt = (ROOT / "docs" / "tec_integration_decision.md").read_text(encoding="utf-8")
+    assert "MP-2444" in txt and "not invented here" in txt.lower()
+
+
+def test_sensor_decision_is_marked_provisional_and_reversible():
+    txt = (ROOT / "docs" / "tec_integration_decision.md").read_text(encoding="utf-8")
+    assert "PROVISIONAL" in txt and "reversible" in txt.lower()
+    assert "replaces the TC-720" in txt or "controller replaces the TC-720" in txt or "loses the reuse advantage" in txt.lower() or "losing that reuse" in txt.lower()
+
+
 def test_controller_capacity_actually_exceeds_the_path_b_operating_point():
     # the identification is only useful if the numbers check out: 20 A >> operating/full current, 36 V >= ceiling
     assert pm.CONTROLLER["max_output_a"] > pm.FULL_RATED_I > pm.OP_I
