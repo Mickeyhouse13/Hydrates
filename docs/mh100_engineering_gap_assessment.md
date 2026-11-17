@@ -1,0 +1,163 @@
+# MH-100 Engineering Gap Assessment — Phase 1 audit
+
+Status: **This document does not mark anything fabrication-ready and does not claim experimental validation
+where none exists.** It is a read-only audit of the repository at commit `5dfca69` (local; not yet pushed —
+see §0) against the 14-phase MH-100 engineering mission. It supersedes no existing document; where it
+disagrees with a doc, that is flagged as a contradiction (§5), not silently resolved.
+
+## 0. Push status (recorded, not retried further)
+
+`git push origin review/tubing-humidity-reconcile` fails with:
+```
+! [remote rejected] review/tubing-humidity-reconcile -> review/tubing-humidity-reconcile (missing necessary objects)
+```
+reproduced against a brand-new throwaway branch name too, ruling out a branch-specific cause. Local `git fsck
+--full` is clean; the proxy status endpoint shows no relay failures. This looks like a transient GitHub-side
+issue, possibly related to the repository rename (`hydrates` → `Hydrates`) landing mid-session. Local commit
+`5dfca69` (TEC lead short-rail robustness fix, 442 tests passing) is intact and will be pushed once this
+clears, without further repeated retries in the meantime.
+
+## 1. Method
+
+Three read-only audits ran in parallel, one per discipline group, each classifying every requirement
+COMPLETE / PARTIAL / MISSING / BLOCKED / MODEL-COMPLETE-VALIDATION-PENDING with file-level evidence:
+- **Mechanical/electrical/CAD/pressure boundary** (mission Phase 2, discipline 1)
+- **Hydrodynamics, heat transfer, thermodynamics** (mission Phases 3, 4, 6)
+- **Mass transfer, nucleation, crystal growth, dynamic plugging, software integration** (mission Phases 5,
+  7, 8, 9, 11–13)
+
+## 2. Mechanical / electrical / CAD / pressure boundary
+
+| Requirement | Status | Evidence | Next |
+|---|---|---|---|
+| Cold rail + groove | PARTIAL | `cooling_block.py:20-29`; groove from provisional OD | Contact seating unmeasured |
+| TEC Path A (HP127_single) | PARTIAL (drawn, not integrated) | `cooling_block.py`; `tec_integration_decision.md` §2-3 | Interposer not designed; 62mm envelope > 60mm rail |
+| TEC Path B (CP50141x3) | PARTIAL | `cooling_block.py:35-47`; CAD tests pass | Preload/clamp-bridge, controller topology, lead count open |
+| TEC preload/clamp-bridge | MISSING (deliberately) | `cooling_block.py` comment citing `rev_a_interface_review.md` §0 | Real envelope undrawable without inventing clearance vs groove/sensor/window |
+| PEEK supports/cartridge | PARTIAL | `cartridge.py` — seats/adjusters drawn; fasteners omitted | Load/stiffness/thermal-expansion analysis absent |
+| Observation window | PARTIAL | `optical_window.py` — "clamp force path and fasteners omitted; thermal contact strategy open" | Material/grade, clamp design |
+| Dry-N2 enclosure/purge | PARTIAL | `enclosure.py` — explicitly not a pressure containment; "flow-induced thermal disturbance not yet analysed" | Purge-flow thermal model; leak-path seal design |
+| Lid seal | PARTIAL | `seals.py` — geometry only; "compression, material, leak rate NOT designed" | Compression/material spec |
+| Illumination (transmitted vs reflected) | Decision pending | `tec_integration_decision.md` §1 | LabSpec reflected-light lab test — owner action |
+| Wiring/port coordination | PARTIAL | TEC lead position fixed+tested this session (`5dfca69`); fluidic(±X)/power(+Y)/sensor(−Y) separation already sound | Electrical topology, lead count, connector ID, strain relief, grounding/EMI, service-access all MISSING — no interface-control doc exists yet |
+| Capillary fittings | PARTIAL | `capillary.py` — "seal/ferrule NOT designed" | Ferrule/seal selection, qualification |
+| **Pressure boundary/rating** | **BLOCKED — none exists** | `pd_docs_c.py` doc08: PB-01..PB-08, status BLOCKER, "requirements review, not a safety approval" | Institutional qualification — not software-resolvable |
+| STEP/drawing export | PARTIAL | `build.py` exports STEP/STL+manifest; no exploded/section/dimensioned drawings beyond `views.py` plots | Formal drawings, tolerance register |
+| BOM | PARTIAL | `bom_candidates.md` — comparative only, explicitly not a purchase list | Blocked on TEC/controller/pressure decisions |
+
+Contradictions: CP20151 ΔT_max disagrees between a curve (70/77K) and the datasheet table (66/72K),
+unreconciled in `bom_candidates.md`. `decisions_log.md` #10 vs #12 show a superseded isolation-topology
+interpretation left for owner confirmation and never visibly closed.
+
+## 3. Hydrodynamics, heat transfer, thermodynamics
+
+| Requirement | Status | Evidence | Next |
+|---|---|---|---|
+| Real-gas CH4 flow at local P/T | COMPLETE | `fluids.py::gas_flow_actual` (CoolProp Z-factor) | Not yet called from a reactor-level model |
+| Water flow / properties | COMPLETE | `fluids.py` (CoolProp IAPWS-95) | — |
+| Superficial velocities, Re/Ca/We/Bo | COMPLETE (building blocks) | `hydrodynamics.py` | No driver computes these for actual MH-100 conditions yet |
+| Gas/liquid holdup | PARTIAL | `hydrodynamics.py::gas_holdup` — homogeneous β + Bretherton slip only | Not validated against imaging; no axial profile |
+| Residence time | PARTIAL | `residence_time.py` — nominal/no-slip only, explicitly flagged "NOT a measured phase residence time" | Needs an RTD, not just a mean |
+| Bubble/slug length, frequency | **MISSING** | not found | New module; needs imaging calibration |
+| Flow-regime map | **MISSING** | `bretherton_film` assumes slug flow a priori | Mission explicitly warns against assuming universal Taylor flow — currently violated by omission |
+| Pressure loss, clean channel | COMPLETE | `pressure_drop.py::hagen_poiseuille` | — |
+| Pressure loss, two-phase | PARTIAL, self-flagged non-validated | `pressure_drop.py::homogeneous_two_phase` docstring: "can fall BELOW the liquid-only value," "NOT a bound" | Real two-phase correlation + Bretherton cap term + fittings |
+| Evolving/dynamic blockage ΔP | **MISSING** | not in `pressure_drop.py` | Phase 9 dependency |
+| T_fluid/T_wall/T_rail | MODEL-COMPLETE, VALIDATION-PENDING, **steady only** | `thermal_network.py`, `fluid_temperature.py` — rigorous steady 1-D 3-contact-model with uncertainty budget | Not axial/transient (mission 4.1 asks for both); **`subcooling_budget.py` has 0 tests** despite underpinning the uncertainty claims |
+| Hydrate exothermicity coupling | PARTIAL | `q'_hyd` in `thermal_network.py` is a flat upper bound (3.89 mW/50mm), not tied to local formation rate | Needs coupling to Phase 8 growth rate |
+| TEC thermal curves | COMPLETE (path-agnostic) | `tec_model.py`, `tec_curves.py`, `cooling_budget.py` | No module selected/integrated — see §2 |
+| Hydrate equilibrium | COMPLETE, cross-validated | `equilibrium.py` + 4 test files vs Böttger 2016 + Chen 2017 | CSMGem comparison still absent |
+| Local subcooling | COMPLETE | `subcooling_budget.py` | Depends on the fluid-temp offset becoming transient |
+| **Gas-delivery architecture** | **CONTRADICTED, not reconciled** | see §5 | Owner decision required |
+
+## 4. Mass transfer, nucleation, crystal growth, dynamic plugging, software
+
+| Requirement | Status | Evidence | Next |
+|---|---|---|---|
+| Dissolved-CH4 mass balance | **MISSING** | No axial C(z,t) equation anywhere; only disconnected primitives | Build ∂C/∂t = kLa(C*−C) − r_hydrate; needs kLa first |
+| kL/kLa estimation | **MISSING** | `diffusion_time=δ²/D` is a bare film estimate; `chen_model.py` back-derives D from Chen's own fitted kC, not independent | No value in the repo should be treated as validated for MH-100 |
+| Equilibrium solubility C* | COMPLETE (sourced; extrapolated at the op. point) | `solubility.py` — Krichevsky-Kasarnovsky fit to Böttger 2016; `is_extrapolated()` flags 278K as outside the 283–298K fit range | Flag the extrapolation wherever C* at 278K is used |
+| Concentration profiles | **MISSING** | depends on mass balance | Blocked on the above |
+| Nucleation hazard/survival λ(t) | **MISSING** | `induction_statistics.py` is purely statistical (Epstein CI, Weibull CV, censoring), not a physical λ(t) | Build as a separate layer; preserve existing stats tooling |
+| Induction-time statistics | COMPLETE | `induction_statistics.py`, with documented memory-effect caveat | — |
+| Optical-detection-bias quantification | COMPLETE, **and reveals a live violation** | `docs/physics_design/01_requirements_matrix.md` §2.1: hard rule cooled−observed ≤ 2.5 mm; Rev A default (50/27 mm) leaves 23 mm unobserved — **~9x over the repo's own derived limit** | Geometry fix or documented acceptance — not a modeling gap, a compliance gap (see §5, §6) |
+| Chen Eq.10 vs MH-100 fit | COMPLETE, correctly distinct | Eq.10 only in `kinetics/model.py`; `crystal_growth.py`/`chen_model.py` don't duplicate it | None — confirms the project's stated principle is honored |
+| Crystal morphology/front-tracking | **MISSING** | only scalar `growth_distance`; no image-derived front position | Needs a microscopy image-processing pipeline |
+| Dynamic plugging | **MISSING** — static only | clean-channel + unvalidated homogeneous two-phase estimate; `trapped_dissociation_bar` is a static full-bore-plug safety bound, not r_eff(z,t) | Build r_eff(z,t)=r0−δH(z,t) coupled to growth rate |
+| Coupled multiphysics solver | **MISSING entirely** | no integrator of any kind found anywhere in `src/mh100/` | Needs an actual integration layer before any submodel can run jointly |
+| Dashboard/software integration | PARTIAL — Kinetics Studio only | zero backend/frontend references to solubility/induction_statistics/pressure_interfaces/crystal_growth | No API/UI surface for mass-transfer, nucleation-stats, or plugging modules yet |
+
+## 5. Contradictions found (consolidated)
+
+1. **Gas-delivery architecture.** `docs/inlet_transition.md` (status DRAFT) describes combining two ISCO pump
+   lines (gas + water) externally — the historical Chen-2017-derived concept. `docs/fluidic_schematic.md`
+   states "the ISCO pump is removed from the gas side," replacing it with an MFC, and claims it "settles
+   unresolved #39" — but `inlet_transition.md` was never marked superseded. The CAD leans toward the newer
+   architecture (`capillary.py` draws a "reference stub to MFC/regulator") while `pressure_interfaces.py`
+   still lists the ISCO 65DM generically. **Per the owner's explicit instruction, these stay two labeled,
+   separately configured alternatives until a documented decision is made — this assessment does not pick
+   one.**
+2. **Cooled/observed length violates the repo's own derived constraint.** `01_requirements_matrix.md` §2.1
+   derives cooled−observed ≤ 2.5 mm from the project's own 10% detection-bias tolerance. The Rev A default
+   (50 mm cooled / 27 mm observed, 23 mm unobserved) exceeds that by roughly 9×. `docs/capillary_routing.md`
+   independently corroborates a further ~9 mm/side unobserved carrier/fitting region. This is the one finding
+   that is simultaneously a mechanical (CAD), hydrodynamic (residence time in the dead zone), and nucleation
+   (detection-bias) issue — flagged by two of the three audits independently.
+3. **CP20151 ΔT_max** disagrees between a plotted curve (70/77K) and the datasheet table (66/72K) in
+   `bom_candidates.md`.
+4. **`decisions_log.md` #10 vs #12** — a superseded isolation-topology interpretation (base vs. optical frame)
+   left for owner confirmation, never visibly closed.
+
+No duplicate implementations of Equation 10 or the equilibrium model were found — the project's "don't force
+Chen's constants onto MH-100" principle is correctly honored in code, not just stated in docs.
+
+## 6. What is blocked on lab/vendor data vs. advanceable now
+
+**Genuinely blocked** (no software path forward): pressure-boundary qualification (PB-01..08), CP50141 preload
+confirmation with Same Sky, TEC controller model/rating, the LabSpec reflected-illumination test, capillary
+bend-radius/sealing method, any two-phase pressure-drop correlation validation, a flow-regime map (needs
+imaging), bubble/slug statistics (needs imaging), kL/kLa (no correlation is trustworthy without data), CSMGem
+license/data.
+
+**Advanceable now, no new lab data required:**
+- Resolve the cooled/observed length contradiction (§5 item 2) — pure geometry/design-rule compliance.
+- Interface-control port map and TEC electrical-topology analysis (§2) — uses already-published module specs.
+- Wire `fluids.py`'s real-gas flow into a reactor-level hydrodynamics driver.
+- Axial mass-balance *structure* (with kLa explicitly flagged unvalidated rather than omitted).
+- Dynamic-plugging r_eff(z,t) model structure.
+- `subcooling_budget.py` test coverage (currently zero, despite underpinning uncertainty claims used elsewhere).
+- Dashboard wiring for existing, already-tested modules (solubility, induction stats).
+- A coupled-solver integration *skeleton* (state vector + stepper), even before every submodel feeding it is
+  individually validated.
+
+## 7. Dependency-ordered roadmap
+
+Per the owner's explicit sequencing: hydrodynamics → heat transfer → mass transfer → nucleation/growth →
+dynamic plugging, with thermodynamics supplying equilibrium conditions throughout. Mechanical/geometry items
+that *gate* that chain come first, since fitting transport models to a geometry that may change is wasted
+work.
+
+1. **Resolve the cooled/observed geometry contradiction** (§5.2) — this is the one item that blocks
+   meaningful axial modeling downstream (an axial T(z)/C(z) model is only as good as knowing what fraction of
+   it is actually observed) and was independently raised by the owner. Mechanical, not physics modeling —
+   consistent with "do not jump into Phase 3 yet."
+2. **TEC electrical topology + interface-control port map** (§2) — mechanical/electrical, no new physics,
+   closes a real wiring gap already found this session.
+3. **Wire existing validated primitives into a reactor-level hydrodynamics driver** (real-gas flow, holdup,
+   residence time, pressure loss) using the CAD geometry decided in step 1.
+4. **Make the axial/transient heat-transfer model** (currently steady-only) and **test `subcooling_budget.py`**.
+5. **Mass-transfer structure** (axial balance with kLa explicitly flagged unvalidated) — only once steps 3-4
+   give it a real geometry and temperature field to run against.
+6. **Nucleation λ(t) layer** on top of the now-real local subcooling/concentration fields — not before.
+7. **Dynamic plugging structure**, coupled to growth rate once a growth model exists.
+8. **Coupled-solver skeleton**, once at least two of the above produce compatible state representations.
+
+Items blocked on lab/vendor data (§6) proceed in parallel where possible but do not gate 1-8.
+
+## 8. What this document does not do
+
+It does not resolve the gas-delivery architecture decision, does not pick a cooled/observed geometry, does not
+mark any CAD fabrication-ready, and does not claim any model here has been experimentally validated against
+MH-100 data (several are validated only against Chen 2017 or Böttger 2016, which is a different capillary and
+apparatus). Where a model is internally rigorous but unvalidated against this reactor, it is marked
+MODEL-COMPLETE, VALIDATION-PENDING, not COMPLETE.
