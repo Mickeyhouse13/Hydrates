@@ -1,0 +1,58 @@
+"""Tests for the dry (non-pressure-rated) feedthrough sealing selection (roadmap item 2 follow-on)."""
+import pathlib
+
+from mh100.cad import penetrations
+from mh100.cad.parameters import Params
+from mh100.validation import dry_feedthrough_sealing as dfs
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def test_all_eight_dry_ports_are_covered():
+    assert set(dfs.SEALS) == {"PW-01", "IN-03", "IN-03b", "TH-01", "TH-02", "EN-01", "EN-02", "IN-04"}
+
+
+def test_verify_reports_no_problems():
+    assert dfs.verify() == []
+
+
+def test_wetted_pressure_boundary_ports_are_excluded():
+    # FL-01...07 and IN-01/IN-02 are process-wetted; this module must never size a seal for them
+    assert not ({"FL-01", "FL-02", "FL-03", "FL-04", "FL-05", "FL-06", "FL-07", "IN-01", "IN-02"} & set(dfs.SEALS))
+
+
+def test_shell_cuts_live_finding_still_holds():
+    # the doc's claim that EN-01/EN-02/IN-04 have no shell cut is checked against the real function,
+    # not asserted from memory -- if someone adds those cuts later, this test (and verify()) must notice
+    cuts = penetrations.shell_cuts(Params())
+    assert len(cuts) == 6  # 2 coolant + 1 TEC slot + 3 PT100, for the default T2 topology
+    for pid in ("EN-01", "EN-02", "IN-04"):
+        assert dfs.SEALS[pid]["cad_cut_exists"] is False
+
+
+def test_tube_ports_share_the_same_real_bulkhead_part():
+    parts = {dfs.SEALS[p]["part"] for p in ("TH-01", "TH-02", "EN-01", "EN-02")}
+    assert len(parts) == 1 and "KQ2E04-00" in next(iter(parts))
+
+
+def test_pw01_flagged_as_wrong_shape_not_just_undersized():
+    s = dfs.SEALS["PW-01"]
+    assert s.get("cad_cut_shape") and "slot" in s["cad_cut_shape"].lower()
+
+
+def test_doc_matches_the_code_that_generates_it():
+    live = (ROOT / "docs" / "dry_feedthrough_sealing.md").read_text(encoding="utf-8")
+    assert live == dfs._md()
+
+
+def test_doc_corrects_the_prior_overstatement_and_is_not_a_fabrication_release():
+    txt = (ROOT / "docs" / "dry_feedthrough_sealing.md").read_text(encoding="utf-8")
+    assert "Not a fabrication release" in txt
+    assert "NO shell cut" in txt
+    assert "overstated" in txt.lower()
+
+
+def test_port_map_open_items_point_at_the_new_doc():
+    txt = (ROOT / "docs" / "interface_control_port_map.md").read_text(encoding="utf-8")
+    assert "dry_feedthrough_sealing.md" in txt
+    assert "every enclosure penetration is drawn as a hole; none is sealed in the model." not in txt
