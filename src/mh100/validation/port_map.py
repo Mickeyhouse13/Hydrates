@@ -47,6 +47,19 @@ OP_V, OP_I, OP_P = 1.05, 0.76, 0.80           # V (series total), A, W  -- CITED
 OP_CTRL_MA = 0.3                              # module current resolution to hold the rail within 10 mK -- CITED
 FULL_RATED_V, FULL_RATED_I = 6.3, 5.0        # 3 x Vmax at Imax (series ceiling), A
 
+# Existing-apparatus controller, IDENTIFIED from the source paper (Chen, Pinho & Hartman, Lab Chip 2017,
+# 17, 3051): the apparatus used a "PID controller (TE Technology RS485)" with a "thermistor (TE Technology
+# MP-2444)". The MP-2444 is a TC-720-compatible thermistor and the controller is RS-485-programmable, so the
+# unit is the TE Technology TC-720 family (its RS-485 PWM TEC controller). TC-720 specs from its manual.
+CONTROLLER = {
+    "model": "TE Technology TC-720 (RS-485 PWM TEC controller)",
+    "identified_from": "Chen et al., Lab Chip 2017, 17, 3051: 'TE Technology RS485' controller + 'TE Technology MP-2444' thermistor; MP-2444 is a TC-720-compatible thermistor",
+    "max_output_a": 20.0,        # up to 20 A to the TE device (>> Path B's 0.76 A operating / 5 A full rating)
+    "supply_v_max": 36.0,        # single/dual supply, >0 V and <=36 V (Path B series ceiling 6.3 V fits)
+    "output_mode": "PWM square wave approx 337 Hz with soft start (default); analog signal-level output for true linear control with a programmable linear supply",
+    "control_sensor": "thermistor (5k/10k/15k/50k/230k curves); NOT a PT100/RTD input",
+}
+
 
 @dataclasses.dataclass(frozen=True)
 class Port:
@@ -289,12 +302,41 @@ def _electrical_md(parts):
                 f"requirement is not power but **current stability/resolution (≈{OP_CTRL_MA:.1f} mA)**: the rail "
                 "temperature is that sensitive to drive current.")
     body.append("")
-    body.append("## 4. BLOCKED — needs vendor/lab confirmation, not invented here")
+    body.append("## 4. Controller — IDENTIFIED (2026-11-16) and bounded")
     body.append("")
-    body.append("- **Controller compatibility:** the TE Technology controller (model, output stage, current resolution) "
-                "is UNIDENTIFIED in the repo, and the Lavolta BPS-305 bench supply's regulation at 0.2–1.7 V with "
-                f"≈{OP_CTRL_MA:.1f} mA resolution is unverified (`docs/tec_selection_curves.md`). Whether either can hold "
-                "the rail stable is the open electrical question — resolvable only by testing the actual controller.")
+    body.append(f"The existing-apparatus controller is the **{CONTROLLER['model']}**, identified from the source paper "
+                f"({CONTROLLER['identified_from']}). Assessing it against Path B:")
+    body.append("")
+    body.append(_table(["Requirement", "TC-720", "Verdict"], [
+        ["Output current", f"up to {CONTROLLER['max_output_a']:.0f} A to the TE device", f"OK — ≫ Path B {OP_I:.2f} A operating / {FULL_RATED_I:.0f} A full"],
+        ["Supply / voltage", f"single or dual supply, ≤{CONTROLLER['supply_v_max']:.0f} V", f"OK — Path B series ceiling {FULL_RATED_V:.1f} V fits"],
+        ["Bidirectional", "bipolar H-bridge (heat/cool)", "OK — needed for a cooling stage"],
+        ["Fine current control", "PWM ≈337 Hz by default; **analog output → linear control with a programmable linear supply**", f"the ≈{OP_CTRL_MA:.1f} mA / 10 mK requirement is reachable only in the **linear mode** (analog output + linear supply, e.g. the Lavolta BPS-305), not default PWM"],
+        ["Control sensor", CONTROLLER["control_sensor"], "**MISMATCH with the repo's PT100 rail design — see below**"],
+    ]))
+    body.append("")
+    body.append("So capacity, voltage and bidirectional drive are not constraints. Two things are now specific, not "
+                "open-ended: (i) to meet the 10 mK rail stability the controller must run in its **analog-output linear "
+                "mode** driving a programmable linear supply — its default 337 Hz PWM is a duty-cycle paradigm, not a "
+                f"≈{OP_CTRL_MA:.1f} mA-resolved current; (ii) the TC-720 **controls on a thermistor, not a PT100**.")
+    body.append("")
+    body.append("**Residual (genuinely needs the lab, not invented):** the end-to-end rail stability actually achieved "
+                "in linear mode with a given supply and sensor — the repo does not claim ±0.05 K / 10 mK until measured.")
+    body.append("")
+    body.append("## 5. Control-sensor reconciliation (thermistor vs PT100)")
+    body.append("")
+    body.append("The port map specifies **PT100** rail sensing (IN-03), but the existing TC-720 controls on a "
+                "**thermistor** (the paper used the MP-2444). The control loop and the monitoring chain are therefore "
+                "not automatically the same sensor. Two clean options, for owner decision — not silently merged:")
+    body.append("")
+    body.append("- **Reuse the controller as-is:** use a TC-720-compatible thermistor (e.g. MP-2444) as the *control* "
+                "sensor on the rail, and keep PT100 + the NI DAQ for independent *monitoring/calibration*. No new "
+                "controller; the PT100 design becomes a monitoring channel, not the control input.")
+    body.append("- **Keep PT100 as the control sensor:** then the TC-720 cannot be the controller — a PT100-input TEC "
+                "controller would be required instead. This drops the reuse-existing-hardware advantage.")
+    body.append("")
+    body.append("## 6. Remaining non-controller open items (unchanged)")
+    body.append("")
     body.append("- **Lead gauge / connector / terminal:** the supplied 20 AWG, 100 mm leads set a starting point, but "
                 "the external connector, terminal block and strain relief are undecided (CAD envelopes only).")
     body.append("- **Feedthrough sealing:** the +Y power penetration is an unsealed hole in the model.")

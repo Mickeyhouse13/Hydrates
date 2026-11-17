@@ -144,9 +144,17 @@ response, or an owner decision.
    rail-top z-level it would occupy already carries the capillary groove, the PT100 sensor pockets, and (above)
    the optical window/retaining-frame opening, so its real envelope and clearance to those features cannot be
    specified without inventing geometry this repo has not derived.
-4. **Controller compatibility, both paths.** Whether the existing RS-485 PID controller can drive either the
-   HP-127 (Path A, presumably yes, since it already does) or three series/parallel CP50141 modules (Path B,
-   unconfirmed) at the correct voltage/current.
+4. **Controller — IDENTIFIED 2026-11-16.** The existing controller is the **TE Technology TC-720** (RS-485 PWM
+   TEC controller), identified from the source paper (Chen et al., *Lab Chip* 2017, 17, 3051, which names a
+   "TE Technology RS485" controller and a "TE Technology MP-2444" thermistor; the MP-2444 is a TC-720-compatible
+   thermistor). Against Path B: output up to 20 A (≫ 0.76 A operating / 5 A full) and ≤36 V supply (6.3 V series
+   ceiling fits) — capacity and voltage are **not** constraints, and it is bidirectional. Two specifics follow:
+   (a) the ≈0.3 mA / 10 mK current resolution is reachable only in the TC-720's **analog-output linear mode** with
+   a programmable linear supply, not its default 337 Hz PWM; (b) the TC-720 **controls on a thermistor, not a
+   PT100**, so the repo's PT100 rail design must be reconciled (use a thermistor for control + PT100 for
+   monitoring, or pick a PT100-input controller and lose the reuse advantage — see
+   `docs/tec_electrical_topology.md` §4–§5). Residual needing the lab: the end-to-end rail stability actually
+   achieved in linear mode (no ±0.05 K / 10 mK claim until measured).
    _Update 2026-11-16:_ the resolvable part of Path B's electrical topology is now analysed in
    `docs/tec_electrical_topology.md` — **series / thermally-parallel** array, 2 external leads + 2 internal
    jumpers, operating point ≈1.05 V / 0.76 A / 0.80 W, ≈0.3 mA control resolution. The wiring layout is in

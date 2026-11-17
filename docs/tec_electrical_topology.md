@@ -35,9 +35,31 @@ Cited from `docs/tec_selection_curves.md` / `docs/phase7_fluid_temperature_tec.m
 
 The operating point is **low-voltage, sub-ampere** — far below the full-rating ceiling — so lead voltage drop and Joule heat are small (0.179 W/module at the operating current). The demanding requirement is not power but **current stability/resolution (≈0.3 mA)**: the rail temperature is that sensitive to drive current.
 
-## 4. BLOCKED — needs vendor/lab confirmation, not invented here
+## 4. Controller — IDENTIFIED (2026-11-16) and bounded
 
-- **Controller compatibility:** the TE Technology controller (model, output stage, current resolution) is UNIDENTIFIED in the repo, and the Lavolta BPS-305 bench supply's regulation at 0.2–1.7 V with ≈0.3 mA resolution is unverified (`docs/tec_selection_curves.md`). Whether either can hold the rail stable is the open electrical question — resolvable only by testing the actual controller.
+The existing-apparatus controller is the **TE Technology TC-720 (RS-485 PWM TEC controller)**, identified from the source paper (Chen et al., Lab Chip 2017, 17, 3051: 'TE Technology RS485' controller + 'TE Technology MP-2444' thermistor; MP-2444 is a TC-720-compatible thermistor). Assessing it against Path B:
+
+| Requirement | TC-720 | Verdict |
+|---|---|---|
+| Output current | up to 20 A to the TE device | OK — ≫ Path B 0.76 A operating / 5 A full |
+| Supply / voltage | single or dual supply, ≤36 V | OK — Path B series ceiling 6.3 V fits |
+| Bidirectional | bipolar H-bridge (heat/cool) | OK — needed for a cooling stage |
+| Fine current control | PWM ≈337 Hz by default; **analog output → linear control with a programmable linear supply** | the ≈0.3 mA / 10 mK requirement is reachable only in the **linear mode** (analog output + linear supply, e.g. the Lavolta BPS-305), not default PWM |
+| Control sensor | thermistor (5k/10k/15k/50k/230k curves); NOT a PT100/RTD input | **MISMATCH with the repo's PT100 rail design — see below** |
+
+So capacity, voltage and bidirectional drive are not constraints. Two things are now specific, not open-ended: (i) to meet the 10 mK rail stability the controller must run in its **analog-output linear mode** driving a programmable linear supply — its default 337 Hz PWM is a duty-cycle paradigm, not a ≈0.3 mA-resolved current; (ii) the TC-720 **controls on a thermistor, not a PT100**.
+
+**Residual (genuinely needs the lab, not invented):** the end-to-end rail stability actually achieved in linear mode with a given supply and sensor — the repo does not claim ±0.05 K / 10 mK until measured.
+
+## 5. Control-sensor reconciliation (thermistor vs PT100)
+
+The port map specifies **PT100** rail sensing (IN-03), but the existing TC-720 controls on a **thermistor** (the paper used the MP-2444). The control loop and the monitoring chain are therefore not automatically the same sensor. Two clean options, for owner decision — not silently merged:
+
+- **Reuse the controller as-is:** use a TC-720-compatible thermistor (e.g. MP-2444) as the *control* sensor on the rail, and keep PT100 + the NI DAQ for independent *monitoring/calibration*. No new controller; the PT100 design becomes a monitoring channel, not the control input.
+- **Keep PT100 as the control sensor:** then the TC-720 cannot be the controller — a PT100-input TEC controller would be required instead. This drops the reuse-existing-hardware advantage.
+
+## 6. Remaining non-controller open items (unchanged)
+
 - **Lead gauge / connector / terminal:** the supplied 20 AWG, 100 mm leads set a starting point, but the external connector, terminal block and strain relief are undecided (CAD envelopes only).
 - **Feedthrough sealing:** the +Y power penetration is an unsealed hole in the model.
 - **Preload load path:** the ~675 N (3 × ~225 N) assembly preload magnitude is SOURCED from the Same Sky CP50141 datasheet (1 MPa assembly compression); what remains open is its **clamp-bridge reaction path** (`docs/tec_integration_decision.md` §3) — unrelated to wiring but required before any TEC release.

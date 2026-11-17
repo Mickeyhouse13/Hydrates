@@ -66,7 +66,19 @@ def test_docs_exist_and_match_the_generator(parts):
     assert (pm._electrical_md(parts)) == (ROOT / "docs" / "tec_electrical_topology.md").read_text(encoding="utf-8")
 
 
-def test_electrical_doc_does_not_invent_a_controller():
+def test_electrical_doc_identifies_the_controller_and_keeps_the_measured_caveat():
+    # controller identified from the source paper (TC-720); but the end-to-end stability stays unmeasured,
+    # the PT100-vs-thermistor mismatch is surfaced, and no fabrication claim is made
     txt = (ROOT / "docs" / "tec_electrical_topology.md").read_text(encoding="utf-8")
-    assert "UNIDENTIFIED" in txt and "BLOCKED" in txt
+    assert "TC-720" in txt and "Chen et al" in txt and "MP-2444" in txt
+    assert "thermistor" in txt.lower() and "PT100" in txt           # the sensor reconciliation is present
+    assert "not claim" in txt.lower() or "until measured" in txt.lower()
     assert "Not a fabrication release" in txt
+
+
+def test_controller_capacity_actually_exceeds_the_path_b_operating_point():
+    # the identification is only useful if the numbers check out: 20 A >> operating/full current, 36 V >= ceiling
+    assert pm.CONTROLLER["max_output_a"] > pm.FULL_RATED_I > pm.OP_I
+    assert pm.CONTROLLER["supply_v_max"] >= pm.FULL_RATED_V
+    assert "thermistor" in pm.CONTROLLER["control_sensor"].lower()
+    assert "PT100" in pm.CONTROLLER["control_sensor"] or "RTD" in pm.CONTROLLER["control_sensor"]
