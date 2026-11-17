@@ -17,9 +17,17 @@ Chosen V0.1 configuration (documented, not silently assumed):
     LCPLN50XIR; the 10x MPlanN envelope is still a historical placeholder) and Params' own default.
 
 This module does not decide readiness by assumption: every gate in `print_readiness_report()` is a real,
-computed check (mesh geometry, reconciliation math, enclosure-margin arithmetic), and the overall verdict
-is PASS only if every one of them is. As of this writing it is **FAIL** -- see the report for exactly
-which checks and why. This module does not change that result after the fact.
+computed check (mesh geometry, reconciliation math, enclosure-margin arithmetic), and the V0
+mechanical-print verdict (`v0_mechanical_print_pass`) is PASS only if every one of its gates is. As of
+this writing it is **FAIL** -- see the report for exactly which checks and why. This module does not
+change that result after the fact.
+
+One of those gates, `printer_specific_validation` (V0.2 item 6, owner instruction, 2026-11-17), requires
+a complete, real `v0_1_mesh_checks.PrinterProfile` (actual printer model, nozzle/resin process, build
+dimensions, material, and a confirmed real slicer preview) before it can PASS; `OWNER_PRINTER_PROFILE`
+below is `None` until the owner supplies one, and this module never invents or guesses a substitute --
+the PLACEHOLDER build volume used elsewhere for the informational build_plate_fit sub-check does not
+satisfy this gate.
 """
 from __future__ import annotations
 
@@ -60,8 +68,22 @@ CONFIG = dict(path="A", window_variant="extended_50mm", objective="50x", tec_mod
 # design, and never gates the former. `overall_pass` is removed (not kept as an AND of the two) precisely
 # because that was the bug: a field a future reader could check instead of the two real ones, silently
 # reintroducing the same entanglement.
-V0_MECHANICAL_GATES = ("mesh_checks", "window_reconciliation", "enclosure_margin", "geometry_interference", "classification_safety")
+V0_MECHANICAL_GATES = ("mesh_checks", "window_reconciliation", "enclosure_margin", "geometry_interference",
+                       "classification_safety", "printer_specific_validation")
 V1_FUNCTIONAL_GATES = ("interposer_fabrication_readiness",)
+
+# V0.2 item 6 fix, 2026-11-17 (owner instruction): "Require actual printer model, nozzle/resin process,
+# build dimensions, material and slicer preview before issuing print approval. Do not replace the
+# placeholder build volume with an invented specification." PRINTER_VOLUME_MM in v0_1_mesh_checks.py
+# remains a clearly-labeled PLACEHOLDER desktop-FDM volume used only for the informational
+# build_plate_fit sub-check inside mesh_checks -- it was never meant to, and does not, satisfy this gate.
+# OWNER_PRINTER_PROFILE is None until the owner supplies a complete, real M.PrinterProfile (printer
+# model, nozzle/resin process, real build volume, material, and a confirmed real slicer preview of the
+# actual arranged print-plate STL(s)); this module will never fabricate or guess one on its own. Until
+# supplied, printer_specific_validation -- and therefore v0_mechanical_print_pass, since it is now in
+# V0_MECHANICAL_GATES -- stays FAIL, honestly. To supply it: build M.PrinterProfile(...) with real values
+# and either set this constant or pass printer_profile=... to print_readiness_report().
+OWNER_PRINTER_PROFILE: "M.PrinterProfile | None" = None
 
 
 def _rebuild_category_tree(out=OUT):
@@ -190,7 +212,39 @@ def _interference_check(p, parts):
     return results
 
 
-def print_readiness_report(out=OUT) -> dict:
+def _printer_validation_check(profile) -> dict:
+    """V0.2 item 6 gate: can this release be handed to a specific real printer right now? FAILS honestly,
+    every time, until the owner supplies a complete, real M.PrinterProfile -- this function never
+    invents, guesses, or defaults any of the required fields (see OWNER_PRINTER_PROFILE's comment above)."""
+    if profile is None:
+        return {
+            "pass": False,
+            "detail": "No owner-supplied printer profile yet. Before print approval, the owner must supply: "
+                      "(1) the actual printer model, (2) the actual nozzle diameter/material (FDM) or "
+                      "resin/layer process (resin), (3) the actual build-volume dimensions in mm, (4) the "
+                      "actual print material, and (5) confirmation that the real arranged print-plate "
+                      "STL(s) were loaded in the real slicer and visually checked for fit/orientation/"
+                      "support -- see v0_1_mesh_checks.PrinterProfile and OWNER_PRINTER_PROFILE in this "
+                      "module. The build_plate_fit sub-check inside mesh_checks above uses "
+                      "v0_1_mesh_checks.PRINTER_VOLUME_MM, a clearly labeled PLACEHOLDER desktop-FDM "
+                      "volume -- it is informative only and does not satisfy this gate.",
+        }
+    issues = M.printer_profile_issues(profile)
+    if issues:
+        return {"pass": False, "issues": issues,
+                "detail": "Owner-supplied printer profile is incomplete: " + "; ".join(issues) + "."}
+    return {
+        "pass": True,
+        "printer_model": profile.printer_model, "process": profile.process,
+        "build_volume_mm": list(profile.build_volume_mm), "material": profile.material,
+        "slicer_preview_reference": profile.slicer_preview_reference,
+        "detail": f"Owner-confirmed: {profile.printer_model} ({profile.process}), real build volume "
+                  f"{profile.build_volume_mm} mm, material {profile.material}. Slicer preview on file: "
+                  f"{profile.slicer_preview_reference}.",
+    }
+
+
+def print_readiness_report(out=OUT, printer_profile=None) -> dict:
     """The explicit PASS/FAIL print-readiness report (item 9 + the deliverable's own requirement). Every
     gate below is computed here, not asserted -- see each check's own 'detail'.
 
@@ -199,13 +253,19 @@ def print_readiness_report(out=OUT) -> dict:
     (V1_FUNCTIONAL_GATES) -- so an intentionally, permanently unqualified functional component
     (the interposer) cannot silently invalidate an otherwise genuinely safe nonfunctional dummy package.
     Each verdict is still the strict AND of its own gates -- a single FAIL within a group still fails that
-    group, by construction -- only the cross-group entanglement is removed."""
+    group, by construction -- only the cross-group entanglement is removed.
+
+    `printer_profile`: V0.2 item 6 (owner instruction). Defaults to OWNER_PRINTER_PROFILE (None until the
+    owner supplies real values) rather than inventing one -- see that constant's comment and
+    _printer_validation_check()."""
     out = pathlib.Path(out)
+    if printer_profile is None:
+        printer_profile = OWNER_PRINTER_PROFILE
     p, parts, categories, print_only_parts = _rebuild_category_tree(out)
     manifest_csv, manifest_rows = _write_print_manifest(out)
     manual_path, form_path = _write_assembly_views(out)
     viewer_html, glb_path = _write_renderings(out)
-    mesh_results = M.check_print_only_parts(**CONFIG, stl_dir=out / C.PRINT_ONLY / "stl")
+    mesh_results = M.check_print_only_parts(**CONFIG, stl_dir=out / C.PRINT_ONLY / "stl", printer_profile=printer_profile)
 
     gates = {
         "mesh_checks": {"pass": all(r["pass"] for r in mesh_results),
@@ -233,6 +293,7 @@ def print_readiness_report(out=OUT) -> dict:
                       "no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- "
                       "print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction.",
         },
+        "printer_specific_validation": _printer_validation_check(printer_profile),
     }
     v0_mechanical_print_pass = all(gates[name]["pass"] for name in V0_MECHANICAL_GATES)
     v1_interposer_fabrication_pass = all(gates[name]["pass"] for name in V1_FUNCTIONAL_GATES)
@@ -325,16 +386,33 @@ def _report_markdown(report: dict) -> str:
         f"fix, docs/cooled_observed_length_decision.md Sec.5) closes the <=2.5mm unobserved-length rule "
         f"({win_gate['unobserved_margin_mm']} mm), verified against the real vignetting formula, not assumed."
     )
+    printer_gate = g["printer_specific_validation"]
+    printer_line = (
+        "- `printer_specific_validation` FAIL means no real printer has been confirmed yet: this release "
+        "does not know what machine, process, material, or build volume it will actually be printed on, "
+        "and the real arranged print-plate STL(s) have not been checked in a real slicer. Print approval "
+        "cannot be genuine until the owner supplies this (see v0_1_release.OWNER_PRINTER_PROFILE / "
+        "v0_1_mesh_checks.PrinterProfile) -- the PLACEHOLDER build_plate_fit sub-check inside `mesh_checks` "
+        "above is informational only and does not stand in for it (V0.2 item 6, owner instruction)."
+    ) if not printer_gate["pass"] else (
+        f"- `printer_specific_validation` PASS: confirmed against the owner's real "
+        f"{printer_gate.get('printer_model', '')} ({printer_gate.get('process', '')}), build volume "
+        f"{printer_gate.get('build_volume_mm', '')} mm, material {printer_gate.get('material', '')}, with "
+        f"a real slicer preview on file ({printer_gate.get('slicer_preview_reference', '')})."
+    )
     L += ["", "## What this means",  "",
           mesh_line,
           win_line,
           margin_line,
           "- `interposer_fabrication_readiness` is FAIL by construction and always will be from this release "
           "alone: the interposer is explicitly geometry-only, per the owner's own instruction.",
+          printer_line,
           "", "## Do not", "",
           "- Do not fabricate `cold_spreader` as a functional thermal-contact part from this release.",
           "- Do not install any BLOCKED_DO_NOT_PRINT part's printed envelope as, or in place of, the functional part.",
           "- Do not change or release the high-pressure reactor design from this module -- it is untouched.",
+          "- Do not treat the PLACEHOLDER build_plate_fit sub-check inside `mesh_checks` as printer-specific "
+          "validation -- see `printer_specific_validation` above, which is the real gate (V0.2 item 6).",
           ]
     return "\n".join(L) + "\n"
 

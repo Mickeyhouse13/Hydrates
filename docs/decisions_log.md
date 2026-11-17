@@ -316,7 +316,7 @@ other V0 configuration's existing exports.
 ## V0.2 corrections (2026-11-17, review branch, in progress)
 
 Owner's independent review of commit `c9bc5b7` found an additional problem the V0.1 release report above
-did not capture, and gave an 8-item correction list. Work so far (items 2–5 of 8; items 1, 6, 7, 8
+did not capture, and gave an 8-item correction list. Work so far (items 2–6 of 8; items 1, 7, 8
 pending):
 
 **Item 2 — thin-wall fixes**: `enclosure_shell`'s reported defect (O-ring groove centred in a 2.0 mm wall,
@@ -351,6 +351,25 @@ margin/interference/classification gates) and `v1_interposer_fabrication_pass`
 intentionally-unqualified interposer can no longer silently poison the printable-dummy-package verdict.
 With items 2–4 above, `v0_mechanical_print_pass` is now FAIL for exactly two, precisely identified reasons
 (`retaining_frame`, `enclosure_shell`'s PT100/groove finding), not a tangle of five.
+
+**Item 6 — printer-specific validation gate**: a new `printer_specific_validation` gate (added to
+`V0_MECHANICAL_GATES`, so it now also gates `v0_mechanical_print_pass`) requires a complete, real
+`v0_1_mesh_checks.PrinterProfile` — actual printer model, nozzle/resin process, real build-volume
+dimensions, print material, and confirmation that the owner has loaded the real arranged print-plate
+STL(s) in their real slicer — before it can PASS. `v0_1_release.OWNER_PRINTER_PROFILE` is `None` until
+the owner supplies one; this module never invents, guesses, or defaults any of the five required fields,
+per the owner's explicit instruction not to replace the placeholder build volume with an invented
+specification. The pre-existing `PRINTER_VOLUME_MM` placeholder (`v0_1_mesh_checks.py`) is kept, unchanged,
+for the informational per-part `build_plate_fit` sub-check inside `mesh_checks` — its own detail text and
+this gate's own text both now say explicitly that it is not a substitute for real printer-specific
+validation. Verified both branches directly: with no profile supplied the gate FAILs with a specific list
+of exactly what the owner must supply; with a deliberately incomplete profile (confirmed=True but an
+empty reference string) `printer_profile_issues()` correctly flags it; with a complete, real profile the
+gate PASSes and reports the owner's real values, while `v0_mechanical_print_pass` correctly still stays
+FAIL overall (the two genuine mesh-wall findings from item 2 — `retaining_frame`, `enclosure_shell`'s
+PT100/groove gap — remain unresolved and are unrelated to this gate). The committed
+`print_readiness_report.{json,md}` reflects the honest, current, no-profile-supplied state, not the test
+run with a synthetic profile.
 
 Full `src/` test suite re-run after every change in this entry: 979 passed, 8 skipped, 0 failed, each time.
 Chosen configuration updated to `window_variant="extended_50mm"` (from `extended_48mm`); everything else

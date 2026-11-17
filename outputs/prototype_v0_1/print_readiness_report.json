@@ -13,7 +13,8 @@
     "window_reconciliation",
     "enclosure_margin",
     "geometry_interference",
-    "classification_safety"
+    "classification_safety",
+    "printer_specific_validation"
   ],
   "v1_functional_gates": [
     "interposer_fabrication_readiness"
@@ -72,6 +73,10 @@
       "n_reference_only": 32,
       "n_print_only": 16,
       "detail": "every part classified (v0_classification.audit_coverage asserts this in v0_parts()); no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction."
+    },
+    "printer_specific_validation": {
+      "pass": false,
+      "detail": "No owner-supplied printer profile yet. Before print approval, the owner must supply: (1) the actual printer model, (2) the actual nozzle diameter/material (FDM) or resin/layer process (resin), (3) the actual build-volume dimensions in mm, (4) the actual print material, and (5) confirmation that the real arranged print-plate STL(s) were loaded in the real slicer and visually checked for fit/orientation/support -- see v0_1_mesh_checks.PrinterProfile and OWNER_PRINTER_PROFILE in this module. The build_plate_fit sub-check inside mesh_checks above uses v0_1_mesh_checks.PRINTER_VOLUME_MM, a clearly labeled PLACEHOLDER desktop-FDM volume -- it is informative only and does not satisfy this gate."
     }
   },
   "n_parts": 57,
@@ -137,7 +142,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -194,7 +200,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -251,7 +258,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -308,7 +316,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -365,7 +374,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -422,7 +432,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -479,7 +490,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": false
@@ -536,7 +548,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -593,7 +606,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -650,7 +664,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": false
@@ -707,7 +722,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -764,7 +780,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -821,7 +838,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -878,7 +896,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -935,7 +954,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true
@@ -992,7 +1012,8 @@
             220.0,
             250.0
           ],
-          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+          "is_placeholder_volume": true,
+          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
         }
       },
       "pass": true

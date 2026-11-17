@@ -21,8 +21,14 @@ slicer that will drive the actual printer before pressing print. Specifically:
   self-supporting geometry below the overhang). Reported as "largest unsupported overhang angle", a
   starting point for choosing orientation/supports in the real slicer, not a verdict on printability.
 - **Build-plate fit**: bounding box vs. an assumed, clearly-flagged PLACEHOLDER printer volume
-  (`PRINTER_VOLUME_MM` below) -- not the owner's actual printer. Swap that constant before trusting this
-  check for a real machine.
+  (`PRINTER_VOLUME_MM` below) when no real `PrinterProfile` is supplied, or the owner's real build volume
+  when one is. Either way this is still a per-part bbox-vs-box check, not a slicer; it does NOT by itself
+  constitute printer-specific validation -- see `PrinterProfile` below and
+  `v0_1_release._printer_validation_check()`, which is the actual V0.2 item 6 gate (owner instruction,
+  2026-11-17: "Require actual printer model, nozzle/resin process, build dimensions, material and slicer
+  preview before issuing print approval. Do not replace the placeholder build volume with an invented
+  specification.") That gate FAILS, honestly, until the owner supplies a complete, real `PrinterProfile`;
+  this module never invents one.
 
 None of these checks claim to replace slicing the real STL in the real slicer on the real printer before
 the real print. They are a fast, repeatable pre-filter against the gross failure modes (non-manifold
@@ -31,6 +37,7 @@ bed), run automatically on every PRINT_ONLY part in the manifest.
 """
 from __future__ import annotations
 
+import dataclasses
 import pathlib
 
 import numpy as np
@@ -59,6 +66,47 @@ MAX_UNSUPPORTED_OVERHANG_DEG = 45.0   # common slicer default threshold for "nee
 # catches this specific feature (docs/path_a_interposer_review.md Sec.6 has the full writeup).
 N_THICKNESS_SAMPLES = 4000
 RNG_SEED = 20261117   # fixed seed: repeatable sampled results across runs, not a different answer each time
+
+
+@dataclasses.dataclass(frozen=True)
+class PrinterProfile:
+    """V0.2 item 6 (owner instruction, 2026-11-17): the REAL printer and process this prototype will
+    actually be printed on. Every field is required and must be the owner's real values -- this module
+    never invents, assumes, or defaults any of them ("Do not replace the placeholder build volume with
+    an invented specification"). Build one with real values and pass it to
+    `v0_1_release.print_readiness_report(printer_profile=...)`, or set
+    `v0_1_release.OWNER_PRINTER_PROFILE` once you have them; until then, the printer_specific_validation
+    gate in that module stays FAIL, honestly, and PRINTER_VOLUME_MM above remains a clearly-labeled
+    placeholder used only for the informational build_plate_fit sub-check, never for print approval."""
+    printer_model: str              # the actual machine, e.g. "Prusa MK4S" -- not a class of machine ("a desktop FDM printer")
+    process: str                    # e.g. "FDM, 0.4mm nozzle" or "MSLA resin, 50 micron layer" -- the real nozzle/resin process
+    build_volume_mm: tuple          # (x, y, z) -- the REAL machine's build volume, not PRINTER_VOLUME_MM
+    material: str                  # the actual print material, e.g. "PETG", "Formlabs Tough 2000 resin"
+    slicer_preview_confirmed: bool  # has the owner actually loaded the real arranged print-plate STL(s) in their real slicer and visually checked fit/orientation/support?
+    slicer_preview_reference: str  # where that confirmation lives -- a screenshot path, filename, or dated note; required if slicer_preview_confirmed is True
+
+
+def printer_profile_issues(profile: "PrinterProfile") -> list[str]:
+    """Return every problem with a supplied, non-None PrinterProfile (empty list = complete and
+    consistent). Deliberately strict and literal -- this never relaxes a missing/empty field to a
+    default; a caller with `profile is None` (not supplied at all) is handled separately by the caller."""
+    issues = []
+    if not (profile.printer_model or "").strip():
+        issues.append("printer_model is empty")
+    if not (profile.process or "").strip():
+        issues.append("process (nozzle/resin spec) is empty")
+    bv = profile.build_volume_mm
+    if not (isinstance(bv, tuple) and len(bv) == 3 and all(isinstance(x, (int, float)) and x > 0 for x in bv)):
+        issues.append("build_volume_mm must be a (x, y, z) tuple of positive real millimeter dimensions")
+    if not (profile.material or "").strip():
+        issues.append("material is empty")
+    if not profile.slicer_preview_confirmed:
+        issues.append("slicer_preview_confirmed is False -- the real arranged print-plate STL(s) have not "
+                       "been confirmed to fit in the owner's actual slicer")
+    elif not (profile.slicer_preview_reference or "").strip():
+        issues.append("slicer_preview_confirmed is True but slicer_preview_reference is empty -- record "
+                       "where that confirmation lives")
+    return issues
 
 
 def _cad_bbox_mm(part):
@@ -110,7 +158,7 @@ def _max_overhang_deg(mesh):
     return float(90.0 - angle_from_vertical_deg.min())   # worst-case: closest to horizontal
 
 
-def check_part(stl_path: pathlib.Path, part, printer_volume=PRINTER_VOLUME_MM) -> dict:
+def check_part(stl_path: pathlib.Path, part, printer_volume=PRINTER_VOLUME_MM, is_placeholder_volume=True) -> dict:
     """Run every check for one exported STL against its live CAD part. Returns a dict with a top-level
     'pass' bool (AND of every sub-check that has a defined pass/fail) and the raw numbers behind it, so a
     failure is always traceable to a specific measured value, not just a verdict."""
@@ -161,25 +209,39 @@ def check_part(stl_path: pathlib.Path, part, printer_volume=PRINTER_VOLUME_MM) -
                    "orientation, likely needs supports; re-orienting (per v0_report's orientation "
                    "recommendation) can remove this without failing the part"}
 
-    # 5. build-plate fit -- bbox vs. the stated PLACEHOLDER printer volume
+    # 5. build-plate fit -- bbox vs. either the stated PLACEHOLDER printer volume or a real, owner-supplied
+    # one (is_placeholder_volume says which; see PrinterProfile and v0_1_release._printer_validation_check,
+    # the actual V0.2 item 6 gate -- this per-part check never substitutes for that gate either way).
     fits = all(d <= v for d, v in zip(sorted(mesh_bbox, reverse=True), sorted(printer_volume, reverse=True)))
-    result["checks"]["build_plate_fit"] = {"pass": fits, "part_bbox_mm": mesh_bbox, "printer_volume_mm": printer_volume,
-                                            "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"}
+    result["checks"]["build_plate_fit"] = {
+        "pass": fits, "part_bbox_mm": mesh_bbox, "printer_volume_mm": printer_volume,
+        "is_placeholder_volume": is_placeholder_volume,
+        "detail": ("PLACEHOLDER printer volume -- informational only, not printer-specific validation; "
+                   "confirm against the real machine (see PrinterProfile) before relying on this")
+                  if is_placeholder_volume else
+                  "Owner-supplied real printer build volume (see PrinterProfile)."}
 
     result["pass"] = all(c.get("pass", True) for c in result["checks"].values())
     return result
 
 
 def check_print_only_parts(path="B", window_variant="baseline_30mm", objective="10x", tec_module="array",
-                            interposer=False, stl_dir=None) -> list[dict]:
+                            interposer=False, stl_dir=None, printer_profile: "PrinterProfile | None" = None) -> list[dict]:
     """Run check_part() over every PRINT_ONLY part in this config (the only parts that ever land on the
     combined sliceable print plate -- REFERENCE_ONLY/BLOCKED_DO_NOT_PRINT parts are not gated on these
-    checks, since they are explicitly never printed as functional parts)."""
+    checks, since they are explicitly never printed as functional parts).
+
+    `printer_profile`: when a complete, real PrinterProfile is supplied, build_plate_fit checks against
+    its real build_volume_mm; when None (the default -- no real printer confirmed yet), falls back to the
+    clearly-labeled PRINTER_VOLUME_MM placeholder. Either way this is one per-part bbox check, not the
+    V0.2 item 6 gate itself -- see v0_1_release._printer_validation_check()."""
     p, parts = V.v0_parts(path, window_variant, objective, tec_module, interposer)
     tag = V.config_tag(path, window_variant, tec_module, interposer)
     if stl_dir is None:
         stl_dir = V.OUT / tag / "stl" / C.PRINT_ONLY
     stl_dir = pathlib.Path(stl_dir)
+    use_real_volume = bool(printer_profile) and not printer_profile_issues(printer_profile)
+    printer_volume = printer_profile.build_volume_mm if use_real_volume else PRINTER_VOLUME_MM
     results = []
     for part in parts:
         if part.name == "capillary_dummy_rod":
@@ -191,5 +253,5 @@ def check_print_only_parts(path="B", window_variant="baseline_30mm", objective="
             results.append({"part_name": part.name, "stl_path": str(stl_path), "pass": False,
                              "checks": {"error": "STL not found -- run export_v0()/export first"}})
             continue
-        results.append(check_part(stl_path, part))
+        results.append(check_part(stl_path, part, printer_volume=printer_volume, is_placeholder_volume=not use_real_volume))
     return results

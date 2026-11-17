@@ -13,6 +13,7 @@ Can the PRINT_ONLY nonfunctional dummy/mockup parts, and the printed enclosure/l
 | enclosure_margin | PASS | docs/path_a_interposer_review.md Sec.4/6: 2.000 mm clearance per side between the lateral insulation (62.0 mm) and the internal enclosure width (66.0 mm). (2.0 mm/side remaining) |
 | geometry_interference | PASS |  |
 | classification_safety | PASS | every part classified (v0_classification.audit_coverage asserts this in v0_parts()); no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction. |
+| printer_specific_validation | FAIL | No owner-supplied printer profile yet. Before print approval, the owner must supply: (1) the actual printer model, (2) the actual nozzle diameter/material (FDM) or resin/layer process (resin), (3) the actual build-volume dimensions in mm, (4) the actual print material, and (5) confirmation that the real arranged print-plate STL(s) were loaded in the real slicer and visually checked for fit/orientation/support -- see v0_1_mesh_checks.PrinterProfile and OWNER_PRINTER_PROFILE in this module. The build_plate_fit sub-check inside mesh_checks above uses v0_1_mesh_checks.PRINTER_VOLUME_MM, a clearly labeled PLACEHOLDER desktop-FDM volume -- it is informative only and does not satisfy this gate. |
 
 ## V1 functional-interposer fabrication readiness -- **FAIL**
 
@@ -28,9 +29,11 @@ Is the Path A interposer (`cold_spreader`) ready to fabricate and use as a REAL,
 - `window_reconciliation` PASS: growing the window to 50 mm (item 4 fix, docs/cooled_observed_length_decision.md Sec.5) closes the <=2.5mm unobserved-length rule (2.373 mm), verified against the real vignetting formula, not assumed.
 - `enclosure_margin` PASS: the enclosure was grown (item 3 fix, docs/path_a_interposer_review.md Sec.4/6) to give the interposer's lateral insulation 2.0 mm of real clearance per side, rather than narrowing the spreader (which would have worsened an already-marginal, submitter-flagged bolt-edge-ligament defect). This does NOT re-verify the base against the real HORIBA stage/specimen-plate footprint -- that question is still open (task #79).
 - `interposer_fabrication_readiness` is FAIL by construction and always will be from this release alone: the interposer is explicitly geometry-only, per the owner's own instruction.
+- `printer_specific_validation` FAIL means no real printer has been confirmed yet: this release does not know what machine, process, material, or build volume it will actually be printed on, and the real arranged print-plate STL(s) have not been checked in a real slicer. Print approval cannot be genuine until the owner supplies this (see v0_1_release.OWNER_PRINTER_PROFILE / v0_1_mesh_checks.PrinterProfile) -- the PLACEHOLDER build_plate_fit sub-check inside `mesh_checks` above is informational only and does not stand in for it (V0.2 item 6, owner instruction).
 
 ## Do not
 
 - Do not fabricate `cold_spreader` as a functional thermal-contact part from this release.
 - Do not install any BLOCKED_DO_NOT_PRINT part's printed envelope as, or in place of, the functional part.
 - Do not change or release the high-pressure reactor design from this module -- it is untouched.
+- Do not treat the PLACEHOLDER build_plate_fit sub-check inside `mesh_checks` as printer-specific validation -- see `printer_specific_validation` above, which is the real gate (V0.2 item 6).
