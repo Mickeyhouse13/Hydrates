@@ -70,26 +70,29 @@ def callout(ax, cam, anchor3d, text, xy_text, fs=7.4, color="#112233", fc="white
 
 
 def numbered(ax, cam, items, W, H, top=110, bottom=70, left_x=None, right_x=None, fs=7.2, pad=110):
-    """Numbered callouts in two columns just outside the object (leaders stay short). items: [(number, anchor3d)]."""
-    pts = [(n, cam.project(np.asarray(p, float)[None, :])[0][0]) for n, p in items]
-    cx = np.mean([p[0] for _, p in pts])
-    xs = [p[0] for _, p in pts]
-    ys = [p[1] for _, p in pts]
+    """Numbered callouts in two columns just outside the object (leaders stay short).
+    items: [(number, anchor3d)] or [(number, anchor3d, color)] -- color defaults to "#1f4e79" (e.g. to group
+    callouts by subsystem: fluidic/thermal/electrical/optical/structural each get their own badge color)."""
+    norm = [(it[0], it[1], it[2] if len(it) > 2 else "#1f4e79") for it in items]
+    pts = [(n, cam.project(np.asarray(p, float)[None, :])[0][0], c) for n, p, c in norm]
+    cx = np.mean([p[0] for _, p, _ in pts])
+    xs = [p[0] for _, p, _ in pts]
+    ys = [p[1] for _, p, _ in pts]
     left_x = left_x if left_x is not None else max(60, min(xs) - pad)
     right_x = right_x if right_x is not None else min(W - 60, max(xs) + pad)
     y0, y1 = max(top, min(ys) - 40), min(H - bottom, max(ys) + 40)
-    left = sorted([(p[1], n, p) for n, p in pts if p[0] < cx])
-    right = sorted([(p[1], n, p) for n, p in pts if p[0] >= cx])
+    left = sorted([(p[1], n, p, c) for n, p, c in pts if p[0] < cx])
+    right = sorted([(p[1], n, p, c) for n, p, c in pts if p[0] >= cx])
     for col, side in ((left, left_x), (right, right_x)):
         k = len(col)
         if not k:
             continue
         yv = np.linspace(y0, y1, k) if k > 1 else [(y0 + y1) / 2]
-        for (y, n, p), yl in zip(col, yv):
+        for (y, n, p, c), yl in zip(col, yv):
             ax.plot([side, p[0]], [yl, p[1]], color="#7a8896", lw=0.55, zorder=3)
             ax.plot([p[0]], [p[1]], "o", ms=2.4, color="#aa2200", zorder=6)
             ax.text(side, yl, str(n), fontsize=fs, fontweight="bold", ha="center", va="center", color="white", zorder=7,
-                    bbox=dict(boxstyle="circle,pad=0.28", fc="#1f4e79", ec="white", lw=0.6))
+                    bbox=dict(boxstyle="circle,pad=0.28", fc=c, ec="white", lw=0.6))
 
 
 def arrow3d(ax, cam, p0, p1, color="#d62728", lw=2.0, text=None, fs=7.4, tpos=0.5, toff=(0, -14)):
