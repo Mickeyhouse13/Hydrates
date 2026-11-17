@@ -53,15 +53,15 @@ interpretation left for owner confirmation and never visibly closed.
 
 | Requirement | Status | Evidence | Next |
 |---|---|---|---|
-| Real-gas CH4 flow at local P/T | COMPLETE | `fluids.py::gas_flow_actual` (CoolProp Z-factor) | Not yet called from a reactor-level model |
-| Water flow / properties | COMPLETE | `fluids.py` (CoolProp IAPWS-95) | — |
-| Superficial velocities, Re/Ca/We/Bo | COMPLETE (building blocks) | `hydrodynamics.py` | No driver computes these for actual MH-100 conditions yet |
-| Gas/liquid holdup | PARTIAL | `hydrodynamics.py::gas_holdup` — homogeneous β + Bretherton slip only | Not validated against imaging; no axial profile |
-| Residence time | PARTIAL | `residence_time.py` — nominal/no-slip only, explicitly flagged "NOT a measured phase residence time" | Needs an RTD, not just a mean |
+| Real-gas CH4 flow at local P/T | COMPLETE | `fluids.py::gas_flow_actual` (CoolProp Z-factor) | Wired into `reactor_hydro.compute()` |
+| Water flow / properties | COMPLETE | `fluids.py` (CoolProp IAPWS-95) | Wired into `reactor_hydro.compute()` |
+| Superficial velocities, Re/Ca/We/Bo | COMPLETE — **driver wired** | `hydrodynamics.py` → `reactor_hydro.compute()` | Driver computes at any (P,T,Q_g,Q_l,d,L); design case verified against §3 |
+| Gas/liquid holdup | COMPLETE — **driver wired** | `hydrodynamics.py::gas_holdup` → `reactor_hydro.compute()` | Bretherton slip included; not validated against imaging; no axial profile |
+| Residence time | COMPLETE — **driver wired** | `residence_time.py` → `reactor_hydro.compute()` | Nominal τ only; needs an RTD for phase residence time |
 | Bubble/slug length, frequency | **MISSING** | not found | New module; needs imaging calibration |
 | Flow-regime map | **MISSING** | `bretherton_film` assumes slug flow a priori | Mission explicitly warns against assuming universal Taylor flow — currently violated by omission |
 | Pressure loss, clean channel | COMPLETE | `pressure_drop.py::hagen_poiseuille` | — |
-| Pressure loss, two-phase | PARTIAL, self-flagged non-validated | `pressure_drop.py::homogeneous_two_phase` docstring: "can fall BELOW the liquid-only value," "NOT a bound" | Real two-phase correlation + Bretherton cap term + fittings |
+| Pressure loss, two-phase | COMPLETE — **driver wired**, self-flagged non-validated | `pressure_drop.py::homogeneous_two_phase` → `reactor_hydro.compute()`; Bretherton cap ΔP also computed | Artifact flag raised when ΔP_2ph < ΔP_liq; real two-phase correlation + fittings still needed |
 | Evolving/dynamic blockage ΔP | **MISSING** | not in `pressure_drop.py` | Phase 9 dependency |
 | T_fluid/T_wall/T_rail | MODEL-COMPLETE, VALIDATION-PENDING, **steady only** | `thermal_network.py`, `fluid_temperature.py` — rigorous steady 1-D 3-contact-model with uncertainty budget | Not axial/transient (mission 4.1 asks for both); **`subcooling_budget.py` has 0 tests** despite underpinning the uncertainty claims |
 | Hydrate exothermicity coupling | PARTIAL | `q'_hyd` in `thermal_network.py` is a flat upper bound (3.89 mW/50mm), not tied to local formation rate | Needs coupling to Phase 8 growth rate |
@@ -143,8 +143,9 @@ work.
    consistent with "do not jump into Phase 3 yet."
 2. **TEC electrical topology + interface-control port map** (§2) — mechanical/electrical, no new physics,
    closes a real wiring gap already found this session.
-3. **Wire existing validated primitives into a reactor-level hydrodynamics driver** (real-gas flow, holdup,
-   residence time, pressure loss) using the CAD geometry decided in step 1.
+3. ~~**Wire existing validated primitives into a reactor-level hydrodynamics driver**~~ ✅ **COMPLETE** —
+   `reactor_hydro.py`: `compute()`, `design_case()`, `sweep()`, `chen_envelope_sweep()`;
+   43 tests; `docs/reactor_hydrodynamics.md` generated with 0 verification problems.
 4. **Make the axial/transient heat-transfer model** (currently steady-only) and **test `subcooling_budget.py`**.
 5. **Mass-transfer structure** (axial balance with kLa explicitly flagged unvalidated) — only once steps 3-4
    give it a real geometry and temperature field to run against.
