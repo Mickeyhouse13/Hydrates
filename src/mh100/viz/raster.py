@@ -184,7 +184,13 @@ def render(cam: Camera, meshes: list[Mesh], ss: int = 2, background=(1.0, 1.0, 1
             col = _shade(n, base)
         if hatch and m.cap is not None and m.cap[ti]:
             stripe = (((X[vis] + Y[vis]) / (1.6 * ss)).astype(int) % 2 == 0)
-            col = np.clip(np.where(stripe[:, None], col * 0.80, col), 0, 1)
+            # Contrast-aware stripe: a fixed multiplicative darken is invisible on already-dark materials
+            # (e.g. the near-black TEC envelopes), which defeats the point of hatching a provisional part.
+            # Lighten dark surfaces, darken light ones, so the hatch reads on every material.
+            lum = col[:, 0] * 0.299 + col[:, 1] * 0.587 + col[:, 2] * 0.114
+            dark = lum < 0.5
+            hatched = np.where(dark[:, None], col * 0.45 + 0.50, col * 0.72)
+            col = np.clip(np.where(stripe[:, None], hatched, col), 0, 1)
         sub_c = color[y0:y1 + 1, x0:x1 + 1]
         if blend_alpha is None:
             sub_c[vis] = col
