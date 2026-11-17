@@ -256,3 +256,59 @@ single defect: a green test suite had never been independently reproduced, and (
 above) at least one generated output had been silently wrong for a while because nothing enforced
 regeneration. The CI workflow and the stale-geometry gate becoming a real CI failure, not just a test-file
 skip, are meant to close exactly that gap going forward.
+
+## MH-100 V0.1 controlled 3D-print release (2026-11-17, review branch)
+
+Owner request: review an independently submitted Path A monolithic T-shaped copper spreader concept
+(`users/niwam/Hydrates/Hydrates/mh100_interposer_concept/`) against the live CAD, then prepare a
+controlled V0.1 3D-print release for a **nonpressurized mechanical and microscope fit-check prototype
+only** — explicitly not the pressurized reactor design, and explicitly not fabrication-ready.
+
+**Interposer review** (`docs/path_a_interposer_review.md`): the submission is an honest, well-grounded
+concept — its own `geometry_check.json` reproduces bit-for-bit, and every constant it claims about the
+live repo checks out true. Integrated as a narrowly guard-railed, OFF-by-default parametric feature
+(`path_a_interposer_thickness`, `parameters.py`) reachable only when `thermal_topology="T1"` and
+`tec_module="HP127_single"`; default behaviour elsewhere proven byte-identical. New finding beyond the
+submission's own analysis: once the pre-existing 6 mm lateral insulation is correctly included, the
+interposer variant's enclosure clearance is **zero**, not the "~6 mm/side" the submission itself reported
+— a more severe, independently derived number.
+
+**Enclosure openings corrected** (item 2, `penetrations.py` `shell_cuts()`): PW-01 (TEC leads), IN-03
+(PT100 ×3), EN-01/EN-02 (purge supply/exhaust), IN-04 (humidity probe) now get real, correctly-sized cuts
+driven by `dry_feedthrough_sealing.py`'s own `SEALS` dict. IN-03b (TC-720 control thermistor) intentionally
+left unfixed — no envelope is drawn anywhere in the CAD for it; cutting a hole without a real position
+would be designing, not fixing.
+
+**Window/microscope-clearance reconciliation** (item 3): `v0_print.v0_parts()` now auto-reconciles
+`visible_length` to the real achieved `scan_limit_frame` whenever a non-baseline `window_variant` is
+used, so the lid opening actually grows with the window instead of silently staying at the old default.
+Honest result, not a "resolved" claim: even reconciled, the extended 48 mm window does **not** fully meet
+the repo's own ≤2.5 mm unobserved-margin target (4.373 mm at 50x). Also checked and found NOT to need
+rework, contrary to the decision doc's own speculation: the lid-seal/humidity-ingress budget
+(`seal_leak.py`) is geometrically independent of window/visible length.
+
+**V0.1 print-release pipeline** (items 4–10, `src/mh100/cad/v0_1_*.py`): PRINT_ONLY / REFERENCE_ONLY /
+BLOCKED_DO_NOT_PRINT split enforced by the existing `v0_classification.print_category()` (purchased,
+pressure-bearing, optical and load-critical parts — including the new `cold_spreader`, which stays
+REFERENCE_ONLY — can never reach the combined print plate, by construction); per-part print manifest with
+material/orientation/quantity/dimensional-inspection; a new mesh/print-readiness check module
+(`v0_1_mesh_checks.py`, `trimesh`-based: watertight/manifold — exact; scale sanity vs. the live CAD bbox —
+exact; wall thickness — sampled ray-cast estimate, explicitly not exhaustive; overhang — standard
+heuristic, not slicer-grade; build-plate fit — against a clearly labelled PLACEHOLDER 220×220×250 mm FDM
+volume, not the owner's actual printer); assembly manual and fit-check form with the interposer inserted
+as an explicit dummy-hardware, no-torque step; regenerated V0.1-specific GLB and interactive viewer
+(`v0_1_viz.py`, does not touch the existing Rev A `MH100_RevA_assembly.glb`).
+
+**Print-readiness verdict: FAIL** (`outputs/prototype_v0_1/print_readiness_report.md`), by design never
+silently flippable to PASS while the interposer is included: `mesh_checks` FAIL (3 of 16 PRINT_ONLY parts
+— `enclosure_shell`, `lid_port_insert_50x`, `retaining_frame` — sample a local wall thinner than ~0.8 mm,
+most likely at O-ring/retention grooves), `window_reconciliation` FAIL (margin above), `enclosure_margin`
+FAIL (zero clearance, above), `interposer_fabrication_readiness` FAIL **by construction** (geometry-only,
+per the owner's own instruction — this gate cannot pass from this release alone). `geometry_interference`
+(OCC boolean checks, 0.0 mm³) and `classification_safety` both PASS. Deliverables:
+`outputs/prototype_v0_1/{PRINT_ONLY,REFERENCE_ONLY,BLOCKED_DO_NOT_PRINT}/`, `print_manifest.csv`,
+`assembly/`, `renderings/`, `print_readiness_report.{md,json}`.
+
+Chosen configuration for this release: `path="A"`, `tec_module="single"`, `interposer=True`,
+`window_variant="extended_48mm"`, `objective="50x"`. Does not touch the pressurized reactor design or any
+other V0 configuration's existing exports.

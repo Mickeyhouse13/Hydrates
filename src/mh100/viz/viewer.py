@@ -268,20 +268,21 @@ window.addEventListener("resize", () => {
 """
 
 
-def build(glb_path=None, out=OUT):
+def build(glb_path=None, out=OUT, config_note=None, explode_json=None):
     from .glb import export as glb_export
     from . import schedule as S
     from .figures import exploded_offsets
 
     glb_path = pathlib.Path(glb_path) if glb_path else glb_export()
-    off = exploded_offsets()
-    explode_json = {k: [float(v[0]), float(v[1]), float(v[2])] for k, v in off.items()}
+    if explode_json is None:
+        off = exploded_offsets()
+        explode_json = {k: [float(v[0]), float(v[1]), float(v[2])] for k, v in off.items()}
 
     status_color = {S.FULL: "#2ca02c", S.PARAM: "#e6c200", S.PLACE: "#ff7f0e", S.NONE: "#d62728"}
     prov_color = {S.PRINTABLE: "#2ca02c", S.PURCHASED: "#1f77b4", S.MACHINED: "#8c564b", S.NOT_YET_QUALIFIED: "#d62728"}
 
     html = (TEMPLATE
-            .replace("__CONFIG_NOTE__", "Rev A: 10x MPlanN, T2 cartridge, Scenario A capillary (provisional)")
+            .replace("__CONFIG_NOTE__", config_note or "Rev A: 10x MPlanN, T2 cartridge, Scenario A capillary (provisional)")
             .replace("__SUBSYSTEM_COLOR_JSON__", json.dumps(S.SUBSYSTEM_COLOR))
             .replace("__STATUS_COLOR_JSON__", json.dumps(status_color))
             .replace("__PROVENANCE_COLOR_JSON__", json.dumps(prov_color))

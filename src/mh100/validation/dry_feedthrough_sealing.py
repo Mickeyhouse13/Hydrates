@@ -51,31 +51,42 @@ SEALS = {
                                          "13 mm mounting hole (was sized from tube clearance only, 5.0 mm)"},
     "EN-01": {"part": "SMC KQ2E04-00 bulkhead union (4 mm push-in x2, M12x1)", "mount_hole_mm": 13.0,
               "rated": "10 bar, -5..60 C", "service_mm": 4.0,
-              "cad_hole_mm": None, "cad_cut_exists": False,
-              "shape": "round", "note": "dry-N2 purge supply; vastly exceeds the low-pressure purge service"},
+              "cad_hole_mm": P.purge_mount_hole_d, "cad_cut_exists": True,
+              "shape": "round", "note": "dry-N2 purge supply; vastly exceeds the low-pressure purge service. "
+                                         "CAD cut ADDED 2026-11-17 at the purge_inlet part's existing position "
+                                         "(x=-40, -Y wall) -- previously drawn flush with no shell material removed"},
     "EN-02": {"part": "SMC KQ2E04-00 bulkhead union (4 mm push-in x2, M12x1)", "mount_hole_mm": 13.0,
               "rated": "10 bar, -5..60 C", "service_mm": 4.0,
-              "cad_hole_mm": None, "cad_cut_exists": False,
-              "shape": "round", "note": "purge exhaust"},
+              "cad_hole_mm": P.purge_mount_hole_d, "cad_cut_exists": True,
+              "shape": "round", "note": "purge exhaust. CAD cut ADDED 2026-11-17 at the purge_outlet part's "
+                                         "existing position (x=+40, +Y wall) -- previously drawn flush"},
     "PW-01": {"part": "MISUMI CRMPT-M6-2540 slim cable gland (wire 2.5-4 mm, M6)", "mount_hole_mm": 6.0,
               "rated": "wire 2.5-4 mm OD", "service_mm": P.tec_lead_d,
-              "cad_hole_mm": None, "cad_cut_exists": True, "cad_cut_shape": "rectangular slot (not round)",
-              "shape": "round", "note": "2x TEC power leads, bundled; existing shell cut is a slot, not a round hole"},
+              "cad_hole_mm": P.pw01_mount_hole_d, "cad_cut_exists": True,
+              "shape": "round", "note": "2x TEC power leads, bundled. CAD cut CHANGED 2026-11-17 from a "
+                                         "rectangular clearance slot to one round 6 mm bundled-gland hole, "
+                                         "centred on the two tec_lead_x positions"},
     "IN-03": {"part": "MISUMI CRMPT-M6-2540 slim cable gland (wire 2.5-4 mm, M6)", "mount_hole_mm": 6.0,
               "rated": "wire 2.5-4 mm OD", "service_mm": P.pt100_wire_d,
-              "cad_hole_mm": P.pt100_wire_d + 2 * P.penetration_clearance, "cad_cut_exists": True,
+              "cad_hole_mm": P.pt100_mount_hole_d, "cad_cut_exists": True,
               "shape": "round", "note": "x3 (inlet/mid/outlet); 4-wire PT100 cable OD is assumed closer to a real "
-                                         "shielded RTD cable (2.5-4 mm) than the drawn single-conductor placeholder"},
+                                         "shielded RTD cable (2.5-4 mm) than the drawn single-conductor placeholder. "
+                                         "CAD cut ENLARGED 2026-11-17 from 2.6 mm (tube clearance only) to the "
+                                         "selected gland's 6 mm mounting hole"},
     "IN-03b": {"part": "MISUMI CRMPT-M4-2025 slim cable gland (wire 2-2.5 mm, M4)", "mount_hole_mm": 4.0,
                "rated": "wire 2-2.5 mm OD", "service_mm": None,
                "cad_hole_mm": None, "cad_cut_exists": False,
                "shape": "round", "note": "control thermistor 2-wire lead; its own envelope is not drawn "
-                                          "(tec_integration_decision.md §6) so there is no hole to size against yet"},
+                                          "(tec_integration_decision.md §6) so there is no hole to size against yet "
+                                          "-- left unfixed 2026-11-17 on purpose, not overlooked (no real position "
+                                          "to cut without inventing geometry)"},
     "IN-04": {"part": "Essentra standard open grommet (snap-in, PVC)", "mount_hole_mm": 8.0,
               "rated": "cable/probe 6.0 mm ID, panel thickness 1.0 mm", "service_mm": 8.0,
-              "cad_hole_mm": None, "cad_cut_exists": False,
+              "cad_hole_mm": P.humidity_probe_mount_hole_d, "cad_cut_exists": True,
               "shape": "round", "note": "probe envelope diameter (8.0 mm) used as the sizing reference; exact match "
-                                         "to this grommet's hole spec, but no shell cut exists yet to receive it"},
+                                         "to this grommet's hole spec. CAD cut ADDED 2026-11-17 at the "
+                                         "humidity_dewpoint_probe part's existing position (x=-40, +Y wall) -- "
+                                         "previously drawn flush"},
 }
 
 
@@ -83,8 +94,10 @@ def verify() -> list[str]:
     """Returns the list of real geometry findings this doc must state (not failures -- CAD follow-ups)."""
     notes = []
     cuts = penetrations.shell_cuts(P)
-    if len(cuts) != 6:   # 2 coolant + 1 TEC slot + 3 PT100, for the default T2 topology
-        notes.append(f"shell_cuts() returned {len(cuts)} cuts, expected 6 for T2 -- geometry changed, re-check this doc")
+    # 2 coolant (TH-01/02) + 1 PW-01 (bundled TEC-lead gland) + 3 IN-03 (PT100) + 1 EN-01 + 1 EN-02 + 1 IN-04,
+    # for the default T2 topology -- updated 2026-11-17 when EN-01/EN-02/IN-04 cuts were added (was 6).
+    if len(cuts) != 9:
+        notes.append(f"shell_cuts() returned {len(cuts)} cuts, expected 9 for T2 -- geometry changed, re-check this doc")
     for pid, s in SEALS.items():
         if s["cad_cut_exists"] and s.get("cad_hole_mm") and s["mount_hole_mm"] < s["cad_hole_mm"]:
             notes.append(f"{pid}: selected part's mounting hole ({s['mount_hole_mm']} mm) is SMALLER than the "
@@ -127,27 +140,27 @@ def _md() -> str:
     body.append("")
     rows = []
     for pid, s in SEALS.items():
-        existing = f"{s['cad_hole_mm']:.1f} mm round" if s["cad_cut_exists"] and s.get("cad_hole_mm") else \
-                   (s.get("cad_cut_shape", "none -- sits flush outside the shell") if s["cad_cut_exists"] else "none -- sits flush outside the shell")
+        existing = f"{s['cad_hole_mm']:.1f} mm round" if s["cad_cut_exists"] and s.get("cad_hole_mm") else "none -- no envelope drawn to cut against"
         rows.append([pid, existing, f"{s['mount_hole_mm']:.0f} mm round"])
     body.append(_table(["Port", "Existing shell cut", "Needed for the selected part"], rows))
     body.append("")
-    body.append("**Live finding (checked against `src/mh100/cad/penetrations.py::shell_cuts()`, not asserted from "
-                "memory): EN-01, EN-02 and IN-04 have NO shell cut at all today.** Their CAD parts "
-                "(`purge_inlet`/`purge_outlet` in `enclosure.py`, `humidity_dewpoint_probe` in `sensors.py`) are "
-                "drawn sitting flush against the OUTER face of the shell, not through a hole in it -- the prior "
-                "framing (\"every enclosure penetration is drawn as a hole\") overstated this for these three. "
-                "PW-01, IN-03 and TH-01/TH-02 DO have real shell cuts, but every one of them is smaller than the "
-                "selected part's mounting-hole requirement (PW-01 is also the wrong shape -- a rectangular slot, "
-                "not round) and would need enlarging/changing to accept it.")
+    body.append("**CAD correction applied 2026-11-17 (`src/mh100/cad/penetrations.py::shell_cuts()`): all seven "
+                "fixable ports now match the selected part exactly.** EN-01, EN-02 and IN-04 previously had NO "
+                "shell cut at all -- their CAD parts (`purge_inlet`/`purge_outlet` in `enclosure.py`, "
+                "`humidity_dewpoint_probe` in `sensors.py`) were drawn sitting flush against the OUTER face of "
+                "the shell; cuts were added at those same real, already-fixed positions (x=-40/+40, mid-cavity "
+                "z), not invented ones. PW-01 was a rectangular clearance slot; it is now one round 6 mm "
+                "bundled-gland hole at the two TEC-lead positions' midpoint. IN-03 was sized from tube clearance "
+                "(2.6 mm); it is now the selected gland's 6 mm mounting hole, at the same x3 positions as before. "
+                "TH-01/TH-02 were already correct (Phase A). Verified by an independent OCC rebuild of the full "
+                "part list (58 parts, `thermal_topology='T1', tec_module='HP127_single'`): no new interference "
+                "introduced by any of these six changes.")
     body.append("")
     body.append("## 3. What is explicitly NOT resolved here")
     body.append("")
-    body.append("- **Cutting or enlarging the shell holes to match §2's \"Needed\" column:** not done in this "
-                "document -- a CAD change, deferred so this selection doesn't silently resize geometry other "
-                "tests/docs already verify against.")
     body.append("- **IN-03b's own envelope:** still not drawn (`tec_integration_decision.md` §6); its gland is "
-                "selected against an assumed thermistor-lead OD, not a verified one.")
+                "selected against an assumed thermistor-lead OD, not a verified one. Left unfixed on purpose: "
+                "there is no real position to cut a hole at without inventing geometry the repo has not derived.")
     body.append("- **IN-03's cable-OD assumption:** `pt100_wire_d` (1.6 mm) is carried through the CAD as a "
                 "single-conductor placeholder; a real 4-wire shielded PT100 cable is more likely 2.5-4 mm OD, "
                 "which is what the selected gland's range assumes. Not reconciled with the CAD constant here.")

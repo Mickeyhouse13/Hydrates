@@ -65,7 +65,8 @@ def build(p):
     else:
         tx, ty, tz = p.tec_size
         tx = min(tx, p.stack_x)
-        parts.append(Part("tec_envelope_HP127_single", box(-tx / 2, tx / 2, -ty / 2, ty / 2, p.z_tec_bottom, p.z_rail_bottom), "tec", "thermal",
+        has_interposer = p.path_a_interposer_thickness > 0
+        parts.append(Part("tec_envelope_HP127_single", box(-tx / 2, tx / 2, -ty / 2, ty / 2, p.z_tec_bottom, p.z_spreader_bottom), "tec", "thermal",
                           provisional=True,
                           notes=("Tark Thermal Solutions CP14-127-06-L1-W4.5 active-area footprint (40x40x3.81 mm; MFG P/N 56760-505; "
                                  "SOURCED from the manufacturer datasheet the owner supplied 2026-11-17). CORRECTED 2026-11-17: this "
@@ -74,11 +75,37 @@ def build(p):
                                  "already analysed this real module's thermal capacity (grossly oversized for the design loads) but the CAD "
                                  "default here had not been updated to match until now. "
                                  "Drawn for comparison only; LENGTHWISE this footprint fits the rail/stack (40 mm vs stack_x=60 mm default), "
-                                 "but WIDTHWISE the module (40 mm) is far wider than the drawn rail (12 mm) -- the cartridge/base would still "
-                                 "need redesigning around a heat-spreading interposer to go from the narrow rail to this module's full cold "
-                                 "face, which is NOT drawn here.")))
+                                 "but WIDTHWISE the module (40 mm) is far wider than the drawn rail (12 mm) -- " +
+                                 ("the cold_spreader part below is a PROVISIONAL, geometry-only answer to that gap (owner-submitted Path A "
+                                  "interposer concept, 2026-11-17; NOT validated -- see docs/path_a_interposer_review.md)."
+                                  if has_interposer else
+                                  "the cartridge/base would still need redesigning around a heat-spreading interposer to go from the narrow "
+                                  "rail to this module's full cold face, which is NOT drawn here.")) ))
+        if has_interposer:
+            sw = p.path_a_interposer_width
+            spreader = box(-p.stack_x / 2, p.stack_x / 2, -sw / 2, sw / 2, p.z_spreader_bottom, p.z_rail_bottom)
+            bx, by = p.path_a_interposer_bolt_xy
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    spreader = spreader.cut(cyl_z(p.z_spreader_bottom - 1, p.z_rail_bottom + 1, sx * bx, sy * by, p.path_a_interposer_bolt_hole_d))
+            parts.append(Part("cold_spreader", spreader, "copper", "thermal", provisional=True,
+                              notes=(f"PROVISIONAL, geometry-only Path A monolithic T-spreader interposer (owner-submitted concept, "
+                                     f"2026-11-17; see mh100_interposer_concept/ and docs/path_a_interposer_review.md). Spreads the "
+                                     f"narrow {p.rail_width:.0f} mm rail to the TEC's full {ty:.0f} mm hot face via a "
+                                     f"{sw:.0f} x {p.stack_x:.0f} x {p.path_a_interposer_thickness:.1f} mm copper plate. Four candidate "
+                                     f"M2 clearance holes at the concept's own bolt pattern -- DIMENSIONAL FEASIBILITY CANDIDATES, not a "
+                                     f"fastener specification (minimum edge ligament beyond a 4 mm washer is only 0.5 mm per the concept's "
+                                     f"own geometry check -- too little to release without proper mechanical design). NOT fabrication-ready: "
+                                     f"no FEA, no thermal-contact verification, no clamp-bridge/preload reaction path, and it consumes the "
+                                     f"full 6 mm/side lateral-insulation margin inside the 62 mm internal enclosure width with no "
+                                     f"manufacturing/service margin left (confirmed against this repo's own enclosure.py, not merely the "
+                                     f"submitted concept's claim).")))
     hx, hy, hz = p.heat_block
     hx = p.stack_x
+    hy = p.stack_y_envelope   # widest layer in the stack (TEC row / heat_block / Path A spreader when enabled) --
+                               # AUDIT FIX 2026-11-17: heat_block[1]=30mm alone is 10mm narrower than a 40mm HP127_single
+                               # TEC, so the hot-side block could not support its full hot face as drawn; draw it to
+                               # match whatever's actually sitting on it instead of the raw placeholder constant.
     t2 = p.thermal_topology == "T2"
     heat = box(-hx / 2, hx / 2, -hy / 2, hy / 2, p.z_heat_bottom, p.z_tec_bottom)
     if p.isolation_n > 0 and p.fastener_material != "none" and not t2:

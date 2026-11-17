@@ -53,7 +53,19 @@ def capillary_dummy_rod(p: Params) -> Part:
                       f"Do not substitute this rod for the real capillary in any functional or pressurized test.")
 
 
-def v0_parts(path="B", window_variant="baseline_30mm", objective="10x", tec_module="array"):
+def reconciled_visible_length(window_length, objective):
+    """Option B reconciliation (docs/cooled_observed_length_decision.md, item 3 2026-11-17): the lid
+    opening (lid_opening_length/width) is keyed to the separate `visible_length` design-target parameter,
+    which does NOT auto-grow with `window_length` -- leaving the lid anchored to the old 27 mm default
+    while the window below it gets bigger is exactly the inconsistency Option B exists to close. Returns
+    the real, vignetting-corrected achievable scan length (`scan_limit_frame`) for this window_length and
+    objective, to be passed back in as `visible_length` so the lid opening grows to match what the window
+    actually supports -- never left at its stale default."""
+    p = Params.for_objective(objective, od_scenario="A", window_length=window_length)
+    return max(p.scan_limit_frame, 0.1)
+
+
+def v0_parts(path="B", window_variant="baseline_30mm", objective="10x", tec_module="array", interposer=False):
     """Full V0 part list: authoritative geometry, unmodified, with the capillary bore swapped for the
     purchase-only dummy rod above. Every other classification (print / purchase / machine / blocked) is
     informational (v0_classification.TABLE), not a geometry change -- a BLOCKED part's envelope is still
@@ -62,14 +74,34 @@ def v0_parts(path="B", window_variant="baseline_30mm", objective="10x", tec_modu
 
     tec_module="single" (the real 40x40x3.81 mm Tark module) needs no cooled_length override -- it fits
     the same default rail length as "array" (see module docstring; this used to not be true for the
-    previously-assumed, wrong HP-127 footprint)."""
+    previously-assumed, wrong HP-127 footprint).
+
+    window_variant != "baseline_30mm" now automatically reconciles `visible_length` to the real achieved
+    `scan_limit_frame` at that window_length/objective (see reconciled_visible_length() above) instead of
+    leaving it at the stale 27 mm default -- this is the fix item 3 (2026-11-17) asked for, applied for
+    every non-baseline window variant, not just a one-off V0.1 special case.
+
+    interposer=True (added 2026-11-17) turns on the PROVISIONAL Path A monolithic T-spreader
+    (parameters.py's path_a_interposer_thickness; see docs/path_a_interposer_review.md). Only valid with
+    path="A" (T1) and tec_module="single" (HP127_single) -- Params.__post_init__ already enforces this,
+    but the error is raised here too with the V0-specific argument names so it is legible without reading
+    parameters.py first."""
     if path not in PATHS:
         raise ValueError(f"path must be one of {sorted(PATHS)}")
     if window_variant not in WINDOW_VARIANTS:
         raise ValueError(f"window_variant must be one of {sorted(WINDOW_VARIANTS)}")
     if tec_module not in TEC_MODULES:
         raise ValueError(f"tec_module must be one of {sorted(TEC_MODULES)}")
-    kw = dict(od_scenario="A", thermal_topology=PATHS[path], window_length=WINDOW_VARIANTS[window_variant], tec_module=TEC_MODULES[tec_module])
+    if interposer and (path != "A" or tec_module != "single"):
+        raise ValueError("interposer=True requires path='A' and tec_module='single' (the Path A interposer "
+                         "targets the single HP127_single/Tark module under the T1 topology; see "
+                         "docs/path_a_interposer_review.md)")
+    window_length = WINDOW_VARIANTS[window_variant]
+    kw = dict(od_scenario="A", thermal_topology=PATHS[path], window_length=window_length, tec_module=TEC_MODULES[tec_module])
+    if window_variant != "baseline_30mm":
+        kw["visible_length"] = reconciled_visible_length(window_length, objective)
+    if interposer:
+        kw["path_a_interposer_thickness"] = 3.0   # the submitted concept's own SPREADER_THICKNESS
     p = Params.for_objective(objective, **kw)
     parts = [x for x in A.build_parts(p) if x.name not in ("capillary_silica", "capillary_coating")]
     parts.append(capillary_dummy_rod(p))
@@ -78,12 +110,13 @@ def v0_parts(path="B", window_variant="baseline_30mm", objective="10x", tec_modu
     return p, parts
 
 
-def config_tag(path, window_variant, tec_module="array"):
+def config_tag(path, window_variant, tec_module="array", interposer=False):
     base = f"path{path}_{PATHS[path]}_{window_variant}"
-    return base if tec_module == "array" else f"{base}_tec-{tec_module}"
+    tag = base if tec_module == "array" else f"{base}_tec-{tec_module}"
+    return f"{tag}_interposer" if interposer else tag
 
 
-def export_v0(path="B", window_variant="baseline_30mm", objective="10x", out=OUT, tec_module="array"):
+def export_v0(path="B", window_variant="baseline_30mm", objective="10x", out=OUT, tec_module="array", interposer=False):
     """STL per part, one combined print plate, one combined reference mesh, and a matching STEP assembly +
     per-part STEP -- Part A item 4. Written under outputs/prototype_v0/<tag>/ so this never collides with
     or overwrites the authoritative outputs/cad/{step,stl}/ exports used by every rendering in this repo.
@@ -96,8 +129,8 @@ def export_v0(path="B", window_variant="baseline_30mm", objective="10x", out=OUT
     parts only. A second combined mesh (MH100_V0_all_parts_REFERENCE_ONLY_NOT_A_PRINT_PLATE_<tag>.stl) still
     exists for full-assembly visualization/fit-check, carrying every part including BLOCKED/REFERENCE_ONLY
     ones, but its name says outright that it is not something to hand a slicer as the print."""
-    p, parts = v0_parts(path, window_variant, objective, tec_module)
-    tag = config_tag(path, window_variant, tec_module)
+    p, parts = v0_parts(path, window_variant, objective, tec_module, interposer)
+    tag = config_tag(path, window_variant, tec_module, interposer)
     base = pathlib.Path(out) / tag
     step_dir, stl_dir = base / "step", base / "stl"
     # Audit fix, 2026-11-17: this directory is entirely regenerated output (nothing here is hand-authored),

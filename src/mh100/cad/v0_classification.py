@@ -162,6 +162,19 @@ TABLE = {
     "objective_50x_envelope": (PURCHASE, "the real 50x objective, itself provisional/not validated (1.06 mm front-lens margin) -- not fabricated here either way",
                                 "the real 50x objective IF the owner proceeds with it; print a stand-in cylinder ONLY for a bench mock-up away from the microscope", True, "N/A (printed stand-in optional, envelope-only)"),
 
+    # ---- Path A monolithic T-spreader interposer: PROVISIONAL, geometry-only (owner-submitted concept,
+    # 2026-11-17; docs/path_a_interposer_review.md). Only present when path_a_interposer_thickness > 0. ---
+    "cold_spreader": (MACHINE,
+                       "PROVISIONAL interposer between the rail and the HP127_single TEC; spreads the 12 mm rail "
+                       "to the TEC's full 40 mm hot face. NOT thermally/structurally validated: no FEA, no "
+                       "clamp-bridge/preload design, 0.5 mm edge ligament beyond its candidate M2 washers, and it "
+                       "consumes the full lateral-insulation margin inside the 62 mm internal enclosure width with "
+                       "none left over (docs/path_a_interposer_review.md Sec.4) -- print a mockup for fit-check "
+                       "only, never as a thermal-contact surface",
+                       "machined copper, IF this interposer concept is pursued further (FEA, thermal-contact "
+                       "verification, fastener spec and an enclosure-margin fix are all still open)",
+                       True, "PETG/ASA (dummy only; NEVER used for thermal-contact validation)"),
+
     # ---- T1 ("Path A") topology-only parts: rail on TEC on hot block on spacers (no PEEK cartridge) ----
     "heat_rejection_block": (MACHINE, "T1 placeholder hot-side block; heat-leaves-through-copper-strap path, not yet a real thermal design",
                               "machined aluminium", True, "PETG/ASA"),

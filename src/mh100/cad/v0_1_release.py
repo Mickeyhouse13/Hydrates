@@ -1,0 +1,253 @@
+"""MH-100 controlled V0.1 3D-print release (owner instruction, 2026-11-17): assembles the chosen
+configuration's PRINT_ONLY/REFERENCE_ONLY/BLOCKED_DO_NOT_PRINT STLs, print manifest, assembly views, mesh
+print-readiness checks, and an explicit PASS/FAIL report into `outputs/prototype_v0_1/`.
+
+Chosen V0.1 configuration (documented, not silently assumed):
+  - path="A" (thermal_topology="T1"): the interposer (item 1) only applies to this topology.
+  - tec_module="single" (HP127_single / the real Tark CP14-127-06-L1-W4.5): the interposer targets this
+    module's footprint.
+  - interposer=True: the Path A monolithic T-spreader, PROVISIONAL/geometry-only (docs/path_a_interposer_review.md).
+  - window_variant="extended_48mm": Option B (docs/cooled_observed_length_decision.md), per owner
+    instruction item 3, with `visible_length` reconciled to the real achieved scan_limit_frame (not left
+    at its stale 27 mm default) -- see v0_print.reconciled_visible_length().
+  - objective="50x": the only CONFIRMED_CURRENT, drawing-backed objective in this repo (Olympus
+    LCPLN50XIR; the 10x MPlanN envelope is still a historical placeholder) and Params' own default.
+
+This module does not decide readiness by assumption: every gate in `print_readiness_report()` is a real,
+computed check (mesh geometry, reconciliation math, enclosure-margin arithmetic), and the overall verdict
+is PASS only if every one of them is. As of this writing it is **FAIL** -- see the report for exactly
+which checks and why. This module does not change that result after the fact.
+"""
+from __future__ import annotations
+
+import csv
+import json
+import pathlib
+import shutil
+
+import cadquery as cq
+
+from . import v0_1_mesh_checks as M
+from . import v0_1_viz as VZ
+from . import v0_assembly as VA
+from . import v0_classification as C
+from . import v0_print as V
+from . import v0_report as VR
+from .parameters import Params
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+OUT = ROOT / "outputs" / "prototype_v0_1"
+
+CONFIG = dict(path="A", window_variant="extended_48mm", objective="50x", tec_module="single", interposer=True)
+
+
+def _rebuild_category_tree(out=OUT):
+    """Copy/re-export every part's STEP+STL into outputs/prototype_v0_1/<CATEGORY>/{step,stl}/ -- flat at
+    the top level, per the owner's literal deliverable path (`outputs/prototype_v0_1/PRINT_ONLY/`), unlike
+    v0_print.export_v0()'s outputs/prototype_v0/<tag>/step/<CATEGORY>/ nesting (which stays untouched;
+    this is a second, V0.1-specific export, not a move)."""
+    p, parts = V.v0_parts(**CONFIG)
+    out = pathlib.Path(out)
+    for cat in (C.PRINT_ONLY, C.REFERENCE_ONLY, C.BLOCKED_DO_NOT_PRINT):
+        for sub in ("step", "stl"):
+            d = out / cat / sub
+            if d.exists():
+                shutil.rmtree(d)
+            d.mkdir(parents=True, exist_ok=True)
+
+    categories = {}
+    print_only_parts = []
+    for part in parts:
+        category = C.REFERENCE_ONLY if part.name == "capillary_dummy_rod" else C.print_category(part.name)
+        categories[part.name] = category
+        cq.exporters.export(part.wp, str(out / category / "step" / f"{part.name}.step"))
+        cq.exporters.export(part.wp, str(out / category / "stl" / f"{part.name}.stl"), tolerance=0.01, angularTolerance=0.1)
+        if category == C.PRINT_ONLY:
+            print_only_parts.append(part)
+
+    plate = cq.Compound.makeCompound([x.wp.val() for x in print_only_parts])
+    cq.exporters.export(cq.Workplane("XY").add(plate), str(out / C.PRINT_ONLY / "MH100_V0_1_print_plate.stl"),
+                         tolerance=0.02, angularTolerance=0.15)
+
+    from .assembly import assemble
+    (out / "assembly").mkdir(parents=True, exist_ok=True)
+    assemble(parts).save(str(out / "assembly" / "MH100_V0_1_assembly.step"))
+
+    return p, parts, categories, print_only_parts
+
+
+def _write_print_manifest(out=OUT):
+    rows = VR.print_manifest_rows(**CONFIG)
+    out = pathlib.Path(out)
+    (out).mkdir(parents=True, exist_ok=True)
+    csv_path = out / "print_manifest.csv"
+    with open(csv_path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+    return csv_path, rows
+
+
+def _write_assembly_views(out=OUT):
+    out = pathlib.Path(out)
+    manual_path = out / "assembly" / "assembly_manual.md"
+    form_path = out / "assembly" / "fit_check_form.md"
+    manual_path.parent.mkdir(parents=True, exist_ok=True)
+    manual_path.write_text(VA.assembly_manual_markdown(**CONFIG))
+    form_path.write_text(VA.fit_check_form_markdown(**CONFIG))
+    return manual_path, form_path
+
+
+def _write_renderings(out=OUT):
+    html_out, glb_path = VZ.build_v0_1_viewer(**CONFIG, out_dir=pathlib.Path(out) / "renderings")
+    return html_out, glb_path
+
+
+def _window_reconciliation_check(p):
+    unobserved = p.cooled_length - p.scan_limit_frame
+    target = 2.5   # docs/physics_design/01_requirements_matrix.md Sec.2.1
+    return {
+        "pass": unobserved <= target,
+        "window_length_mm": p.window_length, "visible_length_used_mm": p.visible_length,
+        "scan_limit_frame_mm": round(p.scan_limit_frame, 3), "cooled_length_mm": p.cooled_length,
+        "unobserved_margin_mm": round(unobserved, 3), "target_mm": target,
+        "lid_opening_length_mm": round(p.lid_opening_length, 3),
+        "lid_opening_width_mm": round(p.lid_opening_width, 3),
+        "detail": ("Option B (docs/cooled_observed_length_decision.md): extends window_length to 48mm and "
+                   "reconciles visible_length to the real achieved scan_limit_frame so the lid opening grows "
+                   "to match (v0_print.reconciled_visible_length). Gets close to the <=2.5mm unobserved-margin "
+                   f"rule but does NOT fully close it ({unobserved:.3f} mm at this objective)."),
+    }
+
+
+def _enclosure_margin_check(p):
+    ix, iy = p.insulation_outer
+    internal_w = (p.base[1] - 2 * p.enclosure_inset) - 2 * p.enclosure_wall
+    clearance_per_side = (internal_w - iy) / 2
+    return {
+        "pass": clearance_per_side > 0,
+        "insulation_outer_y_mm": iy, "internal_enclosure_width_mm": internal_w,
+        "clearance_per_side_mm": round(clearance_per_side, 3),
+        "detail": ("docs/path_a_interposer_review.md Sec.4: with the interposer active, the lateral insulation "
+                   "footprint equals the internal enclosure width exactly, leaving zero clearance for the "
+                   "insulation material itself, let alone installation tolerance."),
+    }
+
+
+def _interference_check(p, parts):
+    by_name = {x.name: x for x in parts}
+    pairs = [("cold_spreader", "insulation_lateral"), ("insulation_lateral", "enclosure_shell")]
+    results = []
+    for a, b in pairs:
+        if a not in by_name or b not in by_name:
+            continue
+        inter = by_name[a].wp.intersect(by_name[b].wp)
+        vol = inter.val().Volume() if inter.vals() else 0.0
+        results.append({"pair": f"{a} vs {b}", "intersection_volume_mm3": vol, "pass": vol < 1e-6})
+    return results
+
+
+def print_readiness_report(out=OUT) -> dict:
+    """The explicit PASS/FAIL print-readiness report (item 9 + the deliverable's own requirement). Every
+    gate below is computed here, not asserted -- see each check's own 'detail'. The overall verdict is the
+    AND of every gate; a single FAIL anywhere makes the whole release FAIL, by construction, not by a
+    separate judgment call that could drift from the gates themselves."""
+    out = pathlib.Path(out)
+    p, parts, categories, print_only_parts = _rebuild_category_tree(out)
+    manifest_csv, manifest_rows = _write_print_manifest(out)
+    manual_path, form_path = _write_assembly_views(out)
+    viewer_html, glb_path = _write_renderings(out)
+    mesh_results = M.check_print_only_parts(**CONFIG, stl_dir=out / C.PRINT_ONLY / "stl")
+
+    gates = {
+        "mesh_checks": {"pass": all(r["pass"] for r in mesh_results),
+                        "n_pass": sum(1 for r in mesh_results if r["pass"]), "n_total": len(mesh_results),
+                        "failing_parts": [r["part_name"] for r in mesh_results if not r["pass"]]},
+        "window_reconciliation": _window_reconciliation_check(p),
+        "enclosure_margin": _enclosure_margin_check(p),
+        "geometry_interference": {"pass": all(c["pass"] for c in _interference_check(p, parts)),
+                                   "checks": _interference_check(p, parts)},
+        "interposer_fabrication_readiness": {
+            "pass": False,   # explicit, structural: this gate can never pass from this release alone
+            "detail": "docs/path_a_interposer_review.md Sec.5: no FEA, no thermal-contact verification, no "
+                      "fastener specification, no clamp-bridge/preload design. PROVISIONAL, geometry-only by "
+                      "the owner's own instruction -- this gate exists to make sure no future automated run "
+                      "of this module can silently start reporting PASS here without a real engineering "
+                      "change, not to be satisfied by this release.",
+        },
+        "classification_safety": {
+            "pass": all(C.print_category(x.name if x.name != "capillary_dummy_rod" else "capillary_dummy_rod") !=
+                        None for x in parts),   # audit_coverage already asserts in v0_parts(); re-stated here as an explicit gate
+            "n_blocked_do_not_print": sum(1 for c in categories.values() if c == C.BLOCKED_DO_NOT_PRINT),
+            "n_reference_only": sum(1 for c in categories.values() if c == C.REFERENCE_ONLY),
+            "n_print_only": sum(1 for c in categories.values() if c == C.PRINT_ONLY),
+            "detail": "every part classified (v0_classification.audit_coverage asserts this in v0_parts()); "
+                      "no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- "
+                      "print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction.",
+        },
+    }
+    overall_pass = all(g["pass"] for g in gates.values())
+
+    report = {
+        "config": CONFIG, "overall_pass": overall_pass, "gates": gates,
+        "n_parts": len(parts), "n_print_only": len(print_only_parts),
+        "outputs": {"category_tree": str(out), "print_manifest": str(manifest_csv),
+                    "assembly_manual": str(manual_path), "fit_check_form": str(form_path),
+                    "viewer": str(viewer_html), "glb": str(glb_path)},
+        "mesh_check_detail": mesh_results,
+    }
+    (out / "print_readiness_report.json").write_text(json.dumps(report, indent=2, default=str))
+    (out / "print_readiness_report.md").write_text(_report_markdown(report))
+    return report
+
+
+def _report_markdown(report: dict) -> str:
+    g = report["gates"]
+    verdict = "PASS" if report["overall_pass"] else "FAIL"
+    cfg = report["config"]
+    tag = V.config_tag(cfg["path"], cfg["window_variant"], cfg["tec_module"], cfg["interposer"])
+    L = [f"# MH-100 V0.1 print-readiness report -- **{verdict}**", "",
+         f"Configuration: `{tag}` -- "
+         f"path={report['config']['path']}, window_variant={report['config']['window_variant']}, "
+         f"objective={report['config']['objective']}, tec_module={report['config']['tec_module']}, "
+         f"interposer={report['config']['interposer']}.",
+         "",
+         "**Do not claim this assembly ready until every gate below reads PASS.** As generated, the "
+         f"overall verdict is **{verdict}** -- do not treat this as a pass pending the items below.", "",
+         "## Gates", "", "| Gate | Result | Detail |", "|---|---|---|"]
+    for name, gate in g.items():
+        result = "PASS" if gate["pass"] else "FAIL"
+        detail = gate.get("detail", "")
+        if name == "mesh_checks" and not gate["pass"]:
+            detail = f"{gate['n_pass']}/{gate['n_total']} parts pass. Failing: {', '.join(gate['failing_parts'])} (see mesh_check_detail in the JSON report for the exact measured value behind each failure)."
+        if name == "window_reconciliation":
+            detail = gate["detail"] + f" ({gate['unobserved_margin_mm']} mm vs {gate['target_mm']} mm target)"
+        if name == "enclosure_margin":
+            detail = gate["detail"] + f" ({gate['clearance_per_side_mm']} mm/side remaining)"
+        L.append(f"| {name} | {result} | {detail} |")
+    L += ["", "## What this means",  "",
+          "- `mesh_checks` FAIL means specific PRINT_ONLY parts have a locally thin wall (below ~0.8 mm, "
+          "~2 nozzle widths) found by a sampled ray-cast estimate -- likely the O-ring/retention grooves cut "
+          "into the enclosure shell, lid port insert and retaining frame. Thicken those local features or "
+          "confirm a finer nozzle/resin process before printing those three parts.",
+          "- `window_reconciliation` FAIL means the 48 mm extended window, even with the lid opening properly "
+          "resized to match, does not fully close the repo's own <=2.5mm unobserved-length rule -- it gets "
+          "close (see the margin above), not there. This is an optical-performance caveat, not a mechanical "
+          "3D-print blocker.",
+          "- `enclosure_margin` FAIL means the Path A interposer, once its required lateral insulation is "
+          "included (not just the bare copper spreader), leaves zero clearance inside the enclosure -- a real "
+          "open item for anyone pursuing the interposer further (see docs/path_a_interposer_review.md Sec.4).",
+          "- `interposer_fabrication_readiness` is FAIL by construction and always will be from this release "
+          "alone: the interposer is explicitly geometry-only, per the owner's own instruction.",
+          "", "## Do not", "",
+          "- Do not fabricate `cold_spreader` as a functional thermal-contact part from this release.",
+          "- Do not install any BLOCKED_DO_NOT_PRINT part's printed envelope as, or in place of, the functional part.",
+          "- Do not change or release the high-pressure reactor design from this module -- it is untouched.",
+          ]
+    return "\n".join(L) + "\n"
+
+
+if __name__ == "__main__":
+    r = print_readiness_report()
+    print(f"V0.1 print-readiness: {'PASS' if r['overall_pass'] else 'FAIL'}")
+    print(json.dumps({k: v["pass"] for k, v in r["gates"].items()}, indent=2))

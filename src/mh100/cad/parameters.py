@@ -60,6 +60,24 @@ class Params:
     tec_centers_x: tuple = (-15.6, 0.0, 15.6)   # module centres along X (docs/physics_design/07_thermal_tec_configuration.md §4): 46.2 mm span, meets the <=0.05 K axial-uniformity criterion
     tec_single_size: tuple = (40.0, 40.0, 3.81) # HP127_single fallback footprint -- real Tark CP14-127-06-L1-W4.5 active area (40x40 mm) and thickness (3.81 mm, suffix L1), SOURCED from the manufacturer datasheet (MFG P/N 56760-505; owner-supplied 2026-11-17; docs/phase7_fluid_temperature_tec.md §4). Replaces the earlier 62x62x3.5 mm PART-NUMBER ESTIMATE for the (incorrect) HP-127-1.4-1.5-74 assumption.
     heat_block: tuple = (60.0, 30.0, 6.0)       # heat-rejection interface placeholder
+    # ---- Path A monolithic T-spreader interposer (PROVISIONAL, geometry-only; owner-submitted concept,
+    # 2026-11-17, independently reviewed against this file's live values at commit f571422 -- see
+    # mh100_interposer_concept/README.md and docs/path_a_interposer_review.md). Disabled by default
+    # (thickness 0.0 -> every z-level formula below is byte-identical to its pre-existing value; this
+    # option changes NOTHING unless explicitly turned on). When enabled it inserts one extra copper layer
+    # between the rail and the TEC -- a wide spreader plate that lets the narrow 12 mm rail reach the full
+    # 40x40 mm TEC hot face (tec_module="HP127_single") that heat_block/insulation_outer above cannot
+    # currently support (heat_block[1]=30 mm is 10 mm narrower than that TEC -- confirmed from this same
+    # file, not merely asserted by the submitted concept). NOT validated: thermal contact resistance,
+    # fastener preload/clamp-bridge load path, and the resulting enclosure-width margin are all unverified
+    # (see docs/path_a_interposer_review.md Secs 3-5). Never combine with thermal_topology=="T2" (the
+    # spring-loaded floating cold plate and a rigid bolted spreader would overconstrain the assembly -- the
+    # concept's own README states this) or tec_module=="CP50141x3" (the interposer targets the single
+    # 40x40 mm module's footprint, not the 3-module row) -- __post_init__ raises if combined incorrectly.
+    path_a_interposer_thickness: float = 0.0     # mm; 0.0 = feature OFF (no geometry/levels change). 3.0 = the submitted concept's SPREADER_THICKNESS.
+    path_a_interposer_width: float = 50.0        # mm, across Y (SPREADER_WIDTH in the submitted concept); only used if thickness > 0
+    path_a_interposer_bolt_xy: tuple = (27.0, 22.5)   # mm, candidate M2 clearance-hole centres (+/-x, +/-y) on the spreader flanges -- DIMENSIONAL FEASIBILITY CANDIDATES only, not a fastener spec (concept's own framing)
+    path_a_interposer_bolt_hole_d: float = 2.2   # mm, M2 clearance (candidate)
     insulation_plate_t: float = 2.0
     insulation_thickness: float = 6.0           # DECISION: 6 mm closed-cell AF/ArmaFlex (k 0.036 W/m.K) laterally around the cold stack; grade/installation to verify
     insulation_length: float = 100.0            # along X (posts abut at +/-50 mm)
@@ -103,6 +121,13 @@ class Params:
     pt100_wire_d: float = 1.6
     penetration_clearance: float = 0.5          # radial/side clearance in shell cuts
     gasket_groove: tuple = (1.2, 0.8)           # lid O-ring groove width, depth in the shell rim (flush gasket)
+    # ---- dry-service connector mounting holes, corrected 2026-11-17 to the SELECTED real catalogue parts
+    # (src/mh100/validation/dry_feedthrough_sealing.py's SEALS dict) rather than tube/wire clearance alone.
+    # PW-01/IN-03/EN-01/EN-02/IN-04 -- see that module's docstring for the live-finding audit this answers.
+    pw01_mount_hole_d: float = 6.0              # MISUMI CRMPT-M6-2540 slim cable gland (TEC power leads, bundled)
+    pt100_mount_hole_d: float = 6.0             # MISUMI CRMPT-M6-2540 slim cable gland (IN-03, x3 inlet/mid/outlet)
+    purge_mount_hole_d: float = 13.0            # SMC KQ2E04-00 bulkhead union (EN-01/EN-02, same fitting family as TH-01/TH-02)
+    humidity_probe_mount_hole_d: float = 8.0    # Essentra standard open grommet (IN-04) -- already matches the probe's own drawn envelope diameter
     # ---- base (proposed) ----
     base: tuple = (120.0, 70.0, 8.0)
     # ---- retaining frame / enclosure ----
@@ -164,6 +189,18 @@ class Params:
             raise ValueError("capillary_id must be >0 and < silica_od")
         if self.rail_length < self.window_length + 2.0:
             raise ValueError("rail too short for the optical window")
+        if self.path_a_interposer_thickness > 0:
+            if self.thermal_topology != "T1":
+                raise ValueError("path_a_interposer_thickness > 0 requires thermal_topology='T1' -- mixing the "
+                                  "rigid bolted spreader with T2's spring-loaded floating cold plate would "
+                                  "overconstrain the assembly (the submitted concept's own README states this)")
+            if self.tec_module != "HP127_single":
+                raise ValueError("path_a_interposer_thickness > 0 requires tec_module='HP127_single' -- the "
+                                  "interposer spreads the narrow rail to this single 40x40 mm module's hot "
+                                  "face, not the CP50141x3 three-module row")
+            if self.path_a_interposer_width < self.rail_width:
+                raise ValueError("path_a_interposer_width must be >= rail_width (the spreader must be at least "
+                                  "as wide as the rail it spreads)")
 
     @property
     def tec_size(self):
@@ -254,12 +291,24 @@ class Params:
         return [(x, 0.0) for x in self.tec_centers_x]
 
     @property
+    def stack_y_envelope(self):
+        """Widest Y-footprint of any single layer in the cold-to-hot stack (TEC row, heat-rejection block,
+        or -- when enabled -- the Path A interposer spreader, which at its proposed 50 mm width is wider
+        than either). Single source of truth for both insulation_outer (below) and cooling_block.py's
+        drawn heat_block width, so the two can never disagree about how wide the stack actually is."""
+        w = max(self.tec_size[1], self.heat_block[1])
+        if self.path_a_interposer_thickness > 0:
+            w = max(w, self.path_a_interposer_width)
+        return w
+
+    @property
     def insulation_outer(self):
-        """(x, y) footprint of the lateral insulation: fixed length along X, (widest of the TEC row or the
-        heat-rejection block) + 2 x thickness across Y. Uses max(...) rather than tec_size[1] alone because
-        the insulation must wrap the whole cold-to-hot stack, and the two widths can now differ (e.g. the
-        CP50141x3 row is 15 mm wide, narrower than the 30 mm heat_block it sits under)."""
-        return (self.insulation_length, max(self.tec_size[1], self.heat_block[1]) + 2 * self.insulation_thickness)
+        """(x, y) footprint of the lateral insulation: fixed length along X, widest stack layer (see
+        stack_y_envelope) + 2 x thickness across Y. Uses max(...) rather than tec_size[1] alone because
+        the insulation must wrap the whole cold-to-hot stack, and the layer widths can differ (e.g. the
+        CP50141x3 row is 15 mm wide, narrower than the 30 mm heat_block it sits under; the Path A spreader,
+        when enabled, is wider than both)."""
+        return (self.insulation_length, self.stack_y_envelope + 2 * self.insulation_thickness)
 
     @property
     def stack_x(self):
@@ -339,8 +388,15 @@ class Params:
         return self.z_rail_top - self.rail_thickness
 
     @property
+    def z_spreader_bottom(self):
+        """Bottom of the optional Path A interposer spreader layer (z_rail_bottom when the feature is off,
+        i.e. path_a_interposer_thickness == 0 -- this property then equals z_rail_bottom exactly, so nothing
+        downstream changes unless the feature is explicitly enabled)."""
+        return self.z_rail_bottom - self.path_a_interposer_thickness
+
+    @property
     def z_tec_bottom(self):
-        return self.z_rail_bottom - self.tec_size[2]
+        return self.z_spreader_bottom - self.tec_size[2]
 
     @property
     def z_heat_bottom(self):

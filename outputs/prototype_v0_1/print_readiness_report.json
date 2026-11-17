@@ -1,0 +1,991 @@
+{
+  "config": {
+    "path": "A",
+    "window_variant": "extended_48mm",
+    "objective": "50x",
+    "tec_module": "single",
+    "interposer": true
+  },
+  "overall_pass": false,
+  "gates": {
+    "mesh_checks": {
+      "pass": false,
+      "n_pass": 13,
+      "n_total": 16,
+      "failing_parts": [
+        "retaining_frame",
+        "enclosure_shell",
+        "lid_port_insert_50x"
+      ]
+    },
+    "window_reconciliation": {
+      "pass": false,
+      "window_length_mm": 48.0,
+      "visible_length_used_mm": 45.62678139531401,
+      "scan_limit_frame_mm": 45.627,
+      "cooled_length_mm": 50.0,
+      "unobserved_margin_mm": 4.373,
+      "target_mm": 2.5,
+      "lid_opening_length_mm": 52.421,
+      "lid_opening_width_mm": 8.0,
+      "detail": "Option B (docs/cooled_observed_length_decision.md): extends window_length to 48mm and reconciles visible_length to the real achieved scan_limit_frame so the lid opening grows to match (v0_print.reconciled_visible_length). Gets close to the <=2.5mm unobserved-margin rule but does NOT fully close it (4.373 mm at this objective)."
+    },
+    "enclosure_margin": {
+      "pass": false,
+      "insulation_outer_y_mm": 62.0,
+      "internal_enclosure_width_mm": 62.0,
+      "clearance_per_side_mm": 0.0,
+      "detail": "docs/path_a_interposer_review.md Sec.4: with the interposer active, the lateral insulation footprint equals the internal enclosure width exactly, leaving zero clearance for the insulation material itself, let alone installation tolerance."
+    },
+    "geometry_interference": {
+      "pass": true,
+      "checks": [
+        {
+          "pair": "cold_spreader vs insulation_lateral",
+          "intersection_volume_mm3": 0.0,
+          "pass": true
+        },
+        {
+          "pair": "insulation_lateral vs enclosure_shell",
+          "intersection_volume_mm3": 0.0,
+          "pass": true
+        }
+      ]
+    },
+    "interposer_fabrication_readiness": {
+      "pass": false,
+      "detail": "docs/path_a_interposer_review.md Sec.5: no FEA, no thermal-contact verification, no fastener specification, no clamp-bridge/preload design. PROVISIONAL, geometry-only by the owner's own instruction -- this gate exists to make sure no future automated run of this module can silently start reporting PASS here without a real engineering change, not to be satisfied by this release."
+    },
+    "classification_safety": {
+      "pass": true,
+      "n_blocked_do_not_print": 9,
+      "n_reference_only": 32,
+      "n_print_only": 16,
+      "detail": "every part classified (v0_classification.audit_coverage asserts this in v0_parts()); no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction."
+    }
+  },
+  "n_parts": 57,
+  "n_print_only": 16,
+  "outputs": {
+    "category_tree": "/home/claude/hydrates/outputs/prototype_v0_1",
+    "print_manifest": "/home/claude/hydrates/outputs/prototype_v0_1/print_manifest.csv",
+    "assembly_manual": "/home/claude/hydrates/outputs/prototype_v0_1/assembly/assembly_manual.md",
+    "fit_check_form": "/home/claude/hydrates/outputs/prototype_v0_1/assembly/fit_check_form.md",
+    "viewer": "/home/claude/hydrates/outputs/prototype_v0_1/renderings/viewer_pathA_T1_extended_48mm_tec-single_interposer.html",
+    "glb": "/home/claude/hydrates/outputs/prototype_v0_1/renderings/MH100_V0_1_assembly_pathA_T1_extended_48mm_tec-single_interposer.glb"
+  },
+  "mesh_check_detail": [
+    {
+      "part_name": "base",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/base.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            120.0,
+            70.0,
+            8.0
+          ],
+          "cad_bbox_mm": [
+            120.0,
+            70.0,
+            8.0
+          ],
+          "max_relative_error": 0.0,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 2.3004294799804654,
+          "median_mm": 7.9999,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": false,
+          "worst_overhang_from_vertical_deg": 8.537736420066722e-07,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            120.0,
+            70.0,
+            8.0
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "tec_envelope_HP127_single",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/tec_envelope_HP127_single.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            40.0,
+            40.0,
+            3.809999465942383
+          ],
+          "cad_bbox_mm": [
+            40.0,
+            40.0,
+            3.8099999999999996
+          ],
+          "max_relative_error": 1.4017260283377993e-07,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 3.809899465942383,
+          "median_mm": 3.809899465942383,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": false,
+          "worst_overhang_from_vertical_deg": 0.0,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            40.0,
+            40.0,
+            3.809999465942383
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "methane_feed_stub",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/methane_feed_stub.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            1.587493896484375,
+            18.0,
+            1.5870065689086914
+          ],
+          "cad_bbox_mm": [
+            1.5875000000000057,
+            18.0,
+            1.5875
+          ],
+          "max_relative_error": 0.0003108227346825228,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 1.5869006204164917,
+          "median_mm": 1.5869068388305911,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": true,
+          "worst_overhang_from_vertical_deg": 88.57504941206464,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            1.587493896484375,
+            18.0,
+            1.5870065689086914
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "water_feed_stub",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/water_feed_stub.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            1.587493896484375,
+            18.0,
+            1.5870065689086914
+          ],
+          "cad_bbox_mm": [
+            1.5875000000000057,
+            18.0,
+            1.5875
+          ],
+          "max_relative_error": 0.0003108227346825228,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 1.5869006204164917,
+          "median_mm": 1.5869068388305911,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": true,
+          "worst_overhang_from_vertical_deg": 88.57504941206464,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            1.587493896484375,
+            18.0,
+            1.5870065689086914
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "pressure_tap_stub",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/pressure_tap_stub.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            1.587493896484375,
+            18.0,
+            1.5870065689086914
+          ],
+          "cad_bbox_mm": [
+            1.5875000000000057,
+            18.0,
+            1.5875
+          ],
+          "max_relative_error": 0.0003108227346825228,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 1.5869006204164917,
+          "median_mm": 1.5869068388305911,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": true,
+          "worst_overhang_from_vertical_deg": 88.57504941206464,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            1.587493896484375,
+            18.0,
+            1.5870065689086914
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "outlet_stub_to_bpr",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/outlet_stub_to_bpr.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            18.0,
+            1.587499976158142,
+            1.5870065689086914
+          ],
+          "cad_bbox_mm": [
+            18.0,
+            1.5875,
+            1.5875
+          ],
+          "max_relative_error": 0.0003108227346825228,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 1.586906530652102,
+          "median_mm": 1.5869065733813565,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": true,
+          "worst_overhang_from_vertical_deg": 88.57142640119733,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            18.0,
+            1.587499976158142,
+            1.5870065689086914
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "retaining_frame",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/retaining_frame.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            60.0,
+            24.0,
+            1.4000000143423676
+          ],
+          "cad_bbox_mm": [
+            60.0,
+            24.0,
+            1.4
+          ],
+          "max_relative_error": 1.024454838421158e-08,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": false,
+          "min_mm": 0.645699994468689,
+          "median_mm": 1.3999000143423677,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": false,
+          "worst_overhang_from_vertical_deg": 0.0,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            60.0,
+            24.0,
+            1.4000000143423676
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": false
+    },
+    {
+      "part_name": "end_bracket_inlet",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/end_bracket_inlet.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            45.0,
+            20.0,
+            24.82270050048828
+          ],
+          "cad_bbox_mm": [
+            45.0,
+            20.0,
+            24.822699999999998
+          ],
+          "max_relative_error": 2.0162523968207962e-08,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 2.9998999999999967,
+          "median_mm": 2.9999000000000002,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": false,
+          "worst_overhang_from_vertical_deg": 0.0,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            45.0,
+            20.0,
+            24.82270050048828
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "end_bracket_outlet",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/end_bracket_outlet.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            85.0,
+            20.0,
+            24.82270050048828
+          ],
+          "cad_bbox_mm": [
+            85.0,
+            20.0,
+            24.822699999999998
+          ],
+          "max_relative_error": 2.0162523968207962e-08,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 2.9998999999999967,
+          "median_mm": 2.9999000000000002,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": false,
+          "worst_overhang_from_vertical_deg": 0.0,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            85.0,
+            20.0,
+            24.82270050048828
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "enclosure_shell",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/enclosure_shell.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            116.0,
+            66.0,
+            23.71000051498413
+          ],
+          "cad_bbox_mm": [
+            116.0,
+            66.0,
+            23.709999999999997
+          ],
+          "max_relative_error": 2.1720123726673868e-08,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": false,
+          "min_mm": 0.39989961853027367,
+          "median_mm": 1.9998999999999967,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": true,
+          "worst_overhang_from_vertical_deg": 88.57193671820136,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            116.0,
+            66.0,
+            23.71000051498413
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": false
+    },
+    {
+      "part_name": "enclosure_lid",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/enclosure_lid.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            116.0,
+            66.0,
+            1.5
+          ],
+          "cad_bbox_mm": [
+            116.0,
+            66.0,
+            1.4999999999999998
+          ],
+          "max_relative_error": 1.4802973661668756e-16,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 1.4998999999999996,
+          "median_mm": 1.4999,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": false,
+          "worst_overhang_from_vertical_deg": 8.537736420066722e-07,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            116.0,
+            66.0,
+            1.5
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "lid_port_insert_50x",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/lid_port_insert_50x.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            55.421348571777344,
+            13.800000190734863,
+            1.5
+          ],
+          "cad_bbox_mm": [
+            55.4213488137908,
+            13.8,
+            1.4999999999999998
+          ],
+          "max_relative_error": 1.3821366852949801e-08,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": false,
+          "min_mm": 0.2998992370605471,
+          "median_mm": 1.4999,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": false,
+          "worst_overhang_from_vertical_deg": 0.0,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            55.421348571777344,
+            13.800000190734863,
+            1.5
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": false
+    },
+    {
+      "part_name": "purge_inlet",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/purge_inlet.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            4.0,
+            8.0,
+            3.9987564086914062
+          ],
+          "cad_bbox_mm": [
+            4.0,
+            8.0,
+            4.0
+          ],
+          "max_relative_error": 0.0003108978271484375,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 3.9986556935662216,
+          "median_mm": 3.998656799305409,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": true,
+          "worst_overhang_from_vertical_deg": 88.57083435851759,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            4.0,
+            8.0,
+            3.9987564086914062
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "purge_outlet",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/purge_outlet.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            4.0,
+            8.0,
+            3.9987564086914062
+          ],
+          "cad_bbox_mm": [
+            4.0,
+            8.0,
+            4.0
+          ],
+          "max_relative_error": 0.0003108978271484375,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 3.9986556935662216,
+          "median_mm": 3.998656799305409,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": true,
+          "worst_overhang_from_vertical_deg": 88.57083435851759,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            4.0,
+            8.0,
+            3.9987564086914062
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "tec_terminal_block",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/tec_terminal_block.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            11.0,
+            8.0,
+            8.000000953674316
+          ],
+          "cad_bbox_mm": [
+            11.0,
+            8.0,
+            8.0
+          ],
+          "max_relative_error": 1.1920928955078125e-07,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 7.999899999999997,
+          "median_mm": 7.999900953674317,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": false,
+          "worst_overhang_from_vertical_deg": 0.0,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            11.0,
+            8.0,
+            8.000000953674316
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    },
+    {
+      "part_name": "pt100_terminal_block",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/pt100_terminal_block.stl",
+      "checks": {
+        "watertight": {
+          "pass": true,
+          "value": true,
+          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
+        },
+        "scale_sanity": {
+          "pass": true,
+          "mesh_bbox_mm": [
+            52.0,
+            8.0,
+            8.00000011920929
+          ],
+          "cad_bbox_mm": [
+            52.0,
+            8.0,
+            8.0
+          ],
+          "max_relative_error": 1.4901161193847656e-08,
+          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
+        },
+        "wall_thickness_sampled": {
+          "pass": true,
+          "min_mm": 7.999899999999997,
+          "median_mm": 7.99990011920929,
+          "n_valid_samples": 400,
+          "n_requested": 400,
+          "threshold_mm": 0.8,
+          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+        },
+        "overhang_heuristic": {
+          "pass": true,
+          "needs_support_likely": false,
+          "worst_overhang_from_vertical_deg": 0.0,
+          "threshold_deg": 45.0,
+          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
+        },
+        "build_plate_fit": {
+          "pass": true,
+          "part_bbox_mm": [
+            52.0,
+            8.0,
+            8.00000011920929
+          ],
+          "printer_volume_mm": [
+            220.0,
+            220.0,
+            250.0
+          ],
+          "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
+        }
+      },
+      "pass": true
+    }
+  ]
+}
