@@ -9,9 +9,12 @@ from mh100.cad import pressure_qualification_gate as F
 
 
 def test_manifest_covers_every_part_a_through_f():
+    """"D-fluidic" (added 2026-11-17) is a deliberate addition beyond the original A-F lettering -- the
+    nonpressurized fluidic + imaging demonstration plan that fills a milestone gap the original brief's
+    Parts A-F never covered. It must appear alongside, not instead of, A-F."""
     rows = G.deliverables_manifest()
     parts = {r["part"] for r in rows}
-    assert parts == {"A", "B", "C", "D", "E", "F"}
+    assert parts == {"A", "B", "C", "D", "D-fluidic", "E", "F"}
 
 
 def test_manifest_paths_all_exist_on_disk():

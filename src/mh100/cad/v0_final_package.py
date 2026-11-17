@@ -36,6 +36,7 @@ def deliverables_manifest():
         {"part": "A", "item": "V0 bill of materials", "path": "docs/MH100_V0_bill_of_materials.md"},
         {"part": "A", "item": "Tolerancing test coupons (5, standalone)", "path": "src/mh100/cad/v0_coupons.py"},
         {"part": "D", "item": "V1 hybrid functional bench stage commissioning plan", "path": "docs/MH100_V1_bench_commissioning_plan.md"},
+        {"part": "D-fluidic", "item": "Nonpressurized fluidic + imaging demonstration plan (added 2026-11-17, audit fix: fluidic integration milestone had zero prior deliverable)", "path": "docs/MH100_V0_fluidic_imaging_demonstration.md"},
         {"part": "E", "item": "Instrument-integration verification matrix", "path": "docs/MH100_instrument_integration_matrix.md"},
         {"part": "E", "item": "Integration-architecture doc, TC-720 identification update", "path": "docs/integration_architecture.md"},
         {"part": "F", "item": "Pressure-system qualification gate checklist", "path": "docs/MH100_pressure_qualification_gate.md"},
