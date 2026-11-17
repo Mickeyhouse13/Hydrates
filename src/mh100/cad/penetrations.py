@@ -72,10 +72,12 @@ def build(p):
         parts.append(Part("external_sink_block", box(p.strap_x - sx / 2, p.strap_x + sx / 2, p.strap_end_y, p.strap_end_y + sy, zm - sz / 2, zm + sz / 2), "aluminium", "thermal",
                           provisional=True, notes="external finned-sink ENVELOPE outside the sealed enclosure; fin area, airflow or liquid cold plate NOT designed; mount not designed"))
     for i, x in enumerate(p.tec_lead_x):
-        parts.append(Part(f"tec_lead_{i+1}", cyl_y(hy / 2, p.strap_end_y + 0.0, x, zm, p.tec_lead_d), "copper", "sensor", provisional=True,
-                          notes="TEC power lead from the HOT side to an external terminal; gauge from the Joule/voltage-drop sweep; module current UNKNOWN"))
-    parts.append(Part("tec_terminal_block", box(min(p.tec_lead_x) - 4, max(p.tec_lead_x) + 4, p.strap_end_y, p.strap_end_y + 8, zm - 4, zm + 4), "peek", "sensor", provisional=True,
-                      notes="external terminal envelope; connector not selected"))
+        parts.append(Part(f"tec_lead_{i+1}", cyl_y(hy / 2, p.strap_end_y + 0.0, x, zm, p.tec_lead_d), "copper", "power", provisional=True,
+                          notes="TEC power lead from the HOT side to an external terminal; gauge from the Joule/voltage-drop sweep; module current UNKNOWN. "
+                                "role='power' (corrected 2026-11-16 from 'sensor'): these carry the TEC drive current, not a signal -- the "
+                                "distinction is what lets the +Y-power / -Y-sensor EMI-separation invariant (docs/interface_control_port_map.md) be checked by role"))
+    parts.append(Part("tec_terminal_block", box(min(p.tec_lead_x) - 4, max(p.tec_lead_x) + 4, p.strap_end_y, p.strap_end_y + 8, zm - 4, zm + 4), "peek", "power", provisional=True,
+                      notes="external TEC power terminal envelope; connector not selected. role='power' (corrected 2026-11-16 from 'sensor')"))
     zs = 0.5 * (p.z_rail_top + p.z_rail_bottom)
     y_far = -(p.base[1] / 2 + 8.0)
     xs = (-p.cooled_length / 2 + 3.0, 0.0, p.cooled_length / 2 - 3.0)

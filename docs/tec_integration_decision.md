@@ -147,6 +147,11 @@ response, or an owner decision.
 4. **Controller compatibility, both paths.** Whether the existing RS-485 PID controller can drive either the
    HP-127 (Path A, presumably yes, since it already does) or three series/parallel CP50141 modules (Path B,
    unconfirmed) at the correct voltage/current.
+   _Update 2026-11-16:_ the resolvable part of Path B's electrical topology is now analysed in
+   `docs/tec_electrical_topology.md` — **series / thermally-parallel** array, 2 external leads + 2 internal
+   jumpers, operating point ≈1.05 V / 0.76 A / 0.80 W, ≈0.3 mA control resolution. The wiring layout is in
+   `docs/interface_control_port_map.md` (TEC power on +Y, PT100 sensing on −Y, 54 mm apart). **Controller
+   identification and regulation at sub-ampere / ≈0.3 mA remain BLOCKED** — a lab/vendor fact, not resolved here.
 5. **Same Sky preload rating.** The 1 MPa assembly-compression figure behind the 225 N/module, 675 N/3-module
    preload is **not confirmed with Same Sky** — flagged as such since `docs/physics_design/07_thermal_tec_configuration.md`
    §4 first raised it.

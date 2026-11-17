@@ -167,7 +167,7 @@ def test_parameter_validation():
 # ---------- provisional flags and status ----------
 def test_provisional_parts_flagged_and_status_text(built):
     _, parts = built["A"]
-    unflagged = [x.name for x in parts if x.role in ("fluidic", "reference", "sensor", "enclosure", "thermal", "structure") and not x.provisional]
+    unflagged = [x.name for x in parts if x.role in ("fluidic", "reference", "sensor", "enclosure", "thermal", "structure", "power") and not x.provisional]
     assert unflagged == ["capillary_silica", "capillary_coating"]   # datasheet-based, but their OD is still scenario-dependent
     assert part(parts, "cold_rail").notes.lower().count("provisional") >= 1
 

@@ -1,0 +1,320 @@
+"""MH-100 Rev A interface-control port map and TEC electrical-topology analysis.
+
+Run:  PYTHONPATH=src python -m mh100.validation.port_map
+Writes docs/interface_control_port_map.md and docs/tec_electrical_topology.md.
+
+Scope (gap-assessment roadmap item 2, Phase 2.1/2.2). This module resolves the parts of the
+TEC electrical architecture and the port/connector coordination that need NO new laboratory
+measurement and NO invented hardware:
+
+  - the series-vs-parallel topology question (the repo's thermal model already commits to an
+    electrically-series / thermally-parallel array; this states the rationale, the external
+    lead/jumper count that follows, and the current-balance consequence),
+  - the exit-direction port map, every entry VERIFIED against the actual CAD part centroid so
+    the document cannot silently drift from the geometry,
+  - the +Y-power / -Y-sensor EMI-separation invariant, checked by part role,
+  - Joule heating and lead voltage-drop from the VERIFIED CP50141 a.c. resistance.
+
+It deliberately does NOT invent:
+  - the TE Technology / Lavolta controller model, output stage or current resolution (UNIDENTIFIED
+    in the repo -- a lab/vendor fact, see docs/tec_selection_curves.md),
+  - any manufacturer-qualified pressure fitting, ferrule or feedthrough seal (BLOCKED, institutional
+    qualification -- see docs/mh100_engineering_gap_assessment.md and docs/rev_a_interface_review.md),
+  - connector part numbers or terminal hardware (UNDECIDED; left as envelopes in the CAD).
+
+Operating-point numbers are CITED from docs/tec_selection_curves.md / docs/phase7_fluid_temperature_tec.md
+rather than recomputed here, so there is a single source of truth for them.
+"""
+from __future__ import annotations
+
+import dataclasses
+import pathlib
+
+from mh100.cad.parameters import Params
+from mh100.cad import assembly as A
+from mh100.calculations import tec_curves as tcv
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+DOCS = ROOT / "docs"
+
+# Verified CP50141 ratings (datasheet extraction, config/tec_curves; uncertainty documented in
+# docs/tec_selection_curves.md). Pulled live so this file can never disagree with the model.
+CP = tcv.RATINGS["CP50141"]
+
+# Published series-array operating point (NOT recomputed here -- single source of truth is the
+# phase-7 TEC analysis). docs/tec_selection_curves.md, 3 x CP50141, case C, 20 C coolant.
+OP_V, OP_I, OP_P = 1.05, 0.76, 0.80           # V (series total), A, W  -- CITED
+OP_CTRL_MA = 0.3                              # module current resolution to hold the rail within 10 mK -- CITED
+FULL_RATED_V, FULL_RATED_I = 6.3, 5.0        # 3 x Vmax at Imax (series ceiling), A
+
+
+@dataclasses.dataclass(frozen=True)
+class Port:
+    pid: str            # stable interface ID
+    function: str       # what it is
+    parts: tuple        # CAD part names that realise it (may be envelopes)
+    axis: str           # expected exit direction: +X -X +Y -Y (dominant face the service crosses)
+    line_id: str        # cable / line tag
+    domain: str         # process | instrument | power | thermal | enclosure
+    wetted: bool        # touches the pressurised methane/water boundary
+    status: str         # short provenance / open-item note
+
+
+# Exit axis is asserted against the real centroid sign of the FIRST named part; `against` names
+# the coordinate whose sign must match (x for +/-X, y for +/-Y). Process services run out the
+# capillary ends (+/-X); TEC power and coolant exit +Y; PT100 rail sensing exits -Y.
+REGISTRY = (
+    Port("FL-01", "Methane feed inlet", ("methane_feed_stub",), "-X", "CH4-IN", "process", True,
+         "pre-mix gas feed; architecture UNRECONCILED (two-ISCO vs MFC, see inlet_transition.md / fluidic_schematic.md); fitting NOT qualified"),
+    Port("FL-02", "DI-water feed inlet", ("water_feed_stub",), "-X", "H2O-IN", "process", True,
+         "ISCO water pump feed per fluidic_schematic.md (proposal); fitting NOT qualified"),
+    Port("FL-03", "Mixing junction", ("tee_junction",), "-X", "MIX", "process", True,
+         "tee envelope; dead-volume per startup_dead_volume.md; union/tee NOT qualified"),
+    Port("FL-04", "Capillary inlet seal", ("fitting_inlet",), "-X", "CAP-IN", "process", True,
+         "capillary-to-manifold seal; ferrule/seal NOT designed (capillary.py); NOT qualified"),
+    Port("FL-05", "Capillary outlet seal", ("fitting_outlet",), "+X", "CAP-OUT", "process", True,
+         "capillary-to-manifold seal; ferrule/seal NOT designed; NOT qualified"),
+    Port("FL-06", "Downstream pressure tap", ("pressure_tap", "pressure_tap_stub"), "+X", "PT-D", "process", True,
+         "tap into the outlet line; fitting NOT qualified"),
+    Port("FL-07", "Reactor outlet to BPR", ("outlet_stub_to_bpr",), "+X", "OUT-BPR", "process", True,
+         "to back-pressure regulator (not modelled); fitting NOT qualified"),
+    Port("IN-01", "Upstream pressure transducer", ("pressure_transducer_upstream",), "-X", "P-UP", "instrument", True,
+         "process-wetted sensor body at the inlet end; transducer envelope, model per wika_a10_dp_assessment.md (assessment, not selected)"),
+    Port("IN-02", "Downstream pressure transducer", ("pressure_transducer_downstream",), "+X", "P-DN", "instrument", True,
+         "process-wetted sensor body at the outlet end; differential P = (IN-02 - IN-01) or a dedicated DP cell (wika_a10_dp_assessment.md); NOT selected"),
+    Port("IN-03", "Rail PT100 sensing (x3)", ("pt100_cable_inlet", "pt100_cable_mid", "pt100_cable_outlet", "pt100_terminal_block"),
+         "-Y", "RTD-RAIL", "instrument", False,
+         "4-wire PT100 x3 along the rail; manganin leads recommended; hole seal NOT designed. Carrier/capillary-wall temperature sensing is NOT yet in the CAD (open)"),
+    Port("IN-04", "Humidity / dew-point probe", ("humidity_dewpoint_probe",), "+Y", "RH-DP", "instrument", False,
+         "enclosure dew-point monitor (humidity_dewpoint.md); probe at enclosure level (z offset from the power rail); not pressure-wetted"),
+    Port("PW-01", "TEC power leads (x2) + terminal", ("tec_lead_1", "tec_lead_2", "tec_terminal_block"), "+Y", "TEC-PWR", "power", False,
+         "series-array drive pair; gauge from the Joule/drop sweep; connector UNDECIDED; feedthrough seal NOT designed"),
+    Port("TH-01", "Coolant supply", ("coolant_line_supply",), "+Y", "COOL-S", "thermal", False,
+         "liquid-cooling line envelope; hose/tube, fitting and penetration seal NOT designed"),
+    Port("TH-02", "Coolant return", ("coolant_line_return",), "+Y", "COOL-R", "thermal", False,
+         "liquid-cooling line envelope; hose/tube, fitting and penetration seal NOT designed"),
+    Port("TH-03", "External coolant manifold", ("external_coolant_manifold",), "+Y", "COOL-MAN", "thermal", False,
+         "quick-connect manifold ENVELOPE; pump/chiller/radiator and connector NOT selected"),
+    Port("EN-01", "Dry-N2 purge supply", ("purge_inlet",), "-Y", "N2-IN", "enclosure", False,
+         "enclosure purge against condensation (humidity_dewpoint.md); low-pressure gas; fitting not selected"),
+    Port("EN-02", "Purge exhaust", ("purge_outlet",), "+Y", "N2-OUT", "enclosure", False,
+         "enclosure purge exhaust; low-pressure; fitting not selected"),
+)
+
+AXIS_COORD = {"+X": ("x", +1), "-X": ("x", -1), "+Y": ("y", +1), "-Y": ("y", -1)}
+
+
+def _centroids(p=None):
+    p = p or Params.for_objective("10x")
+    parts = {x.name: x for x in A.build_parts(p)}
+    return parts
+
+
+def verify(parts):
+    """Each registry entry's declared exit axis must match the real centroid sign of its first part.
+    Returns a list of (pid, part, problem) -- empty means the document matches the geometry."""
+    problems = []
+    for port in REGISTRY:
+        first = port.parts[0]
+        if first not in parts:
+            problems.append((port.pid, first, "part not in assembly"))
+            continue
+        coord, sign = AXIS_COORD[port.axis]
+        c = parts[first].wp.val().Center()
+        val = getattr(c, coord)
+        # dominant axis: the service crosses the enclosure on this face, so the centroid must be
+        # clearly on that side (> 5 mm) and on the correct sign.
+        if val * sign <= 5.0:
+            problems.append((port.pid, first, f"centroid {coord}={val:.1f} does not match declared exit {port.axis}"))
+    return problems
+
+
+def emi_separation(parts):
+    """The reason for the +Y-power / -Y-sensor convention: keep TEC drive current away from PT100 mV
+    sensing. Checked by role, which is why the tec_lead role had to be corrected to 'power'.
+    Returns (power_y, sensor_y, separation_mm, ok)."""
+    power_y = [parts[n].wp.val().Center().y for n in ("tec_lead_1", "tec_lead_2", "tec_terminal_block") if n in parts]
+    pt100 = [n for n in parts if n.startswith("pt100_cable") or n == "pt100_terminal_block"]
+    sensor_y = [parts[n].wp.val().Center().y for n in pt100]
+    ok = bool(power_y) and bool(sensor_y) and min(power_y) > 0 and max(sensor_y) < 0
+    sep = (min(power_y) - max(sensor_y)) if (power_y and sensor_y) else float("nan")
+    return power_y, sensor_y, sep, ok
+
+
+def series_leads(n_modules):
+    """External lead and internal jumper count for N modules wired electrically in series.
+    Series: a single current loop -> 2 external leads, (N-1) internal jumpers, regardless of N.
+    (Parallel would need up to 2N external leads and per-branch current balancing.)"""
+    return {"external_leads": 2, "internal_jumpers": max(0, n_modules - 1)}
+
+
+def joule_per_module(current_a):
+    """I^2 * R_ac per module, from the VERIFIED a.c. resistance (0.31 ohm, CP50141)."""
+    return current_a ** 2 * CP["r_ac_ohm"]
+
+
+# ---------------- document emission ----------------
+
+def _table(head, rows):
+    out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    out += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows]
+    return "\n".join(out)
+
+
+def _port_map_md(parts):
+    problems = verify(parts)
+    power_y, sensor_y, sep, ok = emi_separation(parts)
+    rows = []
+    for port in REGISTRY:
+        c = parts[port.parts[0]].wp.val().Center()
+        rows.append([port.pid, port.function, ", ".join(port.parts), port.axis,
+                     f"({c.x:.0f},{c.y:.0f},{c.z:.0f})", port.line_id, port.domain,
+                     "wetted" if port.wetted else "dry", port.status])
+    body = []
+    body.append("# MH-100 Rev A — Interface-Control Port Map (PRELIMINARY)")
+    body.append("")
+    body.append("_Generated by `src/mh100/validation/port_map.py`. Every port's exit direction is "
+                "verified against the actual CAD part centroid, so this table cannot drift from the geometry. "
+                "**Not a fabrication release.** No pressure fitting, ferrule, feedthrough seal or connector below "
+                "is manufacturer-qualified; each is an envelope or an open item._")
+    body.append("")
+    body.append("## 1. Exit-direction convention")
+    body.append("")
+    body.append("The enclosure faces are assigned by service type so that incompatible services do not share a wall:")
+    body.append("")
+    body.append("- **Process / fluidic (±X):** the capillary runs along X, so every wetted service (feeds, mixing, "
+                "capillary seals, pressure taps, outlet) exits an X end. Keeps the high-pressure boundary on one axis.")
+    body.append("- **TEC power + coolant (+Y):** the hot-side strap/plate faces +Y, so TEC drive leads and the coolant "
+                "lines leave together on +Y, near the heat they serve and away from the sensing side.")
+    body.append("- **PT100 rail sensing (−Y):** the rail temperature sensors exit −Y, the opposite wall from the TEC "
+                "drive current.")
+    body.append("")
+    body.append(f"**EMI separation (checked by role):** TEC power leads at y≈{min(power_y):+.1f} mm; PT100 sensing at "
+                f"y≈{max(sensor_y):+.1f} mm → **{sep:.0f} mm apart, opposite walls** "
+                f"({'OK' if ok else 'VIOLATED'}). This check relies on the `tec_lead`/`tec_terminal` parts being tagged "
+                "`role='power'` (corrected 2026-11-16 from a `'sensor'` mislabel); otherwise a role-based separation "
+                "check would wrongly count the drive leads as sensing.")
+    body.append("")
+    body.append("> Nuance: the pressure transducers (IN-01/IN-02) are process-wetted instrument bodies co-located at the "
+                "±X capillary ends, not on the ±Y instrument wall. Their low-level signal cabling should be routed to the "
+                "−Y sensor side, away from the +Y TEC power, once the transducers are selected.")
+    body.append("")
+    body.append("## 2. Port register")
+    body.append("")
+    body.append(_table(["ID", "Function", "CAD part(s)", "Exit", "centroid (mm)", "Line/cable", "Domain", "Boundary", "Status / open item"], rows))
+    body.append("")
+    body.append("## 3. Verification")
+    body.append("")
+    if problems:
+        body.append("**Geometry mismatch — the map disagrees with the CAD:**")
+        body.append("")
+        body.append(_table(["ID", "Part", "Problem"], [[a, b, c] for a, b, c in problems]))
+    else:
+        body.append(f"All {len(REGISTRY)} ports verified: each declared exit direction matches its CAD part centroid, "
+                    "and the TEC-power / PT100-sensing separation holds.")
+    body.append("")
+    body.append("## 4. What is explicitly NOT resolved here")
+    body.append("")
+    body.append("- **Pressure-wetted fittings (FL-01…FL-07, IN-01/02):** no ferrule, union, tap or transducer below is "
+                "manufacturer-qualified for the service pressure. Selection and qualification are institutional "
+                "(`docs/mh100_engineering_gap_assessment.md` §2 pressure boundary; `docs/rev_a_interface_review.md`).")
+    body.append("- **Feedthrough / penetration seals (PW-01, TH-01…03, IN-03, EN-01/02):** every enclosure penetration "
+                "is drawn as a hole; none is sealed in the model.")
+    body.append("- **Connectors and terminal hardware:** TEC and PT100 terminal blocks are PEEK envelopes; no connector "
+                "part number is chosen.")
+    body.append("- **Gas-delivery architecture (FL-01/02):** the two-ISCO vs MFC question is unresolved by owner "
+                "decision; the two feed stubs are placeholders, not a committed scheme.")
+    body.append("- **Carrier / capillary-wall temperature sensing:** required by the mission's instrumentation list but "
+                "not yet represented in the CAD — an open interface.")
+    body.append("")
+    return "\n".join(body) + "\n"
+
+
+def _electrical_md(parts):
+    leads = series_leads(3)
+    j_op = joule_per_module(OP_I)
+    j_full = joule_per_module(FULL_RATED_I)
+    body = []
+    body.append("# MH-100 Rev A — TEC Electrical Topology (PRELIMINARY)")
+    body.append("")
+    body.append("_Generated by `src/mh100/validation/port_map.py`. Resolves the electrical-topology open item "
+                "(`docs/tec_integration_decision.md` §3 item 4) for the provisionally-selected Path B (3 × Same Sky "
+                "CP50141). Verified ratings are read live from `config/tec_curves`; the operating point is cited, not "
+                "recomputed. **Not a fabrication release; the controller is unverified.**_")
+    body.append("")
+    body.append("## 1. Topology decision: electrically series, thermally parallel")
+    body.append("")
+    body.append("The repo's thermal model (`src/mh100/calculations/tec_model.py`, `operating_point`) already commits to "
+                "an **electrically-series, thermally-parallel** array, and the selection analysis is built on it. Stated "
+                "explicitly as the Path B electrical baseline, with its consequences:")
+    body.append("")
+    body.append("- **Current balance (the deciding reason):** in series every module carries the *same* current by "
+                "construction, so the three modules pump matched heat with no per-branch balancing hardware. A parallel "
+                "arrangement would split current by each module's resistance and could drive the axial-uniformity "
+                "criterion (≤0.05 K, `docs/physics_design/07_thermal_tec_configuration.md`) out of spec if the three "
+                "a.c. resistances differ.")
+    body.append("- **Lead count:** series is a single current loop → "
+                f"**{leads['external_leads']} external leads + {leads['internal_jumpers']} internal jumpers** between "
+                "the three modules. This is what the 2-lead CAD envelope (`tec_lead_1`, `tec_lead_2`) represents; the "
+                "two inter-module jumpers live inside the +Y hot-side region and are not separate penetrations.")
+    body.append("- **Trade-off:** series means the supply voltage is the sum across modules (below), and one open "
+                "module breaks the whole string — acceptable for three modules on a bench prototype.")
+    body.append("")
+    body.append("## 2. Verified module ratings (CP50141)")
+    body.append("")
+    body.append(_table(["Quantity", "Value", "Source"], [
+        ["I_max", f"{CP['imax']:.1f} A", "datasheet extraction (config/tec_curves)"],
+        ["V_max", f"{CP['vmax']:.1f} V", "datasheet extraction"],
+        ["Q_max (27 / 50 °C)", f"{CP['qmax'][27]:.1f} / {CP['qmax'][50]:.1f} W", "datasheet extraction"],
+        ["ΔT_max (27 / 50 °C)", f"{CP['dtmax'][27]:.0f} / {CP['dtmax'][50]:.0f} K", "datasheet extraction"],
+        ["R_ac", f"{CP['r_ac_ohm']:.2f} Ω", "datasheet extraction"],
+        ["Supplied lead", f"{CP['lead_awg']} AWG, 100 ± 5 mm", "manufacturer (docs/tec_selection_curves.md)"],
+    ]))
+    body.append("")
+    body.append("## 3. Operating point and electrical envelope")
+    body.append("")
+    body.append("Cited from `docs/tec_selection_curves.md` / `docs/phase7_fluid_temperature_tec.md` (single source of "
+                "truth; not recomputed here):")
+    body.append("")
+    body.append(_table(["Quantity", "Value", "Note"], [
+        ["Series operating point", f"≈ {OP_V:.2f} V, {OP_I:.2f} A, {OP_P:.2f} W", "3 × CP50141, case C, 20 °C coolant"],
+        ["Series full-rating ceiling", f"{FULL_RATED_V:.1f} V @ {FULL_RATED_I:.1f} A", "3 × V_max at I_max (soft-start must stay below I_max)"],
+        ["Joule heat / module @ operating I", f"{j_op:.3f} W", f"I²·R_ac at {OP_I:.2f} A (adds to hot-side load)"],
+        ["Joule heat / module @ I_max", f"{j_full:.2f} W", f"I²·R_ac at {FULL_RATED_I:.1f} A (worst case)"],
+        ["Control resolution", f"≈ {OP_CTRL_MA:.1f} mA", "to hold the rail within 10 mK (control-sensitivity column)"],
+    ]))
+    body.append("")
+    body.append("The operating point is **low-voltage, sub-ampere** — far below the full-rating ceiling — so lead "
+                f"voltage drop and Joule heat are small ({j_op:.3f} W/module at the operating current). The demanding "
+                f"requirement is not power but **current stability/resolution (≈{OP_CTRL_MA:.1f} mA)**: the rail "
+                "temperature is that sensitive to drive current.")
+    body.append("")
+    body.append("## 4. BLOCKED — needs vendor/lab confirmation, not invented here")
+    body.append("")
+    body.append("- **Controller compatibility:** the TE Technology controller (model, output stage, current resolution) "
+                "is UNIDENTIFIED in the repo, and the Lavolta BPS-305 bench supply's regulation at 0.2–1.7 V with "
+                f"≈{OP_CTRL_MA:.1f} mA resolution is unverified (`docs/tec_selection_curves.md`). Whether either can hold "
+                "the rail stable is the open electrical question — resolvable only by testing the actual controller.")
+    body.append("- **Lead gauge / connector / terminal:** the supplied 20 AWG, 100 mm leads set a starting point, but "
+                "the external connector, terminal block and strain relief are undecided (CAD envelopes only).")
+    body.append("- **Feedthrough sealing:** the +Y power penetration is an unsealed hole in the model.")
+    body.append("- **Preload load path:** the ~675 N (3 × ~225 N) assembly preload and its clamp-bridge remain open "
+                "(`docs/tec_integration_decision.md` §3); unrelated to wiring but required before any TEC release.")
+    body.append("")
+    return "\n".join(body) + "\n"
+
+
+def write():
+    parts = _centroids()
+    problems = verify(parts)
+    if problems:
+        raise SystemExit(f"port map does not match CAD geometry: {problems}")
+    (DOCS / "interface_control_port_map.md").write_text(_port_map_md(parts), encoding="utf-8")
+    (DOCS / "tec_electrical_topology.md").write_text(_electrical_md(parts), encoding="utf-8")
+    print("wrote docs/interface_control_port_map.md and docs/tec_electrical_topology.md")
+    _, _, sep, ok = emi_separation(parts)
+    print(f"EMI separation: {sep:.0f} mm, ok={ok}; {len(REGISTRY)} ports verified against geometry")
+
+
+if __name__ == "__main__":
+    write()
