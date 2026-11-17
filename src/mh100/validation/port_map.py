@@ -51,11 +51,19 @@ FULL_RATED_V, FULL_RATED_I = 6.3, 5.0        # 3 x Vmax at Imax (series ceiling)
 
 # Existing-apparatus controller, IDENTIFIED from the source paper (Chen, Pinho & Hartman, Lab Chip 2017,
 # 17, 3051): the apparatus used a "PID controller (TE Technology RS485)" with a "thermistor (TE Technology
-# MP-2444)". The MP-2444 is a TC-720-compatible thermistor and the controller is RS-485-programmable, so the
-# unit is the TE Technology TC-720 family (its RS-485 PWM TEC controller). TC-720 specs from its manual.
+# MP-2444)". First identified 2026-11-16 as the TE Technology TC-720 on the strength of the MP-2444 pairing
+# -- but REVISED 2026-11-17 (same day): MP-2444 is ALSO a documented thermistor option for TE Technology's
+# TC-24-25 family (genuinely RS-485), so the pairing does not disambiguate the two, and this repo's own
+# "observed address 99" has NO explanation in the TC-720's addressless USB protocol but an EXACT, named one
+# in the TC-24-25 family's manual (Appendix C: 99 is the jumper-set code for adding a controller to an
+# RS-485 chain) -- which also matches the paper's own "RS485" wording better than "TC-720" does. This is
+# now two real candidates, not one confirmed model; see docs/unresolved_dependencies.md item 24 and
+# docs/integration_architecture.md Sec.4. The numbers below are the TC-720's own (its capacity/voltage
+# analysis is cited here because it is the one this repo has ratings for); the TC-24-25 family's ratings
+# have not been transcribed into this repo.
 CONTROLLER = {
-    "model": "TE Technology TC-720 (RS-485 PWM TEC controller)",
-    "identified_from": "Chen et al., Lab Chip 2017, 17, 3051: 'TE Technology RS485' controller + 'TE Technology MP-2444' thermistor; MP-2444 is a TC-720-compatible thermistor",
+    "model": "TE Technology TC-720 (one of two real candidates -- see comment above; USB, not RS-485, per its own manual)",
+    "identified_from": "Chen et al., Lab Chip 2017, 17, 3051: 'TE Technology RS485' controller + 'TE Technology MP-2444' thermistor; MP-2444 is a TC-720-compatible thermistor, but also a documented option for the rival TC-24-25-family candidate (see comment above)",
     "max_output_a": 20.0,        # up to 20 A to the TE device (>> Path B's 0.76 A operating / 5 A full rating)
     "supply_v_max": 36.0,        # single/dual supply, >0 V and <=36 V (Path B series ceiling 6.3 V fits)
     "output_mode": "PWM square wave approx 337 Hz with soft start (default); analog signal-level output for true linear control with a programmable linear supply",
@@ -317,33 +325,43 @@ def _electrical_md(parts):
                 f"requirement is not power but **current stability/resolution (≈{OP_CTRL_MA:.1f} mA)**: the rail "
                 "temperature is that sensitive to drive current.")
     body.append("")
-    body.append("## 4. Controller — IDENTIFIED (2026-11-16), PROTOCOL RESOLVED (2026-11-17), and bounded")
+    body.append("## 4. Controller — IDENTIFIED (2026-11-16), then REVISED to two real candidates (2026-11-17)")
     body.append("")
-    body.append(f"The existing-apparatus controller is the **{CONTROLLER['model']}**, identified from the source paper "
-                f"({CONTROLLER['identified_from']}). **Open discrepancy:** the paper's \"RS485\" wording does not match "
-                "the TC-720's own published manual, which documents USB communication over an onboard FTDI chip, not "
-                "RS-485 — see docs/unresolved_dependencies.md item 24; this is not resolved here. The protocol actually "
-                "implemented (2026-11-17, `backend/mh100_app/adapters/tc720_protocol.py`) is the manufacturer's own "
-                "Appendix B ASCII hex/checksum packet format, verified against the manual's own worked examples. "
-                "Assessing the controller against Path B, and against Path A's real module (corrected 2026-11-17: Tark "
-                "CP14-127-06-L1-W4.5, 6.0 A / 13.9 V, not the previously-assumed HP-127-1.4-1.5-74):")
+    body.append(f"The existing-apparatus controller was first identified as the **{CONTROLLER['model']}**, from the "
+                f"source paper ({CONTROLLER['identified_from']}). **That identification is now rivaled by an equally "
+                "real second candidate:** TE Technology's TC-24-25 family is genuinely RS-485, and its own manual "
+                "documents \"99\" as the specific jumper-set address used when adding a new controller to an RS-485 "
+                "chain — exactly matching this repo's own \"observed address 99\" note, which has NO explanation in "
+                "the TC-720's addressless, point-to-point USB protocol. MP-2444 (the thermistor the source paper "
+                "names) is a documented option for BOTH families, so it cannot disambiguate them. **Settled by a "
+                "one-glance physical check** (the unit's nameplate, or USB-B vs RS-485 port on its rear panel), not a "
+                "lab measurement — see docs/unresolved_dependencies.md item 24. Both protocols are implemented and "
+                "tested (2026-11-17, `backend/mh100_app/adapters/tc720_protocol.py` and `te_rs485_protocol.py`, both "
+                "verified against their own manual's worked examples); `LiveTETemperatureController(protocol_family=...)` "
+                "switches between them. The table below uses the TC-720's own ratings (the family this repo has "
+                "numbers for) against Path B, and against Path A's real module (corrected 2026-11-17: Tark "
+                "CP14-127-06-L1-W4.5, 6.0 A / 13.9 V, not the previously-assumed HP-127-1.4-1.5-74); the TC-24-25 "
+                "family's ratings have not been transcribed into this repo:")
     body.append("")
     body.append(_table(["Requirement", "TC-720", "Verdict"], [
         ["Output current", f"up to {CONTROLLER['max_output_a']:.0f} A to the TE device", f"OK — ≫ Path B {OP_I:.2f} A operating / {FULL_RATED_I:.0f} A full; ≫ Path A's 6.0 A"],
         ["Supply / voltage", f"single or dual supply, ≤{CONTROLLER['supply_v_max']:.0f} V", f"OK — Path B series ceiling {FULL_RATED_V:.1f} V fits; Path A's 13.9 V fits"],
         ["Bidirectional", "bipolar H-bridge (heat/cool)", "OK — needed for a cooling stage"],
-        ["Fine current control", "PWM ≈337 Hz by default; **analog output → linear control with a programmable linear supply**", f"the ≈{OP_CTRL_MA:.1f} mA / 10 mK requirement is reachable only in the **linear mode** (analog output + linear supply, e.g. the Lavolta BPS-305 — its 5 A nominal is below Path A's 6.0 A module rating, not yet reconciled), not default PWM"],
+        ["Fine current control", "PWM ≈337 Hz by default; **analog output → linear control with a programmable linear supply**", f"the ≈{OP_CTRL_MA:.1f} mA / 10 mK requirement is reachable only in the **linear mode** (analog output + linear supply, e.g. the Lavolta BPS-305, 0-5 A nominal): Path A's real module needs only 0.40-0.85 A at its design loads (`tec_model.py`), ~6x inside the BPS-305's rating — not a constraint, despite the module's 6.0 A absolute-max rating being the wrong number to compare it against), not default PWM"],
         ["Control sensor", CONTROLLER["control_sensor"], "**MISMATCH with the repo's PT100 rail design — see below**"],
     ]))
     body.append("")
-    body.append("So capacity, voltage and bidirectional drive are not constraints for either path. Two things are now "
-                "specific, not open-ended: (i) to meet the 10 mK rail stability the controller must run in its "
-                "**analog-output linear mode** driving a programmable linear supply — its default 337 Hz PWM is a "
-                "duty-cycle paradigm, not a "
+    body.append("So capacity, voltage and bidirectional drive are not constraints for either path, and the BPS-305's "
+                "nominal rating comfortably covers Path A's actual operating current. Two things are now specific, "
+                "not open-ended: (i) to meet the 10 mK rail stability the controller must run in its **analog-output "
+                "linear mode** driving a programmable linear supply — its default 337 Hz PWM is a duty-cycle "
+                "paradigm, not a "
                 f"≈{OP_CTRL_MA:.1f} mA-resolved current; (ii) the TC-720 **controls on a thermistor, not a PT100**.")
     body.append("")
     body.append("**Residual (genuinely needs the lab, not invented):** the end-to-end rail stability actually achieved "
-                "in linear mode with a given supply and sensor — the repo does not claim ±0.05 K / 10 mK until measured.")
+                "in linear mode with a given supply and sensor — the repo does not claim ±0.05 K / 10 mK until "
+                "measured. **Residual that is a one-glance physical check, not a lab measurement:** which of the two "
+                "controller candidates is actually installed.")
     body.append("")
     body.append("## 5. Control-sensor reconciliation (thermistor vs PT100) — ADOPTED PROVISIONALLY 2026-11-16")
     body.append("")

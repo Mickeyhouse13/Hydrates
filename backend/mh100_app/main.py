@@ -50,10 +50,15 @@ PORT = int(os.environ.get("MH100_PORT", "8100"))
 # Unset by default: LiveRaman then stays "disconnected" exactly as before, same as the other LIVE adapters,
 # until someone actually points it at a real export folder.
 LIVE_RAMAN_WATCH_DIR = os.environ.get("MH100_LIVE_RAMAN_WATCH_DIR") or None
-# Serial port the TE Technology TC-720 controller's USB-FTDI virtual COM port shows up on. Defaults to the
-# repo's own prior observation (COM9, docs/tec_integration_decision.md item 4) but is overridable since
-# that assignment can change across reboots/machines.
+# Serial port the TE Technology controller's virtual COM port shows up on. Defaults to the repo's own
+# prior observation (COM9, docs/tec_integration_decision.md item 4) but is overridable since that
+# assignment can change across reboots/machines.
 LIVE_TE_CONTROLLER_PORT = os.environ.get("MH100_LIVE_TE_CONTROLLER_PORT", "COM9")
+# Which of the two candidate protocols (see LiveTETemperatureController's docstring, 2026-11-17 finding)
+# the physical controller actually speaks: "tc720" (USB, default) or "rs485" (TC-24-25-family, addressed).
+# This repo cannot determine which from software alone -- it's a one-glance physical check (nameplate, or
+# USB-B vs RS-485 terminal on the rear panel), so the operator sets it here once they've looked.
+LIVE_TE_CONTROLLER_PROTOCOL_FAMILY = os.environ.get("MH100_LIVE_TE_CONTROLLER_PROTOCOL_FAMILY", "tc720")
 
 # ---------------------------------------------------------------------------
 # Adapter factory
@@ -80,7 +85,9 @@ def _make_bus() -> TelemetryBus:
         # take priority over its still-stubbed versions of the same two channels (see
         # LiveCompositeSensors' docstring); LiveSerialSensors alone still owns the DAQ-only channels
         # (pressure/flow), which stay honestly missing until a real DAQ is selected.
-        sensors = LiveCompositeSensors((LiveSerialSensors(), LiveTETemperatureController(port=LIVE_TE_CONTROLLER_PORT)))
+        sensors = LiveCompositeSensors((LiveSerialSensors(),
+                                        LiveTETemperatureController(port=LIVE_TE_CONTROLLER_PORT,
+                                                                     protocol_family=LIVE_TE_CONTROLLER_PROTOCOL_FAMILY)))
         camera = LiveCamera()
         raman = LiveRaman(watch_dir=LIVE_RAMAN_WATCH_DIR)
     else:

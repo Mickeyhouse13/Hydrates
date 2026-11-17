@@ -120,7 +120,7 @@ unchanged.
 | Capacity vs 0.51–0.93 W design-load range | 34–74× oversized (`docs/phase7_fluid_temperature_tec.md`, COP 0.4–1.0 at this duty) | 16–19× (COP better, exact value module-current-dependent) |
 | Fits current T2 cartridge (60×12 mm rail) | **No** — the module (40 mm wide) is far wider than the rail (12 mm); needs the cartridge/base redesigned around a heat-spreading interposer; not drawn | Yes, as drawn (`tec_module_1/2/3`), subject to item 3 below |
 | Preload / mechanical load path | Not characterized by this module's mounting; no compression/preload figure sourced for this part in this repo | ~225 N/module, 675 N total (1 MPa assembly compression, **SOURCED from the Same Sky CP50141 datasheet**); clamp-bridge concept identified (`docs/rev_a_interface_review.md` §0) but **not drawn** (see §3) |
-| Controller | **TE Technology TC-720 — model identified 2026-11-16, protocol RESOLVED 2026-11-17** (docs/integration_architecture.md Sec.4); 20 A / ≤36 V capacity comfortably covers this module's 6.0 A / 13.9 V rating | Same controller; compatibility with 3×5A/2.1V modules in series/parallel still unconfirmed |
+| Controller | **TE Technology TC-720 OR TC-24-25-family — two real candidates, one-glance physical check needed** (docs/integration_architecture.md Sec.4); TC-720's 20 A / ≤36 V capacity comfortably covers this module's 6.0 A / 13.9 V rating | Same controller candidates; compatibility with 3×5A/2.1V modules in series/parallel still unconfirmed |
 | Illumination | No longer a differentiator (§1) | No longer a differentiator (§1) |
 | Integration risk for a first bench prototype | **Lower** — module and controller both now identified with real datasheet/protocol data; only the interposer/mount is new engineering | Higher — new procurement, new controller sizing/verification, new preload mechanism |
 | Efficiency / long-term custom-stage fit | Poor COP, grossly oversized for the design loads, but real and sourced | Better COP, compact, matches the compact custom-stage goal, but everything about it is still unverified |
@@ -160,29 +160,44 @@ response, or an owner decision.
    are laid out (a local frame-strip boss competing with objective-WD stack budget; a side yoke outside the rail
    footprint that avoids the optical stack entirely) and a third is considered and set aside (the kinematic
    cartridge's seats are positioning features, not sized for this load, and don't get this for free under T2).
-4. **Controller — IDENTIFIED 2026-11-16; PROTOCOL RESOLVED 2026-11-17.** The existing controller is the
-   **TE Technology TC-720**, identified from the source paper (Chen et al., *Lab Chip* 2017, 17, 3051, which
-   names a "TE Technology RS485" controller and a "TE Technology MP-2444" thermistor; the MP-2444 is a
-   TC-720-compatible thermistor). **Open discrepancy, not resolved by the below:** the paper's "RS485" wording
-   does not match the TC-720's own manual, which documents USB/FTDI communication, not RS-485 (see
-   docs/unresolved_dependencies.md item 24). Against Path B: output up to 20 A (≫ 0.76 A operating / 5 A full)
-   and ≤36 V supply (6.3 V series ceiling fits) — capacity and voltage are **not** constraints, and it is
-   bidirectional. Against Path A's real module (Tark CP14-127-06-L1-W4.5, 6.0 A / 13.9 V): also comfortably
-   within capacity. Two specifics follow: (a) the ≈0.3 mA / 10 mK current resolution is reachable only in the
-   TC-720's **analog-output linear mode** with a programmable linear supply, not its default 337 Hz PWM; (b) the
-   TC-720 **controls on a thermistor, not a PT100**, so the repo's PT100 rail design must be reconciled (use a
-   thermistor for control + PT100 for monitoring, or pick a PT100-input controller and lose the reuse advantage
-   — see `docs/tec_electrical_topology.md` §4–§5). Residual needing the lab: the end-to-end rail stability
-   actually achieved in linear mode (no ±0.05 K / 10 mK claim until measured).
+4. **Controller — IDENTIFIED 2026-11-16, then REVISED to two real candidates 2026-11-17 (same day).** The
+   controller was first identified as the **TE Technology TC-720**, from the source paper (Chen et al.,
+   *Lab Chip* 2017, 17, 3051, which names a "TE Technology RS485" controller and a "TE Technology MP-2444"
+   thermistor; the MP-2444 is a TC-720-compatible thermistor). That identification left a real loose end:
+   the paper's "RS485" wording does not match the TC-720's own manual, which documents USB/FTDI
+   communication, not RS-485, and this repo's own "observed address 99" note does not fit the TC-720's
+   addressless, point-to-point packet structure at all. **Second finding, same day:** TE Technology's
+   TC-24-25-family controllers (TC-24-10, TC-24-25, TC-36-25-RS485, etc.) are genuinely RS-485, and that
+   family's own manual documents address "99" as a specific, named jumper-set (JP1-4/JP1-1) code used "to
+   set-up a newly added controller to the serial link" — exactly the kind of multi-drop addressing an RS-485
+   chain needs and a USB point-to-point link does not. MP-2444 is ALSO a documented thermistor option for
+   this family (and for the TC-48-20), so the thermistor pairing in the source paper cannot disambiguate
+   between the two candidates. **Net effect: this is no longer "the TC-720, with one open wording
+   discrepancy" — it is two real, equally-documented candidates**, settled only by a one-glance physical
+   check (the unit's nameplate, or a USB-B port vs an RS-485 screw-terminal/RJ11 port on its rear panel),
+   not by a lab measurement (see docs/unresolved_dependencies.md item 24). Both protocols are implemented
+   and tested (`backend/mh100_app/adapters/tc720_protocol.py`, `te_rs485_protocol.py`); `LiveTETemperatureController(protocol_family=...)`
+   switches between them. Against Path B: the TC-720's 20 A / ≤36 V (≫ 0.76 A operating / 5 A full; 6.3 V
+   series ceiling fits) is not a constraint either way; the TC-24-25 family's ratings have not been
+   transcribed into this repo. Against Path A's real module (Tark CP14-127-06-L1-W4.5, 6.0 A / 13.9 V):
+   the TC-720 also comfortably covers it. Two specifics carried forward from the TC-720 analysis (not yet
+   re-derived for the RS-485 candidate, which this repo has not transcribed the full command/control-mode
+   table for): (a) the ≈0.3 mA / 10 mK current resolution is reachable only in the TC-720's **analog-output
+   linear mode** with a programmable linear supply, not its default 337 Hz PWM; (b) the TC-720 **controls
+   on a thermistor, not a PT100**, so the repo's PT100 rail design must be reconciled (use a thermistor for
+   control + PT100 for monitoring, or pick a PT100-input controller and lose the reuse advantage — see
+   `docs/tec_electrical_topology.md` §4–§5). Residual needing the lab either way: the end-to-end rail
+   stability actually achieved in linear mode (no ±0.05 K / 10 mK claim until measured).
    _Update 2026-11-16:_ the resolvable part of Path B's electrical topology is now analysed in
    `docs/tec_electrical_topology.md` — **series / thermally-parallel** array, 2 external leads + 2 internal
    jumpers, operating point ≈1.05 V / 0.76 A / 0.80 W, ≈0.3 mA control resolution. The wiring layout is in
    `docs/interface_control_port_map.md` (TEC power on +Y, PT100 sensing on −Y, 54 mm apart).
-   _Update 2026-11-17:_ the communication PROTOCOL question (Modbus RTU vs proprietary) is now RESOLVED — the
-   manufacturer's own Appendix B ASCII/checksum packet protocol, implemented in
-   `backend/mh100_app/adapters/tc720_protocol.py` and verified against the manual's own worked examples. **Only
-   the end-to-end regulation performance at sub-ampere / ≈0.3 mA remains a lab-measurement item**, not the
-   protocol itself.
+   _Update 2026-11-17:_ the communication PROTOCOL question (Modbus RTU vs proprietary) is RESOLVED to "one
+   of two real, documented, non-Modbus candidates" — see above. **BPS-305 role also RESOLVED 2026-11-17:**
+   modelling the real Tark module's operating current at V1's design loads (`src/mh100/calculations/tec_model.py`)
+   gives 0.40-0.85 A across all four design cases, comfortably within the Lavolta BPS-305's 0-5 A nominal
+   rating (~6x margin) — the module's 6.0 A absolute-max rating is not the number to compare the supply
+   against, and this is not a real constraint.
 5. **Same Sky preload rating — RESOLVED 2026-11-16 (magnitude only).** The 1 MPa assembly-compression figure behind
    the 225 N/module, 675 N/3-module preload is the Same Sky CP50141 datasheet's own SPECIFICATIONS-table value
    (SOURCED; the same figure recurs across the CP50/CP39H/CP90H family, so it is the manufacturer's stated assembly

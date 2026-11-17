@@ -10,10 +10,11 @@ than a datasheet for the module actually in hand. The controller's protocol is a
 ## 1. Question
 
 The existing laboratory uses a Tark Thermal Solutions CP14-127-06-L1-W4.5 TEC (40×40 mm, 49.3 W rated at
-ΔT=0/Thot=27°C), with a TE Technology TC-720 controller (model identified 2026-11-16; protocol resolved
-2026-11-17, `docs/integration_architecture.md` Sec.4) -- not the TE Technology HP-127-1.4-1.5-74/RS485 PID
-combination this document originally assumed from the source paper. The owner confirms this is the
-current hardware (2026-11-17 datasheet upload).
+ΔT=0/Thot=27°C), with a controller that is one of two real candidates -- a TE Technology TC-720 (USB) or a
+TC-24-25-family unit (RS-485); narrowed 2026-11-16/17, `docs/integration_architecture.md` Sec.4 -- not the
+TE Technology HP-127-1.4-1.5-74/RS485-PID-of-unknown-model combination this document originally assumed
+from the source paper. The owner confirms the TEC module is the current hardware (2026-11-17 datasheet
+upload); the controller candidates are narrowed but not confirmed to one model.
 
 The MH-100 Rev A design (phase6_architecture.md §3) found that 30×30 mm modules are **grossly oversized**
 for the MH-100 cold load (~0.84 W at ΔT ≈ 19 K) and suggested 15 mm class modules for better COP. The
@@ -30,7 +31,7 @@ capacity margin), though less extremely than the previously-assumed 62×62 mm pa
 | Active area | 40 × 40 mm, 3.81 mm thick | SOURCED (manufacturer datasheet) |
 | Rated Qmax | 49.3 W (ΔT=0, Thot=27°C); Imax 6.0 A, Vmax 13.9 V, 2.17 Ω | SOURCED (manufacturer datasheet) |
 | Thermistor | MP-2444 (from the original Chen et al. 2017 identification; not reconfirmed against the Tark module) | OWNER_CONFIRMED_REUSE |
-| Controller | TE Technology TC-720 | IDENTIFIED 2026-11-16; protocol RESOLVED 2026-11-17 (docs/integration_architecture.md Sec.4) |
+| Controller | TE Technology TC-720 OR TC-24-25-family | Two real candidates, narrowed 2026-11-16/17, settled by a one-glance physical check not yet performed (docs/integration_architecture.md Sec.4) |
 | Observed setpoint/reading | 10.00 / 9.82 °C | OBSERVED_SOFTWARE_SETTING |
 
 ### Superseded identification (kept for traceability, not current)
@@ -40,7 +41,7 @@ capacity margin), though less extremely than the previously-assumed 62×62 mm pa
 | TEC module | TE Technology HP-127-1.4-1.5-74 | Traced to the Chen et al. 2017 source paper, never a verified datasheet for the module actually in hand -- SUPERSEDED 2026-11-17 |
 | Active area | 62 × 62 mm (est. from part number) | PART-NUMBER ESTIMATE, not a verified datasheet figure -- SUPERSEDED 2026-11-17 |
 | Rated Qmax | 65 W | MANUFACTURER_DOCUMENT (for the superseded part, not the real one) |
-| Controller | RS485 PID (model unknown) | SUPERSEDED 2026-11-17 by the TC-720 identification above |
+| Controller | RS485 PID (model unknown) | PARTIALLY SUPERSEDED 2026-11-17 by the narrowed candidates above -- the RS-485-family candidate actually carries this description forward rather than replacing it outright |
 
 ## 3. MH-100 Thermal Requirements
 
@@ -64,7 +65,7 @@ From phase6_architecture.md §2:
 | Electrical power | 0.5–2.2 W (`docs/phase7_fluid_temperature_tec.md`, for the design-load range) | ~0.5–1.5 W |
 | Heat rejection (hot side) | Not separately modelled here (Qh = Qc + Pin) | ~1.4–2.3 W |
 | Physical fit to PEEK cartridge | 40 mm square — wider than the 60×12 mm rail; does not fit the T2 cartridge geometry as drawn | 15 mm modules fit under the 12 mm wide rail (1 or 2 modules) |
-| Controller compatibility | TE Technology TC-720, protocol resolved 2026-11-17 — 6.0 A / 13.9 V comfortably within its 20 A / ≤36 V capacity | New modules need compatible current/voltage; controller may or may not drive them |
+| Controller compatibility | TE Technology TC-720 OR TC-24-25-family (narrowed, not confirmed) — the TC-720's 6.0 A / 13.9 V operating point is comfortably within its 20 A / ≤36 V capacity; the TC-24-25 family's ratings are not transcribed here | New modules need compatible current/voltage; controller may or may not drive them |
 | Transmitted illumination | Continuous plate — no optical access below the rail | Small modules can be placed either side of a gap (split-TEC, phase6 §4 option O2) |
 | Procurement | Owner-supplied datasheet; possession/installation status not otherwise stated here | Must source; 10–15 mm sealed modules with low-current rating are uncommon |
 | Risk | Real, sourced module and controller-protocol data; mounting still undesigned | New modules introduce integration unknowns |
@@ -77,7 +78,7 @@ However, **the MH-100 customization scope is only the microsystem**. If the T2 c
 
 **Two paths forward:**
 
-**Path A — Retain existing TEC:** Design a heat-spreading interposer to carry the 40×40 mm footprint down to the 12 mm rail (this interposer is the single biggest open item — see `docs/tec_integration_decision.md` §3 item 2, still NOT designed). Accept the efficiency penalty. The controller (TC-720) and its protocol are now resolved; the thermistor (MP-2444, carried forward from the original identification) and wiring are not reconfirmed against this specific module. No transmitted illumination below the capillary (unless the module is physically modified, which is not recommended). This is the lower-risk path.
+**Path A — Retain existing TEC:** Design a heat-spreading interposer to carry the 40×40 mm footprint down to the 12 mm rail (this interposer is the single biggest open item — see `docs/tec_integration_decision.md` §3 item 2, still NOT designed). Accept the efficiency penalty. The controller is one of two real, protocol-implemented candidates (TC-720 or TC-24-25-family, see Sec.4), narrowed but not confirmed to one model by a one-glance physical check that has not yet been performed; the thermistor (MP-2444, compatible with either candidate) and wiring are not reconfirmed against this specific module. No transmitted illumination below the capillary (unless the module is physically modified, which is not recommended). This is the lower-risk path.
 
 **Path B — Size-matched modules:** Use 15 mm class modules that fit the T2 cartridge geometry. Better COP, lower heat rejection, and enables the split-TEC arrangement for transmitted illumination. Requires verifying controller compatibility with the new module's current/voltage, and sourcing the modules. This is the better-engineered path but introduces procurement and integration unknowns.
 
@@ -91,8 +92,8 @@ If the T2 cartridge design **requires** a smaller TEC footprint for mechanical r
 
 ## 7. Items NOT resolved by this comparison
 
-- Controller model and protocol — **RESOLVED 2026-11-17** (TE Technology TC-720, Appendix B packet protocol, docs/integration_architecture.md Sec.4). The paper's "RS485" wording vs the manual's documented USB interface is a separate, still-open discrepancy (docs/unresolved_dependencies.md item 24).
+- Controller model — **NARROWED to two real candidates 2026-11-16/17, NOT resolved to one** (TE Technology TC-720, USB, or a TC-24-25-family unit, RS-485; both protocols implemented and tested, docs/integration_architecture.md Sec.4). A one-glance physical check (nameplate, or USB-B vs RS-485 port) settles which, but has not been performed here. The paper's "RS485" wording now favors the TC-24-25-family candidate over the TC-720, which the earlier single-candidate identification had not accounted for.
 - T2 cartridge base dimensions — does the 40 mm module actually fit any feasible base layout? **Still open** (the interposer design, docs/tec_integration_decision.md §3 item 2).
 - Liquid cold-plate sizing if the existing module is retained (higher Qh)
 - Whether transmitted illumination is a hard requirement for MH-100 Rev A
-- Whether the MP-2444 thermistor and the Lavolta BPS-305 linear supply, both carried forward from the original (superseded) identification, are actually the right/installed components for this specific Tark module
+- Whether the MP-2444 thermistor (compatible with either controller candidate) and the Lavolta BPS-305 linear supply are actually the right/installed components for this specific Tark module -- the BPS-305's 0-5 A rating is confirmed sufficient for Path A's modelled 0.40-0.85 A operating current (RESOLVED 2026-11-17), but whether the BPS-305 itself is wired in for this role is not confirmed

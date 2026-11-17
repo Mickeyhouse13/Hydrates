@@ -14,9 +14,10 @@ Ground rules (same family as Parts A/B/C):
   integration risk -- which is what V1 is. CORRECTED 2026-11-17: Path A's real TEC is the Tark Thermal
   Solutions CP14-127-06-L1-W4.5 (MFG P/N 56760-505, owner-supplied manufacturer datasheet), NOT the
   previously-assumed TE Technology HP-127-1.4-1.5-74. This plan builds V1 on Path A and carries forward,
-  rather than resolves, the one item the same document flags as still open for Path A (the copper
-  interposer design -- the module/controller identification item is now closed, see Sec.2 below).
-  Path B remains the documented candidate for a later compact custom stage, not V1.
+  rather than resolves, the items the same document flags as still open for Path A: the copper interposer
+  design (not designed), and -- narrowed but NOT closed 2026-11-17 -- which of two real controller
+  candidates (TE Technology TC-720, USB, or a TC-24-25-family unit, RS-485) is actually installed; see
+  Sec.2 below. Path B remains the documented candidate for a later compact custom stage, not V1.
 - No printed part reacts the TEC assembly/compression load anywhere in this plan -- Part A/B already
   established this for the V0 mockup; V1 upgrades the reacting parts to real metal, not to a printed
   "better" mockup.
@@ -66,8 +67,8 @@ def tec_install_requirements():
     return [
         {"item": "TEC path", "status": "DECIDED (owner, docs/tec_integration_decision.md Sec.2); MODULE IDENTITY CORRECTED 2026-11-17",
          "detail": "Path A: the real Tark Thermal Solutions CP14-127-06-L1-W4.5 (MFG P/N 56760-505; 40x40 mm active area, 3.81 mm thick; SOURCED from the owner-supplied manufacturer datasheet). This replaces the previously-assumed TE Technology HP-127-1.4-1.5-74 (62x62 mm, never a verified datasheet figure). Path B (3x Same Sky CP50141) remains the candidate for a later compact custom stage, not for V1."},
-        {"item": "Path A dimensions / controller", "status": "RESOLVED 2026-11-17",
-         "detail": "The module's real dimensions and ratings (40x40x3.81 mm; Imax 6.0 A, Vmax 13.9 V, 49.3 W Qcmax at Thot 27 C, 2.17 Ohm) are now SOURCED from the manufacturer datasheet, not estimated. The controller (TE Technology TC-720) is also now identified AND its communication protocol resolved (docs/integration_architecture.md Sec.4, backend/mh100_app/adapters/tc720_protocol.py) -- up to 20 A / <=36 V supply comfortably covers this module's 6.0 A / 13.9 V, so capacity/voltage are not a controller-compatibility constraint."},
+        {"item": "Path A dimensions / controller", "status": "DIMENSIONS RESOLVED 2026-11-17; CONTROLLER NARROWED TO TWO CANDIDATES, not resolved to one",
+         "detail": "The module's real dimensions and ratings (40x40x3.81 mm; Imax 6.0 A, Vmax 13.9 V, 49.3 W Qcmax at Thot 27 C, 2.17 Ohm) are now SOURCED from the manufacturer datasheet, not estimated. The controller is one of two real candidates -- TE Technology TC-720 (USB) or a TC-24-25-family unit (RS-485) -- both now identified AND both communication protocols implemented (docs/integration_architecture.md Sec.4, backend/mh100_app/adapters/tc720_protocol.py, te_rs485_protocol.py); which one is installed is a one-glance physical check (nameplate, or USB-B vs RS-485 port), not a lab measurement. Either candidate's capacity (>=20 A TC-720; TC-24-25-family not transcribed) comfortably covers this module's 6.0 A / 13.9 V, so capacity/voltage are not a controller-compatibility constraint regardless of which candidate it is."},
         {"item": "Thermal interposer (new metal part for V1)", "status": "OPEN -- prerequisite, not designed here (Sec.3 item 2)",
          "detail": "A copper (or other) interposer must carry the Tark module's 40x40 mm footprint down to the 60x12 mm rail without competing with the groove/PT100 pockets at the same z-level, and without introducing a uniformity penalty large enough to violate the <=0.05 K axial criterion (docs/physics_design/07_thermal_tec_configuration.md Sec.4). This is the single biggest piece of new engineering V1 requires; it is NOT drawn in the V0 CAD and is not drawn here either."},
         {"item": "V0 dummy print for this module (added 2026-11-17)", "status": "AVAILABLE -- `v0_print.v0_parts(path, window_variant, objective, tec_module='single')`",
@@ -83,8 +84,8 @@ def sensor_rows():
     return [
         {"sensor": "PT100 x3 (rail, inlet/mid/outlet)", "role": "MONITORING -- independent spatial-uniformity channel, NOT the control loop",
          "port": "IN-03", "why": "a single-point control sensor cannot itself verify the <=0.05 K axial-uniformity criterion; only a spatial array can (docs/tec_integration_decision.md Sec.6)"},
-        {"sensor": "TC-720-compatible control thermistor (MP-2444 or equivalent)", "role": "CONTROL input to the existing TC-720 controller",
-         "port": "IN-03b (co-located with pt100_cable_mid, envelope NOT drawn)", "why": "the TC-720 controls on a thermistor, not a PT100 (docs/tec_electrical_topology.md Sec.5); reusing it avoids sourcing a PT100-input replacement controller"},
+        {"sensor": "Control thermistor (MP-2444 or equivalent; compatible with either controller candidate)", "role": "CONTROL input to the existing controller",
+         "port": "IN-03b (co-located with pt100_cable_mid, envelope NOT drawn)", "why": "both controller candidates (TC-720 or TC-24-25-family) control on a thermistor, not a PT100 (docs/tec_electrical_topology.md Sec.5); reusing it avoids sourcing a PT100-input replacement controller"},
         {"sensor": "Dew-point / humidity probe", "role": "MONITORING -- condensation-control acceptance criterion (see below)",
          "port": "IN-04", "why": "docs/humidity_dewpoint.md Sec.1: unpurged, the rail is below the room dew point in 30 of 36 room x case combinations -- V1 needs a measured dew point, not an assumption"},
     ]
@@ -99,7 +100,7 @@ def wiring_rows():
         {"port": "IN-03 (PT100 x3, monitoring)", "hardware": "Phoenix Contact MC 1,5/12-ST-3,5 header / MC 1,5/12-G-3,5 plug, 8 A/160 V, 24-16 AWG",
          "note": "DAQ-side run, separate cable from IN-03b despite sharing the -Y wall exit"},
         {"port": "IN-03b (control thermistor)", "hardware": "Phoenix Contact MC 1,5/2-ST-3,5 header / MC 1,5/2-G-3,5 plug, 8 A/160 V, 28-16 AWG",
-         "note": "TC-720 control-sensor input; its physical envelope is not drawn pending a confirmed, unambiguous MP-2444 size"},
+         "note": "control-sensor input for either controller candidate (TC-720 or TC-24-25-family); its physical envelope is not drawn pending a confirmed, unambiguous MP-2444 size"},
         {"port": "TH-01/TH-02 (coolant supply/return)", "hardware": "SMC KQ2E04-00 bulkhead union (4 mm push-in, M12x1), 10 bar / -5..60 C",
          "note": "existing shell cuts are 5.0 mm round; need enlarging to 13 mm round before fitting (docs/dry_feedthrough_sealing.md)"},
         {"port": "IN-04 (humidity probe)", "hardware": "Essentra snap-in grommet, 8 mm round",
@@ -109,25 +110,35 @@ def wiring_rows():
 
 def controller_interface_section():
     return (
-        "**TE Technology TC-720** -- the existing, already-identified controller (docs/tec_integration_decision.md "
-        "Sec.3 item 4; docs/tec_electrical_topology.md Sec.4). Its communication protocol, previously marked "
-        "UNKNOWN (\"Modbus RTU vs proprietary\"), is now RESOLVED 2026-11-17: the manufacturer's own Appendix B "
-        "ASCII hex/checksum packet protocol over a USB-FTDI virtual COM port, implemented in "
-        "backend/mh100_app/adapters/tc720_protocol.py (docs/integration_architecture.md Sec.4). Against "
-        "Path A's real module (the Tark CP14-127-06-L1-W4.5, 6.0 A / 13.9 V, corrected 2026-11-17):\n\n"
+        "**TE Technology TC-720 OR a TC-24-25-family unit** -- TWO real candidates, not one confirmed "
+        "controller (docs/tec_integration_decision.md Sec.3 item 4; docs/tec_electrical_topology.md Sec.4; "
+        "docs/integration_architecture.md Sec.4). The TC-720 was the initial identification (2026-11-16); "
+        "revised the same day once this repo's own 'observed address 99' note turned out to have NO "
+        "explanation in the TC-720's addressless USB protocol but an exact, named one in the TC-24-25 "
+        "family's RS-485 protocol (its manual documents '99' as the jumper-set code for adding a controller "
+        "to an RS-485 chain) -- matching the source paper's own 'RS485' wording too. Communication protocol "
+        "for BOTH candidates, previously marked UNKNOWN (\"Modbus RTU vs proprietary\"), is now implemented "
+        "and tested: the TC-720's Appendix B USB packets (backend/mh100_app/adapters/tc720_protocol.py) and "
+        "the TC-24-25 family's Appendix F RS-485 packets (backend/mh100_app/adapters/te_rs485_protocol.py); "
+        "LiveTETemperatureController(protocol_family=...) switches between them. **Settled by a one-glance "
+        "physical check** (the unit's nameplate, or USB-B vs RS-485 port on its rear panel), not a lab "
+        "measurement. Against Path A's real module (the Tark CP14-127-06-L1-W4.5, 6.0 A / 13.9 V, corrected "
+        "2026-11-17), using the TC-720's own published ratings (the family this repo has numbers for):\n\n"
         "- Output up to 20 A, supply <=36 V, bidirectional (bipolar H-bridge) -- comfortably covers this "
         "module's 6.0 A / 13.9 V; capacity/voltage are not a constraint.\n"
         "- **Default mode is 337 Hz PWM (duty-cycle), not current-resolved.** The rail-temperature stability "
         "this project needs is reachable only in the TC-720's **analog-output linear mode**, driving a "
-        "programmable linear supply (the existing Lavolta BPS-305, 0-30 V/0-5 A nominal). Its 5 A nominal is "
-        "BELOW the Tark module's 6.0 A rating -- whether this matters depends on the actual operating current "
-        "at V1's design loads (modelled, not yet measured, at well under 6 A per docs/phase7_fluid_temperature_tec.md), "
-        "and the supply's suitability for this role is still UNVERIFIED either way (docs/tec_integration_decision.md "
-        "Sec.3 item 4).\n"
+        "programmable linear supply (the existing Lavolta BPS-305, 0-30 V/0-5 A nominal). **RESOLVED "
+        "2026-11-17, not a constraint:** modelling the real Tark module against V1's four design-load cases "
+        "(src/mh100/calculations/tec_model.py, cross-checked against docs/phase7_fluid_temperature_tec.md's "
+        "own 0.5-2.2 W electrical-power figure) gives an operating current of 0.40-0.85 A -- the module's "
+        "6.0 A rating is its absolute maximum, not the actual operating point, and the BPS-305's 5 A nominal "
+        "covers the real operating current with roughly 6x margin.\n"
         "- Controls on a **thermistor**, not a PT100 -- see the sensor table above.\n"
         "- **Residual that genuinely needs the lab:** the end-to-end rail stability actually achieved in "
         "linear mode with this supply and sensor. No stability number (10 mK or otherwise) is claimed until "
-        "measured -- this is exactly what V1's acceptance criteria (below) exist to measure."
+        "measured -- this is exactly what V1's acceptance criteria (below) exist to measure. **Residual that "
+        "is a one-glance physical check, not a lab measurement:** which controller candidate is installed."
     )
 
 
@@ -156,12 +167,12 @@ def acceptance_criteria_rows():
          "caveat": "the 0.0069-0.1158 K figures in docs/tec_selection_curves.md are MODELLED for Path B's 1-4 module layouts on the EXISTING rail; Path A's single large module through a yet-undesigned interposer has NO equivalent model -- V1 must measure this, not assume it inherits a Path B number"},
         {"criterion": "Cooling response",
          "target": "no pre-set number for Path A -- measure time-to-setpoint from room temperature",
-         "method": "step the TC-720 setpoint from room temperature (~22 C) to the target rail temperature; log rail PT100 vs time",
+         "method": "step the controller's setpoint from room temperature (~22 C) to the target rail temperature; log rail PT100 vs time",
          "caveat": "docs/physics_design/07_thermal_tec_configuration.md Sec. cites ~26 s (MODELLED) for 3x CP50141 at I_max with a 20 J/K ASSUMED cold mass -- that figure is Path B-specific and explicitly 'ignores control limits, hot-side warm-up and the cartridge mass'; it is cited here as context only, not as a Path A target"},
         {"criterion": "Sensor calibration",
          "target": "PT100 and control-thermistor readings traceable to known references",
          "method": "ice-point (0 C) and at least one elevated known-temperature reference per sensor; record as a `mh100.imaging.metadata.Calibration`-style entry (method, date, offset/slope) -- reusing the project's own calibration-record pattern rather than inventing a new one",
-         "caveat": "no PT100/thermistor calibration has been performed in this repo; the TC-720 'reading 9.82 C vs setpoint 10.00 C' observed gap (docs/tec_integration_decision.md Sec.2) is one sample, not a calibration"},
+         "caveat": "no PT100/thermistor calibration has been performed in this repo; the controller's 'reading 9.82 C vs setpoint 10.00 C' observed gap (docs/tec_integration_decision.md Sec.2) is one sample, not a calibration"},
         {"criterion": "Thermal-contact repeatability",
          "target": "<=0.05 K spread across repeated cartridge re-seats (docs/physics_design/07_thermal_tec_configuration.md Sec. test-plan item 4)",
          "method": "remove and reinstall the cartridge (per the Part B documented procedure) N>=3 times; record the rail-to-setpoint offset after each re-seat; report the spread, not a single value",
@@ -275,8 +286,9 @@ def v1_plan_markdown():
         "- Passing all 6 acceptance criteria in Sec.7 qualifies the BENCH STAGE, not the pressure boundary, "
         "the fluidics, or the instrument-integration matrix (Parts E/F) -- those are separate, larger gates "
         "this plan does not close.",
-        "- The Path A dimensions/controller confirmation and the thermal interposer design (Sec.2) are "
-        "prerequisites to START V1, not outcomes of it -- this plan does not resolve them.",
+        "- The Path A controller-candidate check (one glance, per Sec.2) and the thermal interposer design "
+        "(Sec.2) are prerequisites to START V1, not outcomes of it -- this plan does not resolve them "
+        "(dimensions are already resolved).",
     ]
     return "\n".join(lines)
 

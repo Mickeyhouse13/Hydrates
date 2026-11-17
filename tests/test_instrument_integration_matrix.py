@@ -30,16 +30,19 @@ def test_microscope_mount_row_does_not_overclaim_a_blocker():
     assert "test-fit" in mic["action_items"] or "Measure" in mic["action_items"]
 
 
-def test_tc720_row_reflects_the_resolved_protocol_and_the_open_rs485_discrepancy():
-    """UPDATED 2026-11-17: the register-level protocol this row used to call UNKNOWN is now RESOLVED --
-    TE Technology's own manual documents it (USB/FTDI ASCII packets, not Modbus), implemented in
-    tc720_protocol.py and verified against the manual's worked examples. The row must still flag the
-    separate, NOT-resolved discrepancy that the source paper describes the controller as "RS485"."""
+def test_tc_controller_row_reflects_two_real_candidate_protocols_not_one_resolved_one():
+    """REVISED 2026-11-17 (same day as the initial TC-720-only resolution): a second look at this repo's
+    own "observed address 99" note found it has a specific, documented meaning in the TC-24-25 family's
+    RS-485 protocol (a jumper-set setup address) that the TC-720's addressless USB protocol cannot offer.
+    The row must not overclaim a single resolved protocol -- it must name both real candidates (tc720_protocol.py
+    and te_rs485_protocol.py) and the one-glance physical check that disambiguates them, rather than the
+    earlier wording that called this RESOLVED with only a loose-end discrepancy left over."""
     rows = M.integration_rows()
     tc = next(r for r in rows if "TC-720" in r["system"])
-    assert "RESOLVED 2026-11-17" in tc["data_status"]
+    assert "te_rs485_protocol.py" in tc["covered_by"]
     assert "tec_current_a" in tc["data_status"] and "unmapped" in tc["data_status"]
-    assert "RS485" in tc["data_status"] and "discrepancy" in tc["data_status"].lower()
+    assert "address 99" in tc["data_status"] or "address" in tc["data_status"].lower()
+    assert "one-glance" in tc["action_items"].lower() or "nameplate" in tc["action_items"].lower()
 
 
 def test_new_v1_sensors_row_is_distinguished_from_existing_instrument_rows():
@@ -72,9 +75,14 @@ def test_write_matrix(tmp_path):
     assert out.exists() and out.stat().st_size > 0
 
 
-def test_integration_architecture_doc_updated_for_tc720_identification():
+def test_integration_architecture_doc_reflects_two_controller_candidates_not_one_resolved_model():
+    """REVISED 2026-11-17 (same day as the initial TC-720 identification): the doc must not overclaim a
+    single resolved controller model -- it must name both real candidates (TC-720 and the TC-24-25 family)
+    and the address-99 evidence that keeps this from settling on the TC-720 alone."""
     text = (M.ROOT / "docs" / "integration_architecture.md").read_text()
     assert "TC-720" in text
-    assert "IDENTIFIED 2026-11-16" in text
-    # the controller line itself must now name TC-720, not sit on the old "model unknown" claim
-    assert '- Controller: **TE Technology TC-720**' in text
+    assert "TC-24-25" in text
+    assert "IDENTIFIED" in text and "2026-11-16" in text
+    # the controller line itself must name BOTH candidates, not sit on a single resolved model
+    assert '- Controller: **TE Technology TC-720 OR a TC-24-25-family RS-485 unit**' in text
+    assert "address 99" in text and "99" in text  # the evidence that keeps this from settling on TC-720 alone

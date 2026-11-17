@@ -112,55 +112,73 @@ MH-100 PumpAdapter → RS-232 serial → query pump status → parse response �
 ## 4. TE Technology Controller (Temperature Control)
 
 ### Current State
-- Controller: **TE Technology TC-720** — IDENTIFIED 2026-11-16 from the source paper (Chen et al., *Lab
-  Chip* 2017, 17, 3051); see `docs/tec_integration_decision.md` item 4 and `docs/tec_electrical_topology.md`.
+- Controller: **TE Technology TC-720 OR a TC-24-25-family RS-485 unit** — the TC-720 was IDENTIFIED
+  2026-11-16 from the source paper (Chen et al., *Lab Chip* 2017, 17, 3051); a second, equally real
+  candidate was added 2026-11-17 once the "address 99" observation below turned out to have a specific
+  documented meaning the TC-720 cannot explain. See `docs/tec_integration_decision.md` item 4 and
+  `docs/tec_electrical_topology.md`.
 - Observed: COM9, address 99 (OBSERVED_SOFTWARE_SETTING)
 - Setpoint/reading: 10.00 / 9.82 °C (observed)
-- **Communication protocol: RESOLVED 2026-11-17.** It is neither Modbus RTU nor an unknown proprietary
-  scheme (both guessed at below as of the previous revision) — TE Technology's own TC-720 Instruction
-  Manual (drawing #5252, publicly downloadable from www.tetech.com) publishes the actual protocol in its
-  Appendix B: an ASCII hex/checksum packet format (`(stx)CCDDDDSS(etx)`) over a USB virtual COM port (the
-  controller has an onboard FTDI FT232RL chip) at 230400 baud, no parity, 1 start/stop bit. This is
-  consistent with the "COM9" observation above — an FTDI chip is exactly what shows up as a Windows COM
-  port over USB. `backend/mh100_app/adapters/tc720_protocol.py` implements this protocol and is verified
-  byte-for-byte against the manual's own two worked examples (`backend/tests/test_tc720_protocol.py`).
-  **"address 99" does not fit this packet structure** (there is no address/node field — it is a direct
-  point-to-point USB link, not a multi-drop bus) and is left here as an unresolved, unexplained observation
-  rather than invented away.
+- **Communication protocol: TWO REAL CANDIDATES implemented 2026-11-17, not one resolved protocol.**
+  Neither Modbus RTU nor an unknown proprietary scheme (both guessed at in an earlier revision of this
+  section) — TE Technology publishes real, documented protocols for both candidate families:
+  - **TC-720** (`backend/mh100_app/adapters/tc720_protocol.py`): Instruction Manual Appendix B, ASCII
+    hex/checksum packets (`(stx)CCDDDDSS(etx)`) over a USB virtual COM port (onboard FTDI FT232RL chip) at
+    230400 baud, no parity, 1 start/stop bit. No address field — point-to-point.
+  - **TC-24-25 family** (`backend/mh100_app/adapters/te_rs485_protocol.py`): Operation Manual Appendix F,
+    the same checksum algorithm but an ADDRESSED packet (`(stx)AACCDDDDDDDDSS(etx)`) over RS-485 at 9600
+    baud. Appendix C of that manual documents address **99** as the specific jumper-set (JP1-4/JP1-1) code
+    used "to set-up [a] newly added controller to the serial link" — 00 is the universal/broadcast address,
+    01-98 are individual chain members.
+  Both are verified byte-for-byte against their own manual's worked examples
+  (`backend/tests/test_tc720_protocol.py`, `backend/tests/test_te_rs485_protocol.py`). The "COM9"
+  observation is consistent with either (an FTDI USB-serial chip shows up as a Windows COM port whether
+  it's driving USB-direct or a USB-to-RS485 converter) and so does not disambiguate them — but the
+  **address-99 observation does**: it has no explanation at all in the TC-720's addressless protocol, and
+  an exact, specific, named explanation in the TC-24-25 family's. This is why the family is no longer
+  treated as settled on the TC-720 alone. **What would settle it outright without a lab measurement:**
+  reading the model number off the physical unit's nameplate, or noting whether its rear panel has a
+  USB-B port (TC-720) or an RS-485 screw-terminal/RJ11 port (TC-24-25 family) — a one-glance physical
+  check, not a regulation-performance test.
 - Control-loop note (from `docs/tec_integration_decision.md` §6 / `docs/tec_electrical_topology.md` §5):
-  the TC-720 controls on a **thermistor**, not the PT100 array this section's §5 below assumes feeds it —
-  see Part E's integration matrix for how this reconciles with the DAQ telemetry path.
+  either candidate controls on a **thermistor**, not the PT100 array this section's §5 below assumes feeds
+  it — see Part E's integration matrix for how this reconciles with the DAQ telemetry path.
 
 ### Integration Path
 
-`backend/mh100_app/adapters/live.py` `LiveTETemperatureController` sends the Appendix B query packets and
-parses the responses for `t_rail_c` (command `01`, actual/sensed temperature) and `t_rail_setpoint_c`
-(command `06`, set-temperature readback). **`tec_current_a` is deliberately NOT implemented**: the
-manual's only power-related read (`MANUAL OUTPUT PWM COUNT`) reports a -100%..+100% power-output count,
-not a current in amps, and converting one to the other needs the supply voltage and TEC resistance, which
-are not verified anywhere in this repo — it stays honestly missing rather than estimated.
+`backend/mh100_app/adapters/live.py` `LiveTETemperatureController(protocol_family=...)` sends the
+appropriate family's query packets and parses the responses for `t_rail_c` (actual/sensed temperature) and
+`t_rail_setpoint_c` (set-temperature readback), under whichever family the operator configures. Defaults to
+`"tc720"`; pass `"rs485"` once the physical check above says so. **`tec_current_a` is deliberately NOT
+implemented for either family**: the TC-720 manual's only power-related read (`MANUAL OUTPUT PWM COUNT`)
+reports a -100%..+100% power-output count, not a current in amps, and the TC-24-25 family's full command
+table has not been transcribed into this repo at all — converting one to the other would need the supply
+voltage and TEC resistance, which are not verified anywhere in this repo, so it stays honestly missing
+rather than estimated.
 
 ```
-MH-100 LiveTETemperatureController → USB-FTDI virtual COM port → TC-720 Appendix B packets →
-    t_rail_c, t_rail_setpoint_c → TelemetryFrame → WebSocket
+MH-100 LiveTETemperatureController(protocol_family) → USB (tc720) or RS-485 (rs485) virtual COM port →
+    family-specific ASCII/checksum packets → t_rail_c, t_rail_setpoint_c → TelemetryFrame → WebSocket
 ```
 
-**Safety constraint:** MH-100 does NOT change the temperature setpoint. The write command (`1c`) exists in
-the protocol implementation for completeness (and is tested against the manual's own worked example) but
-is never called by the read-only adapter — the operator still sets the setpoint via the controller's own
-interface or the TE Technology software, same as every other adapter in this file.
+**Safety constraint:** MH-100 does NOT change the temperature setpoint. A write-command encoder exists in
+both protocol implementations for completeness (and is tested against each manual's own worked example)
+but is never called by the read-only adapter — the operator still sets the setpoint via the controller's
+own interface or the TE Technology software, same as every other adapter in this file.
 
 ### Action Items
-- [x] Identify the controller model — **DONE 2026-11-16** (TC-720)
-- [x] Determine the communication protocol — **DONE 2026-11-17**: TE Technology's own published Appendix B
-  packet protocol (not Modbus); see above
-- [ ] Run `LiveTETemperatureController` against the real controller on the real COM port and confirm the
-  parsed `t_rail_c`/`t_rail_setpoint_c` values match the TC-720's own front-panel display — a lab
-  verification step, not further coding; the packet protocol itself is already verified against the
-  manufacturer's own worked examples
-- [ ] Resolve what "address 99" actually refers to, since it does not fit anywhere in the documented
-  packet protocol (a different setting entirely? a misread of some other field?) — ask TE Technology or
-  re-check the controller's own display if this matters for anything downstream
+- [x] Identify the controller model — **PARTIALLY DONE, then REVISED 2026-11-17**: narrowed to two real
+  candidates (TC-720 or TC-24-25 family), not one confirmed model — see above
+- [x] Determine the communication protocol — **DONE for both candidates 2026-11-17**: TE Technology's own
+  published protocols for each family, both implemented and tested; which one applies to the physical unit
+  is not yet confirmed
+- [ ] **ONE-GLANCE PHYSICAL CHECK, not a lab measurement:** read the model number off the physical unit's
+  nameplate, or note USB-B vs RS-485 port on its rear panel, and configure
+  `LiveTETemperatureController(protocol_family=...)` accordingly
+- [ ] Run `LiveTETemperatureController` against the real controller on the real COM port (with the
+  confirmed `protocol_family`) and confirm the parsed `t_rail_c`/`t_rail_setpoint_c` values match the
+  controller's own front-panel display — a lab verification step, not further coding; the packet protocols
+  themselves are already verified against each manufacturer's own worked examples
 
 ## 5. WIKA A-10 Pressure Transducers
 
@@ -208,15 +226,17 @@ MH-100 gets pressure data **through the LabVIEW integration path** (§2 above), 
                           │  └─ (other NI AI) │
                           └───────────────────┘
 
-     ┌──────────────────┐
-     │ TECAdapter        │
-     │ (RS-485 read-only)│
-     └────────┬──────────┘
-              │
-     ┌────────▼──────────┐
-     │ TE Tech controller │
-     │ (COM9, addr 99)    │
-     └────────────────────┘
+     ┌───────────────────────────┐
+     │ TECAdapter                 │
+     │ (USB or RS-485, read-only, │
+     │  family set by operator)   │
+     └────────────┬────────────────┘
+                  │
+     ┌────────────▼──────────────┐
+     │ TE Tech TC-720 OR          │
+     │ TC-24-25-family controller │
+     │ (COM9, addr 99)            │
+     └─────────────────────────────┘
 ```
 
 **All adapters are read-only.** No adapter sends control commands to any instrument. The existing LabVIEW programme, LabSpec 6, pump front panels, and TE Technology controller remain the control interfaces.
@@ -227,4 +247,4 @@ MH-100 gets pressure data **through the LabVIEW integration path** (§2 above), 
 |---|---|---|---|---|
 | SIMULATION | Synthetic spectra | Synthetic T/P/flow | Synthetic pump status | Synthetic TEC status |
 | REPLAY | Replay from saved .txt/.spc | Replay from saved CSV | Replay from saved log | Replay from saved log |
-| LIVE | Watch LabSpec export folder | Read LabVIEW export file | RS-232 serial queries | RS-485 Modbus reads |
+| LIVE | Watch LabSpec export folder | Read LabVIEW export file | RS-232 serial queries | USB or RS-485 ASCII/checksum packet reads (family set by operator; see Sec.4), NOT Modbus |

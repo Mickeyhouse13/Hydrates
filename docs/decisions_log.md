@@ -124,3 +124,33 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 - **Open discrepancy, not resolved by this:** Chen et al. 2017 (the paper used to identify this
   controller) describes it as "TE Technology RS485"; the manual documents USB, not RS-485
   (`docs/unresolved_dependencies.md` item 24).
+
+## Controller identification revised to two real candidates (2026-11-17, same day, review branch)
+- The TC-720 identification above left two loose ends it did not resolve: the source paper's own "RS485"
+  wording, and this repo's prior "observed address 99" note, which does not fit anywhere in the TC-720's
+  packet structure (no address field -- it's a direct point-to-point USB link).
+- Both loose ends turned out to point the same way. TE Technology's **TC-24-25 family** (TC-24-10,
+  TC-24-25, TC-36-25-RS485, etc.) is genuinely RS-485, and its own Operation Manual Appendix C documents
+  "99" as a **specific, named jumper-set (JP1-4/JP1-1) address** used "to set-up a newly added controller
+  to the serial link" -- exactly the kind of multi-drop addressing an RS-485 chain needs and that a USB
+  point-to-point link has no reason to have. This is a concrete, falsifiable match the TC-720 cannot
+  offer, not a vague resemblance.
+- MP-2444 (the thermistor the source paper names, and the basis for the original TC-720 identification) is
+  confirmed, via that family's own thermistor-styles pages, to ALSO be a compatible option for the
+  TC-24-10/TC-48-20/TC-720 family generally -- so the thermistor pairing cannot disambiguate the two
+  controller families. It does not make the TC-720 wrong; it just stops being the deciding evidence.
+- **Net result: this is downgraded from "RESOLVED" to "two real, equally well-documented candidates",**
+  not re-opened to "unknown". Implemented and tested both: `backend/mh100_app/adapters/te_rs485_protocol.py`
+  (TC-24-25-family Appendix F, addressed packets, 9600 baud -- verified byte-for-byte against that manual's
+  own worked INPUT1 example) alongside the existing `tc720_protocol.py`. `LiveTETemperatureController` now
+  takes `protocol_family="tc720"|"rs485"` (default `"tc720"`, unchanged) rather than assuming one family.
+- **What would settle this without a lab measurement:** reading the model number off the physical
+  controller's nameplate, or noting whether its rear panel has a USB-B port (TC-720) or an RS-485
+  screw-terminal/RJ11 port (TC-24-25 family) -- a one-glance physical check, flagged as exactly that
+  rather than left as an open-ended "needs the lab" item.
+- **Separately, the Lavolta BPS-305 current question is RESOLVED, not left open:** modelling the real
+  Tark module (`src/mh100/calculations/tec_model.py`) against V1's four design-load cases gives an
+  operating current of 0.40-0.85 A -- comfortably within the BPS-305's 0-5 A nominal rating (~6x margin).
+  An earlier pass in this same session had wrongly compared the BPS-305's rating against the module's
+  6.0 A ABSOLUTE MAXIMUM rating (the wrong number for an application that never drives the TEC near its
+  max); that comparison is corrected here using the module's actual modelled operating point instead.

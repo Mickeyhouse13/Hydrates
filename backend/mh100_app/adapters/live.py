@@ -11,11 +11,18 @@ been run against actual hardware, but neither is a blind stub either:
 - LiveRaman (2026-11-17): LabSpec 6's .txt export format is documented (docs/integration_architecture.md
   Sec.1, tab-separated wavenumber/intensity) -- enough to implement and unit-test a real parser against
   synthetic files matching that format. The .spc (Thermo Galactic binary) export path is not implemented.
-- LiveTETemperatureController (2026-11-17): the repo had marked this controller's protocol "Modbus RTU vs
-  TE Technology proprietary -- UNKNOWN". It is neither: TE Technology publishes the TC-720's actual ASCII
-  hex/checksum packet protocol in its own Instruction Manual Appendix B (see `tc720_protocol.py`, verified
-  byte-for-byte against the manual's own worked examples). `tec_current_a` stays unmapped -- no verified
-  current-in-amps command exists in that manual.
+- LiveTETemperatureController (2026-11-17, revised same day): the repo had marked this controller's
+  protocol "Modbus RTU vs TE Technology proprietary -- UNKNOWN". It is neither Modbus nor unknown, but it
+  is also NOT settled to one single protocol: TE Technology publishes two real candidate protocols for two
+  different controller families it sells (`tc720_protocol.py` for the TC-720's USB packets; a second
+  `te_rs485_protocol.py` for the TC-24-25 family's RS-485 packets, added once this repo's own "observed
+  address 99" note turned out to exactly match that family's documented jumper-set setup address -- a match
+  the TC-720's addressless USB protocol cannot offer). Both are real, tested implementations of real
+  manufacturer-documented protocols; which one the physical unit in the lab actually speaks is settled by
+  a one-glance physical check (nameplate, or USB-B vs RS-485 terminal on the rear panel), not by a lab
+  measurement -- see either protocol module's docstring. This adapter defaults to the TC-720 family and
+  accepts `protocol_family="rs485"` to switch, rather than silently assuming one is correct. `tec_current_a`
+  stays unmapped either way -- no verified current-in-amps command exists in either manual.
 """
 from __future__ import annotations
 
@@ -23,6 +30,7 @@ from pathlib import Path
 
 from ..models import InstrumentStatus, Kind, RamanSpectrum, Sample
 from . import tc720_protocol as _tc720
+from . import te_rs485_protocol as _rs485
 from .base import CameraAdapter, RamanAdapter, SensorAdapter, missing_sample
 
 
@@ -56,33 +64,49 @@ class LiveSerialSensors(LiveStatusMixin, SensorAdapter):
 
 
 class LiveTETemperatureController(SensorAdapter):
-    """TE Technology TC-720 controller, observed on COM9 (software observation; docs/tec_integration_decision.md
-    item 4). Added 2026-11-17: the repo had marked this controller's protocol "Modbus RTU vs TE Technology
-    proprietary -- UNKNOWN", but TE Technology publishes the TC-720's actual protocol in Appendix B of its
-    own Instruction Manual -- a documented ASCII hex/checksum packet format over a USB virtual COM port
-    (the controller's onboard FTDI chip), not Modbus at all. `tc720_protocol.py` implements that documented
-    protocol and is verified byte-for-byte against the manual's own worked examples
-    (backend/tests/test_tc720_protocol.py). This adapter uses it to build and parse real packets -- but has
-    never been run against the real controller: `pyserial` (optional dependency) is required to actually
-    open the port, and if it is not installed, or no real port responds, this stays honestly disconnected.
+    """TE Technology temperature controller, observed on COM9, address 99 (software observation;
+    docs/tec_integration_decision.md item 4). Added 2026-11-17, revised the same day: the repo had marked
+    this controller's protocol "Modbus RTU vs TE Technology proprietary -- UNKNOWN". It is neither, but it
+    is also not settled to a single family -- TWO real, manufacturer-documented protocols are implemented
+    as candidates:
 
-    `tec_current_a` is deliberately left unmapped: the manual's only power-related read (MANUAL OUTPUT PWM
-    COUNT) reports a -100%..+100% power-output count, not a current in amps, and converting one to the
-    other needs the supply voltage and TEC resistance, which are not verified here -- guessing that
-    conversion would be worse than reporting it missing.
+    - `protocol_family="tc720"` (default): the TC-720's USB packet protocol (Appendix B of its own
+      Instruction Manual) -- `tc720_protocol.py`, verified byte-for-byte against that manual's worked
+      examples. Point-to-point, no address field.
+    - `protocol_family="rs485"`: the TC-24-25 family's RS-485 packet protocol (Appendix F of its own
+      Operation Manual) -- `te_rs485_protocol.py`, likewise verified byte-for-byte. Multi-drop, addressed
+      (the `address` constructor argument is actually used by the wire protocol here, unlike for "tc720"
+      below); this family's manual documents "99" as a specific jumper-set setup address, which is a
+      better fit for this repo's own "observed address 99" note than the TC-720's addressless protocol is.
 
-    The repo's prior "address 99" observation does not fit this protocol's packet structure (there is no
-    address/node field; it is a direct point-to-point USB connection) and is left as an open, unexplained
-    observation here -- not invented away."""
-    id, name = "live-te-controller", "TE Technology TC-720 controller (LIVE, documented protocol implemented, never run against real hardware)"
+    Neither family is picked by this adapter on its own -- which one the physical unit in the lab actually
+    speaks is a one-glance physical check (nameplate, or USB-B vs RS-485 screw terminal on the rear panel),
+    not something this code can determine, so the caller must say which with `protocol_family`. Both
+    implementations have never been run against the real controller: `pyserial` (optional dependency) is
+    required to actually open the port, and if it is not installed, or no real port responds, this stays
+    honestly disconnected either way.
+
+    `tec_current_a` is deliberately left unmapped for both families: neither manual documents a verified
+    current-in-amps read (the TC-720's only power-related read is a -100%..+100% PWM duty-cycle count, not
+    a current; the TC-24-25 family's full command table has not been transcribed into this repo at all) --
+    guessing that conversion would be worse than reporting it missing."""
+    id, name = "live-te-controller", "TE Technology temperature controller (LIVE, two candidate protocols implemented, never run against real hardware)"
     channels = ("t_rail_c", "t_rail_setpoint_c", "tec_current_a")
-    protocol = "TC-720 Appendix B ASCII hex/checksum packets over USB-FTDI virtual COM port (TE Technology's own manual); NOT Modbus"
-    baud_rate = 230400
+    BAUD_RATE_BY_FAMILY = {"tc720": 230400, "rs485": 9600}
 
-    def __init__(self, port: str = "COM9", address: int = 99):
+    def __init__(self, port: str = "COM9", address: int = 99, protocol_family: str = "tc720"):
         super().__init__()
-        self.port, self.address = port, address   # `address` carried forward as an observation only; unused by the documented protocol
+        if protocol_family not in self.BAUD_RATE_BY_FAMILY:
+            raise ValueError(f"unknown protocol_family {protocol_family!r}; expected 'tc720' or 'rs485'")
+        self.port, self.address, self.protocol_family = port, address, protocol_family
+        self.baud_rate = self.BAUD_RATE_BY_FAMILY[protocol_family]
         self._serial = None
+
+    @property
+    def protocol(self) -> str:
+        if self.protocol_family == "tc720":
+            return "TC-720 Appendix B ASCII hex/checksum packets over USB-FTDI virtual COM port (TE Technology's own manual); NOT Modbus"
+        return "TC-24-25-family Appendix F ASCII hex/checksum RS-485 packets, addressed (TE Technology's own manual); NOT Modbus"
 
     async def connect(self):
         try:
@@ -110,10 +134,11 @@ class LiveTETemperatureController(SensorAdapter):
     def status(self, now_s, stale_after_s=5.0):
         st = super().status(now_s, stale_after_s)
         return InstrumentStatus(**{**st.model_dump(), "detail": (
-            "packet encode/decode implemented against TE Technology's own published TC-720 protocol "
-            "(Appendix B), verified byte-for-byte against the manual's worked examples -- NEVER run "
-            "against the real controller. tec_current_a is not mapped (no verified current-in-amps "
-            "command exists in the manual).")})
+            f"packet encode/decode implemented against TE Technology's own published {self.protocol_family} "
+            "protocol, verified byte-for-byte against the manual's worked examples -- NEVER run against "
+            "the real controller, and NOT confirmed to be the right family for this unit (see class "
+            "docstring: a one-glance physical check, not a lab measurement, settles that). tec_current_a "
+            "is not mapped (no verified current-in-amps command exists in either manual).")})
 
     def _query(self, command_code: str):
         """Send a query packet and parse the response. Returns None (never raises) on any I/O or protocol
@@ -122,9 +147,14 @@ class LiveTETemperatureController(SensorAdapter):
         if self._serial is None:
             return None
         try:
-            self._serial.write(_tc720.encode_query(command_code).encode("ascii"))
-            raw = self._serial.read_until(_tc720.ACK.encode("ascii"))
-            resp = _tc720.decode_response(raw.decode("ascii"))
+            if self.protocol_family == "tc720":
+                self._serial.write(_tc720.encode_query(command_code).encode("ascii"))
+                raw = self._serial.read_until(_tc720.ACK.encode("ascii"))
+                resp = _tc720.decode_response(raw.decode("ascii"))
+            else:
+                self._serial.write(_rs485.encode_query(f"{self.address:02x}", command_code).encode("ascii"))
+                raw = self._serial.read_until(_rs485.ACK.encode("ascii"))
+                resp = _rs485.decode_response(raw.decode("ascii"))
             if not resp.checksum_ok:
                 return None
             return resp.scaled()
@@ -134,14 +164,17 @@ class LiveTETemperatureController(SensorAdapter):
     async def read(self, t):
         if not self._connected:
             return {c: missing_sample(t, c, self.id) for c in self.channels}
+        commands = _tc720.COMMANDS if self.protocol_family == "tc720" else _rs485.COMMANDS
+        actual_read = commands["actual_temp_c"]["read"]
+        set_read = commands["set_temp_c"]["readback"] if self.protocol_family == "tc720" else commands["set_temp_c"]["read"]
         out = {}
-        t_actual = self._query(_tc720.COMMANDS["actual_temp_c"]["read"])
+        t_actual = self._query(actual_read)
         out["t_rail_c"] = (Sample(t_s=t, channel="t_rail_c", value=t_actual, kind=Kind.MEASURED, source=self.id)
                            if t_actual is not None else missing_sample(t, "t_rail_c", self.id))
-        t_set = self._query(_tc720.COMMANDS["set_temp_c"]["readback"])
+        t_set = self._query(set_read)
         out["t_rail_setpoint_c"] = (Sample(t_s=t, channel="t_rail_setpoint_c", value=t_set, kind=Kind.MEASURED, source=self.id)
                                      if t_set is not None else missing_sample(t, "t_rail_setpoint_c", self.id))
-        # no verified current-in-amps command (see class docstring) -- always reported missing, never guessed
+        # no verified current-in-amps command for either family (see class docstring) -- always reported missing, never guessed
         out["tec_current_a"] = missing_sample(t, "tec_current_a", self.id)
         if t_actual is not None or t_set is not None:
             self.last_update_s = t

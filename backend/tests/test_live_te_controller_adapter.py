@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "backend"))
 
 from mh100_app.adapters import tc720_protocol as P
+from mh100_app.adapters import te_rs485_protocol as PR
 from mh100_app.adapters.live import LiveTETemperatureController
 
 
@@ -100,3 +101,45 @@ def test_status_detail_states_it_has_never_run_against_real_hardware():
     st = c.status(now_s=0.0)
     assert "NEVER run against the real controller" in st.detail
     assert "tec_current_a is not mapped" in st.detail
+    assert "NOT confirmed to be the right family" in st.detail
+
+
+def test_defaults_to_tc720_protocol_family():
+    c = LiveTETemperatureController()
+    assert c.protocol_family == "tc720"
+    assert c.baud_rate == 230400
+    assert "TC-720" in c.protocol
+
+
+def test_rejects_an_unknown_protocol_family():
+    with pytest.raises(ValueError):
+        LiveTETemperatureController(protocol_family="modbus")
+
+
+@pytest.mark.asyncio
+async def test_rs485_family_parses_a_real_protocol_response_into_a_sample():
+    """Same end-to-end proof as test_read_parses_a_real_protocol_response_into_a_sample, but for the
+    TC-24-25-family RS-485 candidate protocol -- uses the manual's own worked INPUT1 example (address 01)."""
+    c = LiveTETemperatureController(address=1, protocol_family="rs485")
+    assert c.baud_rate == 9600
+    c._connected = True
+    responses = {
+        PR.COMMANDS["actual_temp_c"]["read"]: b"*000003e8c0^",   # 100.0 (manual's own worked example)
+        PR.COMMANDS["set_temp_c"]["read"]: b"*000003e8c0^",      # reuse the same canned value for simplicity
+    }
+
+    class _FakeSerial:
+        def __init__(self):
+            self.last_command = None
+
+        def write(self, data):
+            # packet is *AACCDDDDDDDDSS(etx); CC is chars [3:5]
+            self.last_command = data.decode("ascii")[3:5]
+
+        def read_until(self, terminator):
+            return responses[self.last_command]
+
+    c._serial = _FakeSerial()
+    out = await c.read(5.0)
+    assert out["t_rail_c"].value == 100.0
+    assert out["tec_current_a"].value is None

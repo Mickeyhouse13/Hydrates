@@ -43,8 +43,16 @@ does not have verified, so `tec_current_a` is deliberately left unmapped rather 
 
 The repo's prior "observed COM9, address 99" note does not fit anywhere in this packet structure -- there
 is no address/node field in it, consistent with this being a direct point-to-point USB connection (one
-controller per virtual COM port), not a multi-drop bus. "address 99" is therefore left as an open,
-unexplained observation, not resolved by this protocol -- it is not invented away.
+controller per virtual COM port), not a multi-drop bus.
+
+UPDATE 2026-11-17, SAME DAY: this loose end is not just unexplained, it is evidence AGAINST this module
+being the real controller. `te_rs485_protocol.py` (added later the same day) implements the sibling
+TC-24-25-family RS-485 protocol, whose own manual documents "99" as a specific, named jumper-set setup
+address -- a match this module cannot offer. See that module's docstring for the full comparison and the
+one-glance physical check (nameplate, or USB-B vs RS-485 terminal on the rear panel) that would settle
+which family the real unit belongs to without a lab measurement. This module is kept, tested, and used as
+one of two real candidates -- not retracted -- because MP-2444 thermistor compatibility and general
+TE Technology sourcing don't by themselves rule it out either.
 """
 from __future__ import annotations
 
