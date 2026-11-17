@@ -54,6 +54,10 @@ def build(p):
         # bolt pattern/stiffness cannot be specified without inventing geometry the repo has not derived. This
         # remains an explicit open mechanical-design item (see docs/tec_integration_decision.md item 3) --
         # fabrication is blocked on it, not assumed resolved by omission.
+        # 2026-11-16: docs/clamp_bridge_load_path.md quantifies this conflict precisely (live-derived numbers,
+        # no bridge drawn -- a prior attempt caused real CAD interference) and lays out two undrawn candidate
+        # concepts. As currently modelled, with no bridge, the cold_plate_spring_i preload below has nowhere
+        # to react except the PEEK end carriers in cartridge.py -- exactly the rejected 309 um end-reacted case.
     else:
         tx, ty, tz = p.tec_size
         tx = min(tx, p.stack_x)

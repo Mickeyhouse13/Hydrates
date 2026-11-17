@@ -144,6 +144,14 @@ response, or an owner decision.
    rail-top z-level it would occupy already carries the capillary groove, the PT100 sensor pockets, and (above)
    the optical window/retaining-frame opening, so its real envelope and clearance to those features cannot be
    specified without inventing geometry this repo has not derived.
+   _Update 2026-11-16:_ `docs/clamp_bridge_load_path.md` sharpens this (still without drawing a bridge, after a
+   prior attempt caused real CAD interference): the frame's clear 8 mm aperture on the 12 mm rail leaves only
+   two 2 mm solid strips as non-optical rail-top real estate, the TEC/PT100 x-centres overlap only at the centre
+   module, and -- new finding -- the CAD as currently assembled has no bridge at all, so the 675 N would in fact
+   load the rail through the PEEK end carriers exactly as the review's rejected 309 µm case. Two undrawn concepts
+   are laid out (a local frame-strip boss competing with objective-WD stack budget; a side yoke outside the rail
+   footprint that avoids the optical stack entirely) and a third is considered and set aside (the kinematic
+   cartridge's seats are positioning features, not sized for this load, and don't get this for free under T2).
 4. **Controller — IDENTIFIED 2026-11-16.** The existing controller is the **TE Technology TC-720** (RS-485 PWM
    TEC controller), identified from the source paper (Chen et al., *Lab Chip* 2017, 17, 3051, which names a
    "TE Technology RS485" controller and a "TE Technology MP-2444" thermistor; the MP-2444 is a TC-720-compatible
