@@ -55,7 +55,7 @@ class Params:
     tec_module: str = "CP50141x3"
     tec_unit: tuple = (15.0, 15.0, 4.0)         # Same Sky CP50141 active footprint (SOURCED, docs/phase7_fluid_temperature_tec.md §4); used only if tec_module == "CP50141x3"
     tec_centers_x: tuple = (-15.6, 0.0, 15.6)   # module centres along X (docs/physics_design/07_thermal_tec_configuration.md §4): 46.2 mm span, meets the <=0.05 K axial-uniformity criterion
-    tec_single_size: tuple = (62.0, 62.0, 3.5)  # HP127_single fallback footprint (62x62 mm active area, MANUFACTURER_DOCUMENT per docs/cooling_comparison.md; thickness still a PLACEHOLDER -- not on the datasheet page used)
+    tec_single_size: tuple = (62.0, 62.0, 3.5)  # HP127_single fallback footprint (62x62 mm active area -- a PART-NUMBER ESTIMATE, not a verified datasheet figure, per docs/cooling_comparison.md and docs/tec_integration_decision.md Sec.2 (reconciled 2026-11-17, both now use the same caveat); thickness still a PLACEHOLDER -- not on the datasheet page used)
     heat_block: tuple = (60.0, 30.0, 6.0)       # heat-rejection interface placeholder
     insulation_plate_t: float = 2.0
     insulation_thickness: float = 6.0           # DECISION: 6 mm closed-cell AF/ArmaFlex (k 0.036 W/m.K) laterally around the cold stack; grade/installation to verify

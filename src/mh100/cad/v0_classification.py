@@ -90,6 +90,14 @@ TABLE = {
                       "real CP50141 (or selected) TEC module once selected/qualified", True, "PETG/rigid resin (dimension-stable)"),
     "tec_module_2": (PRINTABLE_MOCKUP, "as tec_module_1", "real TEC module", True, "PETG/rigid resin"),
     "tec_module_3": (PRINTABLE_MOCKUP, "as tec_module_1", "real TEC module", True, "PETG/rigid resin"),
+    "tec_envelope_HP127_single": (PRINTABLE_MOCKUP,
+                                   "dummy mechanical mock of the owner's existing single TE Technology HP-127-1.4-1.5-74 module "
+                                   "(V1's decided Path A per docs/tec_integration_decision.md Sec.2) -- V0 has NO real TEC function or "
+                                   "compression load, same as tec_module_1-3; only buildable with cooled_length>=~63mm (see "
+                                   "v0_print.TEC_MODULES['single'] -- the default 50mm rail is geometrically too short to clear the "
+                                   "feedthrough, per tests/test_cad.py's pre-existing finding)",
+                                   "real HP-127-1.4-1.5-74 once the interposer (Part D Sec.2) is designed -- this mockup does NOT "
+                                   "validate that interposer, only the module's own 62x62mm footprint", True, "PETG/rigid resin"),
 
     # ---- cold rail / cold plate: precision/thermal, MACHINE final, printable V0 mockup -----------------
     "cold_rail": (MACHINE, "dry-contact groove floor finish and flatness matter to the thermal contact -- a print cannot deliver that",

@@ -18,11 +18,16 @@ def test_every_row_has_all_required_fields_nonempty():
             assert r[field], f"{r['system']} missing {field}"
 
 
-def test_microscope_mount_row_flags_the_stage_footprint_blocker():
+def test_microscope_mount_row_does_not_overclaim_a_blocker():
+    """Corrected 2026-11-17: the stage-footprint comparison this row used to cite was invalid (travel
+    range vs plate size, not an actual fit measurement) -- the row must not claim BLOCKER status from it,
+    and must point to a physical measurement, not a redesign."""
     rows = M.integration_rows()
     mic = next(r for r in rows if "microscope" in r["system"].lower())
-    assert "OPEN -- BLOCKER" in mic["mechanical_status"]
-    assert "75x50" in mic["mechanical_status"] or "75x50" in mic["gates"]
+    assert "OPEN -- BLOCKER" not in mic["mechanical_status"]
+    assert "UNDETERMINED" in mic["mechanical_status"]
+    assert "travel range" in mic["mechanical_status"]
+    assert "test-fit" in mic["action_items"] or "Measure" in mic["action_items"]
 
 
 def test_tc720_row_distinguishes_model_identification_from_protocol_resolution():

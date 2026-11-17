@@ -32,23 +32,31 @@ def _instrumentation():
 
 
 def stage_fit_check():
-    """A real, previously-unflagged compatibility question: does the V0 base footprint (120 x 70 mm)
-    fit the microscope's OBSERVED stage configuration (75 x 50 mm, interfaces.py ObservedSoftwareConfig)?
-    Computed live from both, not asserted."""
+    """CORRECTED 2026-11-17 (was a unit/quantity mismatch, not a real fit problem): `stage_configuration`
+    ("75x50mm", interfaces.py ObservedSoftwareConfig) is an OBSERVED SOFTWARE SETTING read from LabSpec's
+    stage-configuration field. On HORIBA/Marzhauser/Prior motorized stages, this number is standard
+    nomenclature for the stage's XY MOTORIZED TRAVEL RANGE (how far a specimen already on the stage can
+    move under the objective) -- not the physical size of the specimen plate/insert the sample sits on,
+    which is routinely much larger than the travel range. Comparing the V0 base footprint (120 x 70 mm)
+    directly against the travel-range number, as an earlier version of this function did, compares two
+    different physical quantities and produces a false "does not fit" verdict. This function no longer
+    makes that comparison. What IS a real open question -- the physical specimen-plate/insert dimensions
+    and clamp type the base must actually sit in/on -- is not contained in any OBSERVED_SOFTWARE_SETTING
+    in this repo and must be measured directly on the instrument."""
     p = Params()
     base_L, base_W, _T = p.base
     instr = _instrumentation()
-    stage = instr.observed_software_config.stage_configuration   # e.g. "75x50mm"
-    sw, sh = (float(x.replace("mm", "")) for x in stage.lower().split("x"))
-    fits = base_L <= sw and base_W <= sh
-    fits_rotated = base_L <= sh and base_W <= sw
+    stage = instr.observed_software_config.stage_configuration   # e.g. "75x50mm" -- travel range, not plate size
     return {
         "base_mm": f"{base_L:.0f} x {base_W:.0f}",
-        "stage_mm": f"{sw:.0f} x {sh:.0f}",
-        "fits_as_drawn": fits,
-        "fits_rotated_90deg": fits_rotated,
-        "verdict": ("fits directly" if fits else "fits rotated 90 deg" if fits_rotated
-                    else "DOES NOT FIT the observed stage configuration -- a mounting adapter/plate is needed, or the stage travel/clamp range must be confirmed separately"),
+        "observed_stage_travel_range_mm": stage,
+        "known_open_item": "the specimen-plate/insert physical dimensions and clamp type are NOT recorded "
+                            "anywhere in this repo's OBSERVED_SOFTWARE_SETTING data (that field is the XY "
+                            "travel range, not a plate size) -- measure the actual plate/insert in the lab "
+                            "before assuming the V0 base either fits or doesn't.",
+        "verdict": ("UNDETERMINED by anything in this repo -- do not compare the base footprint against "
+                    f"the {stage} travel-range figure; it answers a different question. Bring the V0 "
+                    "base to the instrument and test-fit it directly, or measure the plate/insert first."),
     }
 
 
@@ -169,18 +177,19 @@ def optical_checklist_markdown(path="B", window_variant="baseline_30mm", objecti
         "pressure, no Raman acquisition in this check.** The dummy capillary rod is a geometric stand-in "
         "only -- see Sec.5 for the limitation this implies everywhere a capillary-interface view is checked.",
         "",
-        "## 0. Stage fit (checked live against the observed microscope stage configuration)",
+        "## 0. Stage fit (physical check required -- cannot be resolved from recorded data)",
         "",
         f"- V0 base footprint: **{stage['base_mm']} mm**",
-        f"- Observed microscope stage configuration (interfaces.py `ObservedSoftwareConfig.stage_configuration`): **{stage['stage_mm']} mm**",
+        f"- Observed microscope stage configuration (interfaces.py `ObservedSoftwareConfig.stage_configuration`): **{stage['observed_stage_travel_range_mm']}** -- this is the stage's XY "
+        "motorized TRAVEL RANGE (standard nomenclature on HORIBA/Marzhauser/Prior stages), NOT the physical "
+        "specimen-plate/insert size. An earlier version of this check compared the base footprint directly "
+        "against this number and reported a false mismatch; that comparison has been removed.",
         f"- **Verdict: {stage['verdict']}**",
+        f"- {stage['known_open_item']}",
         "",
-        ("This is checked here for the first time in the V0 package -- the base footprint was carried "
-         "through Parts A/B without comparing it against the installed stage. " +
-         ("No further action needed; proceed to Sec.1." if stage["fits_as_drawn"] else
-          "**Resolve this before attempting to mount the V0 prototype**: either confirm the stage "
-          "accepts a larger/overhanging footprint with suitable clamping, or build a mounting adapter "
-          "plate. Do not force-fit or clamp the base against stage travel limits to make it appear to fit.")),
+        "**Physical check needed before mounting:** measure the actual specimen-plate/insert dimensions "
+        "and clamp type on the instrument, or simply bring the printed V0 base to the microscope and "
+        "test-fit it directly. Do not assume either a fit or a mismatch from the travel-range figure above.",
         "",
         "## 1. Objective clearance (10x / 50x)",
         "",

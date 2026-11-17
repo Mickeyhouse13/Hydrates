@@ -8,14 +8,19 @@ pytest.importorskip("cadquery")
 from mh100.cad import v0_optical as O
 
 
-def test_stage_fit_check_computed_live_and_flags_the_real_mismatch():
+def test_stage_fit_check_does_not_compare_base_footprint_to_the_travel_range():
+    """CORRECTED 2026-11-17: stage_configuration ("75x50mm") is the stage's XY travel range (standard
+    nomenclature on motorized microscope stages), not a physical plate/insert size -- comparing the V0
+    base footprint (120x70mm) against it is a units/quantity mismatch, not a real fit check. This test
+    locks in the corrected behavior: no fits_as_drawn/fits_rotated_90deg claim, no false "DOES NOT FIT"."""
     r = O.stage_fit_check()
     assert r["base_mm"] == "120 x 70"
-    assert r["stage_mm"] == "75 x 50"
-    # 120x70 does not fit a 75x50 stage in either orientation -- this is a real finding, not invented
-    assert r["fits_as_drawn"] is False
-    assert r["fits_rotated_90deg"] is False
-    assert "DOES NOT FIT" in r["verdict"]
+    assert r["observed_stage_travel_range_mm"] == "75x50mm"
+    assert "fits_as_drawn" not in r
+    assert "fits_rotated_90deg" not in r
+    assert "DOES NOT FIT" not in r["verdict"]
+    assert "UNDETERMINED" in r["verdict"]
+    assert "travel range" in r["known_open_item"] or "travel range" in r["verdict"]
 
 
 def test_objective_clearance_rows_cite_both_objectives_with_known_open_items():

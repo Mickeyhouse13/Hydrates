@@ -15,7 +15,7 @@ The MH-100 Rev A design (phase6_architecture.md §3) found that 30×30 mm module
 | Item | Value | Provenance |
 |---|---|---|
 | TEC module | TE Technology HP-127-1.4-1.5-74 | OWNER_CONFIRMED_REUSE |
-| Active area | 62 × 62 mm (est. from part number) | MANUFACTURER_DOCUMENT |
+| Active area | 62 × 62 mm (est. from part number) | PART-NUMBER ESTIMATE, not a verified datasheet figure (reconciled 2026-11-17 with `docs/tec_integration_decision.md`, which uses the same caveat for this number) |
 | Rated Qmax | 65 W | MANUFACTURER_DOCUMENT |
 | Thermistor | MP-2444 | OWNER_CONFIRMED_REUSE |
 | Controller | RS485 PID (model unknown) | OWNER_CONFIRMED_REUSE |

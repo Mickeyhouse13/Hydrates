@@ -69,16 +69,21 @@ FEEDTHROUGH = {
 }
 
 
-def _pn_lookup(path="B", window_variant="baseline_30mm", objective="10x"):
+def _pn_lookup(path="B", window_variant="baseline_30mm", objective="10x", tec_module="array"):
     """part_name -> MH100-V0-<tag>-NNN, exactly as v0_report numbers them (manifest + coupons)."""
     from . import v0_report as R
-    rows = R.print_manifest_rows(path, window_variant, objective)
+    rows = R.print_manifest_rows(path, window_variant, objective, tec_module)
     return {r["part_name"]: r["part_number"] for r in rows}
 
 
-def assembly_sequence_rows(path="B", window_variant="baseline_30mm", objective="10x"):
-    """Part B item 1-2: printed-part sequence with real part numbers, in build order."""
-    pn = _pn_lookup(path, window_variant, objective)
+def assembly_sequence_rows(path="B", window_variant="baseline_30mm", objective="10x", tec_module="array"):
+    """Part B item 1-2: printed-part sequence with real part numbers, in build order.
+
+    tec_module="single" (added 2026-11-17) skips the hardcoded 3-module array steps below and lets the
+    dynamic remaining-parts loop place the single tec_envelope_HP127_single dummy instead -- it is not in
+    `placed`, is v0_mockup_ok=True, and gets a generic-but-correct "geometry/clearance check only" action
+    from that loop, same as every other TEC-adjacent routing-envelope part."""
+    pn = _pn_lookup(path, window_variant, objective, tec_module)
     topo = "T2" if path == "B" else "T1"
 
     def row(part, step, note, fasten="hand-fit, no fastener (CAD omits one here)"):
@@ -100,8 +105,9 @@ def assembly_sequence_rows(path="B", window_variant="baseline_30mm", objective="
             row("cartridge_adjuster_3", 9, "Rest the third support point on the flat base top (no seat cut -- by design, cartridge.py)."),
             row("liquid_cold_plate", 10, "Place the liquid cold plate beneath the rail/TEC stack position. NO preload spring is installed in V0 -- Part A/D: the 675 N TEC preload path is BLOCKED, never reacted through a printed part.", "none -- do not install cold_plate_spring_1-4 in V0 (v0_mockup_ok=False)"),
         ]
-        for i in (1, 2, 3):
-            rows.append(row(f"tec_module_{i}", 10 + i, "Set the dummy TEC mock into its pocket under the rail. No compression load, no real thermal function -- geometry/footprint check only."))
+        if tec_module == "array":
+            for i in (1, 2, 3):
+                rows.append(row(f"tec_module_{i}", 10 + i, "Set the dummy TEC mock into its pocket under the rail. No compression load, no real thermal function -- geometry/footprint check only."))
     else:
         rows += [
             row("cold_rail", 4, "Lower the cold rail into its seat on the base, groove up."),
@@ -110,12 +116,14 @@ def assembly_sequence_rows(path="B", window_variant="baseline_30mm", objective="
             row("isolation_spacer_3", 7, "Stack isolation spacer 3."),
             row("isolation_spacer_4", 8, "Stack isolation spacer 4."),
         ]
-        for i in (1, 2, 3):
-            rows.append(row(f"tec_module_{i}", 8 + i, "Set the dummy TEC mock directly on the hot block/isolation stack. No compression load."))
+        if tec_module == "array":
+            for i in (1, 2, 3):
+                rows.append(row(f"tec_module_{i}", 8 + i, "Set the dummy TEC mock directly on the hot block/isolation stack. No compression load."))
+        n_t1 = max(r["step"] for r in rows)   # 11 for "array" (steps 9-11 used), 8 for "single" (TEC dummy placed later by the dynamic loop below)
         rows += [
-            row("heat_rejection_block", 12, "Place the hot-side block on top of the dummy TEC stack."),
-            row("hot_side_strap", 13, "Lay the copper-strap mock from the hot block toward external_sink_block."),
-            row("external_sink_block", 14, "Place the external sink-block mock outside the enclosure footprint."),
+            row("heat_rejection_block", n_t1 + 1, "Place the hot-side block on top of the dummy TEC stack."),
+            row("hot_side_strap", n_t1 + 2, "Lay the copper-strap mock from the hot block toward external_sink_block."),
+            row("external_sink_block", n_t1 + 3, "Place the external sink-block mock outside the enclosure footprint."),
         ]
 
     n = max(r["step"] for r in rows)
@@ -140,7 +148,7 @@ def assembly_sequence_rows(path="B", window_variant="baseline_30mm", objective="
     for pid, (_fn, parts_str) in PORTS.items():
         for part_name in (s.strip() for s in parts_str.split(",")):
             reverse_port.setdefault(part_name, pid)
-    p_live, parts_live = V.v0_parts(path, window_variant, objective)
+    p_live, parts_live = V.v0_parts(path, window_variant, objective, tec_module)
     remaining = [x for x in sorted(parts_live, key=lambda x: x.name) if x.name not in placed]
     n = max(r["step"] for r in rows)
     for part in remaining:
@@ -187,10 +195,10 @@ def connector_access_rows():
     return rows
 
 
-def fit_check_form_rows(path="B", window_variant="baseline_30mm", objective="10x"):
+def fit_check_form_rows(path="B", window_variant="baseline_30mm", objective="10x", tec_module="array"):
     """Part B 'measurable fit-check form': one row per interface that needs a go/no-go physical
     measurement against its CAD nominal, pulled live from Params (not hand-typed numbers)."""
-    p, _parts = V.v0_parts(path, window_variant, objective)
+    p, _parts = V.v0_parts(path, window_variant, objective, tec_module)
     base_L, base_W, base_T = p.base
     rows = [
         {"check": "Base overall footprint", "nominal_mm": f"{base_L:.3f} x {base_W:.3f} x {base_T:.3f}", "tolerance_mm": "+/-0.3", "method": "calipers, both axes + thickness", "pass_fail": ""},
@@ -219,10 +227,10 @@ def fit_check_form_rows(path="B", window_variant="baseline_30mm", objective="10x
     return rows
 
 
-def assembly_manual_markdown(path="B", window_variant="baseline_30mm", objective="10x"):
-    tag = V.config_tag(path, window_variant)
+def assembly_manual_markdown(path="B", window_variant="baseline_30mm", objective="10x", tec_module="array"):
+    tag = V.config_tag(path, window_variant, tec_module)
     topo = "T2" if path == "B" else "T1"
-    seq = assembly_sequence_rows(path, window_variant, objective)
+    seq = assembly_sequence_rows(path, window_variant, objective, tec_module)
     conn = connector_access_rows()
 
     lines = [
@@ -328,9 +336,9 @@ def assembly_manual_markdown(path="B", window_variant="baseline_30mm", objective
     return "\n".join(lines)
 
 
-def fit_check_form_markdown(path="B", window_variant="baseline_30mm", objective="10x"):
-    tag = V.config_tag(path, window_variant)
-    rows = fit_check_form_rows(path, window_variant, objective)
+def fit_check_form_markdown(path="B", window_variant="baseline_30mm", objective="10x", tec_module="array"):
+    tag = V.config_tag(path, window_variant, tec_module)
+    rows = fit_check_form_rows(path, window_variant, objective, tec_module)
     lines = [
         f"# MH-100 V0 fit-check form -- config `{tag}` ({objective} objective)",
         "",
@@ -358,17 +366,17 @@ def fit_check_form_markdown(path="B", window_variant="baseline_30mm", objective=
     return "\n".join(lines)
 
 
-def write_assembly_manual(path="B", window_variant="baseline_30mm", objective="10x", out=None):
-    tag = V.config_tag(path, window_variant)
+def write_assembly_manual(path="B", window_variant="baseline_30mm", objective="10x", out=None, tec_module="array"):
+    tag = V.config_tag(path, window_variant, tec_module)
     out = pathlib.Path(out) if out else V.OUT / tag / "assembly_manual.md"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(assembly_manual_markdown(path, window_variant, objective))
+    out.write_text(assembly_manual_markdown(path, window_variant, objective, tec_module))
     return out
 
 
-def write_fit_check_form(path="B", window_variant="baseline_30mm", objective="10x", out=None):
-    tag = V.config_tag(path, window_variant)
+def write_fit_check_form(path="B", window_variant="baseline_30mm", objective="10x", out=None, tec_module="array"):
+    tag = V.config_tag(path, window_variant, tec_module)
     out = pathlib.Path(out) if out else V.OUT / tag / "fit_check_form.md"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(fit_check_form_markdown(path, window_variant, objective))
+    out.write_text(fit_check_form_markdown(path, window_variant, objective, tec_module))
     return out

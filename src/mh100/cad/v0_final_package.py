@@ -23,7 +23,8 @@ def deliverables_manifest():
     """Every file Parts A-F produced, grouped by part. Paths are relative to the repo root. This is a
     manual inventory (not a directory walk) so a stray file never silently becomes a 'deliverable' --
     each entry was deliberately produced by the part named."""
-    pathA_configs = ["pathA_T1_baseline_30mm", "pathA_T1_extended_48mm", "pathB_T2_baseline_30mm", "pathB_T2_extended_48mm"]
+    pathA_configs = ["pathA_T1_baseline_30mm", "pathA_T1_extended_48mm", "pathB_T2_baseline_30mm", "pathB_T2_extended_48mm",
+                      "pathA_T1_baseline_30mm_tec-single", "pathB_T2_baseline_30mm_tec-single"]   # the last 2 added 2026-11-17 (audit fix: single-HP127 TEC dummy)
     rows = []
     for cfg in pathA_configs:
         base = f"outputs/prototype_v0/{cfg}"

@@ -41,11 +41,11 @@ def _orientation_and_supports(part):
     return "as-modelled orientation -- no clear best axis from geometry alone", "verify in slicer"
 
 
-def print_manifest_rows(path="B", window_variant="baseline_30mm", objective="10x"):
+def print_manifest_rows(path="B", window_variant="baseline_30mm", objective="10x", tec_module="array"):
     """Part A item 5: one row per PRINTABLE part for this config -- material candidate, quantity,
     orientation, supports, post-processing, dimensional inspection, part number."""
-    p, parts = V.v0_parts(path, window_variant, objective)
-    tag = V.config_tag(path, window_variant)
+    p, parts = V.v0_parts(path, window_variant, objective, tec_module)
+    tag = V.config_tag(path, window_variant, tec_module)
     rows = []
     pn = 0
     for part in sorted(parts, key=lambda x: x.name):
@@ -101,9 +101,9 @@ def print_manifest_rows(path="B", window_variant="baseline_30mm", objective="10x
     return rows
 
 
-def write_print_manifest(path="B", window_variant="baseline_30mm", objective="10x", out=None):
-    rows = print_manifest_rows(path, window_variant, objective)
-    tag = V.config_tag(path, window_variant)
+def write_print_manifest(path="B", window_variant="baseline_30mm", objective="10x", out=None, tec_module="array"):
+    rows = print_manifest_rows(path, window_variant, objective, tec_module)
+    tag = V.config_tag(path, window_variant, tec_module)
     out = pathlib.Path(out) if out else OUT_V0 / tag / "print_manifest.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", newline="") as f:

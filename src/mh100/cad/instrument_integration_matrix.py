@@ -24,11 +24,11 @@ def integration_rows():
         {
             "system": "HORIBA LabRAM HR Evolution microscope (mount + optical path)",
             "integration_path": "mechanical mount on the instrument stage; reflected illumination through the objective (docs/tec_integration_decision.md Rev A default)",
-            "mechanical_status": "OPEN -- BLOCKER. Part C (`v0_optical.stage_fit_check()`) found the V0 base footprint (120x70 mm) does NOT fit the observed stage configuration (75x50 mm) in either orientation.",
+            "mechanical_status": "OPEN -- UNDETERMINED (corrected 2026-11-17, was wrongly marked a BLOCKER). Part C's `v0_optical.stage_fit_check()` previously compared the V0 base footprint (120x70 mm) directly against the observed `stage_configuration` figure (75x50 mm) and reported a mismatch; that figure is the stage's XY motorized travel range (standard microscope-stage nomenclature), not the physical specimen-plate/insert size, so the comparison was invalid and has been removed. The real question -- does the base fit the actual plate/insert and clamp -- is simply unmeasured.",
             "data_status": "N/A -- this row is the physical mount, not a data path",
             "covered_by": "Part C (docs/MH100_V0 optical checklist, this repo's outputs/prototype_v0/*/optical_verification_checklist.md)",
-            "action_items": "Resolve the stage-footprint mismatch (redesign the V0/V1 base footprint, or confirm a different/adjustable stage) before ANY physical mounting attempt.",
-            "gates": "Part E's own remaining rows below assume the instrument can be mounted; until this closes, none of them can be exercised on the real microscope, only read from documentation.",
+            "action_items": "Measure the specimen-plate/insert physical dimensions and clamp type on the instrument, or bring the printed V0 base and test-fit it directly -- a 5-minute physical check, not a redesign, unless that check shows an actual mismatch.",
+            "gates": "Part E's own remaining rows below assume the instrument can be mounted; until this is physically checked, none of them can be exercised on the real microscope, only read from documentation.",
         },
         {
             "system": "HORIBA LabSpec 6 software (Raman spectra + live video)",
@@ -154,9 +154,10 @@ def matrix_markdown():
         "stand as recorded.",
         "- It does not substitute for Part F's pressure-system qualification gate: every row above "
         "concerns sensing, software, and mounting integration, never the methane pressure boundary.",
-        "- The one genuinely new finding surfaced here (rather than carried forward) is the stage-footprint "
-        "mismatch row's gating effect on every other mechanical-integration row: until that closes, no "
-        "other row in this matrix can be verified on the actual instrument, only read from its documentation.",
+        "- The microscope-mount row's gating effect on every other mechanical-integration row is real: "
+        "until the base is physically test-fit (a measurement, not a redesign -- see Sec.0's corrected "
+        "stage-fit check), no other row in this matrix can be verified on the actual instrument, only "
+        "read from its documentation.",
     ]
     return "\n".join(lines)
 

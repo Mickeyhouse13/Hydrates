@@ -63,7 +63,8 @@ def build(p):
         tx = min(tx, p.stack_x)
         parts.append(Part("tec_envelope_HP127_single", box(-tx / 2, tx / 2, -ty / 2, ty / 2, p.z_tec_bottom, p.z_rail_bottom), "tec", "thermal",
                           provisional=True,
-                          notes=("Wenqi's existing TE Technology HP-127-1.4-1.5-74 active-area footprint (62x62 mm, MANUFACTURER_DOCUMENT). "
+                          notes=("Wenqi's existing TE Technology HP-127-1.4-1.5-74 active-area footprint (62x62 mm -- a part-number estimate, "
+                                 "not a verified datasheet figure; docs/tec_integration_decision.md Sec.2). "
                                  "Drawn for comparison only (docs/tec_integration_decision.md); this footprint does NOT fit the T2 rail/envelope "
                                  "interface as currently modelled (60x12 mm rail in a 60x30 mm TEC envelope) -- the cartridge/base would need "
                                  "redesigning around a heat-spreading interposer, which is NOT drawn here.")))
