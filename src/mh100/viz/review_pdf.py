@@ -54,7 +54,7 @@ INTERFACE = [
     "Capillary support: the visual-review CAD floated the capillary 55 um above the groove floor (not a verified dry contact; bound 1.05 K). The CAD now seats the nominal capillary on the floor (capillary_seating = floor).",
     "Thermal contact is a gas wedge with an unmeasured gap delta0: offset 0.39 K (flat floor, 2 um), 0.22 K (V-groove), 0.17 K (round bottom); the 50 um 'film' was a groove clearance, not a gas gap.",
     "Cover clearance: 5 um nominal gives -43 .. +48 um worst case (interference possible). Adopted 60 um nominal: +12 .. +103 um worst case (ASSUMED tolerances). The cover never retains the capillary.",
-    "TEC: 3 x 15 mm baseline (46.2 mm); 4 do not fit the 60 mm rail. 225 N per module (1 MPa, to be confirmed): an end-reacted load path bows the rail ~309 um; the load must close through the rail thickness via a rigid clamp bridge.",
+    "TEC: 3 x 15 mm baseline (46.2 mm); 4 do not fit the 60 mm rail. 225 N per module (1 MPa, SOURCED from the Same Sky datasheet): an end-reacted load path bows the rail ~309 um; the load must close through the rail thickness via a rigid clamp bridge.",
     "Pressure boundary: ISCO 65DM 10,000 psi exceeds the documented 5000 psi fittings and the unrated capillary; hydrate-blockage, trapped-pressure dissociation and rupture scenarios need relief, pump limit, enclosure relief and vent (all undesigned).",
     "No CAD interference in either objective configuration (10x and 50x provisional). Nothing here is fabrication-ready.",
 ]

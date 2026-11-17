@@ -113,7 +113,7 @@ air–water interface in the capillary under reflected illumination. That is wha
 | Active area | 62×62 mm (part-number estimate) | 3×(15×15) mm, 46.2 mm span (centres −15.6/0/+15.6) |
 | Capacity vs 0.84 W design load | ~77× oversized (COP ≈0.1–0.2 at this duty) | 16–19× (COP better, exact value module-current-dependent) |
 | Fits current T2 cartridge (60×12 mm rail in a 60×30 mm TEC envelope) | **No** — needs the cartridge/base redesigned around a heat-spreading interposer; not drawn | Yes, as drawn (`tec_module_1/2/3`), subject to item 3 below |
-| Preload / mechanical load path | Not characterized by this module's mounting; existing hardware, presumably already running without a measured preload problem | ~225 N/module, 675 N total (1 MPa assembly compression, **unconfirmed with Same Sky**); clamp-bridge concept identified (`docs/rev_a_interface_review.md` §0) but **not drawn** (see §3) |
+| Preload / mechanical load path | Not characterized by this module's mounting; existing hardware, presumably already running without a measured preload problem | ~225 N/module, 675 N total (1 MPa assembly compression, **SOURCED from the Same Sky CP50141 datasheet**); clamp-bridge concept identified (`docs/rev_a_interface_review.md` §0) but **not drawn** (see §3) |
 | Controller | Existing RS-485 PID (model/protocol not identified in the repo); compatibility with 3×5A/2.1V modules in series/parallel is **unconfirmed** | Same open question — no controller selected either |
 | Illumination | No longer a differentiator (§1) | No longer a differentiator (§1) |
 | Integration risk for a first bench prototype | **Lower** — no new TEC procurement, controller already running, only the interposer/mount is new | Higher — new procurement, new controller sizing/verification, new preload mechanism |
@@ -152,9 +152,14 @@ response, or an owner decision.
    jumpers, operating point ≈1.05 V / 0.76 A / 0.80 W, ≈0.3 mA control resolution. The wiring layout is in
    `docs/interface_control_port_map.md` (TEC power on +Y, PT100 sensing on −Y, 54 mm apart). **Controller
    identification and regulation at sub-ampere / ≈0.3 mA remain BLOCKED** — a lab/vendor fact, not resolved here.
-5. **Same Sky preload rating.** The 1 MPa assembly-compression figure behind the 225 N/module, 675 N/3-module
-   preload is **not confirmed with Same Sky** — flagged as such since `docs/physics_design/07_thermal_tec_configuration.md`
-   §4 first raised it.
+5. **Same Sky preload rating — RESOLVED 2026-11-16 (magnitude only).** The 1 MPa assembly-compression figure behind
+   the 225 N/module, 675 N/3-module preload is the Same Sky CP50141 datasheet's own SPECIFICATIONS-table value
+   (SOURCED; the same figure recurs across the CP50/CP39H/CP90H family, so it is the manufacturer's stated assembly
+   pressure, not our assumption — single value, no tolerance band). What remains open is **not the number but the
+   clamp-bridge load path** (item 3) that must apply 675 N without reacting it through the capillary or PEEK, plus
+   the separate manufacturer question of whether reduced compression with a thermal interface material is acceptable.
+   _(Superseded note, kept for history: previously flagged "not confirmed with Same Sky" since
+   `docs/physics_design/07_thermal_tec_configuration.md` §4 first raised it.)_
 6. **Illumination mode** (§1): confirm reflected-light adequacy in the lab before deciding whether either path
    needs a through-stage optical aperture.
 7. **Simulated vs actual temperature uniformity, cooling response, and cost** for both paths — the comparisons

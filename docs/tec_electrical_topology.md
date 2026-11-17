@@ -40,5 +40,5 @@ The operating point is **low-voltage, sub-ampere** — far below the full-rating
 - **Controller compatibility:** the TE Technology controller (model, output stage, current resolution) is UNIDENTIFIED in the repo, and the Lavolta BPS-305 bench supply's regulation at 0.2–1.7 V with ≈0.3 mA resolution is unverified (`docs/tec_selection_curves.md`). Whether either can hold the rail stable is the open electrical question — resolvable only by testing the actual controller.
 - **Lead gauge / connector / terminal:** the supplied 20 AWG, 100 mm leads set a starting point, but the external connector, terminal block and strain relief are undecided (CAD envelopes only).
 - **Feedthrough sealing:** the +Y power penetration is an unsealed hole in the model.
-- **Preload load path:** the ~675 N (3 × ~225 N) assembly preload and its clamp-bridge remain open (`docs/tec_integration_decision.md` §3); unrelated to wiring but required before any TEC release.
+- **Preload load path:** the ~675 N (3 × ~225 N) assembly preload magnitude is SOURCED from the Same Sky CP50141 datasheet (1 MPa assembly compression); what remains open is its **clamp-bridge reaction path** (`docs/tec_integration_decision.md` §3) — unrelated to wiring but required before any TEC release.
 

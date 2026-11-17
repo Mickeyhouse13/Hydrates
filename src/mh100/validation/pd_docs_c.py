@@ -130,7 +130,7 @@ def doc07(ctx):
           f"* **Cold-side load.** {q_case:.2f} W at the coldest case C ({case_c['case']}), from the Phase 6/7 budget (MODELLED, T2).",
           f"* **Drive current and power** from the extracted manufacturer curves (CP50141 x 3, thermal parallel / electrical series):", "",
           table(["plate R [K/W]", "coolant [C]", "I [A]", "I/Imax", "P_el [W]", "Q_hot [W]", "T_hot [C]", "capacity ratio"], [[f(o["R_plate_K_W"], 2), f(o["coolant_C"], 0), f(o.get("I_A"), 3), f(o.get("I_over_Imax"), 3), f(o.get("P_el_W"), 3), f(o.get("Qh_W"), 3), f(o.get("Th_C"), 2), f(o.get("capacity_ratio"), 1)] for o in op_rows]), "",
-          f"* **Thermal interface and preload.** {pre['F_hot_N']:.0f} N per module (datasheet 1 MPa, to be confirmed with Same Sky); cold footprint 12 x 15 mm; the load must close through the rail thickness (end-reacted path bows the rail {tm.rail_bow_um(3, 225.0):.0f} um).",
+          f"* **Thermal interface and preload.** {pre['F_hot_N']:.0f} N per module (Same Sky datasheet 1 MPa, SOURCED); cold footprint 12 x 15 mm; the load must close through the rail thickness (end-reacted path bows the rail {tm.rail_bow_um(3, 225.0):.0f} um).",
           f"* **Hot side.** 2.5 W heat rejection needs ~{ch['flow_ml_min']:.0f} mL/min for a 1 K coolant rise; a 2 mm serpentine gives ~{ch['R_wall_coolant_K_W']:.2f} K/W wall-to-coolant (not the 0.1 K/W assumed earlier); the extracted curves keep a large capacity margin at that value. Coolant fittings outside the sealed volume.", "",
           "No TEC is selected: the shortlist remains CP50141 / CP35147 / CP20151.", "",
           "## 5. Experimental calibration protocol (the model is made testable)", "",

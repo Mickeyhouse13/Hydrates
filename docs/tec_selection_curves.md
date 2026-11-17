@@ -31,46 +31,46 @@ CP50141 and CP35147 reproduce their rated Q_max, ΔT_max and V_max to within the
 
 - **The design cases operate at 0.05–0.35 × I_max per module, partly below the lowest drawn current (20 % of I_max).** The curves are read directly only between drawn currents; below them the result is **extrapolated** and flagged.
 - **Method:** at the operating ΔT the five drawn curves are fitted with a quadratic in current (Q = a + bI + cI², no assumption about α, R or K); then linear in Th between the 27 and 50 °C sets (**extrapolated below 27 °C: the hot side runs at 15–26 °C**). The quadratic reproduces the drawn points to ≤ 0.07 W (Q) and ≤ 0.06 V (V); the dependence of the extrapolation on the data used (5 curves vs the 3 lowest) is ≤ 0.12 W at the operating points (up to 0.15 W at ΔT = 10 K).
-- The earlier **rated-point model** and a **constant-parameter fit to the curves** (`tec_curve_fit_residuals.csv`: residuals up to 0.4 W and 0.2 V, i.e. these curves are not of constant-α/R/K form) predict required currents within 11 % and electrical power within 32 % of the curve-based values for the design cases (`tec_curve_model_comparison.csv`): the rated-point screening of Phase 7 was adequate for ranking, not for final numbers.
+- The earlier **rated-point model** and a **constant-parameter fit to the curves** (`tec_curve_fit_residuals.csv`: residuals up to 0.4 W and 0.2 V, i.e. these curves are not of constant-α/R/K form) predict required currents within 11 % and electrical power within 31 % of the curve-based values for the design cases (`tec_curve_model_comparison.csv`): the rated-point screening of Phase 7 was adequate for ranking, not for final numbers.
 
 | module | case | load [W] | ΔT [K] | I from curves [A] | P_el [W] | below lowest drawn curve | I rated-point [A] | P rated-point [W] |
 |---|---|---|---|---|---|---|---|---|
-| CP50141 | A 60 bar, 3 K | 0.716 | 15.39 | 0.895 | 0.343 | True | 0.91 | 0.367 |
-| CP50141 | B 45 bar, 5 K | 0.926 | 20.37 | 1.28 | 0.736 | False | 1.256 | 0.692 |
-| CP50141 | C 30 bar, 1 K (ice-limited) | 0.933 | 20.54 | 1.295 | 0.754 | False | 1.269 | 0.706 |
-| CP50141 | D 80 bar, 1 K | 0.513 | 10.54 | 0.596 | 0.136 | True | 0.608 | 0.165 |
-| CP35147 | A 60 bar, 3 K | 0.716 | 15.39 | 0.828 | 0.418 | False | 0.77 | 0.358 |
-| CP35147 | B 45 bar, 5 K | 0.926 | 20.37 | 1.188 | 0.896 | False | 1.07 | 0.684 |
-| CP35147 | C 30 bar, 1 K (ice-limited) | 0.933 | 20.54 | 1.203 | 0.919 | False | 1.081 | 0.698 |
-| CP35147 | D 80 bar, 1 K | 0.513 | 10.54 | 0.561 | 0.178 | True | 0.513 | 0.16 |
-| CP20151 | A 60 bar, 3 K | 0.716 | 15.39 | 0.46 | 0.385 | False | 0.441 | 0.374 |
-| CP20151 | B 45 bar, 5 K | 0.926 | 20.37 | 0.653 | 0.831 | False | 0.614 | 0.716 |
-| CP20151 | C 30 bar, 1 K (ice-limited) | 0.933 | 20.54 | 0.661 | 0.852 | False | 0.62 | 0.731 |
-| CP20151 | D 80 bar, 1 K | 0.513 | 10.54 | 0.312 | 0.154 | True | 0.293 | 0.167 |
+| CP50141 | A 60 bar, 3 K | 0.707 | 15.38 | 0.888 | 0.337 | True | 0.905 | 0.363 |
+| CP50141 | B 45 bar, 5 K | 0.914 | 20.36 | 1.269 | 0.723 | False | 1.248 | 0.684 |
+| CP50141 | C 30 bar, 1 K (ice-limited) | 0.921 | 20.54 | 1.283 | 0.741 | False | 1.261 | 0.698 |
+| CP50141 | D 80 bar, 1 K | 0.507 | 10.54 | 0.592 | 0.133 | True | 0.604 | 0.163 |
+| CP35147 | A 60 bar, 3 K | 0.707 | 15.38 | 0.821 | 0.41 | False | 0.764 | 0.353 |
+| CP35147 | B 45 bar, 5 K | 0.914 | 20.36 | 1.176 | 0.879 | False | 1.061 | 0.674 |
+| CP35147 | C 30 bar, 1 K (ice-limited) | 0.921 | 20.54 | 1.191 | 0.901 | False | 1.073 | 0.688 |
+| CP35147 | D 80 bar, 1 K | 0.507 | 10.54 | 0.557 | 0.175 | True | 0.509 | 0.158 |
+| CP20151 | A 60 bar, 3 K | 0.707 | 15.38 | 0.456 | 0.377 | False | 0.438 | 0.369 |
+| CP20151 | B 45 bar, 5 K | 0.914 | 20.36 | 0.647 | 0.813 | False | 0.609 | 0.706 |
+| CP20151 | C 30 bar, 1 K (ice-limited) | 0.921 | 20.54 | 0.654 | 0.834 | False | 0.615 | 0.721 |
+| CP20151 | D 80 bar, 1 K | 0.507 | 10.54 | 0.309 | 0.151 | True | 0.291 | 0.165 |
 
 Single-module values at 20 °C hot-face-plus-0.1 K; the layout tables in §5 use the full hot-side circuit.
 
 ## 4. Reconciliation of the earlier 0.84 W design load
 
-0.84 W was 1.5 × the 2 °C budget (0.563 W, T2 including the carrier heat). The cases in this report use the cold-side budget **at each case's own rail temperature**: A 60 bar, 3 K: 0.72 W (rail 5.0 °C); B 45 bar, 5 K: 0.93 W (rail 0.1 °C); C 30 bar, 1 K: 0.93 W (rail -0.1 °C); D 80 bar, 1 K: 0.51 W (rail 9.8 °C). So **0.84 W is not the bound for the coldest case**: case C (30 bar, 1 K, rail -0.1 °C) needs **0.93 W**. The 50 % margin is 0.28 W at 2 °C. Sensitivity of the budget to the assumed inputs (`tec_load_reconciliation.csv`, rail 2 °C):
+0.84 W was 1.5 × the 2 °C budget (0.556 W, T2 including the carrier heat). The cases in this report use the cold-side budget **at each case's own rail temperature**: A 60 bar, 3 K: 0.71 W (rail 5.0 °C); B 45 bar, 5 K: 0.91 W (rail 0.1 °C); C 30 bar, 1 K: 0.92 W (rail -0.1 °C); D 80 bar, 1 K: 0.51 W (rail 9.8 °C). So **0.84 W is not the bound for the coldest case**: case C (30 bar, 1 K, rail -0.1 °C) needs **0.92 W**. The 50 % margin is 0.28 W at 2 °C. Sensitivity of the budget to the assumed inputs (`tec_load_reconciliation.csv`, rail 2 °C):
 
 | variant | load [W] | ratio to the budget | ratio to the 1.5× design load |
 |---|---|---|---|
-| base (Phase 6/7 budget, T2) | 0.563 | 1.0 | 0.667 |
-| frame thermally isolated (frame_cold_fraction 0.25) | 0.334 | 0.593 | 0.395 |
-| insulation k 0.030 W/m·K | 0.555 | 0.986 | 0.657 |
-| insulation k 0.050 W/m·K | 0.578 | 1.027 | 0.685 |
-| shell k 0.1 W/m·K | 0.553 | 0.982 | 0.655 |
-| shell k 0.4 W/m·K | 0.569 | 1.01 | 0.673 |
-| outside emissivity 0.5 | 0.519 | 0.921 | 0.614 |
-| frame-to-lid gas gap 0.3 mm (instead of 0.5 mm) | 0.576 | 1.023 | 0.682 |
-| frame-to-lid gas gap 1.0 mm | 0.536 | 0.952 | 0.635 |
-| purge 0 sL/min | 0.556 | 0.988 | 0.659 |
-| purge 0.5 sL/min | 0.573 | 1.017 | 0.678 |
-| stainless instead of PEEK adjusters (+0.36 W) | 0.92 | 1.634 | 1.089 |
-| carrier exposed faces at half the isothermal bound | 0.53 | 0.942 | 0.628 |
+| base (Phase 6/7 budget, T2) | 0.556 | 1.0 | 0.667 |
+| frame thermally isolated (frame_cold_fraction 0.25) | 0.326 | 0.587 | 0.391 |
+| insulation k 0.030 W/m·K | 0.548 | 0.987 | 0.658 |
+| insulation k 0.050 W/m·K | 0.569 | 1.024 | 0.683 |
+| shell k 0.1 W/m·K | 0.546 | 0.982 | 0.655 |
+| shell k 0.4 W/m·K | 0.561 | 1.01 | 0.673 |
+| outside emissivity 0.5 | 0.512 | 0.921 | 0.614 |
+| frame-to-lid gas gap 0.3 mm (instead of 0.5 mm) | 0.569 | 1.024 | 0.682 |
+| frame-to-lid gas gap 1.0 mm | 0.529 | 0.952 | 0.635 |
+| purge 0 sL/min | 0.549 | 0.988 | 0.659 |
+| purge 0.5 sL/min | 0.565 | 1.016 | 0.677 |
+| stainless instead of PEEK adjusters (+0.36 W) | 0.901 | 1.621 | 1.081 |
+| carrier exposed faces at half the isothermal bound | 0.522 | 0.939 | 0.626 |
 
-All the variants except stainless adjusters stay within the 1.5× design load (largest: insulation k 0.050 W/m·K, 1.03× the budget); stainless adjusters would exceed it. The 1.5× factor is an **ASSUMED** margin: the budget itself rests on assumed h, emissivity, insulation grade, lid gap and the isothermal upper bound of the carrier faces, and **no calorimetric measurement exists**. It remains applicable as the design load for the PEEK-adjuster T2 architecture, with the case-dependent values above; a measured cold load must replace it before TEC sign-off.
+All the variants except stainless adjusters stay within the 1.5× design load (largest: insulation k 0.050 W/m·K, 1.02× the budget); stainless adjusters would exceed it. The 1.5× factor is an **ASSUMED** margin: the budget itself rests on assumed h, emissivity, insulation grade, lid gap and the isothermal upper bound of the carrier faces, and **no calorimetric measurement exists**. It remains applicable as the design load for the PEEK-adjuster T2 architecture, with the case-dependent values above; a measured cold load must replace it before TEC sign-off.
 
 ## 5. Single- versus multi-module layouts (15 × 15 mm modules abutting along the 60 mm rail; thermal parallel, electrical series)
 
@@ -78,18 +78,18 @@ Hot side from the cooling circuit: T_h = T_coolant + Q_h (R_if/N + R_plate + 1/(
 
 | module | N | span [mm] | gate | min capacity ratio | max I/I_max | V_max op [V] | I op [A] | max P_el [W] | min COP | max Q_h [W] | visible axial span [K] | control sensitivity [K/mA] | τ [s] | compression at 1 MPa [N] |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CP20151 | 1 | 15 | FAIL — visible axial span 0.117 K > 0.05 K | 2.62 | 0.34 | 1.34 | 0.68 | 0.91 | 1.03 | 1.84 | 0.1173 | 0.036 | 283.0 | 225.0 |
-| CP20151 | 2 | 30 | FAIL — visible axial span 0.057 K > 0.05 K | 5.3 | 0.21 | 1.6 | 0.43 | 0.687 | 1.36 | 1.62 | 0.0567 | 0.059 | 218.0 | 450.0 |
-| CP20151 | 3 | 45 | PASS | 7.97 | 0.18 | 1.9 | 0.35 | 0.669 | 1.4 | 1.6 | 0.0235 | 0.073 | 178.0 | 675.0 |
-| CP20151 | 4 | 60 | PASS | 10.63 | 0.16 | 2.2 | 0.32 | 0.695 | 1.34 | 1.63 | 0.0069 | 0.083 | 150.0 | 900.0 |
-| CP35147 | 1 | 15 | FAIL — visible axial span 0.117 K > 0.05 K | 2.73 | 0.35 | 0.79 | 1.24 | 0.982 | 0.95 | 1.92 | 0.1173 | 0.02 | 278.0 | 225.0 |
-| CP35147 | 2 | 30 | FAIL — visible axial span 0.057 K > 0.05 K | 5.53 | 0.22 | 0.99 | 0.78 | 0.775 | 1.21 | 1.71 | 0.0567 | 0.033 | 217.0 | 450.0 |
-| CP35147 | 3 | 45 | PASS | 8.32 | 0.18 | 1.2 | 0.65 | 0.774 | 1.21 | 1.71 | 0.0235 | 0.042 | 178.0 | 675.0 |
-| CP35147 | 4 | 60 | PASS | 11.11 | 0.17 | 1.41 | 0.58 | 0.818 | 1.14 | 1.75 | 0.0069 | 0.048 | 151.0 | 900.0 |
-| CP50141 | 1 | 15 | FAIL — visible axial span 0.117 K > 0.05 K | 3.87 | 0.27 | 0.61 | 1.33 | 0.809 | 1.15 | 1.74 | 0.1173 | 0.018 | 245.0 | 225.0 |
-| CP50141 | 2 | 30 | FAIL — visible axial span 0.057 K > 0.05 K | 7.82 | 0.18 | 0.83 | 0.9 | 0.741 | 1.26 | 1.67 | 0.0567 | 0.027 | 178.0 | 450.0 |
-| CP50141 | 3 | 45 | PASS | 11.76 | 0.15 | 1.05 | 0.76 | 0.803 | 1.16 | 1.74 | 0.0235 | 0.032 | 139.0 | 675.0 |
-| CP50141 | 4 | 60 | PASS | 15.69 | 0.14 | 1.29 | 0.69 | 0.894 | 1.04 | 1.83 | 0.0069 | 0.035 | 115.0 | 900.0 |
+| CP20151 | 1 | 15 | FAIL — visible axial span 0.116 K > 0.05 K | 2.66 | 0.34 | 1.32 | 0.67 | 0.89 | 1.03 | 1.81 | 0.1158 | 0.037 | 286.0 | 225.0 |
+| CP20151 | 2 | 30 | FAIL — visible axial span 0.056 K > 0.05 K | 5.37 | 0.21 | 1.59 | 0.42 | 0.676 | 1.36 | 1.6 | 0.0561 | 0.059 | 220.0 | 450.0 |
+| CP20151 | 3 | 45 | PASS | 8.07 | 0.17 | 1.89 | 0.35 | 0.66 | 1.4 | 1.58 | 0.0233 | 0.074 | 179.0 | 675.0 |
+| CP20151 | 4 | 60 | PASS | 10.78 | 0.16 | 2.19 | 0.31 | 0.687 | 1.34 | 1.61 | 0.0069 | 0.083 | 151.0 | 900.0 |
+| CP35147 | 1 | 15 | FAIL — visible axial span 0.116 K > 0.05 K | 2.77 | 0.35 | 0.79 | 1.22 | 0.962 | 0.96 | 1.88 | 0.1158 | 0.021 | 281.0 | 225.0 |
+| CP35147 | 2 | 30 | FAIL — visible axial span 0.056 K > 0.05 K | 5.61 | 0.22 | 0.98 | 0.78 | 0.763 | 1.21 | 1.68 | 0.0561 | 0.034 | 219.0 | 450.0 |
+| CP35147 | 3 | 45 | PASS | 8.43 | 0.18 | 1.19 | 0.64 | 0.765 | 1.2 | 1.69 | 0.0233 | 0.042 | 179.0 | 675.0 |
+| CP35147 | 4 | 60 | PASS | 11.26 | 0.17 | 1.41 | 0.58 | 0.81 | 1.14 | 1.73 | 0.0069 | 0.048 | 152.0 | 900.0 |
+| CP50141 | 1 | 15 | FAIL — visible axial span 0.116 K > 0.05 K | 3.92 | 0.26 | 0.6 | 1.32 | 0.795 | 1.16 | 1.72 | 0.1158 | 0.018 | 247.0 | 225.0 |
+| CP50141 | 2 | 30 | FAIL — visible axial span 0.056 K > 0.05 K | 7.92 | 0.18 | 0.82 | 0.89 | 0.732 | 1.26 | 1.65 | 0.0561 | 0.027 | 179.0 | 450.0 |
+| CP50141 | 3 | 45 | PASS | 11.92 | 0.15 | 1.05 | 0.76 | 0.795 | 1.16 | 1.72 | 0.0233 | 0.032 | 140.0 | 675.0 |
+| CP50141 | 4 | 60 | PASS | 15.9 | 0.14 | 1.28 | 0.69 | 0.887 | 1.04 | 1.81 | 0.0069 | 0.035 | 115.0 | 900.0 |
 
 **Capacity ratio** = manufacturer-curve capacity at I_max for the actual ΔT and T_h divided by the design load (directly from the drawn I_max curve, no model). **Control sensitivity** = |dT_rail/dI| at constant hot-side temperature with the load following the rail temperature: to hold the rail within 10 mK the module current must be stable/resolved to ≈ 0.3 mA (3 × CP50141) or ≈ 0.14 mA (3 × CP20151). **τ** = 20 J/K (ASSUMED cold mass) / (N ∂Q/∂T_c + load conductance).
 
@@ -97,33 +97,33 @@ Hot side from the cooling circuit: T_h = T_coolant + Q_h (R_if/N + R_plate + 1/(
 
 | layout | coolant [°C] | T_h [°C] | ΔT [K] | I [A] | V [V] | P_el [W] | COP | Q_h [W] | capacity ratio |
 |---|---|---|---|---|---|---|---|---|---|
-| 4 × CP50141 | 15.0 | 15.493 | 15.655 | 0.55 | 0.909 | 0.5 | 1.867 | 1.433 | 16.85 |
-| 4 × CP50141 | 20.0 | 20.628 | 20.79 | 0.695 | 1.286 | 0.894 | 1.044 | 1.827 | 15.694 |
-| 4 × CP50141 | 25.0 | 25.834 | 25.996 | 0.867 | 1.722 | 1.494 | 0.625 | 2.427 | 14.504 |
-| 3 × CP50141 | 15.0 | 15.529 | 15.721 | 0.612 | 0.765 | 0.468 | 1.993 | 1.402 | 12.624 |
-| 3 × CP50141 | 20.0 | 20.655 | 20.848 | 0.761 | 1.054 | 0.803 | 1.163 | 1.736 | 11.758 |
-| 3 × CP50141 | 25.0 | 25.842 | 26.035 | 0.937 | 1.387 | 1.299 | 0.718 | 2.233 | 10.869 |
-| 4 × CP35147 | 15.0 | 15.503 | 15.665 | 0.49 | 1.083 | 0.53 | 1.76 | 1.463 | 11.94 |
-| 4 × CP35147 | 20.0 | 20.602 | 20.764 | 0.579 | 1.413 | 0.818 | 1.141 | 1.751 | 11.11 |
-| 4 × CP35147 | 25.0 | 25.759 | 25.921 | 0.692 | 1.841 | 1.274 | 0.732 | 2.208 | 10.261 |
-| 3 × CP35147 | 15.0 | 15.547 | 15.739 | 0.551 | 0.937 | 0.516 | 1.809 | 1.449 | 8.945 |
-| 3 × CP35147 | 20.0 | 20.644 | 20.837 | 0.646 | 1.199 | 0.774 | 1.206 | 1.707 | 8.322 |
-| 3 × CP35147 | 25.0 | 25.793 | 25.986 | 0.764 | 1.53 | 1.17 | 0.798 | 2.103 | 7.686 |
-| 4 × CP20151 | 15.0 | 15.455 | 15.617 | 0.265 | 1.474 | 0.39 | 2.392 | 1.324 | 11.313 |
-| 4 × CP20151 | 20.0 | 20.56 | 20.721 | 0.316 | 2.2 | 0.695 | 1.343 | 1.628 | 10.635 |
-| 4 × CP20151 | 25.0 | 25.716 | 25.878 | 0.376 | 3.052 | 1.149 | 0.813 | 2.082 | 9.928 |
-| 3 × CP20151 | 15.0 | 15.503 | 15.696 | 0.299 | 1.338 | 0.4 | 2.335 | 1.333 | 8.475 |
-| 3 × CP20151 | 20.0 | 20.604 | 20.797 | 0.352 | 1.898 | 0.669 | 1.395 | 1.602 | 7.967 |
-| 3 × CP20151 | 25.0 | 25.752 | 25.945 | 0.416 | 2.55 | 1.06 | 0.881 | 1.993 | 7.437 |
+| 4 × CP50141 | 15.0 | 15.487 | 15.647 | 0.547 | 0.905 | 0.495 | 1.86 | 1.416 | 17.075 |
+| 4 × CP50141 | 20.0 | 20.622 | 20.782 | 0.692 | 1.281 | 0.887 | 1.039 | 1.808 | 15.904 |
+| 4 × CP50141 | 25.0 | 25.827 | 25.987 | 0.864 | 1.717 | 1.484 | 0.621 | 2.405 | 14.698 |
+| 3 × CP50141 | 15.0 | 15.522 | 15.713 | 0.609 | 0.76 | 0.463 | 1.99 | 1.384 | 12.793 |
+| 3 × CP50141 | 20.0 | 20.647 | 20.838 | 0.758 | 1.049 | 0.795 | 1.159 | 1.716 | 11.916 |
+| 3 × CP50141 | 25.0 | 25.833 | 26.025 | 0.933 | 1.381 | 1.289 | 0.715 | 2.21 | 11.014 |
+| 4 × CP35147 | 15.0 | 15.497 | 15.657 | 0.487 | 1.076 | 0.524 | 1.757 | 1.445 | 12.1 |
+| 4 × CP35147 | 20.0 | 20.595 | 20.756 | 0.576 | 1.406 | 0.81 | 1.137 | 1.731 | 11.259 |
+| 4 × CP35147 | 25.0 | 25.751 | 25.911 | 0.689 | 1.832 | 1.263 | 0.729 | 2.184 | 10.398 |
+| 3 × CP35147 | 15.0 | 15.539 | 15.731 | 0.547 | 0.93 | 0.509 | 1.81 | 1.43 | 9.064 |
+| 3 × CP35147 | 20.0 | 20.636 | 20.827 | 0.642 | 1.191 | 0.765 | 1.204 | 1.686 | 8.433 |
+| 3 × CP35147 | 25.0 | 25.784 | 25.975 | 0.76 | 1.522 | 1.157 | 0.796 | 2.078 | 7.789 |
+| 4 × CP20151 | 15.0 | 15.449 | 15.61 | 0.263 | 1.461 | 0.385 | 2.393 | 1.306 | 11.464 |
+| 4 × CP20151 | 20.0 | 20.553 | 20.713 | 0.314 | 2.187 | 0.687 | 1.34 | 1.608 | 10.777 |
+| 4 × CP20151 | 25.0 | 25.708 | 25.869 | 0.375 | 3.037 | 1.138 | 0.809 | 2.059 | 10.061 |
+| 3 × CP20151 | 15.0 | 15.496 | 15.687 | 0.297 | 1.325 | 0.393 | 2.341 | 1.315 | 8.588 |
+| 3 × CP20151 | 20.0 | 20.596 | 20.788 | 0.35 | 1.885 | 0.66 | 1.395 | 1.581 | 8.073 |
+| 3 × CP20151 | 25.0 | 25.743 | 25.934 | 0.413 | 2.535 | 1.048 | 0.879 | 1.969 | 7.537 |
 
 | layout | coolant flow [mL/min] | T_h [°C] | P_el [W] | Q_h [W] |
 |---|---|---|---|---|
-| 3 × CP50141 | 25.0 | 20.915 | 0.824 | 1.757 |
-| 3 × CP50141 | 50.0 | 20.655 | 0.803 | 1.736 |
-| 3 × CP50141 | 100.0 | 20.527 | 0.793 | 1.726 |
-| 4 × CP50141 | 25.0 | 20.904 | 0.92 | 1.853 |
-| 4 × CP50141 | 50.0 | 20.628 | 0.894 | 1.827 |
-| 4 × CP50141 | 100.0 | 20.493 | 0.881 | 1.815 |
+| 3 × CP50141 | 25.0 | 20.905 | 0.815 | 1.737 |
+| 3 × CP50141 | 50.0 | 20.647 | 0.795 | 1.716 |
+| 3 × CP50141 | 100.0 | 20.521 | 0.785 | 1.706 |
+| 4 × CP50141 | 25.0 | 20.894 | 0.913 | 1.834 |
+| 4 × CP50141 | 50.0 | 20.622 | 0.887 | 1.808 |
+| 4 × CP50141 | 100.0 | 20.488 | 0.874 | 1.795 |
 
 Every 5 K of coolant temperature changes the electrical power by ≈ 0.33–0.5 W (3 × CP50141, case C: 0.47 → 0.80 → 1.30 W at 15 / 20 / 25 °C): **coolant temperature is the strongest lever and its stability is part of the rail-temperature stability.** Flow between 25 and 100 mL/min changes T_h by < 1 K through the coolant temperature rise term; the plate-to-coolant resistance at these flows is the unknown (§9).
 
@@ -131,19 +131,19 @@ Every 5 K of coolant temperature changes the electrical power by ≈ 0.33–0.5 
 
 | rank (uniformity/control/mounting-weighted) | layout | score | rank if weighted by power | visible axial span [K] | control [K/mA] | compression [N] | max P_el [W] | min COP |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 4 × CP50141 | 0.635 | 6 | 0.0069 | 0.035 | 900.0 | 0.894 | 1.04 |
-| 2 | 4 × CP35147 | 0.623 | 5 | 0.0069 | 0.048 | 900.0 | 0.818 | 1.14 |
-| 3 | 3 × CP50141 | 0.61 | 4 | 0.0235 | 0.032 | 675.0 | 0.803 | 1.16 |
-| 4 | 3 × CP35147 | 0.58 | 3 | 0.0235 | 0.042 | 675.0 | 0.774 | 1.21 |
-| 5 | 4 × CP20151 | 0.532 | 2 | 0.0069 | 0.083 | 900.0 | 0.695 | 1.34 |
-| 6 | 3 × CP20151 | 0.499 | 1 | 0.0235 | 0.073 | 675.0 | 0.669 | 1.4 |
+| 1 | 4 × CP50141 | 0.635 | 6 | 0.0069 | 0.035 | 900.0 | 0.887 | 1.04 |
+| 2 | 4 × CP35147 | 0.623 | 5 | 0.0069 | 0.048 | 900.0 | 0.81 | 1.14 |
+| 3 | 3 × CP50141 | 0.61 | 4 | 0.0233 | 0.032 | 675.0 | 0.795 | 1.16 |
+| 4 | 3 × CP35147 | 0.581 | 3 | 0.0233 | 0.042 | 675.0 | 0.765 | 1.2 |
+| 5 | 4 × CP20151 | 0.532 | 2 | 0.0069 | 0.083 | 900.0 | 0.687 | 1.34 |
+| 6 | 3 × CP20151 | 0.494 | 1 | 0.0233 | 0.074 | 675.0 | 0.66 | 1.4 |
 
 Weights (documented, adjustable in `tec_curve_report.rank`): uniformity 0.30, control 0.25, mounting force 0.20, electrical power 0.10, rejected heat 0.05, data traceability 0.10 (equal for all: curves available). Gates: capacity ≥ 2× in every case, visible axial span ≤ 0.05 K, I/I_max ≤ 0.75. A power-weighted ranking reverses the order (CP20151 first), which is why power is not used to choose.
 
 1. **4 × CP50141** — best uniformity (0.0069 K across the visible length) and the lowest control sensitivity per mA among the gated layouts; highest compression load (900 N) and the largest part count.
 2. **4 × CP35147** — same uniformity; thicker (4.7 mm), higher control sensitivity, lower capacity margin than CP50141.
 3. **3 × CP50141** — a 45 mm span (0.024 K visible variation) with 25 % less compression load than four modules; the 15 mm bare rail at each end carries the 43 mW carrier heat on copper alone.
-CP20151 (5.02 mm thick, higher voltage/lower current) is the easiest to power but has the highest control sensitivity per mA (0.07–0.08 K/mA) and unreconciled ratings (§2). Single and two-module layouts fail the 0.05 K axial criterion with the current copper rail (0.1173 K and 0.0567 K) although they win on power. The 4 mm-thick copper rail could be thickened to raise k·A (the visible variation scales as 1/(k·A)); that is a geometry option, not evaluated here.
+CP20151 (5.02 mm thick, higher voltage/lower current) is the easiest to power but has the highest control sensitivity per mA (0.07–0.08 K/mA) and unreconciled ratings (§2). Single and two-module layouts fail the 0.05 K axial criterion with the current copper rail (0.1158 K and 0.0561 K) although they win on power. The 4 mm-thick copper rail could be thickened to raise k·A (the visible variation scales as 1/(k·A)); that is a geometry option, not evaluated here.
 
 ## 7. Electrical supply and controller compatibility (UNVERIFIED)
 
@@ -151,7 +151,7 @@ The operating point is **low voltage, sub-ampere** (e.g. 3 × CP50141, case C, 2
 
 ## 8. Mounting and compression (a design driver, not a detail)
 
-The datasheets state **assembly compression 1 MPa** (page 2; the table column is ambiguous, so it is treated as the recommended assembly pressure; to be confirmed with Same Sky). For 15 × 15 mm modules this is **225 N per module, 675–900 N for 3–4 modules**. Consequences for the Phase 6 T2 geometry: (i) the 5 mm, Ø4 mm spring envelope cannot supply ≈ 170–225 N per spring; (ii) the reaction of that force must be carried by a stiff path, but T2 carries the cartridge only by gravity on three PEEK adjusters, so a hold-down structure from the cartridge to the base is required, and it is both a thermal bridge and a focus datum; (iii) the three PEEK adjusters (≈ 5 N/µm in parallel) would compress ≈ 130 µm under 675 N if they carried the load, and PEEK creeps under sustained load; (iv) the modules are 15 mm wide against a 12 mm rail (1.5 mm overhang each side) and the 60 × 30 TEC envelope is oversized for any of these layouts. **The compression load path must be designed before the T2 benefit (set-up repeatability) can be claimed.** Whether less compression with interface material is acceptable to the manufacturer is unknown.
+The Same Sky CP50141 datasheet specifies **assembly compression 1 MPa** as a SPECIFICATIONS-table value (SOURCED; the same figure appears across the CP50/CP39H/CP90H family, so it is the manufacturer's stated assembly pressure, not an assumption of ours). The datasheet gives a single figure with no tolerance band. For 15 × 15 mm modules this is **225 N per module, 675–900 N for 3–4 modules**. Consequences for the Phase 6 T2 geometry: (i) the 5 mm, Ø4 mm spring envelope cannot supply ≈ 170–225 N per spring; (ii) the reaction of that force must be carried by a stiff path, but T2 carries the cartridge only by gravity on three PEEK adjusters, so a hold-down structure from the cartridge to the base is required, and it is both a thermal bridge and a focus datum; (iii) the three PEEK adjusters (≈ 5 N/µm in parallel) would compress ≈ 130 µm under 675 N if they carried the load, and PEEK creeps under sustained load; (iv) the modules are 15 mm wide against a 12 mm rail (1.5 mm overhang each side) and the 60 × 30 TEC envelope is oversized for any of these layouts. **The compression load path must be designed before the T2 benefit (set-up repeatability) can be claimed.** Whether less compression with interface material is acceptable to the manufacturer is unknown.
 
 ## 9. Remaining fabrication blockers
 

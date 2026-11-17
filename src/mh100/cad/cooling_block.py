@@ -44,8 +44,8 @@ def build(p):
             parts.append(Part(f"tec_module_{i}", box(x - ux / 2, x + ux / 2, y - uy / 2, y + uy / 2, p.z_tec_bottom, p.z_rail_bottom),
                               "tec", "thermal", provisional=True,
                               notes=(f"Same Sky CP50141 (15x15x4.0 mm, sealed, 5A/2.1V/5.5W, dTmax 68K) active-area envelope, centre x={x:g} mm; "
-                                     "PROVISIONALLY selected (docs/tec_integration_decision.md); preload (~225 N/module, 1 MPa TBC with Same Sky) "
-                                     "and its clamp-bridge reaction path are NOT designed")))
+                                     "PROVISIONALLY selected (docs/tec_integration_decision.md); preload (~225 N/module, 1 MPa SOURCED from the Same Sky datasheet) "
+                                     "stands but its clamp-bridge reaction path is NOT designed")))
         # NOTE: rev_a_interface_review.md section 0 identifies that the ~675 N total CP50141x3 preload must be
         # reacted through the rail thickness (a clamp bridge opposite the modules) rather than at the rail ends
         # (rail bow 309 um end-reacted vs ~0.04 um bridge-reacted). That bridge is NOT drawn here: the rail-top

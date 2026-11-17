@@ -298,8 +298,9 @@ def _electrical_md(parts):
     body.append("- **Lead gauge / connector / terminal:** the supplied 20 AWG, 100 mm leads set a starting point, but "
                 "the external connector, terminal block and strain relief are undecided (CAD envelopes only).")
     body.append("- **Feedthrough sealing:** the +Y power penetration is an unsealed hole in the model.")
-    body.append("- **Preload load path:** the ~675 N (3 × ~225 N) assembly preload and its clamp-bridge remain open "
-                "(`docs/tec_integration_decision.md` §3); unrelated to wiring but required before any TEC release.")
+    body.append("- **Preload load path:** the ~675 N (3 × ~225 N) assembly preload magnitude is SOURCED from the Same "
+                "Sky CP50141 datasheet (1 MPa assembly compression); what remains open is its **clamp-bridge reaction "
+                "path** (`docs/tec_integration_decision.md` §3) — unrelated to wiring but required before any TEC release.")
     body.append("")
     return "\n".join(body) + "\n"
 

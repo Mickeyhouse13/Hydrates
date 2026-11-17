@@ -36,19 +36,19 @@ Fluid time constant tau_f = 0.072 s (negligible); the transient is the rail / co
 ## 4. TEC and hot-side configuration derived from the verified load and the curves
 
 * **Number and placement.** The visible axial span criterion (<= 0.05 K) is met by 3 modules (46.2 mm span, centres -15.6, 0.0, 15.6 mm) and not by 1-2; four do not fit a 60 mm rail with body tolerance. For the proposed 27 mm cooled / observed length the rail is ~46 mm (module row + margin).
-* **Cold-side load.** 0.62 W at the coldest case C (C 30 bar, 1 K (ice-limited)), from the Phase 6/7 budget (MODELLED, T2).
+* **Cold-side load.** 0.61 W at the coldest case C (C 30 bar, 1 K (ice-limited)), from the Phase 6/7 budget (MODELLED, T2).
 * **Drive current and power** from the extracted manufacturer curves (CP50141 x 3, thermal parallel / electrical series):
 
 | plate R [K/W] | coolant [C] | I [A] | I/Imax | P_el [W] | Q_hot [W] | T_hot [C] | capacity ratio |
 |---|---|---|---|---|---|---|---|
-| 0.10 | 15 | 0.526 | 0.105 | 0.341 | 0.963 | 15.36 | 19.0 |
-| 0.10 | 20 | 0.669 | 0.134 | 0.619 | 1.241 | 20.47 | 17.7 |
-| 0.10 | 25 | 0.837 | 0.167 | 1.044 | 1.666 | 25.63 | 16.4 |
-| 0.83 | 15 | 0.545 | 0.109 | 0.374 | 0.996 | 16.10 | 18.8 |
-| 0.83 | 20 | 0.699 | 0.140 | 0.687 | 1.309 | 21.45 | 17.5 |
-| 0.83 | 25 | 0.885 | 0.177 | 1.185 | 1.807 | 27.00 | 16.0 |
+| 0.10 | 15 | 0.524 | 0.105 | 0.338 | 0.952 | 15.36 | 19.2 |
+| 0.10 | 20 | 0.666 | 0.133 | 0.615 | 1.229 | 20.46 | 17.9 |
+| 0.10 | 25 | 0.834 | 0.167 | 1.037 | 1.651 | 25.62 | 16.6 |
+| 0.83 | 15 | 0.543 | 0.109 | 0.370 | 0.984 | 16.09 | 19.1 |
+| 0.83 | 20 | 0.696 | 0.139 | 0.682 | 1.296 | 21.43 | 17.7 |
+| 0.83 | 25 | 0.882 | 0.176 | 1.177 | 1.791 | 26.98 | 16.2 |
 
-* **Thermal interface and preload.** 225 N per module (datasheet 1 MPa, to be confirmed with Same Sky); cold footprint 12 x 15 mm; the load must close through the rail thickness (end-reacted path bows the rail 309 um).
+* **Thermal interface and preload.** 225 N per module (Same Sky datasheet 1 MPa, SOURCED); cold footprint 12 x 15 mm; the load must close through the rail thickness (end-reacted path bows the rail 309 um).
 * **Hot side.** 2.5 W heat rejection needs ~36 mL/min for a 1 K coolant rise; a 2 mm serpentine gives ~0.83 K/W wall-to-coolant (not the 0.1 K/W assumed earlier); the extracted curves keep a large capacity margin at that value. Coolant fittings outside the sealed volume.
 
 No TEC is selected: the shortlist remains CP50141 / CP35147 / CP20151.
