@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from . import __version__
+from . import security
 from .channels import CHANNELS
 from .models import ExperimentCreate, Mode
 from .physics import (
@@ -64,6 +66,8 @@ async def status():
     b = bus()
     return {
         "mode": b.mode.value,
+        "version": __version__,
+        "channels": len(CHANNELS),
         "uptime_s": time.monotonic() - b.t0 if b._running else 0,
         "running": b._running,
         "experiment_id": b.experiment_id,
@@ -368,6 +372,12 @@ async def list_events():
 
 @router.websocket("/ws/telemetry")
 async def ws_telemetry(websocket: WebSocket):
+    # Opt-in access control (security.py, audit fix 2026-11-17): a no-op unless MH100_API_KEY is set.
+    # Browsers cannot set custom headers on a WebSocket handshake, so the key (when required) is passed
+    # as an ?api_key= query parameter instead of the X-API-Key header the HTTP middleware checks.
+    if not security.is_authorized(websocket.headers, websocket.query_params):
+        await websocket.close(code=4401)
+        return
     await websocket.accept()
     q = bus().subscribe()
     try:

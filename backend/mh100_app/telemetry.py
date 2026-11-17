@@ -176,7 +176,20 @@ class TelemetryBus:
 
     def instruments(self):
         now = time.monotonic() - self.t0
-        out = [self.sensors.status(now, self.stale_after_s).model_dump(mode="json")]
+        out = []
+        # LiveCompositeSensors (LIVE mode) wraps several independent adapters -- e.g. the TE controller
+        # and the still-stubbed DAQ serial sensors -- behind the single SensorAdapter interface the
+        # sampling loop needs. Reporting only the composite's own generic status would hide exactly the
+        # detail a reader most needs (which protocol_family the TE controller is using, whether it's
+        # actually identified) behind one undifferentiated "sensors" row (audit fix, 2026-11-17: this
+        # is what let the frontend keep showing stale TEC-protocol text -- there was no per-adapter
+        # status for it to show in the first place). Surface each member individually when present.
+        members = getattr(self.sensors, "members", None)
+        if members:
+            for m in members:
+                out.append(m.status(now, self.stale_after_s).model_dump(mode="json"))
+        else:
+            out.append(self.sensors.status(now, self.stale_after_s).model_dump(mode="json"))
         if self.camera:
             out.append(self.camera.status(now, self.stale_after_s).model_dump(mode="json"))
         if self.raman:

@@ -26,6 +26,7 @@ and inserted into the V0 print assembly for the fit check, never printed itself.
 from __future__ import annotations
 
 import pathlib
+import shutil
 
 import cadquery as cq
 
@@ -83,24 +84,60 @@ def config_tag(path, window_variant, tec_module="array"):
 
 
 def export_v0(path="B", window_variant="baseline_30mm", objective="10x", out=OUT, tec_module="array"):
-    """STL per part, one combined STL, and a matching STEP assembly + per-part STEP -- Part A item 4.
-    Written under outputs/prototype_v0/<tag>/ so this never collides with or overwrites the authoritative
-    outputs/cad/{step,stl}/ exports used by every rendering in this repo."""
+    """STL per part, one combined print plate, one combined reference mesh, and a matching STEP assembly +
+    per-part STEP -- Part A item 4. Written under outputs/prototype_v0/<tag>/ so this never collides with
+    or overwrites the authoritative outputs/cad/{step,stl}/ exports used by every rendering in this repo.
+
+    Every part's STEP/STL is written under a v0_classification.print_category(name) subfolder
+    (PRINT_ONLY / REFERENCE_ONLY / BLOCKED_DO_NOT_PRINT) -- audit fix, 2026-11-17: previously every part
+    landed in one flat folder with no distinction, and the single combined STL merged PRINT_ONLY mockups
+    with BLOCKED pressure fittings and TEC-preload springs into one mesh with nothing in the filename to
+    say so. The combined, SLICEABLE print plate (MH100_V0_print_plate_<tag>.stl) is built from PRINT_ONLY
+    parts only. A second combined mesh (MH100_V0_all_parts_REFERENCE_ONLY_NOT_A_PRINT_PLATE_<tag>.stl) still
+    exists for full-assembly visualization/fit-check, carrying every part including BLOCKED/REFERENCE_ONLY
+    ones, but its name says outright that it is not something to hand a slicer as the print."""
     p, parts = v0_parts(path, window_variant, objective, tec_module)
     tag = config_tag(path, window_variant, tec_module)
     base = pathlib.Path(out) / tag
     step_dir, stl_dir = base / "step", base / "stl"
+    # Audit fix, 2026-11-17: this directory is entirely regenerated output (nothing here is hand-authored),
+    # but earlier code wrote every part flat into step_dir/stl_dir before the print_category subfolders
+    # existed. Writing into subfolders without first clearing the old layout left stale flat copies
+    # (e.g. step_dir/base.step) sitting next to the new, correctly-categorized ones forever -- exactly the
+    # kind of silently-stale generated artifact this whole audit response is about. Wipe and rebuild clean.
+    if step_dir.exists():
+        shutil.rmtree(step_dir)
+    if stl_dir.exists():
+        shutil.rmtree(stl_dir)
     step_dir.mkdir(parents=True, exist_ok=True)
     stl_dir.mkdir(parents=True, exist_ok=True)
 
     from .assembly import assemble
     assemble(parts).save(str(step_dir / f"MH100_V0_assembly_{tag}.step"))
+
+    categories = {}
+    print_only_parts = []
     for x in parts:
-        cq.exporters.export(x.wp, str(step_dir / f"{x.name}.step"))
-        cq.exporters.export(x.wp, str(stl_dir / f"{x.name}.stl"), tolerance=0.01, angularTolerance=0.1)
-    compound = cq.Compound.makeCompound([x.wp.val() for x in parts])
-    cq.exporters.export(cq.Workplane("XY").add(compound), str(stl_dir / f"MH100_V0_all_{tag}.stl"), tolerance=0.02, angularTolerance=0.15)
-    return {"tag": tag, "params": p, "parts": parts, "step_dir": str(step_dir), "stl_dir": str(stl_dir), "n_parts": len(parts)}
+        category = C.print_category(x.name)
+        categories[x.name] = category
+        cat_step_dir, cat_stl_dir = step_dir / category, stl_dir / category
+        cat_step_dir.mkdir(parents=True, exist_ok=True)
+        cat_stl_dir.mkdir(parents=True, exist_ok=True)
+        cq.exporters.export(x.wp, str(cat_step_dir / f"{x.name}.step"))
+        cq.exporters.export(x.wp, str(cat_stl_dir / f"{x.name}.stl"), tolerance=0.01, angularTolerance=0.1)
+        if category == C.PRINT_ONLY:
+            print_only_parts.append(x)
+
+    print_plate = cq.Compound.makeCompound([x.wp.val() for x in print_only_parts])
+    cq.exporters.export(cq.Workplane("XY").add(print_plate), str(stl_dir / f"MH100_V0_print_plate_{tag}.stl"),
+                         tolerance=0.02, angularTolerance=0.15)
+
+    reference_compound = cq.Compound.makeCompound([x.wp.val() for x in parts])
+    cq.exporters.export(cq.Workplane("XY").add(reference_compound),
+                         str(stl_dir / f"MH100_V0_all_parts_REFERENCE_ONLY_NOT_A_PRINT_PLATE_{tag}.stl"),
+                         tolerance=0.02, angularTolerance=0.15)
+    return {"tag": tag, "params": p, "parts": parts, "step_dir": str(step_dir), "stl_dir": str(stl_dir),
+            "n_parts": len(parts), "categories": categories, "n_print_only_parts": len(print_only_parts)}
 
 
 def window_comparison():

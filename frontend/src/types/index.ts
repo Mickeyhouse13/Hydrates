@@ -74,6 +74,8 @@ export interface RamanClassification {
 
 export interface StatusResponse {
   mode: Mode;
+  version: string;
+  channels: number;
   uptime_s: number;
   running: boolean;
   experiment_id: string | null;

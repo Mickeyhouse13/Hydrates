@@ -4,15 +4,23 @@ exploded-assembly toggle (using the same per-part Z offsets as Figure 2's explod
 
 Reads the GLB's own node.extras (written by glb.py: part, group, group_name, status, subsystem, provenance,
 provenance_note) at load time -- the viewer does not re-derive any of that, it only reads what the GLB already
-carries, so viewer and GLB cannot drift apart. three.js itself is loaded from a CDN at view time (this file has
-no network access here to vendor it); the GLB is referenced by relative path and must stay alongside the HTML.
+carries, so viewer and GLB cannot drift apart.
+
+three.js is vendored locally (vendor/three/, fetched from npm -- see vendor/three/README.md), not loaded from
+a CDN -- audit fix, 2026-11-17: the viewer used to import from unpkg.com at view time, so it silently broke
+with no network access and depended on a third party serving that exact version forever. `build()` copies
+vendor/three/ next to the generated HTML so the shipped viewer package (HTML + GLB + three.js) is fully
+self-contained; nothing in it needs network access to open. The GLB itself is still referenced by relative
+path and must stay alongside the HTML, same as before.
 """
 from __future__ import annotations
 
 import json
 import pathlib
+import shutil
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
+VENDOR_THREE = pathlib.Path(__file__).resolve().parent / "vendor" / "three"
 OUT = ROOT / "outputs" / "renderings" / "MH100_RevA_viewer.html"
 
 TEMPLATE = r"""<!DOCTYPE html>
@@ -78,9 +86,11 @@ TEMPLATE = r"""<!DOCTYPE html>
 
 <div id="hint">drag = rotate &middot; scroll = zoom &middot; right-drag = pan &middot; click a part to select it</div>
 
+<!-- three.js 0.160.0, vendored locally -- see vendor/three/README.md. Not a CDN import: this whole
+     folder (HTML + GLB + vendor/three/) is self-contained and needs no network access to open. -->
 <script type="importmap">
-{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-               "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+{ "imports": { "three": "./vendor/three/three.module.js",
+               "three/addons/": "./vendor/three/addons/" } }
 </script>
 <script type="module">
 import * as THREE from "three";
@@ -280,6 +290,10 @@ def build(glb_path=None, out=OUT):
     out = pathlib.Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html)
+    vendor_dest = out.parent / "vendor" / "three"
+    if vendor_dest.exists():
+        shutil.rmtree(vendor_dest)
+    shutil.copytree(VENDOR_THREE, vendor_dest)
     return out
 
 

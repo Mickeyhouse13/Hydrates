@@ -116,6 +116,62 @@ def test_rejects_an_unknown_protocol_family():
         LiveTETemperatureController(protocol_family="modbus")
 
 
+class _FakeSerialModule:
+    """Stands in for the `serial` package so connect() can be exercised without a real port. Audit fix,
+    2026-11-17: connect() used to report connected=True right after serial.Serial(...) opened, with no
+    check that a real TE Technology controller was actually on the other end -- a wrong device, a dead
+    port, or the wrong protocol_family would all open fine and then never answer. These tests drive that
+    through connect() itself (not by setting c._connected directly, like the tests above)."""
+    PARITY_NONE = "N"
+    STOPBITS_ONE = 1
+
+    def __init__(self, responder):
+        self.responder = responder
+        self.closed = False
+
+        module = self
+
+        class _Serial:
+            def __init__(self, port, baudrate, parity, stopbits, timeout):
+                pass
+
+            def write(self, data):
+                module.last_command = data.decode("ascii")[1:3]
+
+            def read_until(self, terminator):
+                return module.responder(module.last_command)
+
+            def close(self):
+                module.closed = True
+
+        self.Serial = _Serial
+
+
+@pytest.mark.asyncio
+async def test_connect_requires_a_real_identification_response_not_just_an_open_port(monkeypatch):
+    """The port opens fine but nothing ever answers (e.g. the wrong protocol_family, or no controller
+    at all on the other end) -- connect() must NOT report connected, and must close the port it opened."""
+    c = LiveTETemperatureController()
+    fake_module = _FakeSerialModule(responder=lambda cc: b"")   # no real response, ever
+    monkeypatch.setitem(sys.modules, "serial", fake_module)
+    await c.connect()
+    assert c.connected is False
+    assert c._serial is None
+    assert fake_module.closed is True
+
+
+@pytest.mark.asyncio
+async def test_connect_reports_connected_once_identification_succeeds(monkeypatch):
+    """Mirror image: the port opens AND a checksum-valid identification response comes back -> connected."""
+    c = LiveTETemperatureController()
+    responses = {P.COMMANDS["actual_temp_c"]["read"]: b"*00fa27^"}   # manual's 2.50 C worked example
+    fake_module = _FakeSerialModule(responder=lambda cc: responses[cc])
+    monkeypatch.setitem(sys.modules, "serial", fake_module)
+    await c.connect()
+    assert c.connected is True
+    assert fake_module.closed is False
+
+
 @pytest.mark.asyncio
 async def test_rs485_family_parses_a_real_protocol_response_into_a_sample():
     """Same end-to-end proof as test_read_parses_a_real_protocol_response_into_a_sample, but for the

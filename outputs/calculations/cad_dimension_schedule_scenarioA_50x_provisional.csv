@@ -35,7 +35,7 @@ capillary_post_inlet,structure,peek,4.0,6.0,18.963,454.856,True,grooved catch su
 end_bracket_inlet,structure,aluminium,45.0,20.0,22.013,3840.762,True,L-bracket against the base end face; fasteners omitted
 capillary_post_outlet,structure,peek,4.0,6.0,18.963,454.856,True,grooved catch support; capillary free span between posts and rail is unanalysed
 end_bracket_outlet,structure,aluminium,85.0,20.0,22.013,6240.762,True,L-bracket against the base end face; fasteners omitted
-enclosure_shell,enclosure,enclosure_polymer,116.0,66.001,20.9,14318.128,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
+enclosure_shell,enclosure,enclosure_polymer,116.0,66.002,20.9,13899.816,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
 enclosure_lid,enclosure,enclosure_polymer,116.0,66.0,1.5,10644.0,True,serviceable lid FRAME with a standard objective port (lid_port); fasteners and gasket omitted; kept below the objective front-lens plane
 lid_port_insert_50x,enclosure,enclosure_polymer,39.8,13.8,1.5,365.292,True,"swappable port insert for the 50x objective (aperture from its cone); the PROVISIONAL 50x LCPLN50XIR: focus, WD, cover correction and interference unvalidated variant; retention, port seal and window bond NOT designed"
 enclosure_window,optical,optical_glass,35.995,10.2,0.5,183.572,True,second glass in the optical path: total glass cover + window must stay <= 1.2 mm collar range

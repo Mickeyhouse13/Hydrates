@@ -118,8 +118,24 @@ def _simple_thermal_profile(
 
     This is a simplified version of axial_thermal.fluid_profile() that
     avoids the Params dependency, using a thermal length scale directly.
-    For the design case: L_th ≈ 0.37 mm (from R_total and flow rate),
-    so T(x) reaches T_rail within the first 1-2 mm.
+
+    CORRECTED 2026-11-17 (independent review caught this): for the design
+    case with the default R_total=1700 K·m/W, L_th = _estimate_thermal_length(...)
+    is approximately 0.119 m (~119 mm) — see tests/test_coupled_solver.py::
+    TestThermalLength.test_design_case_order_of_magnitude, which already
+    asserted this correctly. This docstring previously said "L_th ≈ 0.37 mm,
+    so T(x) reaches T_rail within the first 1-2 mm," which was stale/wrong
+    and contradicted both the test and the module's own default. At the
+    real ~119 mm value, T(x) does NOT settle near T_rail within the 50 mm
+    cooled length: exp(-0.05/0.119) ≈ 0.657, i.e. roughly two-thirds of the
+    inlet-to-rail temperature difference is still unresolved at the cooled
+    section's end. That is a property of this SIMPLIFIED model at
+    R_total=1700 (itself an ASSUMED value, see _estimate_thermal_length),
+    not a validated statement about the real fluid temperature -- it has
+    not been reconciled against the separate capillary-contact/axial
+    heat-transfer models (thermal_network.py, axial_thermal.py) or measured.
+    Do not use this module to choose TEC capacity, operating temperature,
+    or cooled length until that reconciliation happens.
 
     Status: SIMPLIFIED — does not include external heat loads, non-uniform
     rail temperature, or Params-dependent thermal resistance stack.
@@ -288,7 +304,11 @@ def solve_snapshot(
     # === Assemble status ===
     status = {
         "coupling": "ONE-WAY sequential (no feedback)",
-        "thermal": "SIMPLIFIED exponential (no Params, no external heat loads)",
+        "thermal": ("SIMPLIFIED exponential (no Params, no external heat loads); at this R_total the "
+                    f"e-folding length L_th={L_th * 1e3:.1f} mm is NOT short vs the {L_m * 1e3:.0f} mm "
+                    "cooled length -- the fluid may not be close to T_rail by the end of the cooled "
+                    "section, unlike a short-L_th regime. NOT reconciled against thermal_network.py / "
+                    "axial_thermal.py or measured; do not read T_x_K as a validated prediction."),
         "R_total": f"ASSUMED {R_total} K·m/W",
         "v_r": f"ASSUMED {v_r_ms if isinstance(v_r_ms, float) else 'spatially varying'} m/s",
         "mass_transfer": mt_result.status,

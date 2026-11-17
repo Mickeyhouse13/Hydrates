@@ -252,8 +252,11 @@ def _port_map_md(parts):
     body.append("- **Feedthrough / penetration seals (PW-01, IN-03, IN-03b, TH-01/02, EN-01/02, IN-04):** hardware "
                 "SELECTED, see `docs/dry_feedthrough_sealing.md` -- which also corrects an overstatement here: "
                 "EN-01, EN-02 and IN-04 have NO shell cut in the CAD at all (their parts sit flush outside the "
-                "shell), not \"drawn as a hole\" as this bullet previously claimed; PW-01/IN-03/TH-01/TH-02 do have "
-                "cuts, but every one is undersized or the wrong shape for the selected part. None is sealed yet.")
+                "shell), not \"drawn as a hole\" as this bullet previously claimed; PW-01/IN-03 do have cuts, but "
+                "undersized or the wrong shape for the selected part; TH-01/TH-02's cuts were undersized too until "
+                "the 2026-11-17 fix (coolant_feedthrough_mount_hole_d in parameters.py) widened them to the "
+                "selected fitting's real 13 mm mounting hole -- those two now match. None of this is a pressure "
+                "seal; none is sealed yet.")
     body.append("- **Connectors and terminal hardware for PW-01/IN-03/IN-03b:** SELECTED, see "
                 "`docs/connector_terminal_selection.md` -- real catalogue parts with a computed current/voltage/AWG "
                 "margin check. The breakout-PCB outline that carries them inside the existing PEEK envelopes is "

@@ -154,3 +154,105 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
   An earlier pass in this same session had wrongly compared the BPS-305's rating against the module's
   6.0 A ABSOLUTE MAXIMUM rating (the wrong number for an application that never drives the TEC near its
   max); that comparison is corrected here using the module's actual modelled operating point instead.
+
+## Independent repository audit response (2026-11-17, review branch)
+An independent audit of commit `36ba1910` (this branch, predating this session's own `113b1ce`/`f571422`)
+raised ~20 findings across mechanical, safety, CAD, scientific-model, software-integration and
+test-trustworthiness categories. Each was checked against the CURRENT code (several had already been
+superseded by this session's own earlier commits) and triaged into genuinely fixable code/doc defects
+(fixed, below) vs. physical/institutional-process blockers that stay honestly open (not fabricated away,
+per standing instruction). Full test suites re-run after every fix; both at 0 regressions.
+
+**Fixed:**
+- **V0 STL export safety classification.** Added `v0_classification.print_category()` (PRINT_ONLY /
+  REFERENCE_ONLY / BLOCKED_DO_NOT_PRINT) and rewrote `v0_print.export_v0()` to export every part under its
+  category subfolder and build the combined, sliceable print plate from PRINT_ONLY parts only -- the
+  single combined STL no longer merges printable mockups with BLOCKED pressure fittings and TEC-preload
+  springs into one undifferentiated mesh.
+- **Path A/B naming collision.** `v0_final_package.py`'s deliverables manifest now tags each config with
+  whether it carries the DECIDED single-TEC module or the plain array -- the rail-topology "Path A/B" and
+  the TEC-selection "Path A/B" (two different, overloaded uses of the same name) can no longer be confused
+  via the manifest.
+- **Thermal entrance-length docstring.** `coupled_solver.py`'s `_simple_thermal_profile()` docstring
+  claimed L_th ~0.37 mm (reaches rail temperature in 1-2 mm); the actual value at default parameters is
+  ~119 mm (long vs. the 50 mm cooled length) -- the test suite already encoded the correct value
+  (`test_coupled_solver.py`), only the comment was stale. Fixed the docstring and added a runtime caveat
+  string to `solve_snapshot()`'s status output.
+- **Mass-transfer conservation bug at kLa=0.** `mass_transfer.py`'s `concentration_profile()` froze
+  concentration at the previous step when kLa=0, regardless of a nonzero consumption rate -- silently
+  violating mass conservation. Fixed to apply the correct linear-drift fallback (`u dC/dx = -r_hyd`).
+- **Plugging model's axial/radial rate conflation.** `dynamic_plugging.py` substitutes Chen et al. 2017's
+  measured AXIAL plug-front propagation rate for the model's own radial wall-growth rate -- a real,
+  pre-existing, already-extensively-caveated assumption, but not named as a category error in so many
+  words. Sharpened the module docstring and the `status["v_r"]` string to say so explicitly; this was
+  already well-documented, so the fix is precision, not a from-scratch caveat.
+- **Frontend/backend `/api/status` contract mismatch.** The canonical `StatusResponse` type in
+  `frontend/src/types/index.ts` was already correct; `SystemStatus.tsx` had its own stale, unused, wrong
+  duplicate (`bus_running` instead of `running`, missing `version`/`channels`) and a hardcoded "TEC
+  Controller: RS-485 read-only... unverified" text block that had been superseded by this session's own
+  earlier live-adapter work. Pointed the page at the real type, added `version`/`channels` to
+  `/api/status`, and replaced the stale text with a table rendered live from `status.instruments`.
+- **Controller "connected" before identification.** `LiveTETemperatureController.connect()` set
+  `self._connected = True` as soon as the serial port opened, before confirming the device on the other
+  end actually responds to a TC-720/RS-485 command -- an open-but-silent port, or the wrong device, would
+  have reported "connected". Now requires a successful identification query first.
+- **Unrestricted CORS, no auth.** `main.py` allowed `allow_origins=["*"]` with no access control at all.
+  Added an opt-in shared-API-key check (`backend/mh100_app/security.py`, `MH100_API_KEY` env var, checked
+  via header or WS query param) that is a complete no-op when unset (zero-config local-bench behavior
+  unchanged), and restricted CORS to an env-configurable origin list (default: the Vite dev server).
+- **No CI.** Added `.github/workflows/tests.yml`: runs the `src/` suite (with the CAD stale-geometry gate
+  as a real, failing CI step -- not just the test file's own `pytest.skip` on a stale tree) and the
+  `backend/` suite on every push/PR. Added `backend/requirements.txt`, which did not exist before (nothing
+  for CI, or a new contributor, to install the backend from).
+- **TH-01/TH-02 shell-cut undersized (new fix, found while verifying the CI stale-geometry gate on this
+  branch).** The coolant feedthrough's shell cut was sized from the 4 mm tube-clearance envelope
+  (`coolant_line_d + 2*penetration_clearance` = 5.0 mm), not the SELECTED SMC KQ2E04-00 bulkhead union's
+  real 13 mm mounting hole -- the fitting body, not the bare tube, is what has to pass through the wall.
+  Added `coolant_feedthrough_mount_hole_d` (13.0 mm) to `parameters.py` and widened the two shell cuts in
+  `penetrations.py` to match; updated the downstream manual/sealing/port-map docs that previously told the
+  builder to "drill/file -- enlarge" to instead say the cut already matches. The CAD-staleness gate this
+  session added for task #92 is what surfaced this: it had been silently true since an earlier TEC-module
+  footprint correction regenerated nothing. Also discovered, same mechanism: `outputs/calculations/
+  cad_parameter_table_scenario{A,B}*.csv` had been stamped with the superseded `tec_single_size=(62,62,3.5)`
+  for the same reason -- a generated output silently wrong because nothing had re-run it since the source
+  was fixed. Regenerated the full CAD manifest, all six V0 print-package exports, and every doc derived
+  from them; 0 regressions.
+- **Non-self-contained 3D viewer.** `viewer.py`'s interactive assembly viewer imported three.js from
+  `unpkg.com` at view time. Vendored three.js 0.160.0 (core + OrbitControls + GLTFLoader + its
+  BufferGeometryUtils dependency, MIT-licensed, `src/mh100/viz/vendor/three/`) and pointed the importmap
+  at local relative paths; `build()` now copies the vendor folder next to the generated HTML so the
+  shipped package (HTML + GLB + three.js) needs no network access at all to open.
+- **Orphaned stale V0 export files.** Found while testing the TH-01 fix: `v0_print.export_v0()`'s
+  per-category subfolders (added earlier this session) were never cleared of the OLD flat per-part
+  STEP/STL layout they replaced -- every V0 config directory had ~60-80 stale duplicate files sitting
+  next to the correctly-categorized ones. `export_v0()` now clears `step_dir`/`stl_dir` before writing
+  (both are fully regenerated output, nothing hand-authored lives there); removed ~700 orphaned files
+  across all six configs.
+
+**Verified already correct, no fix made (fabricating one would be worse than leaving it open):**
+- **Shell-penetration clearance for EN-01/EN-02/IN-04/IN-03b, and PW-01's wrong-shaped slot.** These
+  remain genuinely undesigned/unsized shell cuts, already correctly flagged as such in
+  `dry_feedthrough_sealing.py`'s own `verify()` and the V0 assembly manual's per-port "drill/file" or "cut
+  new" notes -- not touched, since (unlike TH-01/TH-02) no cut exists yet to widen and inventing one here
+  would be designing, not fixing.
+- **Extended-window (48 mm) lid-aperture sizing.** `window_comparison()` already reports both the as-is
+  lid opening and what it would need to be if resized, and both `v0_report.py` and
+  `docs/cooled_observed_length_decision.md` already state explicitly that resizing it is NOT automatic,
+  is not done by this session, and would reopen the lid-seal and humidity-budget models against new
+  dimensions -- an owner decision (which of Options A/B/C to take), not a bug. Auto-resizing it here would
+  have silently reopened those two closed models without the engineering work being redone; left as-is,
+  correctly flagged.
+- **TEC clamp-bridge load path (`docs/clamp_bridge_load_path.md`) and pressure-system qualification
+  (`docs/MH100_pressure_qualification_gate.md`, 8 of 10 gates OPEN).** Re-ran both documents' own
+  regression tests (`test_clamp_bridge_load_path.py`, `test_pressure_qualification_gate.py`, including the
+  hard invariants that the pressure-gate module never emits a numeric pressure value and never reports
+  "fabrication-ready") -- both pass, unchanged by anything else fixed in this pass. No concept is drawn,
+  no gate is closed, no operating pressure is prescribed.
+
+**Net result:** 979 `src/` tests passed (8 skipped: 7 pre-existing p2f-unavailable-in-this-environment
+skips, 1 expected transient "uncommitted geometry change" skip that clears at commit), 108 `backend/`
+tests passed, 0 regressions. The audit's own most valuable finding may be structural rather than any
+single defect: a green test suite had never been independently reproduced, and (per the TH-01/CSV finding
+above) at least one generated output had been silently wrong for a while because nothing enforced
+regeneration. The CI workflow and the stale-geometry gate becoming a real CI failure, not just a test-file
+skip, are meant to close exactly that gap going forward.

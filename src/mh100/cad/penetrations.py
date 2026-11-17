@@ -25,7 +25,10 @@ def shell_cuts(p):
     w, c = p.enclosure_wall, p.penetration_clearance
     zm = _zmid(p)
     if p.thermal_topology == "T2":
-        cuts = [cyl_y(ey / 2 - w - 1, ey / 2 + 1, x, zm, p.coolant_line_d + 2 * c) for x in p.coolant_x]     # coolant supply/return holes
+        # TH-01/TH-02: cut for the SELECTED real part's mounting hole (SMC KQ2E04-00 bulkhead union,
+        # M12x1 -> 13 mm), not just clearance around the 4 mm tube passing through it -- the fitting
+        # body is what actually has to fit in the wall. See parameters.py's coolant_feedthrough_mount_hole_d.
+        cuts = [cyl_y(ey / 2 - w - 1, ey / 2 + 1, x, zm, p.coolant_feedthrough_mount_hole_d) for x in p.coolant_x]     # coolant supply/return holes
     else:
         cuts = [box(p.strap_x - p.strap_w / 2 - c, p.strap_x + p.strap_w / 2 + c, ey / 2 - w - 1, ey / 2 + 1, zm - p.strap_t / 2 - c, zm + p.strap_t / 2 + c)]
     xs = (min(p.tec_lead_x) - 2.0, max(p.tec_lead_x) + 2.0)

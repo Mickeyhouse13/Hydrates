@@ -41,12 +41,14 @@ P = Params()
 SEALS = {
     "TH-01": {"part": "SMC KQ2E04-00 bulkhead union (4 mm push-in x2, M12x1)", "mount_hole_mm": 13.0,
               "rated": "10 bar, -5..60 C", "service_mm": P.coolant_line_d,
-              "cad_hole_mm": P.coolant_line_d + 2 * P.penetration_clearance, "cad_cut_exists": True,
-              "shape": "round", "note": "coolant supply"},
+              "cad_hole_mm": P.coolant_feedthrough_mount_hole_d, "cad_cut_exists": True,
+              "shape": "round", "note": "coolant supply; CAD cut corrected 2026-11-17 to the fitting's real "
+                                         "13 mm mounting hole (was sized from tube clearance only, 5.0 mm)"},
     "TH-02": {"part": "SMC KQ2E04-00 bulkhead union (4 mm push-in x2, M12x1)", "mount_hole_mm": 13.0,
               "rated": "10 bar, -5..60 C", "service_mm": P.coolant_line_d,
-              "cad_hole_mm": P.coolant_line_d + 2 * P.penetration_clearance, "cad_cut_exists": True,
-              "shape": "round", "note": "coolant return"},
+              "cad_hole_mm": P.coolant_feedthrough_mount_hole_d, "cad_cut_exists": True,
+              "shape": "round", "note": "coolant return; CAD cut corrected 2026-11-17 to the fitting's real "
+                                         "13 mm mounting hole (was sized from tube clearance only, 5.0 mm)"},
     "EN-01": {"part": "SMC KQ2E04-00 bulkhead union (4 mm push-in x2, M12x1)", "mount_hole_mm": 13.0,
               "rated": "10 bar, -5..60 C", "service_mm": 4.0,
               "cad_hole_mm": None, "cad_cut_exists": False,

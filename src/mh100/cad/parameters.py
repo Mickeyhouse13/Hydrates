@@ -81,6 +81,14 @@ class Params:
     cart_adjuster_top_gap: float = 2.5          # adjuster top below the carrier top (blind thread)
     spring_d: float = 4.0                       # cold-plate preload spring envelope [mm]
     coolant_line_d: float = 4.0                 # liquid-cooling line envelope (hose/tube not selected) [mm]
+    coolant_feedthrough_mount_hole_d: float = 13.0  # TH-01/TH-02 shell cut: the SELECTED real part (SMC KQ2E04-00
+                                                 # bulkhead union, 4 mm push-in x2, M12x1) needs a 13 mm mounting
+                                                 # hole for its threaded body -- the tube itself is only 4 mm, but
+                                                 # the fitting that has to pass through the wall is not (audit
+                                                 # finding 2026-11-17; was coolant_line_d + 2*penetration_clearance
+                                                 # = 5.0 mm, sized for tube clearance only, see
+                                                 # docs/dry_feedthrough_sealing.md and validation/dry_feedthrough_
+                                                 # sealing.py's SEALS["TH-01"]/["TH-02"] mount_hole_mm)
     coolant_x: tuple = (-26.0, -16.0)           # supply / return line positions along X
     coolant_manifold: tuple = (30.0, 14.0, 14.0)  # external manifold / quick-connect envelope (not designed)
     lid_port: tuple = (40.0, 14.0)              # standard lid-frame port for the swappable objective insert (10x primary, 50x provisional)

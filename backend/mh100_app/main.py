@@ -31,6 +31,7 @@ from .models import Mode
 from .kinetics_api import router as kinetics_router
 from .protocol_api import configure as configure_protocols
 from .protocol_api import router as protocol_router
+from .security import api_key_middleware, configured_api_key
 from .storage import Storage
 from .telemetry import TelemetryBus
 
@@ -59,6 +60,14 @@ LIVE_TE_CONTROLLER_PORT = os.environ.get("MH100_LIVE_TE_CONTROLLER_PORT", "COM9"
 # This repo cannot determine which from software alone -- it's a one-glance physical check (nameplate, or
 # USB-B vs RS-485 terminal on the rear panel), so the operator sets it here once they've looked.
 LIVE_TE_CONTROLLER_PROTOCOL_FAMILY = os.environ.get("MH100_LIVE_TE_CONTROLLER_PROTOCOL_FAMILY", "tc720")
+# CORS origins allowed to call this API (audit fix, 2026-11-17: this used to be the unconditional
+# allow_origins=["*"] below, with no configured access control at all -- see security.py). Defaults to
+# the Vite dev server's own origins so `npm run dev` keeps working with zero configuration; an operator
+# exposing this app beyond their own machine should narrow this to the dashboard's real origin(s) AND
+# set MH100_API_KEY (security.py) -- CORS alone is not an access-control mechanism, it only restricts
+# which browser origins are allowed to read the response.
+CORS_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get(
+    "MH100_CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
 
 # ---------------------------------------------------------------------------
 # Adapter factory
@@ -109,10 +118,18 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],           # dev convenience; tighten for production
+    allow_origins=CORS_ALLOWED_ORIGINS,   # MH100_CORS_ALLOWED_ORIGINS; defaults to the Vite dev server only
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Opt-in shared-key access control (security.py) -- a no-op unless MH100_API_KEY is set. Registered
+# after CORSMiddleware so CORS preflight (OPTIONS) requests are still answered correctly; the actual
+# key check runs on every request once this middleware fires.
+app.middleware("http")(api_key_middleware)
+if configured_api_key() is None:
+    logger.warning("MH100_API_KEY is not set -- the API has NO access control. Fine for a single, "
+                    "isolated lab bench; set MH100_API_KEY before exposing this app to any network "
+                    "wider than this one machine (see mh100_app/security.py).")
 
 app.include_router(router)
 app.include_router(protocol_router)

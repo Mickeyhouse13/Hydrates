@@ -70,8 +70,11 @@ def test_connector_access_covers_every_port_in_the_register():
 def test_feedthrough_mismatches_are_surfaced_not_hidden():
     rows = A.connector_access_rows()
     by_port = {r["port"]: r for r in rows}
-    # TH-01 has an undersized real shell cut today (5.0mm vs 13mm needed) -- the manual must say so.
-    assert "enlarge" in by_port["TH-01"]["shell_cut_status"].lower() or "13" in by_port["TH-01"]["shell_cut_status"]
+    # TH-01's shell cut was undersized (5.0mm vs 13mm needed) until the 2026-11-17 CAD fix; the manual
+    # must now say it matches, not still call for a workshop enlarge step.
+    assert "match" in by_port["TH-01"]["shell_cut_status"].lower() and "13" in by_port["TH-01"]["shell_cut_status"]
+    assert "enlarge" not in by_port["TH-01"]["shell_cut_status"].lower()
+    # EN-01 still has no shell cut at all (not a mismatch this manual can silently paper over).
     assert "cut new" in by_port["EN-01"]["shell_cut_status"].lower()
 
 

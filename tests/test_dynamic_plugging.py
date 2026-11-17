@@ -460,3 +460,12 @@ class TestDesignPoint:
         dp = design_point_plugging()
         assert "ASSUMED" in dp["status"]["v_r"]
         assert "UNVALIDATED" in dp["status"]["model"]
+
+    def test_status_flags_the_axial_vs_radial_substitution_explicitly(self):
+        # audit fix, 2026-11-17: the v_r caveat must name the specific substitution (axial plug-front
+        # rate standing in for radial wall-growth rate) and say the resulting t_block/t_dp2x are not a
+        # predicted operating limit -- a generic "ASSUMED" is not enough for this one.
+        dp = design_point_plugging()
+        v_r_status = dp["status"]["v_r"]
+        assert "AXIAL" in v_r_status and "radial" in v_r_status.lower()
+        assert "operating limit" in v_r_status

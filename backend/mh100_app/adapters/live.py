@@ -117,9 +117,24 @@ class LiveTETemperatureController(SensorAdapter):
         try:
             self._serial = serial.Serial(self.port, baudrate=self.baud_rate, parity=serial.PARITY_NONE,
                                           stopbits=serial.STOPBITS_ONE, timeout=1.0)
-            self._connected = True
         except Exception:
             self._connected = False
+            self._serial = None
+            return
+        # Identification handshake (audit fix, 2026-11-17): opening the serial port only proves a COM
+        # port exists at that name/baud -- it says nothing about whether a TE Technology controller
+        # speaking this protocol_family is actually on the other end. A different device, a dead port,
+        # or the wrong protocol_family would all open the port fine and then never answer a real query.
+        # Only report connected once a checksum-valid response actually comes back; this._query() does
+        # not check self._connected, so it is safe to call before it is set.
+        commands = _tc720.COMMANDS if self.protocol_family == "tc720" else _rs485.COMMANDS
+        identified = self._query(commands["actual_temp_c"]["read"]) is not None
+        self._connected = identified
+        if not identified:
+            try:
+                self._serial.close()
+            except Exception:
+                pass
             self._serial = None
 
     async def disconnect(self):

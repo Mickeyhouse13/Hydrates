@@ -6,8 +6,8 @@ Scope: every DRY enclosure penetration (PW-01, IN-03, IN-03b, TH-01, TH-02, EN-0
 
 | Port | Part | Mounting hole | Rating | Note |
 |---|---|---|---|---|
-| TH-01 | SMC KQ2E04-00 bulkhead union (4 mm push-in x2, M12x1) | 13 mm | 10 bar, -5..60 C | coolant supply |
-| TH-02 | SMC KQ2E04-00 bulkhead union (4 mm push-in x2, M12x1) | 13 mm | 10 bar, -5..60 C | coolant return |
+| TH-01 | SMC KQ2E04-00 bulkhead union (4 mm push-in x2, M12x1) | 13 mm | 10 bar, -5..60 C | coolant supply; CAD cut corrected 2026-11-17 to the fitting's real 13 mm mounting hole (was sized from tube clearance only, 5.0 mm) |
+| TH-02 | SMC KQ2E04-00 bulkhead union (4 mm push-in x2, M12x1) | 13 mm | 10 bar, -5..60 C | coolant return; CAD cut corrected 2026-11-17 to the fitting's real 13 mm mounting hole (was sized from tube clearance only, 5.0 mm) |
 | EN-01 | SMC KQ2E04-00 bulkhead union (4 mm push-in x2, M12x1) | 13 mm | 10 bar, -5..60 C | dry-N2 purge supply; vastly exceeds the low-pressure purge service |
 | EN-02 | SMC KQ2E04-00 bulkhead union (4 mm push-in x2, M12x1) | 13 mm | 10 bar, -5..60 C | purge exhaust |
 | PW-01 | MISUMI CRMPT-M6-2540 slim cable gland (wire 2.5-4 mm, M6) | 6 mm | wire 2.5-4 mm OD | 2x TEC power leads, bundled; existing shell cut is a slot, not a round hole |
@@ -21,8 +21,8 @@ Tube penetrations (TH-01/02, EN-01/02) use the same real part -- an SMC KQ2E04-0
 
 | Port | Existing shell cut | Needed for the selected part |
 |---|---|---|
-| TH-01 | 5.0 mm round | 13 mm round |
-| TH-02 | 5.0 mm round | 13 mm round |
+| TH-01 | 13.0 mm round | 13 mm round |
+| TH-02 | 13.0 mm round | 13 mm round |
 | EN-01 | none -- sits flush outside the shell | 13 mm round |
 | EN-02 | none -- sits flush outside the shell | 13 mm round |
 | PW-01 | rectangular slot (not round) | 6 mm round |

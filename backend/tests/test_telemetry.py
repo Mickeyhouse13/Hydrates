@@ -5,7 +5,9 @@ import asyncio
 
 import pytest
 
-from mh100_app.telemetry import RingBuffer
+from mh100_app.adapters.live import LiveCompositeSensors, LiveSerialSensors, LiveTETemperatureController
+from mh100_app.models import Mode
+from mh100_app.telemetry import RingBuffer, TelemetryBus
 
 
 def test_ring_buffer():
@@ -50,6 +52,23 @@ async def test_stale_detection(bus):
     for inst in instruments:
         # in sim mode everything should be connected and not stale
         assert inst["state"] in ("simulated", "connected"), inst
+
+
+def test_instruments_surfaces_composite_members_individually():
+    """Audit fix, 2026-11-17: LiveCompositeSensors merges several adapters (e.g. the TE controller and
+    the still-stubbed DAQ serial sensors) behind one SensorAdapter interface so the sampling loop only
+    ever calls one `read()`. Before this fix, instruments() reported only the composite's own generic
+    status -- losing exactly the detail (TE controller protocol_family, identification state) a reader
+    needs. It must now report each member as its own row."""
+    te = LiveTETemperatureController(protocol_family="rs485")
+    serial_sensors = LiveSerialSensors()
+    composite = LiveCompositeSensors(members=(serial_sensors, te))
+    live_bus = TelemetryBus(sensors=composite, mode=Mode.LIVE)
+    rows = live_bus.instruments()
+    ids = {r["id"] for r in rows}
+    assert te.id in ids and serial_sensors.id in ids
+    te_row = next(r for r in rows if r["id"] == te.id)
+    assert "rs485" in te_row["detail"]
 
 
 @pytest.mark.asyncio

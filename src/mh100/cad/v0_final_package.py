@@ -23,12 +23,28 @@ def deliverables_manifest():
     """Every file Parts A-F produced, grouped by part. Paths are relative to the repo root. This is a
     manual inventory (not a directory walk) so a stray file never silently becomes a 'deliverable' --
     each entry was deliberately produced by the part named."""
+    # WARNING (audit fix, 2026-11-17): "path" here is v0_print.py's RAIL-TOPOLOGY axis (T1/T2) -- it is
+    # NOT tec_integration_decision.md's Path A/B TEC-SELECTION decision (single Tark module vs three-TEC
+    # array), even though both are spelled "Path A"/"Path B". The two axes are orthogonal: every config
+    # below without a "_tec-single" suffix is built with the default three-TEC CP50141 array regardless of
+    # whether its rail topology is called "pathA" or "pathB" -- so "pathA_T1_baseline_30mm" is NOT the
+    # decided Path A reactor (single Tark CP14-127-06-L1-W4.5) and must never be read as one. Only the two
+    # "_tec-single" configs actually carry the decided Path A TEC module. tec_module_note below is what a
+    # reader of this manifest sees; it is not just a comment.
     pathA_configs = ["pathA_T1_baseline_30mm", "pathA_T1_extended_48mm", "pathB_T2_baseline_30mm", "pathB_T2_extended_48mm",
-                      "pathA_T1_baseline_30mm_tec-single", "pathB_T2_baseline_30mm_tec-single"]   # the last 2 added 2026-11-17 (audit fix: single-HP127 TEC dummy)
+                      "pathA_T1_baseline_30mm_tec-single", "pathB_T2_baseline_30mm_tec-single"]   # the last 2 added 2026-11-17 (audit fix: single-HP127/Tark TEC dummy)
     rows = []
     for cfg in pathA_configs:
         base = f"outputs/prototype_v0/{cfg}"
-        rows.append({"part": "A", "item": f"{cfg}: print manifest, STEP/STL exports", "path": f"{base}/print_manifest.csv, {base}/step/, {base}/stl/"})
+        if cfg.endswith("_tec-single"):
+            tec_module_note = ("DECIDED PATH A TEC: single Tark CP14-127-06-L1-W4.5 dummy installed -- this IS "
+                                "the config representing tec_integration_decision.md's Path A choice")
+        else:
+            tec_module_note = ("three-TEC CP50141 array dummy installed (the comparison envelope, NOT the "
+                                "decided Path A TEC) -- despite the \"path\" name, this does not represent "
+                                "tec_integration_decision.md's Path A decision; \"path\" here is only the "
+                                "T1/T2 rail-topology axis")
+        rows.append({"part": "A", "item": f"{cfg} [{tec_module_note}]: print manifest, STEP/STL exports", "path": f"{base}/print_manifest.csv, {base}/step/, {base}/stl/"})
         rows.append({"part": "B", "item": f"{cfg}: assembly manual + fit-check form", "path": f"{base}/assembly_manual.md, {base}/fit_check_form.md"})
         rows.append({"part": "C", "item": f"{cfg}: optical verification checklist", "path": f"{base}/optical_verification_checklist.md"})
     rows += [

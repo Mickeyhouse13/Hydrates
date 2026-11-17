@@ -427,3 +427,41 @@ class TestMassConservation:
         assert C_ss_expected > 0, "r_hyd too large for this kLa — no physical steady state"
         # Check exit approaches C_ss
         assert res.C_mol_m3[-1] == pytest.approx(C_ss_expected, rel=0.02)
+
+    def test_zero_kla_with_positive_consumption_decreases_concentration(self):
+        """Audit fix, 2026-11-17: with kLa=0 (no gas-to-liquid transfer) and r_hyd>0 (hydrate
+        consuming dissolved CH4), the concentration integrator used to freeze C at its current
+        value every step (clamping C_ss to C* regardless of r_hyd, then multiplying by a decay
+        factor of exactly 1.0 since kLa*dx/u=0) -- a conservation violation: methane was being
+        consumed with no transfer in, so dissolved concentration MUST decrease, not stay flat.
+        u dC/dx = -r_hyd (no restoring term at all when kLa=0) integrates exactly to a linear
+        drop over a constant-r_hyd segment."""
+        u, r_hyd = 2e-3, 5.0
+        x = np.linspace(0, 0.05, 5)
+        T = np.full(5, 285.0)
+        res = mt.concentration_profile(
+            p_pa=50e5, x_m=x, T_K=T,
+            kL_m_s=0.0, a_1_m=1.0,   # kLa = 0: no gas-to-liquid transfer
+            C_in_mol_m3=10.0, r_hyd_mol_m3s=r_hyd,
+            u_liq_ms=u,
+        )
+        assert res.kLa_s == 0.0
+        # Strictly decreasing, never frozen at the inlet value
+        assert np.all(np.diff(res.C_mol_m3) < 0)
+        dx = x[1] - x[0]
+        expected = 10.0 - r_hyd * dx / u * np.arange(5)
+        np.testing.assert_allclose(res.C_mol_m3, expected, rtol=1e-10)
+
+    def test_zero_kla_with_zero_consumption_leaves_concentration_unchanged(self):
+        """kLa=0 and r_hyd=0: genuinely no source or sink, so C(x) staying flat IS correct --
+        this confirms the fix above only changes behaviour when r_hyd>0."""
+        u = 2e-3
+        x = np.linspace(0, 0.05, 5)
+        T = np.full(5, 285.0)
+        res = mt.concentration_profile(
+            p_pa=50e5, x_m=x, T_K=T,
+            kL_m_s=0.0, a_1_m=1.0,
+            C_in_mol_m3=10.0, r_hyd_mol_m3s=0.0,
+            u_liq_ms=u,
+        )
+        np.testing.assert_allclose(res.C_mol_m3, 10.0)

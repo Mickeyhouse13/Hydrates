@@ -15,6 +15,24 @@ async def test_status(client):
 
 
 @pytest.mark.asyncio
+async def test_status_matches_the_frontend_s_expected_contract(client):
+    """Audit fix, 2026-11-17: frontend/src/pages/SystemStatus.tsx used to declare its own local
+    StatusResponse type with fields (version, channels, bus_running) /api/status never returned --
+    every field the frontend's shared StatusResponse type (frontend/src/types/index.ts) expects must
+    actually be present in this response."""
+    from mh100_app import __version__
+    from mh100_app.channels import CHANNELS
+
+    r = await client.get("/api/status")
+    d = r.json()
+    for field in ("mode", "version", "channels", "uptime_s", "running", "experiment_id",
+                  "recording", "ring_size", "ws_clients", "instruments"):
+        assert field in d, f"/api/status is missing {field!r}, which the frontend's StatusResponse type expects"
+    assert d["version"] == __version__
+    assert d["channels"] == len(CHANNELS)
+
+
+@pytest.mark.asyncio
 async def test_mode(client):
     r = await client.get("/api/mode")
     assert r.json()["mode"] == "SIMULATION"

@@ -83,7 +83,7 @@ interpretation left for owner confirmation and never visibly closed.
 | Optical-detection-bias quantification | COMPLETE, **and reveals a live violation** | `docs/physics_design/01_requirements_matrix.md` §2.1: hard rule cooled−observed ≤ 2.5 mm; Rev A default (50/27 mm) leaves 23 mm unobserved — **~9x over the repo's own derived limit** | Geometry fix or documented acceptance — not a modeling gap, a compliance gap (see §5, §6) |
 | Chen Eq.10 vs MH-100 fit | COMPLETE, correctly distinct | Eq.10 only in `kinetics/model.py`; `crystal_growth.py`/`chen_model.py` don't duplicate it | None — confirms the project's stated principle is honored |
 | Crystal morphology/front-tracking | **MISSING** | only scalar `growth_distance`; no image-derived front position | Needs a microscopy image-processing pipeline |
-| Dynamic plugging | MODEL-COMPLETE, VALIDATION-PENDING | `dynamic_plugging.py`: r_eff(z,t) = r₀ − δ_H(z,t), Hagen-Poiseuille r⁻⁴ ΔP scaling, axial profiles, timeline, hydrate-volume accounting; design point: t_block=2.63 s, ΔP doubles in 0.42 s | UNVALIDATED — v_r ASSUMED from Chen 2017 at 49.5 bar only; no feedback from constriction to flow/T/C; no surface-energy or wettability correction |
+| Dynamic plugging | MODEL-COMPLETE, VALIDATION-PENDING | `dynamic_plugging.py`: r_eff(z,t) = r₀ − δ_H(z,t), Hagen-Poiseuille r⁻⁴ ΔP scaling, axial profiles, timeline, hydrate-volume accounting; design point: t_block=2.63 s, ΔP doubles in 0.42 s | UNVALIDATED — v_r SUBSTITUTES Chen 2017's measured AXIAL plug-front propagation rate for the RADIAL wall-growth rate this model actually needs (independent review, 2026-11-17: these are different physical processes, not the same rate at a different pressure); t_block/t_dp2x are a mathematical consequence of that substitution, not a validated plugging-time prediction — must not be read as a predicted operating limit; no feedback from constriction to flow/T/C; no surface-energy or wettability correction |
 | Coupled multiphysics solver | MODEL-COMPLETE (skeleton), VALIDATION-PENDING | `coupled_solver.py`: one-way sequential coupling reactor_hydro → T(x) → C(x) → nucleation → plugging; `solve_snapshot()`, `solve_timeline()`, `design_point()`; simplified thermal profile (no Params dependency) | UNVALIDATED — one-way only (no feedback), simplified thermal resistance, no iterative convergence |
 | Dashboard/software integration | PARTIAL — Kinetics Studio only | zero backend/frontend references to solubility/induction_statistics/pressure_interfaces/crystal_growth | No API/UI surface for mass-transfer, nucleation-stats, or plugging modules yet |
 
@@ -179,9 +179,12 @@ work.
    r_eff(z,t) = r₀ − δ_H(z,t) with Hagen-Poiseuille r⁻⁴ ΔP scaling. Axial plugging profiles (uniform
    and spatially-varying v_r), plugging timeline, hydrate volume/mass/CH₄ accounting, design-point
    integration. At 19 µm/s Chen growth in 50 µm bore: t_block = 2.63 s, ΔP doubles in 0.42 s, 16× at 50%
-   constriction. 67 tests in `tests/test_dynamic_plugging.py`: geometry (15), deposit growth (5),
-   pressure drop (7), blockage time (6), axial profile (12), timeline (9), hydrate volume (5),
-   consistency with pressure_drop.py at t=0 (2), design-point integration (6).
+   constriction -- **this is a mathematical consequence of substituting Chen 2017's measured AXIAL
+   plug-front propagation rate for the RADIAL wall-growth rate the model needs (two different physical
+   processes, independent review flagged 2026-11-17), not a validated prediction of when the real
+   capillary plugs; never present it as an operating limit.** 67 tests in `tests/test_dynamic_plugging.py`:
+   geometry (15), deposit growth (5), pressure drop (7), blockage time (6), axial profile (12), timeline
+   (9), hydrate volume (5), consistency with pressure_drop.py at t=0 (2), design-point integration (6).
    UNVALIDATED: v_r assumed from Chen 2017 at 49.5 bar only; no feedback from constriction to flow/T/C;
    no surface-energy or wettability correction. One-way coupled only — coupled solver is item 8.
 8. ~~**Coupled-solver skeleton**, once at least two of the above produce compatible state representations.~~

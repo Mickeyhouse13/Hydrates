@@ -1,16 +1,19 @@
-/** System Status page — architecture overview and diagnostics. */
+/** System Status page — architecture overview and diagnostics.
+ *
+ * Audit fix, 2026-11-17: this page used to declare its OWN local `StatusResponse` interface with fields
+ * (`version`, `channels`, `bus_running`) that did not match what `/api/status` actually returns -- the
+ * correct shape already existed as the shared `StatusResponse` type in `../types` (used elsewhere), this
+ * page just never imported it. Backend/api.py now also returns `version`/`channels` (it did not before),
+ * closing the other half of the gap. The "Integration Architecture" card's per-instrument text was also
+ * a hand-written, point-in-time description (e.g. a flatly stale "TEC Controller ... RS-485 ... Model and
+ * protocol unverified" line) that drifted out of sync with the backend as the adapters were implemented.
+ * It is replaced below with a "Live Instrument Status" card generated from `status.instruments` -- each
+ * adapter's own `detail` string, not a paraphrase of it -- so this page can't silently go stale again. */
 import { useEffect, useState } from 'react';
 import { Stack, Title, Grid, Card, Text, Badge, Group, Code, Table, Alert } from '@mantine/core';
 import { IconServer, IconAlertTriangle } from '@tabler/icons-react';
 import { get } from '../utils/api';
-
-interface StatusResponse {
-  mode: string;
-  version: string;
-  uptime_s?: number;
-  channels: number;
-  bus_running: boolean;
-}
+import type { StatusResponse } from '../types';
 
 export function SystemStatus() {
   const [status, setStatus] = useState<StatusResponse | null>(null);
@@ -67,10 +70,14 @@ export function SystemStatus() {
                   <Table.Tr>
                     <Table.Td><Text size="sm" fw={500}>Bus running</Text></Table.Td>
                     <Table.Td>
-                      <Badge color={status.bus_running ? 'green' : 'red'}>
-                        {status.bus_running ? 'Yes' : 'No'}
+                      <Badge color={status.running ? 'green' : 'red'}>
+                        {status.running ? 'Yes' : 'No'}
                       </Badge>
                     </Table.Td>
+                  </Table.Tr>
+                  <Table.Tr>
+                    <Table.Td><Text size="sm" fw={500}>Ring buffer / WS clients</Text></Table.Td>
+                    <Table.Td>{status.ring_size} / {status.ws_clients}</Table.Td>
                   </Table.Tr>
                 </Table.Tbody>
               </Table>
@@ -102,10 +109,6 @@ export function SystemStatus() {
                 pressure, flow, and volume. Setpoints remain on the pump front panel.
               </Text>
               <Text size="xs">
-                <strong>TEC Controller:</strong> RS-485 read-only (COM9, addr 99) for
-                temperature setpoint, sensor reading, output %. Model and protocol unverified.
-              </Text>
-              <Text size="xs">
                 <strong>Frontend:</strong> React + TypeScript + Vite, Mantine UI,
                 uPlot real-time charts, MJPEG video streaming.
               </Text>
@@ -114,10 +117,47 @@ export function SystemStatus() {
                 in src/mh100 for equilibrium calculations, Taylor flow analysis,
                 and Raman classification.
               </Text>
+              <Text size="xs" c="dimmed">
+                Per-instrument status (TEC controller protocol family, DAQ, camera, Raman) is no longer
+                described here as fixed prose — see the Live Instrument Status card, generated from each
+                connected adapter's own status, so it can't drift out of sync with what's actually wired up.
+              </Text>
             </Stack>
           </Card>
         </Grid.Col>
       </Grid>
+
+      <Card withBorder p="sm">
+        <Title order={5} mb="xs">Live Instrument Status</Title>
+        {status?.instruments.length ? (
+          <Table>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Instrument</Table.Th>
+                <Table.Th>Kind</Table.Th>
+                <Table.Th>State</Table.Th>
+                <Table.Th>Detail</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {status.instruments.map((inst) => (
+                <Table.Tr key={inst.id}>
+                  <Table.Td><Text size="sm" fw={500}>{inst.name}</Text></Table.Td>
+                  <Table.Td><Badge size="sm" variant="light">{inst.kind}</Badge></Table.Td>
+                  <Table.Td>
+                    <Badge size="sm" color={inst.state === 'connected' ? 'green' : inst.state === 'simulated' || inst.state === 'replay' ? 'blue' : 'gray'}>
+                      {inst.state}{inst.stale ? ' (stale)' : ''}
+                    </Badge>
+                  </Table.Td>
+                  <Table.Td><Text size="xs" c="dimmed">{inst.detail || '—'}</Text></Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        ) : (
+          <Text c="dimmed" size="sm">Connecting…</Text>
+        )}
+      </Card>
 
       <Card withBorder p="sm">
         <Title order={5} mb="xs">Provenance System</Title>

@@ -30,6 +30,27 @@ def test_shell_cuts_live_finding_still_holds():
         assert dfs.SEALS[pid]["cad_cut_exists"] is False
 
 
+def test_th01_shell_cut_matches_the_selected_fitting_not_just_tube_clearance():
+    """Audit finding, 2026-11-17: the TH-01/TH-02 shell cut used to be sized from the 4 mm tube
+    envelope plus clearance (5.0 mm), not the SMC KQ2E04-00 bulkhead union's real 13 mm mounting
+    hole -- the fitting body, not the bare tube, is what actually has to pass through the wall.
+    Measures the real solid's bounding box, not just the metadata dict, so a future change to
+    shell_cuts() that regresses the diameter (even while leaving SEALS untouched) gets caught."""
+    p = Params()
+    cuts = penetrations.shell_cuts(p)
+    coolant_cuts = cuts[:2]  # first two entries are the TH-01/TH-02 coolant holes, per shell_cuts()
+    for cut in coolant_cuts:
+        bb = cut.val().BoundingBox()
+        diameter = max(bb.xlen, bb.zlen)
+        assert abs(diameter - p.coolant_feedthrough_mount_hole_d) < 1e-6
+        assert abs(diameter - 13.0) < 1e-6  # the real, selected part's spec -- not a parameter round-trip tautology
+    # the insulation-layer passage (a different, internal cut) stays sized to the bare 4 mm tube --
+    # only the shell wall needs the fitting-body clearance, not the insulation the tube passes through.
+    ins_cuts = penetrations.insulation_channels(p)
+    bb = ins_cuts[0].val().BoundingBox()
+    assert abs(max(bb.xlen, bb.zlen) - (p.coolant_line_d + 2 * p.penetration_clearance)) < 1e-6
+
+
 def test_tube_ports_share_the_same_real_bulkhead_part():
     parts = {dfs.SEALS[p]["part"] for p in ("TH-01", "TH-02", "EN-01", "EN-02")}
     assert len(parts) == 1 and "KQ2E04-00" in next(iter(parts))

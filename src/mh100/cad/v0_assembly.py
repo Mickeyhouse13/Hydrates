@@ -55,11 +55,16 @@ PORTS = {
 }
 
 # Feedthrough hardware (docs/dry_feedthrough_sealing.md Sec.1-2): selected part, mounting hole needed,
-# and whether the CAD's existing shell cut already matches it. V0 does not cut/enlarge the shell (no
-# CAD change here); the manual below flags each mismatch as a V0 drilling/filing step, not a silent fix.
+# and whether the CAD's existing shell cut already matches it. Most of V0 does not cut/enlarge the
+# shell (no CAD change here); the manual below flags each mismatch as a V0 drilling/filing step, not a
+# silent fix. TH-01/TH-02 are the one exception (fixed 2026-11-17, audit finding): the shell cut there
+# was sized from the 4 mm tube-clearance envelope rather than the selected fitting's 13 mm mounting
+# hole, so it was corrected in penetrations.py (see parameters.py's coolant_feedthrough_mount_hole_d) --
+# this one is a real CAD change, not a V0-only workshop step, since the part and hole size are both
+# fully specified real hardware, not an undesigned gap.
 FEEDTHROUGH = {
-    "TH-01": ("SMC KQ2E04-00 bulkhead union (M12x1)", "13 mm round", "5.0 mm round -- enlarge"),
-    "TH-02": ("SMC KQ2E04-00 bulkhead union (M12x1)", "13 mm round", "5.0 mm round -- enlarge"),
+    "TH-01": ("SMC KQ2E04-00 bulkhead union (M12x1)", "13 mm round", "13 mm round -- matches (CAD fixed 2026-11-17)"),
+    "TH-02": ("SMC KQ2E04-00 bulkhead union (M12x1)", "13 mm round", "13 mm round -- matches (CAD fixed 2026-11-17)"),
     "EN-01": ("SMC KQ2E04-00 bulkhead union (M12x1)", "13 mm round", "none (flush) -- cut new"),
     "EN-02": ("SMC KQ2E04-00 bulkhead union (M12x1)", "13 mm round", "none (flush) -- cut new"),
     "PW-01": ("MISUMI CRMPT-M6-2540 cable gland (M6)", "6 mm round", "rectangular slot -- wrong shape, re-cut round"),
@@ -182,15 +187,23 @@ def connector_access_rows():
     rows = []
     for port_id, (fn, parts) in PORTS.items():
         fh = FEEDTHROUGH.get(port_id)
+        already_matches = bool(fh) and "match" in fh[2].lower()
+        if fh and already_matches:
+            v0_action = ("no drilling/filing needed -- the printed shell cut already matches the selected "
+                         "hardware's mounting hole; just dry-fit the real part")
+        elif fh:
+            v0_action = ("drill/file the shell cut to the Needed size before fitting the real hardware "
+                         "(docs/dry_feedthrough_sealing.md Sec.2) -- do this on the PRINTED V0 shell only, never on a V0 claim "
+                         "that the hole is already correct")
+        else:
+            v0_action = "route the printed stub envelope only; no real fitting installed in V0"
         rows.append({
             "port": port_id,
             "function": fn,
             "cad_parts": parts,
             "feedthrough_hardware": fh[0] if fh else "not in scope of dry_feedthrough_sealing.md (process-wetted; institutional qualification)",
             "shell_cut_status": fh[2] if fh else "n/a -- pressure-wetted port, outside the dry-enclosure wall entirely for FL-01..07/IN-01/02",
-            "v0_action": ("drill/file the shell cut to the Needed size before fitting the real hardware "
-                         "(docs/dry_feedthrough_sealing.md Sec.2) -- do this on the PRINTED V0 shell only, never on a V0 claim "
-                         "that the hole is already correct") if fh else "route the printed stub envelope only; no real fitting installed in V0",
+            "v0_action": v0_action,
         })
     return rows
 
@@ -217,11 +230,13 @@ def fit_check_form_rows(path="B", window_variant="baseline_30mm", objective="10x
         {"check": "Retaining-frame clearance over optical aperture", "nominal_mm": "aperture per optical_window.py", "tolerance_mm": "no encroachment", "method": "visual, sight down the objective port", "pass_fail": ""},
     ]
     for port_id, fh in FEEDTHROUGH.items():
+        already_matches = "match" in fh[2].lower()
         rows.append({
             "check": f"{port_id} feedthrough hole size ({PORTS[port_id][0]})",
             "nominal_mm": fh[1],
             "tolerance_mm": "+0.2/-0.0 (clearance fit for the selected hardware)",
-            "method": f"drill/file printed shell to size, then dry-fit {fh[0]}",
+            "method": (f"dry-fit {fh[0]} directly -- shell cut already matches, no drill/file step"
+                       if already_matches else f"drill/file printed shell to size, then dry-fit {fh[0]}"),
             "pass_fail": "",
         })
     return rows

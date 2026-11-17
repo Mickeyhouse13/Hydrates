@@ -81,16 +81,55 @@ def test_window_comparison_extended_variant_reduces_unobserved_margin():
     assert ext["cooled_length_mm"] == base["cooled_length_mm"] == 50.0   # Option B: cooled length untouched
 
 
-def test_export_v0_writes_step_and_stl_for_every_part(tmp_path):
+def test_export_v0_writes_step_and_stl_for_every_part_under_its_print_category(tmp_path):
     r = V.export_v0(path="B", window_variant="baseline_30mm", out=tmp_path)
     step_dir, stl_dir = pathlib.Path(r["step_dir"]), pathlib.Path(r["stl_dir"])
     for part in r["parts"]:
-        assert (stl_dir / f"{part.name}.stl").exists()
-        assert (step_dir / f"{part.name}.step").exists()
+        category = r["categories"][part.name]
+        assert category in (C.PRINT_ONLY, C.REFERENCE_ONLY, C.BLOCKED_DO_NOT_PRINT)
+        assert (stl_dir / category / f"{part.name}.stl").exists()
+        assert (step_dir / category / f"{part.name}.step").exists()
     assembly_steps = list(step_dir.glob("MH100_V0_assembly_*.step"))
-    assembly_stls = list(stl_dir.glob("MH100_V0_all_*.stl"))
+    print_plate_stls = list(stl_dir.glob("MH100_V0_print_plate_*.stl"))
+    reference_all_stls = list(stl_dir.glob("MH100_V0_all_parts_REFERENCE_ONLY_NOT_A_PRINT_PLATE_*.stl"))
     assert len(assembly_steps) == 1 and assembly_steps[0].stat().st_size > 0
-    assert len(assembly_stls) == 1 and assembly_stls[0].stat().st_size > 0
+    assert len(print_plate_stls) == 1 and print_plate_stls[0].stat().st_size > 0
+    assert len(reference_all_stls) == 1 and reference_all_stls[0].stat().st_size > 0
+
+
+def test_export_v0_clears_stale_files_from_a_prior_flat_layout(tmp_path):
+    """Audit fix, 2026-11-17: before the print_category subfolders existed, every part's STEP/STL was
+    written flat into step_dir/stl_dir. Re-exporting into the same directory must not leave that old,
+    now-orphaned layout sitting next to the new one forever -- step_dir/stl_dir are fully regenerated
+    output, so a stale file from a previous layout or a removed/renamed part must not survive a re-export."""
+    r = V.export_v0(path="B", window_variant="baseline_30mm", out=tmp_path)
+    step_dir, stl_dir = pathlib.Path(r["step_dir"]), pathlib.Path(r["stl_dir"])
+    stale_step, stale_stl = step_dir / "some_removed_part.step", stl_dir / "some_removed_part.stl"
+    stale_step.write_text("stale")
+    stale_stl.write_text("stale")
+    V.export_v0(path="B", window_variant="baseline_30mm", out=tmp_path)
+    assert not stale_step.exists() and not stale_stl.exists()
+
+
+def test_export_v0_print_plate_never_includes_blocked_or_reference_parts(tmp_path):
+    # the specific risk the audit flagged: a pressure fitting or TEC-preload spring STL being
+    # indistinguishable from an approved, ready-to-print part on the combined plate.
+    r = V.export_v0(path="B", window_variant="baseline_30mm", out=tmp_path)
+    assert r["categories"]["cold_plate_spring_1"] == C.BLOCKED_DO_NOT_PRINT
+    assert r["categories"]["fitting_inlet"] == C.BLOCKED_DO_NOT_PRINT
+    assert r["categories"]["optical_cover"] == C.REFERENCE_ONLY
+    assert r["categories"]["capillary_dummy_rod"] == C.REFERENCE_ONLY
+    assert r["n_print_only_parts"] < r["n_parts"]
+
+
+def test_print_category_matches_classification_buckets():
+    assert C.print_category("cold_plate_spring_1") == C.BLOCKED_DO_NOT_PRINT
+    assert C.print_category("fitting_inlet") == C.BLOCKED_DO_NOT_PRINT
+    assert C.print_category("optical_cover") == C.REFERENCE_ONLY      # PURCHASE
+    assert C.print_category("cold_rail") == C.REFERENCE_ONLY          # MACHINE
+    assert C.print_category("tec_module_1") == C.PRINT_ONLY           # PRINTABLE_MOCKUP
+    assert C.print_category("enclosure_shell") == C.PRINT_ONLY        # PRINTABLE_POTENTIAL
+    assert C.print_category("capillary_dummy_rod") == C.REFERENCE_ONLY
 
 
 def test_print_manifest_never_lists_a_part_with_mockup_ok_false():

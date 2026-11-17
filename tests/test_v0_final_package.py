@@ -69,3 +69,16 @@ def test_final_package_does_not_request_a_merge_to_main():
 def test_write_final_package(tmp_path):
     out = G.write_final_package(out=tmp_path / "final.md")
     assert out.exists() and out.stat().st_size > 0
+
+
+def test_manifest_flags_which_configs_actually_carry_the_decided_path_a_tec():
+    # audit fix, 2026-11-17: "pathA_T1_..." names collide with tec_integration_decision.md's Path A/B
+    # TEC-selection decision even though they mean the unrelated T1/T2 rail-topology axis. A reader must
+    # not be able to pick "pathA_T1_baseline_30mm" off this manifest and mistake it for the decided
+    # single-Tark-module Path A reactor -- only the "_tec-single" configs actually are that.
+    rows = G.deliverables_manifest()
+    part_a_items = {r["item"] for r in rows if r["part"] == "A"}
+    non_single = next(i for i in part_a_items if i.startswith("pathA_T1_baseline_30mm ["))
+    single = next(i for i in part_a_items if i.startswith("pathA_T1_baseline_30mm_tec-single ["))
+    assert "NOT the decided Path A TEC" in non_single
+    assert "DECIDED PATH A TEC" in single

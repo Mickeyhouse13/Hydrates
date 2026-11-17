@@ -32,6 +32,18 @@ Status: **UNVALIDATED** throughout.  The annular-growth geometry is the
 simplest possible model; real plugging is more complex (porous, eccentric,
 intermittent).  Every assumption is flagged.
 
+**The single most load-bearing assumption, called out explicitly (independent review, 2026-11-17):**
+v_r(z), the RADIAL rate at which hydrate narrows the bore, is set equal to Chen et al. 2017's measured
+AXIAL hydrate-front propagation rate (how fast the hydrate plug's leading edge advances along the
+capillary's length in their apparatus) — a different physical process, not just the same process at a
+different pressure. Nothing in Chen 2017 measures radial wall-growth in a flowing capillary, so this is a
+substitution between two different growth modes, not a sourced radial rate with extra uncertainty. Any
+t_block / t_dp2x number this module produces (e.g. design_point_plugging()'s ~2.6 s at the default 19
+µm/s) is therefore a mathematical consequence of that substitution, not a validated plugging-time
+prediction, and must never be presented as a predicted operating limit or design constraint on its own —
+real hydrate film-growth rate, morphology, and deposition behaviour in this geometry may differ from the
+axial crystal-front velocity by an unknown factor in either direction.
+
 References:
     Sloan & Koh, Clathrate Hydrates of Natural Gases, 3rd ed. (2008), Ch. 11.
     Jassim et al., Chem. Eng. Sci. 65 (2010) 5862–5869.
@@ -478,7 +490,11 @@ def design_point_plugging(
         "t_dp2x_s": t_dp2x,
         "snapshots": snapshots,
         "status": {
-            "v_r": f"ASSUMED: {v_r_ms*1e6:.1f} µm/s from Chen 2017 at ~50 bar, ~1.6 K subcooling (radial = axial)",
+            "v_r": (f"ASSUMED: {v_r_ms*1e6:.1f} µm/s from Chen 2017 at ~50 bar, ~1.6 K subcooling, "
+                    "SUBSTITUTED for the radial wall-growth rate (Chen measured AXIAL plug-front "
+                    "propagation, a different process -- see module docstring). t_block/t_dp2x below "
+                    "are a mathematical consequence of this substitution, NOT a validated prediction "
+                    "of when the real capillary plugs -- do not present as an operating limit."),
             "geometry": "ASSUMED: annular uniform deposit in 100 µm bore",
             "model": "UNVALIDATED: linear growth, Hagen-Poiseuille, no feedback",
         },

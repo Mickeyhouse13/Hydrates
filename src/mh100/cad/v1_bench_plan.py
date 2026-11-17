@@ -102,7 +102,8 @@ def wiring_rows():
         {"port": "IN-03b (control thermistor)", "hardware": "Phoenix Contact MC 1,5/2-ST-3,5 header / MC 1,5/2-G-3,5 plug, 8 A/160 V, 28-16 AWG",
          "note": "control-sensor input for either controller candidate (TC-720 or TC-24-25-family); its physical envelope is not drawn pending a confirmed, unambiguous MP-2444 size"},
         {"port": "TH-01/TH-02 (coolant supply/return)", "hardware": "SMC KQ2E04-00 bulkhead union (4 mm push-in, M12x1), 10 bar / -5..60 C",
-         "note": "existing shell cuts are 5.0 mm round; need enlarging to 13 mm round before fitting (docs/dry_feedthrough_sealing.md)"},
+         "note": "shell cuts are 13 mm round, matching this fitting's mounting hole (corrected 2026-11-17; "
+                 "previously 5.0 mm, sized from tube clearance only -- see docs/dry_feedthrough_sealing.md)"},
         {"port": "IN-04 (humidity probe)", "hardware": "Essentra snap-in grommet, 8 mm round",
          "note": "no shell cut exists yet (flush-mounted in the CAD); cut before fitting"},
     ]

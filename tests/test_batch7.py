@@ -131,6 +131,32 @@ def test_committed_viewer_references_committed_glb():
     assert m and (ROOT / "outputs" / "renderings" / m.group(1)).exists()
 
 
+def test_viewer_is_self_contained_no_cdn(tmp_path):
+    """Audit fix, 2026-11-17: the viewer used to import three.js from unpkg.com at view time. Checks
+    the generated HTML has no remote URL anywhere, the importmap points at local relative paths, and
+    build() actually copies vendor/three/ next to the HTML so those paths resolve on disk."""
+    from mh100.viz import viewer as V
+    glb_stub = tmp_path / "stub.glb"
+    glb_stub.write_bytes(b"glTF-stub")
+    out = V.build(glb_path=glb_stub, out=tmp_path / "viewer.html")
+    html = out.read_text()
+    for banned in ("unpkg.com", "cdn.", "jsdelivr", "http://", "https://"):
+        assert banned not in html, f"found a remote reference ({banned!r}) in a viewer meant to be self-contained"
+    m = re.search(r'"imports":\s*\{\s*"three":\s*"(.*?)".*?"three/addons/":\s*"(.*?)"', html, re.S)
+    assert m, "importmap not found"
+    three_rel, addons_rel = m.group(1), m.group(2)
+    assert (out.parent / three_rel).resolve().is_file()
+    assert (out.parent / addons_rel.rstrip("/") / "controls" / "OrbitControls.js").resolve().is_file()
+    assert (out.parent / addons_rel.rstrip("/") / "loaders" / "GLTFLoader.js").resolve().is_file()
+    assert (out.parent / addons_rel.rstrip("/") / "utils" / "BufferGeometryUtils.js").resolve().is_file()
+
+
+def test_vendored_three_matches_the_importmap_version():
+    from mh100.viz import viewer as V
+    version = (V.VENDOR_THREE / "VERSION").read_text().strip()
+    assert version in V.TEMPLATE  # the importmap comment/version string, kept in sync by hand -- this test notices drift
+
+
 # ---------------------------------------------------------------------------------------------------- rendering_index.py
 def test_rendering_index_covers_every_figure_id_once():
     from mh100.viz.rendering_index import ROWS

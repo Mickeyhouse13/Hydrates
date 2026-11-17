@@ -198,3 +198,40 @@ def audit_coverage(part_names):
     as the CAD schedule evolves."""
     names = set(part_names)
     return sorted(names - set(TABLE)), sorted(set(TABLE) - names)
+
+
+# ---- STL export safety bucket (audit fix, 2026-11-17) -----------------------------------------------
+# v0_print.export_v0() used to dump every part's STL into one undifferentiated folder and merge ALL of
+# them -- including BLOCKED pressure fittings and TEC-preload springs that "have no real spring rate
+# anyway" -- into a single combined mesh. An independent review correctly flagged that as unsafe: nothing
+# in the STL filename or folder said a given mesh was a pressure fitting or a preload spring rather than
+# an approved, ready-to-print part. v0_mockup_ok (above) answers a different question -- "is a non-
+# functional clearance print of this part useful at all" -- and is True for most BLOCKED/PURCHASE/MACHINE
+# entries precisely because those clearance mockups ARE useful; print_category below answers the export
+# question instead: which combined, sliceable plate (if any) is this part's STL allowed to sit on.
+PRINT_ONLY, REFERENCE_ONLY, BLOCKED_DO_NOT_PRINT = "PRINT_ONLY", "REFERENCE_ONLY", "BLOCKED_DO_NOT_PRINT"
+
+
+def print_category(part_name: str) -> str:
+    """Bucket a part for safe STL export, not just manifest classification:
+
+        PRINT_ONLY            -- PRINTABLE_MOCKUP / PRINTABLE_POTENTIAL parts. The only parts that may ever
+                                  land on a combined, sliceable print plate.
+        REFERENCE_ONLY        -- PURCHASE / MACHINE parts (and the capillary dummy rod, which this module's
+                                  own notes say to purchase, never print). Still exported as an envelope STL
+                                  for fit-check, but never on a plate meant to be printed and installed.
+        BLOCKED_DO_NOT_PRINT  -- BLOCKED parts: an unverified pressure or TEC-preload interface. Still
+                                  exported (v0_mockup_ok clearance checks remain useful) but kept out of
+                                  every combined/sliceable plate, in its own folder, under a name that says
+                                  so -- the single thing this bucket exists to make impossible is someone
+                                  mistaking a fitting_inlet.stl or cold_plate_spring_1.stl mesh for an
+                                  approved, install-ready part.
+    """
+    if part_name == "capillary_dummy_rod":
+        return REFERENCE_ONLY   # explicit instruction: purchase a tube/rod at this OD; never a printed fluid bore
+    cls, _why, _final_stage, _mockup_ok, _material = classify(part_name)
+    if cls == BLOCKED:
+        return BLOCKED_DO_NOT_PRINT
+    if cls in (PURCHASE, MACHINE):
+        return REFERENCE_ONLY
+    return PRINT_ONLY   # PRINTABLE_MOCKUP / PRINTABLE_POTENTIAL

@@ -61,9 +61,11 @@
 
 <div id="hint">drag = rotate &middot; scroll = zoom &middot; right-drag = pan &middot; click a part to select it</div>
 
+<!-- three.js 0.160.0, vendored locally -- see vendor/three/README.md. Not a CDN import: this whole
+     folder (HTML + GLB + vendor/three/) is self-contained and needs no network access to open. -->
 <script type="importmap">
-{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-               "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+{ "imports": { "three": "./vendor/three/three.module.js",
+               "three/addons/": "./vendor/three/addons/" } }
 </script>
 <script type="module">
 import * as THREE from "three";

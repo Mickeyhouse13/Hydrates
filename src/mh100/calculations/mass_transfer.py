@@ -238,9 +238,19 @@ def concentration_profile(
         dx = x_m[i + 1] - x_m[i]
         # Use midpoint C* (average of endpoints) for better accuracy
         C_star_mid = 0.5 * (C_star[i] + C_star[i + 1])
-        C_ss = C_star_mid - r_hyd_mol_m3s / kLa if kLa > 0 else C_star_mid
-        decay = math.exp(-kLa * dx / u_liq_ms) if kLa * dx / u_liq_ms < 500 else 0.0
-        C[i + 1] = C_ss + (C[i] - C_ss) * decay
+        if kLa > 0:
+            C_ss = C_star_mid - r_hyd_mol_m3s / kLa
+            decay = math.exp(-kLa * dx / u_liq_ms) if kLa * dx / u_liq_ms < 500 else 0.0
+            C[i + 1] = C_ss + (C[i] - C_ss) * decay
+        else:
+            # kLa == 0: no gas-to-liquid transfer at all, so there is no restoring term
+            # toward C* -- "C_ss = C*" was WRONG here (audit fix, 2026-11-17): with r_hyd > 0
+            # and no replenishment, dissolved CH4 is consumed and MUST decrease, not freeze at
+            # C[i]. The governing balance collapses to u dC/dx = -r_hyd (a pure linear drift,
+            # never clamped to C_star_mid), which integrates exactly over a constant-r_hyd
+            # segment to the line below. When r_hyd_mol_m3s is also 0 this reduces to
+            # C[i+1] = C[i] (no source or sink => genuinely unchanged), which is correct.
+            C[i + 1] = C[i] - r_hyd_mol_m3s * dx / u_liq_ms
 
     supersaturation = (C - C_star) / np.where(C_star > 0, C_star, 1.0)
 
