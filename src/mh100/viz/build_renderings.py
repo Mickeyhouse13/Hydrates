@@ -13,6 +13,7 @@ import sys
 import time
 
 STEPS = ["fig1", "fig1b", "fig1c", "fig1d", "fig2", "fig3", "fig4", "fig5", "fig6", "fig7", "fig8", "fig9",
+         "fig10", "fig11", "fig12", "fig13",
          "pres1", "pres2", "pres3", "pres4", "pres5", "glb", "schedule", "pdf"]
 # pres1-5 = presentation hero set (figures4.py), each rendered white + dark, 4K: views 1,2,3,4,5
 # of the 18-view spec. Slow (~2.5 min each x2 colors); run selectively while iterating.
@@ -40,7 +41,7 @@ def _check_geometry_fresh(allow_stale: bool):
 
 def run(step):
     from . import figures as F, figures2 as F2, figures3 as F3
-    if step.startswith("fig1"):
+    if step in ("fig1", "fig1b", "fig1c", "fig1d"):
         return F.fig1({"fig1": "main", "fig1b": "hidden_lid", "fig1c": "transparent", "fig1d": "unlabeled"}[step])
     if step == "fig2":
         return F.fig2()
@@ -56,6 +57,9 @@ def run(step):
     if step in ("fig8", "fig9"):
         from . import figures5 as F5
         return getattr(F5, step)()
+    if step in ("fig10", "fig11", "fig12", "fig13"):
+        from . import figures6 as F6
+        return getattr(F6, step)()
     if step in PRESENTATION_STEPS:
         from . import figures4 as F4
         fn = getattr(F4, PRESENTATION_STEPS[step])
