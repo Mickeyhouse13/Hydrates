@@ -1,6 +1,6 @@
 # MH-100 V0.1 print-readiness report
 
-Configuration: `pathA_T1_extended_50mm_tec-single_interposer` -- path=A, window_variant=extended_50mm, objective=50x, tec_module=single, interposer=True.
+config `pathA_T1_extended_50mm_tec-single_interposer` -- path=A (thermal_topology=T1: Path A: rail on TEC on hot block on spacers), objective=50x, tec_module=HP127_single (the real Tark Thermal Solutions CP14-127-06-L1-W4.5 single TEC (MFG P/N 56760-505, owner-supplied manufacturer datasheet) -- "HP127_single" is only this repo's internal identifier for it, kept for backward compatibility; it does NOT mean the earlier, incorrect TE Technology HP-127-1.4-1.5-74 assumption.), window_variant=extended_50mm (50.0 mm), interposer=True. Generated from source commit `c3d0f2f1dedc` (tree had uncommitted changes at generation) -- the commit containing this exact file is necessarily a later one.
 
 ## V0 mechanical-print readiness -- **FAIL**
 

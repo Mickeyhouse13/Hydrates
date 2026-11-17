@@ -58,9 +58,11 @@ def build_v0_1_viewer(path="A", window_variant="extended_50mm", objective="50x",
     glb_path, tag = build_v0_1_glb(path, window_variant, objective, tec_module, interposer)
     out_dir = pathlib.Path(out_dir) if out_dir else glb_path.parent
     html_out = out_dir / f"viewer_{tag}.html"
-    config_note = (f"V0.1 print release `{tag}`: Path {path} ({'T1' if path == 'A' else 'T2'}), {objective} "
-                    f"objective, tec_module={tec_module}, window_variant={window_variant}, interposer={interposer}. "
-                    "PROVISIONAL mechanical/microscope fit-check prototype -- not the pressurised reactor design.")
+    # V0.2 item 7 (owner instruction): exact objective/window length/interposer/source-commit stamped here
+    # too, from the same V.config_identity() every other release manifest uses -- not re-typed ad hoc.
+    identity = V.config_identity(path, window_variant, objective, tec_module, interposer)
+    config_note = (f"V0.1 print release: {V.format_config_identity_line(identity)} PROVISIONAL "
+                    "mechanical/microscope fit-check prototype -- not the pressurised reactor design.")
     # explode_json={}: Rev A's exploded_offsets() is keyed to the Rev A default part list (schedule.py),
     # which does not include this config's reconciled/interposer-specific parts (e.g. cold_spreader) --
     # pass no offsets rather than a partial/mismatched set; the viewer's explode control simply has

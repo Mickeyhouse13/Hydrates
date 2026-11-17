@@ -316,7 +316,7 @@ other V0 configuration's existing exports.
 ## V0.2 corrections (2026-11-17, review branch, in progress)
 
 Owner's independent review of commit `c9bc5b7` found an additional problem the V0.1 release report above
-did not capture, and gave an 8-item correction list. Work so far (items 2–6 of 8; items 1, 7, 8
+did not capture, and gave an 8-item correction list. Work so far (items 2–7 of 8; items 1, 8
 pending):
 
 **Item 2 — thin-wall fixes**: `enclosure_shell`'s reported defect (O-ring groove centred in a 2.0 mm wall,
@@ -370,6 +370,25 @@ FAIL overall (the two genuine mesh-wall findings from item 2 — `retaining_fram
 PT100/groove gap — remain unresolved and are unrelated to this gate). The committed
 `print_readiness_report.{json,md}` reflects the honest, current, no-profile-supplied state, not the test
 run with a synthetic profile.
+
+**Item 7 — configuration identification on every release manifest**: a new single source of truth,
+`v0_print.config_identity()` (plus `format_config_identity_line()` for consistent rendering), confirms
+and stamps: Path A/B → `thermal_topology` T1/T2 (already correct in code — `PATHS = {"A": "T1", "B":
+"T2"}` — this item adds explicit, spelled-out confirmation everywhere rather than leaving it implicit in
+a config-tag abbreviation); `tec_module="single"` → confirmed to already correctly mean the real Tark
+Thermal Solutions CP14-127-06-L1-W4.5 (MFG P/N 56760-505), not a generic or placeholder module (it was
+NOT re-pointed at anything; `TEC_MODULES["single"] == "HP127_single"`, which `parameters.py` already
+documents as the real Tark part, corrected 2026-11-17 from the earlier wrong TE Technology assumption —
+this item adds the plain-English confirmation string everywhere "HP127_single" appears on a manifest, so
+a reader never has to cross-reference `parameters.py` to know what it means); the exact `objective`,
+`window_variant` AND its real `window_length_mm` (not just the variant's name); `interposer`; and
+`git_commit_at_generation` (same convention as `outputs/cad/MANIFEST.json`'s
+`mh100.cad.clean.git_commit()` — the commit this was generated FROM, since a file cannot record its own
+future hash, plus a `tree_dirty_at_generation` flag so this is never mistaken for a guarantee of a clean,
+fully-committed state). Wired into every release manifest this module produces: the print-readiness
+report's `config_identity` field and header line, the assembly manual and fit-check form headers, the
+interactive viewer's config note, and — per-row, not just once per file, so a row survives being
+extracted or filtered later — every row of `print_manifest.csv`.
 
 Full `src/` test suite re-run after every change in this entry: 979 passed, 8 skipped, 0 failed, each time.
 Chosen configuration updated to `window_variant="extended_50mm"` (from `extended_48mm`); everything else

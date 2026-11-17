@@ -297,9 +297,11 @@ def print_readiness_report(out=OUT, printer_profile=None) -> dict:
     }
     v0_mechanical_print_pass = all(gates[name]["pass"] for name in V0_MECHANICAL_GATES)
     v1_interposer_fabrication_pass = all(gates[name]["pass"] for name in V1_FUNCTIONAL_GATES)
+    identity = V.config_identity(**CONFIG)   # V0.2 item 7: exact topology/objective/window/interposer/source-commit, one source of truth
 
     report = {
         "config": CONFIG,
+        "config_identity": identity,
         "v0_mechanical_print_pass": v0_mechanical_print_pass,
         "v1_interposer_fabrication_pass": v1_interposer_fabrication_pass,
         "v0_mechanical_gates": list(V0_MECHANICAL_GATES), "v1_functional_gates": list(V1_FUNCTIONAL_GATES),
@@ -319,9 +321,6 @@ def _report_markdown(report: dict) -> str:
     g = report["gates"]
     v0_verdict = "PASS" if report["v0_mechanical_print_pass"] else "FAIL"
     v1_verdict = "PASS" if report["v1_interposer_fabrication_pass"] else "FAIL"
-    cfg = report["config"]
-    tag = V.config_tag(cfg["path"], cfg["window_variant"], cfg["tec_module"], cfg["interposer"])
-
     def _gate_row(name, gate):
         result = "PASS" if gate["pass"] else "FAIL"
         detail = gate.get("detail", "")
@@ -334,10 +333,7 @@ def _report_markdown(report: dict) -> str:
         return f"| {name} | {result} | {detail} |"
 
     L = [f"# MH-100 V0.1 print-readiness report", "",
-         f"Configuration: `{tag}` -- "
-         f"path={report['config']['path']}, window_variant={report['config']['window_variant']}, "
-         f"objective={report['config']['objective']}, tec_module={report['config']['tec_module']}, "
-         f"interposer={report['config']['interposer']}.",
+         V.format_config_identity_line(report['config_identity']),
          "",
          f"## V0 mechanical-print readiness -- **{v0_verdict}**", "",
          "Can the PRINT_ONLY nonfunctional dummy/mockup parts, and the printed enclosure/lid/frame geometry "

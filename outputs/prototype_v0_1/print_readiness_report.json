@@ -6,6 +6,20 @@
     "tec_module": "single",
     "interposer": true
   },
+  "config_identity": {
+    "path": "A",
+    "thermal_topology": "T1",
+    "thermal_topology_description": "Path A: rail on TEC on hot block on spacers",
+    "objective": "50x",
+    "window_variant": "extended_50mm",
+    "window_length_mm": 50.0,
+    "tec_module": "HP127_single",
+    "tec_module_description": "the real Tark Thermal Solutions CP14-127-06-L1-W4.5 single TEC (MFG P/N 56760-505, owner-supplied manufacturer datasheet) -- \"HP127_single\" is only this repo's internal identifier for it, kept for backward compatibility; it does NOT mean the earlier, incorrect TE Technology HP-127-1.4-1.5-74 assumption.",
+    "interposer": true,
+    "config_tag": "pathA_T1_extended_50mm_tec-single_interposer",
+    "git_commit_at_generation": "c3d0f2f1dedca3499c46c65ad2dbdba38d4b725b",
+    "tree_dirty_at_generation": true
+  },
   "v0_mechanical_print_pass": false,
   "v1_interposer_fabrication_pass": false,
   "v0_mechanical_gates": [

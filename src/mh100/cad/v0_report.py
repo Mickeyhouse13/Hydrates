@@ -98,6 +98,19 @@ def print_manifest_rows(path="B", window_variant="baseline_30mm", objective="10x
             "why_this_class": "calibration aid for an interface the authoritative CAD leaves undesigned (fasteners/snap/port-fit/kinematic seat)",
             "final_stage_if_not_this_print": "n/a -- this coupon itself is consumed during calibration, not carried into the assembly",
         })
+    # V0.2 item 7 (owner instruction, 2026-11-17): stamp the exact config identity + source commit on every
+    # row, not just the file as a whole -- a row extracted or filtered out of this CSV later (e.g. into a
+    # shop traveler) stays unambiguously traceable to its config and the commit it was generated from.
+    identity = V.config_identity(path, window_variant, objective, tec_module, interposer)
+    for row in rows:
+        row["config_tag"] = identity["config_tag"]
+        row["thermal_topology"] = identity["thermal_topology"]
+        row["objective"] = identity["objective"]
+        row["window_variant"] = identity["window_variant"]
+        row["window_length_mm"] = identity["window_length_mm"]
+        row["interposer"] = identity["interposer"]
+        row["tec_module"] = identity["tec_module"]
+        row["git_commit_at_generation"] = identity["git_commit_at_generation"]
     return rows
 
 

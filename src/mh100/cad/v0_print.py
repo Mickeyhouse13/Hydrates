@@ -48,6 +48,75 @@ WINDOW_VARIANTS = {"baseline_30mm": 30.0, "extended_48mm": 48.0, "extended_50mm"
 # and value together.
 TEC_MODULES = {"array": "CP50141x3", "single": "HP127_single"}    # added 2026-11-17 -- see module docstring; "single" = real Tark CP14-127-06-L1-W4.5
 
+# V0.2 item 7 (owner instruction, 2026-11-17): "Ensure Path A means the real Tark single-TEC architecture,
+# distinguish T1/T2 thermal topology, and include the exact objective, window length, interposer option
+# and source commit on all release manifests." These two plain-text description maps, plus
+# config_identity() below, are the single source of truth every release manifest (print manifest,
+# assembly manual, fit-check form, print-readiness report, viewer) stamps from -- so "Path A" always
+# resolves to the same real-hardware statement everywhere, never re-typed ad hoc per file.
+TOPOLOGY_DESCRIPTIONS = {
+    "T1": "Path A: rail on TEC on hot block on spacers",
+    "T2": "Path B: PEEK-isolated cartridge on kinematic adjusters + spring-loaded liquid cold plate",
+}
+TEC_MODULE_DESCRIPTIONS = {
+    "CP50141x3": "CP50141x3 three-module TEC array (PROVISIONAL Rev A architecture, docs/tec_integration_decision.md)",
+    "HP127_single": "the real Tark Thermal Solutions CP14-127-06-L1-W4.5 single TEC (MFG P/N 56760-505, "
+                    "owner-supplied manufacturer datasheet) -- \"HP127_single\" is only this repo's internal "
+                    "identifier for it, kept for backward compatibility; it does NOT mean the earlier, "
+                    "incorrect TE Technology HP-127-1.4-1.5-74 assumption.",
+}
+
+
+def config_identity(path="B", window_variant="baseline_30mm", objective="10x", tec_module="array", interposer=False) -> dict:
+    """The single, authoritative identity block for one V0 configuration -- every field a release
+    manifest needs to unambiguously say what this is (V0.2 item 7). Never re-derive any of this by hand
+    in a manifest-writing function; call this and format its fields instead, so every manifest agrees by
+    construction. `git_commit_at_generation` follows the same convention as outputs/cad/MANIFEST.json
+    (mh100.cad.clean.git_commit()): the commit this was generated FROM (HEAD at generation time) -- the
+    commit that actually contains this exact generated file is necessarily a later one, since a file
+    cannot record its own future hash; `tree_dirty_at_generation` flags whether the working tree had
+    uncommitted changes at that moment, so a reader never mistakes this for a guarantee of a clean,
+    fully-committed state."""
+    from . import clean as CL   # local import: clean.py is a CAD-output-cleaning utility, not a v0_print dependency otherwise
+    import subprocess
+    tec_id = TEC_MODULES[tec_module]
+    dirty = False
+    try:
+        st = subprocess.run(["git", "status", "--porcelain"], cwd=CL.ROOT, capture_output=True, text=True, timeout=20)
+        dirty = bool(st.stdout.strip())
+    except Exception:
+        dirty = None   # unknown, not assumed clean
+    return {
+        "path": path,
+        "thermal_topology": PATHS[path],
+        "thermal_topology_description": TOPOLOGY_DESCRIPTIONS[PATHS[path]],
+        "objective": objective,
+        "window_variant": window_variant,
+        "window_length_mm": WINDOW_VARIANTS[window_variant],
+        "tec_module": tec_id,
+        "tec_module_description": TEC_MODULE_DESCRIPTIONS[tec_id],
+        "interposer": bool(interposer),
+        "config_tag": config_tag(path, window_variant, tec_module, interposer),
+        "git_commit_at_generation": CL.git_commit(),
+        "tree_dirty_at_generation": dirty,
+    }
+
+
+def format_config_identity_line(identity: dict) -> str:
+    """One-line human-readable rendering of config_identity()'s dict, shared by every release manifest's
+    header so the wording is identical everywhere (V0.2 item 7)."""
+    dirty_note = "" if identity["tree_dirty_at_generation"] is False else (
+        " (tree had uncommitted changes at generation)" if identity["tree_dirty_at_generation"] else " (dirty-tree status unknown)")
+    commit = identity["git_commit_at_generation"]
+    short_commit = commit[:12] if commit and commit != "unknown" else "unknown"
+    return (f"config `{identity['config_tag']}` -- path={identity['path']} "
+            f"(thermal_topology={identity['thermal_topology']}: {identity['thermal_topology_description']}), "
+            f"objective={identity['objective']}, tec_module={identity['tec_module']} "
+            f"({identity['tec_module_description']}), window_variant={identity['window_variant']} "
+            f"({identity['window_length_mm']:.1f} mm), interposer={identity['interposer']}. "
+            f"Generated from source commit `{short_commit}`{dirty_note} -- the commit containing this exact "
+            f"file is necessarily a later one.")
+
 
 def capillary_dummy_rod(p: Params) -> Part:
     half = p.capillary_total_length / 2
