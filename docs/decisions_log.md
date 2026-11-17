@@ -87,3 +87,40 @@ Groove width/depth and tolerances · fitting bores and ferrule/seal · T-junctio
 - Findings that change the experimental plan: ≈ 150 runs per condition for a ±20 % mean induction time (#42); onset detection is optical, ΔP is plug detection only (#43).
 - Solubility sourced (Böttger 2016): dissolved gas converts 0.9 % of the water; Chen's 1/571 ratio reproduced to 5 %.
 - **Fluidic schematic proposed** (`fluidic_schematic.md/.svg`): flow-controlled gas side with ≈ 15 µL at pressure, zero-flow BPR sets P, ISCO on water only, four trips, relief at 88 bar. Replaces the historical two-ISCO layout. Awaiting owner acceptance and vendor confirmations (A80, A81).
+
+## TEC module identity corrected (2026-11-17, review branch)
+- The owner supplied the manufacturer datasheet for the real Path A TEC: **Tark Thermal Solutions
+  CP14-127-06-L1-W4.5** (MFG P/N 56760-505; 40×40×3.81 mm active area, Imax 6.0 A, Vmax 13.9 V, Qcmax
+  49.3 W at ΔT=0/Thot=27°C, module resistance 2.17 Ω, weight 21.0 g).
+- This **supersedes** the TE Technology HP-127-1.4-1.5-74 (62×62 mm) identification used throughout
+  `docs/tec_integration_decision.md`, `docs/tec_electrical_topology.md`, `docs/cooling_comparison.md`, and
+  the CAD (`parameters.py`'s `tec_single_size`), which traced back to the Chen et al. 2017 source paper
+  rather than a datasheet for the module actually in hand. "HP127_single" remains the internal code
+  identifier (config tags, test names) but no longer describes that superseded part.
+- The real module is NARROWER than the previously-assumed footprint (40 mm vs 62 mm), so it fits the V0
+  print package's feedthrough geometry at the SAME default rail length as the array configs -- the
+  rail-lengthening workaround this repo had added specifically for the wrong, wider assumed footprint has
+  been removed as unnecessary.
+- Electrically compatible with the already-identified TE Technology TC-720 controller (6.0 A / 13.9 V vs
+  its 20 A / ≤36 V capacity) -- confirmed, not just assumed, now that both the module and the controller's
+  protocol (see the TC-720 protocol entry below) are resolved.
+- Mechanically: the real module (40 mm wide) is still far wider than the drawn rail (12 mm) -- the
+  thermal-interposer design remains the single biggest open item for Path A, now with real numbers
+  instead of an estimate.
+- `docs/phase7_fluid_temperature_tec.md` and `docs/engineering_calculations_rev_a.md` had already
+  incorporated this real datasheet into the thermal-capacity analysis (model error +4% vs rating) before
+  this correction propagated to the CAD defaults and the decision/topology/comparison docs -- this entry
+  closes that propagation gap.
+
+## TC-720 communication protocol resolved (2026-11-17, review branch)
+- This repo had marked the TE Technology TC-720 controller's protocol "Modbus RTU vs proprietary --
+  UNKNOWN". It is neither: the manufacturer's own Instruction Manual (Appendix B, drawing #5252) publishes
+  a complete ASCII hex/checksum packet protocol over a USB virtual COM port (onboard FTDI chip), 230400
+  baud. Implemented in `backend/mh100_app/adapters/tc720_protocol.py`, verified byte-for-byte against the
+  manual's own two worked examples.
+- `LiveTETemperatureController` (`backend/mh100_app/adapters/live.py`) now sends real packets and parses
+  real responses for `t_rail_c` / `t_rail_setpoint_c`; `tec_current_a` stays unmapped (no verified
+  current-in-amps command exists in the manual). Never run against the real controller.
+- **Open discrepancy, not resolved by this:** Chen et al. 2017 (the paper used to identify this
+  controller) describes it as "TE Technology RS485"; the manual documents USB, not RS-485
+  (`docs/unresolved_dependencies.md` item 24).

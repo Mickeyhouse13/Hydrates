@@ -392,12 +392,17 @@ def test_tec_lead_x_raises_on_infeasible_short_rails_instead_of_silently_violati
     with pytest.raises(ValueError, match="not geometrically feasible"):
         _ = p2.tec_lead_x
 
-    # Case 3: HP127_single's 62 mm footprint (half-span 31 mm) is already wider than the default 60 mm rail
-    # (docs/tec_integration_decision.md section 2) -- no lead position within the rail margin can clear it.
-    # This is the pre-existing "does not fit" finding surfacing as a loud error, not a new defect.
+    # Case 3: CORRECTED 2026-11-17. "HP127_single" now represents the real Tark CP14-127-06-L1-W4.5
+    # (40x40 mm, half-span 20 mm, SOURCED from the owner-supplied datasheet) -- this is NARROWER than the
+    # previously-assumed (and wrong) 62x62 mm HP-127-1.4-1.5-74 footprint, so it DOES fit the default 60 mm
+    # rail (unlike the old assumption, which raised here). A short-enough rail still raises (Case 3b).
     p3 = Params(tec_module="HP127_single")
+    assert p3.tec_lead_x[1] <= p3.rail_length / 2 - 1.0
+
+    # Case 3b: a rail short enough that even the real 40x40 mm module's lead clearance does not fit.
+    p3b = Params(tec_module="HP127_single", cooled_length=30.0, visible_length=20.0, window_length=28.0)
     with pytest.raises(ValueError, match="not geometrically feasible"):
-        _ = p3.tec_lead_x
+        _ = p3b.tec_lead_x
 
     # Sanity: a rail long enough for the full 3-module row AND lead clearance does not raise.
     p4 = Params(cooled_length=50.0)

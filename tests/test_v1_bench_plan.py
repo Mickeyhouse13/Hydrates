@@ -25,10 +25,13 @@ def test_metal_components_rows_only_contains_machine_class_parts():
 
 
 def test_tec_install_requirements_selects_path_a_not_path_b():
+    """CORRECTED 2026-11-17: Path A's real module is the Tark CP14-127-06-L1-W4.5 (owner-supplied
+    datasheet), not the previously-assumed TE Technology HP-127-1.4-1.5-74 -- the row must name the real
+    part, not just mention the superseded assumption in passing."""
     rows = P.tec_install_requirements()
     path_row = next(r for r in rows if r["item"] == "TEC path")
     assert "Path A" in path_row["detail"]
-    assert "HP-127" in path_row["detail"]
+    assert "Tark" in path_row["detail"] and "CP14-127" in path_row["detail"]
     assert "DECIDED" in path_row["status"]
 
 

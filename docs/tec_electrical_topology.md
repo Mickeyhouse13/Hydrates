@@ -35,19 +35,19 @@ Cited from `docs/tec_selection_curves.md` / `docs/phase7_fluid_temperature_tec.m
 
 The operating point is **low-voltage, sub-ampere** — far below the full-rating ceiling — so lead voltage drop and Joule heat are small (0.179 W/module at the operating current). The demanding requirement is not power but **current stability/resolution (≈0.3 mA)**: the rail temperature is that sensitive to drive current.
 
-## 4. Controller — IDENTIFIED (2026-11-16) and bounded
+## 4. Controller — IDENTIFIED (2026-11-16), PROTOCOL RESOLVED (2026-11-17), and bounded
 
-The existing-apparatus controller is the **TE Technology TC-720 (RS-485 PWM TEC controller)**, identified from the source paper (Chen et al., Lab Chip 2017, 17, 3051: 'TE Technology RS485' controller + 'TE Technology MP-2444' thermistor; MP-2444 is a TC-720-compatible thermistor). Assessing it against Path B:
+The existing-apparatus controller is the **TE Technology TC-720 (RS-485 PWM TEC controller)**, identified from the source paper (Chen et al., Lab Chip 2017, 17, 3051: 'TE Technology RS485' controller + 'TE Technology MP-2444' thermistor; MP-2444 is a TC-720-compatible thermistor). **Open discrepancy:** the paper's "RS485" wording does not match the TC-720's own published manual, which documents USB communication over an onboard FTDI chip, not RS-485 — see docs/unresolved_dependencies.md item 24; this is not resolved here. The protocol actually implemented (2026-11-17, `backend/mh100_app/adapters/tc720_protocol.py`) is the manufacturer's own Appendix B ASCII hex/checksum packet format, verified against the manual's own worked examples. Assessing the controller against Path B, and against Path A's real module (corrected 2026-11-17: Tark CP14-127-06-L1-W4.5, 6.0 A / 13.9 V, not the previously-assumed HP-127-1.4-1.5-74):
 
 | Requirement | TC-720 | Verdict |
 |---|---|---|
-| Output current | up to 20 A to the TE device | OK — ≫ Path B 0.76 A operating / 5 A full |
-| Supply / voltage | single or dual supply, ≤36 V | OK — Path B series ceiling 6.3 V fits |
+| Output current | up to 20 A to the TE device | OK — ≫ Path B 0.76 A operating / 5 A full; ≫ Path A's 6.0 A |
+| Supply / voltage | single or dual supply, ≤36 V | OK — Path B series ceiling 6.3 V fits; Path A's 13.9 V fits |
 | Bidirectional | bipolar H-bridge (heat/cool) | OK — needed for a cooling stage |
-| Fine current control | PWM ≈337 Hz by default; **analog output → linear control with a programmable linear supply** | the ≈0.3 mA / 10 mK requirement is reachable only in the **linear mode** (analog output + linear supply, e.g. the Lavolta BPS-305), not default PWM |
+| Fine current control | PWM ≈337 Hz by default; **analog output → linear control with a programmable linear supply** | the ≈0.3 mA / 10 mK requirement is reachable only in the **linear mode** (analog output + linear supply, e.g. the Lavolta BPS-305 — its 5 A nominal is below Path A's 6.0 A module rating, not yet reconciled), not default PWM |
 | Control sensor | thermistor (5k/10k/15k/50k/230k curves); NOT a PT100/RTD input | **MISMATCH with the repo's PT100 rail design — see below** |
 
-So capacity, voltage and bidirectional drive are not constraints. Two things are now specific, not open-ended: (i) to meet the 10 mK rail stability the controller must run in its **analog-output linear mode** driving a programmable linear supply — its default 337 Hz PWM is a duty-cycle paradigm, not a ≈0.3 mA-resolved current; (ii) the TC-720 **controls on a thermistor, not a PT100**.
+So capacity, voltage and bidirectional drive are not constraints for either path. Two things are now specific, not open-ended: (i) to meet the 10 mK rail stability the controller must run in its **analog-output linear mode** driving a programmable linear supply — its default 337 Hz PWM is a duty-cycle paradigm, not a ≈0.3 mA-resolved current; (ii) the TC-720 **controls on a thermistor, not a PT100**.
 
 **Residual (genuinely needs the lab, not invented):** the end-to-end rail stability actually achieved in linear mode with a given supply and sensor — the repo does not claim ±0.05 K / 10 mK until measured.
 

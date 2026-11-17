@@ -31,7 +31,7 @@ COMPLETE / PARTIAL / MISSING / BLOCKED / MODEL-COMPLETE-VALIDATION-PENDING with 
 | Requirement | Status | Evidence | Next |
 |---|---|---|---|
 | Cold rail + groove | PARTIAL | `cooling_block.py:20-29`; groove from provisional OD | Contact seating unmeasured |
-| TEC Path A (HP127_single) | PARTIAL (drawn, not integrated) | `cooling_block.py`; `tec_integration_decision.md` §2-3 | Interposer not designed; 62mm envelope > 60mm rail |
+| TEC Path A (HP127_single = real Tark CP14-127-06-L1-W4.5, corrected 2026-11-17) | PARTIAL (drawn, not integrated) | `cooling_block.py`; `tec_integration_decision.md` §2-3 | Interposer not designed; 40mm envelope > 12mm rail width |
 | TEC Path B (CP50141x3) | PARTIAL | `cooling_block.py:35-47`; CAD tests pass | Preload/clamp-bridge, controller topology, lead count open |
 | TEC preload/clamp-bridge | MISSING (deliberately) | `cooling_block.py` comment citing `rev_a_interface_review.md` §0 | Real envelope undrawable without inventing clearance vs groove/sensor/window |
 | PEEK supports/cartridge | PARTIAL | `cartridge.py` — seats/adjusters drawn; fasteners omitted | Load/stiffness/thermal-expansion analysis absent |

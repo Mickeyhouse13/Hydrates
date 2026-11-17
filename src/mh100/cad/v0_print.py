@@ -4,18 +4,19 @@ list (drop/substitute/add), never edits base.py/capillary.py/etc. Three axes of 
 parameters of the authoritative model (nothing new invented): thermal_topology ("T1" = Path A, rail on TEC on
 hot block on spacers; "T2" = Path B, PEEK-isolated cartridge -- the current Rev A default), window_length
 (30 mm current baseline vs ~48 mm extended-window option per docs/cooled_observed_length_decision.md Option B),
-and (added 2026-11-17) tec_module ("array" = the default CP50141x3 three-module row; "single" = the owner's
-existing TE Technology HP-127-1.4-1.5-74, V1's decided Path A per docs/tec_integration_decision.md Sec.2).
+and (added 2026-11-17) tec_module ("array" = the default CP50141x3 three-module row; "single" = the real
+Tark Thermal Solutions CP14-127-06-L1-W4.5, MFG P/N 56760-505 -- "HP127_single" is an internal identifier
+only, kept for backward compatibility; CORRECTED 2026-11-17 to represent this real module instead of the
+previously-assumed TE Technology HP-127-1.4-1.5-74).
 
 The "array" TEC dummy is the default and unchanged from before: both thermal_topology paths (A/T1, B/T2)
 print it, so a reader comparing "pathA" vs "pathB" configs is comparing RAIL/CARTRIDGE TOPOLOGY, not TEC
 module choice -- the two "Path A/B" names are overloaded between this module's rail-topology axis and
 tec_integration_decision.md's TEC-selection axis, and always meant two different things. The "single" TEC
-dummy did not exist as a printable V0 config until now: at the default cooled_length (50 mm, rail_length
-60 mm) the HP-127's 62x62 mm footprint cannot even be drawn without a geometry error (tests/test_cad.py's
-pre-existing finding, Sec.2 of docs/MH100_V1_bench_commissioning_plan.md) -- this module now auto-lengthens
-cooled_length to 70 mm ONLY when tec_module="single" is requested, strictly to make the comparison envelope
-buildable, never silently, and never for the default "array" configs.
+dummy's footprint (40x40x3.81 mm, the real Tark module) fits at the SAME default cooled_length (50 mm,
+rail_length 60 mm) as the "array" configs -- no special-cased rail lengthening is needed (unlike the
+previously-assumed, and wrong, 62x62 mm HP-127 footprint, which did not fit at the default and forced this
+module to auto-lengthen cooled_length to 70 mm; that workaround is now removed as unnecessary).
 
 Per instruction: the real capillary (100 um ID fused-silica bore) is never represented by a printed fluid bore.
 v0_parts() replaces capillary_silica/capillary_coating with a single solid dummy rod at the conservative
@@ -38,8 +39,7 @@ OUT = ROOT / "outputs" / "prototype_v0"
 
 PATHS = {"A": "T1", "B": "T2"}          # the collaborator's "Path A/B" naming <-> the CAD's own thermal_topology values
 WINDOW_VARIANTS = {"baseline_30mm": 30.0, "extended_48mm": 48.0}   # docs/cooled_observed_length_decision.md Option B
-TEC_MODULES = {"array": "CP50141x3", "single": "HP127_single"}    # added 2026-11-17 -- see module docstring
-TEC_SINGLE_COOLED_LENGTH = 70.0    # minimum feasible is ~63 mm (tests/test_cad.py); 70 mm keeps >=1.5 mm spare margin
+TEC_MODULES = {"array": "CP50141x3", "single": "HP127_single"}    # added 2026-11-17 -- see module docstring; "single" = real Tark CP14-127-06-L1-W4.5
 
 
 def capillary_dummy_rod(p: Params) -> Part:
@@ -59,9 +59,9 @@ def v0_parts(path="B", window_variant="baseline_30mm", objective="10x", tec_modu
     exported so the fit-check assembly is complete; the manifest is what tells the builder not to print or
     install it as functional.
 
-    tec_module="single" auto-raises cooled_length to TEC_SINGLE_COOLED_LENGTH (70 mm) -- the only way this
-    function ever deviates from the window/path axes' own requested dimensions, and only for this one
-    comparison envelope, never for the default "array" configs."""
+    tec_module="single" (the real 40x40x3.81 mm Tark module) needs no cooled_length override -- it fits
+    the same default rail length as "array" (see module docstring; this used to not be true for the
+    previously-assumed, wrong HP-127 footprint)."""
     if path not in PATHS:
         raise ValueError(f"path must be one of {sorted(PATHS)}")
     if window_variant not in WINDOW_VARIANTS:
@@ -69,8 +69,6 @@ def v0_parts(path="B", window_variant="baseline_30mm", objective="10x", tec_modu
     if tec_module not in TEC_MODULES:
         raise ValueError(f"tec_module must be one of {sorted(TEC_MODULES)}")
     kw = dict(od_scenario="A", thermal_topology=PATHS[path], window_length=WINDOW_VARIANTS[window_variant], tec_module=TEC_MODULES[tec_module])
-    if tec_module == "single":
-        kw["cooled_length"] = TEC_SINGLE_COOLED_LENGTH
     p = Params.for_objective(objective, **kw)
     parts = [x for x in A.build_parts(p) if x.name not in ("capillary_silica", "capillary_coating")]
     parts.append(capillary_dummy_rod(p))

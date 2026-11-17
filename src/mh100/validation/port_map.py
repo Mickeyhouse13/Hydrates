@@ -317,22 +317,29 @@ def _electrical_md(parts):
                 f"requirement is not power but **current stability/resolution (≈{OP_CTRL_MA:.1f} mA)**: the rail "
                 "temperature is that sensitive to drive current.")
     body.append("")
-    body.append("## 4. Controller — IDENTIFIED (2026-11-16) and bounded")
+    body.append("## 4. Controller — IDENTIFIED (2026-11-16), PROTOCOL RESOLVED (2026-11-17), and bounded")
     body.append("")
     body.append(f"The existing-apparatus controller is the **{CONTROLLER['model']}**, identified from the source paper "
-                f"({CONTROLLER['identified_from']}). Assessing it against Path B:")
+                f"({CONTROLLER['identified_from']}). **Open discrepancy:** the paper's \"RS485\" wording does not match "
+                "the TC-720's own published manual, which documents USB communication over an onboard FTDI chip, not "
+                "RS-485 — see docs/unresolved_dependencies.md item 24; this is not resolved here. The protocol actually "
+                "implemented (2026-11-17, `backend/mh100_app/adapters/tc720_protocol.py`) is the manufacturer's own "
+                "Appendix B ASCII hex/checksum packet format, verified against the manual's own worked examples. "
+                "Assessing the controller against Path B, and against Path A's real module (corrected 2026-11-17: Tark "
+                "CP14-127-06-L1-W4.5, 6.0 A / 13.9 V, not the previously-assumed HP-127-1.4-1.5-74):")
     body.append("")
     body.append(_table(["Requirement", "TC-720", "Verdict"], [
-        ["Output current", f"up to {CONTROLLER['max_output_a']:.0f} A to the TE device", f"OK — ≫ Path B {OP_I:.2f} A operating / {FULL_RATED_I:.0f} A full"],
-        ["Supply / voltage", f"single or dual supply, ≤{CONTROLLER['supply_v_max']:.0f} V", f"OK — Path B series ceiling {FULL_RATED_V:.1f} V fits"],
+        ["Output current", f"up to {CONTROLLER['max_output_a']:.0f} A to the TE device", f"OK — ≫ Path B {OP_I:.2f} A operating / {FULL_RATED_I:.0f} A full; ≫ Path A's 6.0 A"],
+        ["Supply / voltage", f"single or dual supply, ≤{CONTROLLER['supply_v_max']:.0f} V", f"OK — Path B series ceiling {FULL_RATED_V:.1f} V fits; Path A's 13.9 V fits"],
         ["Bidirectional", "bipolar H-bridge (heat/cool)", "OK — needed for a cooling stage"],
-        ["Fine current control", "PWM ≈337 Hz by default; **analog output → linear control with a programmable linear supply**", f"the ≈{OP_CTRL_MA:.1f} mA / 10 mK requirement is reachable only in the **linear mode** (analog output + linear supply, e.g. the Lavolta BPS-305), not default PWM"],
+        ["Fine current control", "PWM ≈337 Hz by default; **analog output → linear control with a programmable linear supply**", f"the ≈{OP_CTRL_MA:.1f} mA / 10 mK requirement is reachable only in the **linear mode** (analog output + linear supply, e.g. the Lavolta BPS-305 — its 5 A nominal is below Path A's 6.0 A module rating, not yet reconciled), not default PWM"],
         ["Control sensor", CONTROLLER["control_sensor"], "**MISMATCH with the repo's PT100 rail design — see below**"],
     ]))
     body.append("")
-    body.append("So capacity, voltage and bidirectional drive are not constraints. Two things are now specific, not "
-                "open-ended: (i) to meet the 10 mK rail stability the controller must run in its **analog-output linear "
-                "mode** driving a programmable linear supply — its default 337 Hz PWM is a duty-cycle paradigm, not a "
+    body.append("So capacity, voltage and bidirectional drive are not constraints for either path. Two things are now "
+                "specific, not open-ended: (i) to meet the 10 mK rail stability the controller must run in its "
+                "**analog-output linear mode** driving a programmable linear supply — its default 337 Hz PWM is a "
+                "duty-cycle paradigm, not a "
                 f"≈{OP_CTRL_MA:.1f} mA-resolved current; (ii) the TC-720 **controls on a thermistor, not a PT100**.")
     body.append("")
     body.append("**Residual (genuinely needs the lab, not invented):** the end-to-end rail stability actually achieved "

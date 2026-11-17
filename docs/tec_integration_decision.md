@@ -107,17 +107,23 @@ air–water interface in the capillary under reflected illumination. That is wha
 
 ## 2. TEC path comparison (Path A vs Path B), with the illumination axis now removed
 
-| | Path A — existing TE Technology HP-127-1.4-1.5-74 | Path B — 3× Same Sky CP50141 |
+**CORRECTED 2026-11-17:** Path A's real module is the **Tark Thermal Solutions CP14-127-06-L1-W4.5**
+(MFG P/N 56760-505, owner-supplied manufacturer datasheet) -- NOT the TE Technology HP-127-1.4-1.5-74
+previously assumed from the Chen et al. 2017 source paper. The table below has been updated to the real
+part's numbers; rows unrelated to Path A's module identity (Path B, the clamp-bridge item, etc.) are
+unchanged.
+
+| | Path A — Tark CP14-127-06-L1-W4.5 | Path B — 3× Same Sky CP50141 |
 |---|---|---|
-| Hardware status | Owned, installed, running (`OWNER_CONFIRMED_REUSE` / `OBSERVED_SOFTWARE_SETTING`: setpoint 10.00 °C, reading 9.82 °C) | Not purchased; shortlist only (`docs/phase7_fluid_temperature_tec.md` §4) |
-| Active area | 62×62 mm (part-number estimate) | 3×(15×15) mm, 46.2 mm span (centres −15.6/0/+15.6) |
-| Capacity vs 0.84 W design load | ~77× oversized (COP ≈0.1–0.2 at this duty) | 16–19× (COP better, exact value module-current-dependent) |
-| Fits current T2 cartridge (60×12 mm rail in a 60×30 mm TEC envelope) | **No** — needs the cartridge/base redesigned around a heat-spreading interposer; not drawn | Yes, as drawn (`tec_module_1/2/3`), subject to item 3 below |
-| Preload / mechanical load path | Not characterized by this module's mounting; existing hardware, presumably already running without a measured preload problem | ~225 N/module, 675 N total (1 MPa assembly compression, **SOURCED from the Same Sky CP50141 datasheet**); clamp-bridge concept identified (`docs/rev_a_interface_review.md` §0) but **not drawn** (see §3) |
-| Controller | Existing RS-485 PID (model/protocol not identified in the repo); compatibility with 3×5A/2.1V modules in series/parallel is **unconfirmed** | Same open question — no controller selected either |
+| Hardware status | Owner-supplied datasheet (SOURCED); physical possession/installation status not otherwise stated in this repo | Not purchased; shortlist only (`docs/phase7_fluid_temperature_tec.md` §4) |
+| Active area | 40×40 mm, 3.81 mm thick (SOURCED, manufacturer datasheet) | 3×(15×15) mm, 46.2 mm span (centres −15.6/0/+15.6) |
+| Capacity vs 0.51–0.93 W design-load range | 34–74× oversized (`docs/phase7_fluid_temperature_tec.md`, COP 0.4–1.0 at this duty) | 16–19× (COP better, exact value module-current-dependent) |
+| Fits current T2 cartridge (60×12 mm rail) | **No** — the module (40 mm wide) is far wider than the rail (12 mm); needs the cartridge/base redesigned around a heat-spreading interposer; not drawn | Yes, as drawn (`tec_module_1/2/3`), subject to item 3 below |
+| Preload / mechanical load path | Not characterized by this module's mounting; no compression/preload figure sourced for this part in this repo | ~225 N/module, 675 N total (1 MPa assembly compression, **SOURCED from the Same Sky CP50141 datasheet**); clamp-bridge concept identified (`docs/rev_a_interface_review.md` §0) but **not drawn** (see §3) |
+| Controller | **TE Technology TC-720 — model identified 2026-11-16, protocol RESOLVED 2026-11-17** (docs/integration_architecture.md Sec.4); 20 A / ≤36 V capacity comfortably covers this module's 6.0 A / 13.9 V rating | Same controller; compatibility with 3×5A/2.1V modules in series/parallel still unconfirmed |
 | Illumination | No longer a differentiator (§1) | No longer a differentiator (§1) |
-| Integration risk for a first bench prototype | **Lower** — no new TEC procurement, controller already running, only the interposer/mount is new | Higher — new procurement, new controller sizing/verification, new preload mechanism |
-| Efficiency / long-term custom-stage fit | Poor COP, oversized, but proven | Better COP, compact, matches the compact custom-stage goal, but everything about it is still unverified |
+| Integration risk for a first bench prototype | **Lower** — module and controller both now identified with real datasheet/protocol data; only the interposer/mount is new engineering | Higher — new procurement, new controller sizing/verification, new preload mechanism |
+| Efficiency / long-term custom-stage fit | Poor COP, grossly oversized for the design loads, but real and sourced | Better COP, compact, matches the compact custom-stage goal, but everything about it is still unverified |
 
 This table reflects the owner's stated framing directly: **Path A is prioritized for the first working
 bench-validation prototype** (lower integration risk, reuses Wenqi's running equipment) while **Path B remains
@@ -129,15 +135,17 @@ These are carried forward from the owner's original five items, plus the items r
 messages. None are resolved in this document or in the CAD; each needs either a lab measurement, a vendor
 response, or an owner decision.
 
-1. **Path A dimensions/controller/mounting.** Confirm the HP-127-1.4-1.5-74's actual active-area dimensions
-   (62×62 mm is a part-number estimate, not a verified datasheet figure in this repo), the controller's
-   model/voltage/current rating, and its physical mounting interface.
-2. **Path A thermal interposer.** Can a copper (or other) interposer carry the HP-127's 62×62 mm footprint down
-   to the 60×12 mm rail without compromising the observation window (it sits at the same z-level as the groove/
-   PT100 pockets) or introducing a temperature-uniformity penalty large enough to violate the ≤0.05 K axial
-   criterion? **Not designed.** This is the direct successor to the item flagged in `docs/cooling_comparison.md`
-   §7 ("does the 62 mm module actually fit any feasible base layout?") and is now the controlling question for
-   whether Path A can ever be more than a bench-validation stopgap.
+1. **Path A dimensions/controller/mounting — RESOLVED 2026-11-17 (dimensions/controller); mounting still open.**
+   The real module is the Tark CP14-127-06-L1-W4.5: 40×40×3.81 mm active area, Imax 6.0 A, Vmax 13.9 V, module
+   resistance 2.17 Ω (all SOURCED from the manufacturer datasheet, superseding the previous 62×62 mm
+   HP-127-1.4-1.5-74 part-number estimate). The controller (TE Technology TC-720) and its communication protocol
+   are also now resolved (item 4 below). The module's PHYSICAL MOUNTING interface to the rail is still not
+   designed — see item 2.
+2. **Path A thermal interposer.** Can a copper (or other) interposer carry the Tark module's 40×40 mm footprint
+   down to the 60×12 mm rail without compromising the observation window (it sits at the same z-level as the
+   groove/PT100 pockets) or introducing a temperature-uniformity penalty large enough to violate the ≤0.05 K
+   axial criterion? **Not designed.** This is now the controlling question for whether Path A can ever be more
+   than a bench-validation stopgap.
 3. **Path B clamp-bridge load path.** `docs/rev_a_interface_review.md` §0 identifies that the ~675 N CP50141×3
    preload must be reacted through the rail thickness (not at the rail ends, and not through the capillary or
    the PEEK kinematic adjusters, which would creep/compress under that load). No bridge geometry is drawn: the
@@ -152,22 +160,29 @@ response, or an owner decision.
    are laid out (a local frame-strip boss competing with objective-WD stack budget; a side yoke outside the rail
    footprint that avoids the optical stack entirely) and a third is considered and set aside (the kinematic
    cartridge's seats are positioning features, not sized for this load, and don't get this for free under T2).
-4. **Controller — IDENTIFIED 2026-11-16.** The existing controller is the **TE Technology TC-720** (RS-485 PWM
-   TEC controller), identified from the source paper (Chen et al., *Lab Chip* 2017, 17, 3051, which names a
-   "TE Technology RS485" controller and a "TE Technology MP-2444" thermistor; the MP-2444 is a TC-720-compatible
-   thermistor). Against Path B: output up to 20 A (≫ 0.76 A operating / 5 A full) and ≤36 V supply (6.3 V series
-   ceiling fits) — capacity and voltage are **not** constraints, and it is bidirectional. Two specifics follow:
-   (a) the ≈0.3 mA / 10 mK current resolution is reachable only in the TC-720's **analog-output linear mode** with
-   a programmable linear supply, not its default 337 Hz PWM; (b) the TC-720 **controls on a thermistor, not a
-   PT100**, so the repo's PT100 rail design must be reconciled (use a thermistor for control + PT100 for
-   monitoring, or pick a PT100-input controller and lose the reuse advantage — see
-   `docs/tec_electrical_topology.md` §4–§5). Residual needing the lab: the end-to-end rail stability actually
-   achieved in linear mode (no ±0.05 K / 10 mK claim until measured).
+4. **Controller — IDENTIFIED 2026-11-16; PROTOCOL RESOLVED 2026-11-17.** The existing controller is the
+   **TE Technology TC-720**, identified from the source paper (Chen et al., *Lab Chip* 2017, 17, 3051, which
+   names a "TE Technology RS485" controller and a "TE Technology MP-2444" thermistor; the MP-2444 is a
+   TC-720-compatible thermistor). **Open discrepancy, not resolved by the below:** the paper's "RS485" wording
+   does not match the TC-720's own manual, which documents USB/FTDI communication, not RS-485 (see
+   docs/unresolved_dependencies.md item 24). Against Path B: output up to 20 A (≫ 0.76 A operating / 5 A full)
+   and ≤36 V supply (6.3 V series ceiling fits) — capacity and voltage are **not** constraints, and it is
+   bidirectional. Against Path A's real module (Tark CP14-127-06-L1-W4.5, 6.0 A / 13.9 V): also comfortably
+   within capacity. Two specifics follow: (a) the ≈0.3 mA / 10 mK current resolution is reachable only in the
+   TC-720's **analog-output linear mode** with a programmable linear supply, not its default 337 Hz PWM; (b) the
+   TC-720 **controls on a thermistor, not a PT100**, so the repo's PT100 rail design must be reconciled (use a
+   thermistor for control + PT100 for monitoring, or pick a PT100-input controller and lose the reuse advantage
+   — see `docs/tec_electrical_topology.md` §4–§5). Residual needing the lab: the end-to-end rail stability
+   actually achieved in linear mode (no ±0.05 K / 10 mK claim until measured).
    _Update 2026-11-16:_ the resolvable part of Path B's electrical topology is now analysed in
    `docs/tec_electrical_topology.md` — **series / thermally-parallel** array, 2 external leads + 2 internal
    jumpers, operating point ≈1.05 V / 0.76 A / 0.80 W, ≈0.3 mA control resolution. The wiring layout is in
-   `docs/interface_control_port_map.md` (TEC power on +Y, PT100 sensing on −Y, 54 mm apart). **Controller
-   identification and regulation at sub-ampere / ≈0.3 mA remain BLOCKED** — a lab/vendor fact, not resolved here.
+   `docs/interface_control_port_map.md` (TEC power on +Y, PT100 sensing on −Y, 54 mm apart).
+   _Update 2026-11-17:_ the communication PROTOCOL question (Modbus RTU vs proprietary) is now RESOLVED — the
+   manufacturer's own Appendix B ASCII/checksum packet protocol, implemented in
+   `backend/mh100_app/adapters/tc720_protocol.py` and verified against the manual's own worked examples. **Only
+   the end-to-end regulation performance at sub-ampere / ≈0.3 mA remains a lab-measurement item**, not the
+   protocol itself.
 5. **Same Sky preload rating — RESOLVED 2026-11-16 (magnitude only).** The 1 MPa assembly-compression figure behind
    the 225 N/module, 675 N/3-module preload is the Same Sky CP50141 datasheet's own SPECIFICATIONS-table value
    (SOURCED; the same figure recurs across the CP50/CP39H/CP90H family, so it is the manufacturer's stated assembly

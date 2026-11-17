@@ -1,12 +1,16 @@
 """9.2 / 9.6 Thermal stack: cold rail (grooved), TEC module(s), heat-rejection interface, insulation, PT100 sensors.
 
 TEC: docs/tec_integration_decision.md (2026-11-16) PROVISIONALLY selects "CP50141x3" (3x Same Sky CP50141,
-15x15x4.0 mm, centres -15.6/0/+15.6 mm) as the Rev A architecture, with "HP127_single" (Wenqi's existing
-62x62 mm TE Technology module) retained as a documented, drawn-but-unintegrated fallback. Neither path is
-fabrication-ready: the CP50141x3 preload/clamp-bridge load path is identified (rev_a_interface_review.md s0)
-but NOT drawn (its real envelope and clearance to the groove/sensor/optical features above the rail are not
-yet derivable without inventing geometry); controller compatibility and transmitted illumination through the
-small inter-module gaps are likewise not designed/demonstrated (see that doc's open items).
+15x15x4.0 mm, centres -15.6/0/+15.6 mm) as the Rev A architecture, with "HP127_single" retained as a
+documented, drawn-but-unintegrated fallback. CORRECTED 2026-11-17: "HP127_single" is the internal
+identifier only (kept for backward compatibility with existing config tags/exports) -- the real module it
+now represents is the Tark Thermal Solutions CP14-127-06-L1-W4.5 (MFG P/N 56760-505; the owner supplied
+the manufacturer datasheet), NOT the previously-assumed TE Technology HP-127-1.4-1.5-74. 40x40x3.81 mm,
+SOURCED from that datasheet. Neither TEC path is fabrication-ready: the CP50141x3 preload/clamp-bridge
+load path is identified (rev_a_interface_review.md s0) but NOT drawn (its real envelope and clearance to
+the groove/sensor/optical features above the rail are not yet derivable without inventing geometry);
+controller compatibility and transmitted illumination through the small inter-module gaps are likewise
+not designed/demonstrated (see that doc's open items).
 The groove is sized from the larger finished-OD bound of the chosen OD scenario and is PROVISIONAL.
 """
 from .common import Part, box, cyl_x, cyl_y, cyl_z
@@ -63,11 +67,16 @@ def build(p):
         tx = min(tx, p.stack_x)
         parts.append(Part("tec_envelope_HP127_single", box(-tx / 2, tx / 2, -ty / 2, ty / 2, p.z_tec_bottom, p.z_rail_bottom), "tec", "thermal",
                           provisional=True,
-                          notes=("Wenqi's existing TE Technology HP-127-1.4-1.5-74 active-area footprint (62x62 mm -- a part-number estimate, "
-                                 "not a verified datasheet figure; docs/tec_integration_decision.md Sec.2). "
-                                 "Drawn for comparison only (docs/tec_integration_decision.md); this footprint does NOT fit the T2 rail/envelope "
-                                 "interface as currently modelled (60x12 mm rail in a 60x30 mm TEC envelope) -- the cartridge/base would need "
-                                 "redesigning around a heat-spreading interposer, which is NOT drawn here.")))
+                          notes=("Tark Thermal Solutions CP14-127-06-L1-W4.5 active-area footprint (40x40x3.81 mm; MFG P/N 56760-505; "
+                                 "SOURCED from the manufacturer datasheet the owner supplied 2026-11-17). CORRECTED 2026-11-17: this "
+                                 "replaces the previously-assumed TE Technology HP-127-1.4-1.5-74 (62x62 mm, a part-number estimate, "
+                                 "never a verified datasheet figure) -- docs/tec_integration_decision.md Sec.2, docs/phase7_fluid_temperature_tec.md "
+                                 "already analysed this real module's thermal capacity (grossly oversized for the design loads) but the CAD "
+                                 "default here had not been updated to match until now. "
+                                 "Drawn for comparison only; LENGTHWISE this footprint fits the rail/stack (40 mm vs stack_x=60 mm default), "
+                                 "but WIDTHWISE the module (40 mm) is far wider than the drawn rail (12 mm) -- the cartridge/base would still "
+                                 "need redesigning around a heat-spreading interposer to go from the narrow rail to this module's full cold "
+                                 "face, which is NOT drawn here.")))
     hx, hy, hz = p.heat_block
     hx = p.stack_x
     t2 = p.thermal_topology == "T2"

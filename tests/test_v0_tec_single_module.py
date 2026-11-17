@@ -30,11 +30,16 @@ def test_default_array_configs_are_unchanged_by_the_new_axis():
         assert "tec_envelope_HP127_single" not in names
 
 
-def test_single_tec_module_builds_at_lengthened_rail():
+def test_single_tec_module_builds_at_the_same_default_rail_as_array():
+    """CORRECTED 2026-11-17: "HP127_single" now represents the real Tark CP14-127-06-L1-W4.5 (40x40 mm),
+    which fits at the SAME default rail length as the array configs -- the previous rail-lengthening
+    workaround (for the wrong, previously-assumed 62x62 mm HP-127-1.4-1.5-74 footprint) is gone."""
     for path in ("A", "B"):
+        p_array, _ = V.v0_parts(path, "baseline_30mm", "10x", "array")
         p, parts = V.v0_parts(path, "baseline_30mm", "10x", "single")
         assert p.tec_module == "HP127_single"
-        assert p.rail_length == pytest.approx(V.TEC_SINGLE_COOLED_LENGTH + 10.0)  # cooled_length + rail_margin
+        assert p.rail_length == pytest.approx(p_array.rail_length)
+        assert p.tec_size == pytest.approx((40.0, 40.0, 3.81))
         names = {x.name for x in parts}
         assert "tec_envelope_HP127_single" in names
         assert "tec_module_1" not in names and "tec_module_2" not in names and "tec_module_3" not in names
@@ -44,7 +49,7 @@ def test_single_tec_module_is_classified_as_printable_mockup():
     cls, why, final_stage, mockup_ok, material = C.classify("tec_envelope_HP127_single")
     assert cls == C.PRINTABLE_MOCKUP
     assert mockup_ok is True
-    assert "HP-127" in why or "HP127" in why
+    assert "Tark" in why and "CP14-127" in why
 
 
 def test_config_tag_distinguishes_single_from_array():

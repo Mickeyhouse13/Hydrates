@@ -91,13 +91,15 @@ TABLE = {
     "tec_module_2": (PRINTABLE_MOCKUP, "as tec_module_1", "real TEC module", True, "PETG/rigid resin"),
     "tec_module_3": (PRINTABLE_MOCKUP, "as tec_module_1", "real TEC module", True, "PETG/rigid resin"),
     "tec_envelope_HP127_single": (PRINTABLE_MOCKUP,
-                                   "dummy mechanical mock of the owner's existing single TE Technology HP-127-1.4-1.5-74 module "
-                                   "(V1's decided Path A per docs/tec_integration_decision.md Sec.2) -- V0 has NO real TEC function or "
-                                   "compression load, same as tec_module_1-3; only buildable with cooled_length>=~63mm (see "
-                                   "v0_print.TEC_MODULES['single'] -- the default 50mm rail is geometrically too short to clear the "
-                                   "feedthrough, per tests/test_cad.py's pre-existing finding)",
-                                   "real HP-127-1.4-1.5-74 once the interposer (Part D Sec.2) is designed -- this mockup does NOT "
-                                   "validate that interposer, only the module's own 62x62mm footprint", True, "PETG/rigid resin"),
+                                   "dummy mechanical mock of the real Tark Thermal Solutions CP14-127-06-L1-W4.5 module (MFG P/N "
+                                   "56760-505, SOURCED from the manufacturer datasheet; CORRECTED 2026-11-17 -- this is V1's "
+                                   "Path A TEC, replacing the previously-assumed TE Technology HP-127-1.4-1.5-74) -- V0 has NO real "
+                                   "TEC function or compression load, same as tec_module_1-3; buildable at the SAME default "
+                                   "cooled_length (50mm) as the array configs, unlike the previously-assumed footprint which needed "
+                                   "a lengthened rail (that workaround has been removed; see v0_print.py module docstring)",
+                                   "real Tark CP14-127-06-L1-W4.5 once the interposer (Part D Sec.2) is designed -- this mockup does "
+                                   "NOT validate that interposer, only the module's own 40x40mm footprint; the interposer still needs "
+                                   "to go from the narrow 12mm rail to this module's full 40mm-wide cold face", True, "PETG/rigid resin"),
 
     # ---- cold rail / cold plate: precision/thermal, MACHINE final, printable V0 mockup -----------------
     "cold_rail": (MACHINE, "dry-contact groove floor finish and flatness matter to the thermal contact -- a print cannot deliver that",

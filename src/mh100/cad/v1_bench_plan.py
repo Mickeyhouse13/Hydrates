@@ -10,11 +10,13 @@ Ground rules (same family as Parts A/B/C):
   docs/physics_design/07_thermal_tec_configuration.md) -- never recomputed or invented here. A few
   geometric figures are pulled live from `Params` where that is more honest than copying a number.
 - The owner's own TEC-path decision is NOT re-opened here: `docs/tec_integration_decision.md` §2
-  prioritizes Path A (the existing, already-running TE Technology HP-127-1.4-1.5-74) for "the first
-  working bench-validation prototype" precisely because it is lower integration risk -- which is what
-  V1 is. This plan builds V1 on Path A and carries forward, rather than resolves, the two items the same
-  document flags as still open for Path A (dimensions/controller confirmation; the copper interposer
-  design). Path B remains the documented candidate for a later compact custom stage, not V1.
+  prioritizes Path A for "the first working bench-validation prototype" precisely because it is lower
+  integration risk -- which is what V1 is. CORRECTED 2026-11-17: Path A's real TEC is the Tark Thermal
+  Solutions CP14-127-06-L1-W4.5 (MFG P/N 56760-505, owner-supplied manufacturer datasheet), NOT the
+  previously-assumed TE Technology HP-127-1.4-1.5-74. This plan builds V1 on Path A and carries forward,
+  rather than resolves, the one item the same document flags as still open for Path A (the copper
+  interposer design -- the module/controller identification item is now closed, see Sec.2 below).
+  Path B remains the documented candidate for a later compact custom stage, not V1.
 - No printed part reacts the TEC assembly/compression load anywhere in this plan -- Part A/B already
   established this for the V0 mockup; V1 upgrades the reacting parts to real metal, not to a printed
   "better" mockup.
@@ -62,14 +64,14 @@ def tec_install_requirements():
     """'Actual TEC install requirements' -- Path A per the owner's decision, with its two open
     prerequisites carried forward verbatim rather than resolved."""
     return [
-        {"item": "TEC path", "status": "DECIDED (owner, docs/tec_integration_decision.md Sec.2)",
-         "detail": "Path A: the existing, already-running TE Technology HP-127-1.4-1.5-74 (62x62 mm active area, part-number estimate). Lower integration risk for V1; Path B (3x Same Sky CP50141) remains the candidate for a later compact custom stage, not for V1."},
-        {"item": "Path A dimensions / controller", "status": "OPEN -- prerequisite, not resolved here (Sec.3 item 1)",
-         "detail": "The 62x62 mm active area is a part-number estimate, not a verified datasheet figure in this repo. Confirm it, and confirm the existing RS-485 PID controller's model/voltage/current rating, before cutting the interposer in Sec. below."},
+        {"item": "TEC path", "status": "DECIDED (owner, docs/tec_integration_decision.md Sec.2); MODULE IDENTITY CORRECTED 2026-11-17",
+         "detail": "Path A: the real Tark Thermal Solutions CP14-127-06-L1-W4.5 (MFG P/N 56760-505; 40x40 mm active area, 3.81 mm thick; SOURCED from the owner-supplied manufacturer datasheet). This replaces the previously-assumed TE Technology HP-127-1.4-1.5-74 (62x62 mm, never a verified datasheet figure). Path B (3x Same Sky CP50141) remains the candidate for a later compact custom stage, not for V1."},
+        {"item": "Path A dimensions / controller", "status": "RESOLVED 2026-11-17",
+         "detail": "The module's real dimensions and ratings (40x40x3.81 mm; Imax 6.0 A, Vmax 13.9 V, 49.3 W Qcmax at Thot 27 C, 2.17 Ohm) are now SOURCED from the manufacturer datasheet, not estimated. The controller (TE Technology TC-720) is also now identified AND its communication protocol resolved (docs/integration_architecture.md Sec.4, backend/mh100_app/adapters/tc720_protocol.py) -- up to 20 A / <=36 V supply comfortably covers this module's 6.0 A / 13.9 V, so capacity/voltage are not a controller-compatibility constraint."},
         {"item": "Thermal interposer (new metal part for V1)", "status": "OPEN -- prerequisite, not designed here (Sec.3 item 2)",
-         "detail": "A copper (or other) interposer must carry the HP-127's 62x62 mm footprint down to the 60x12 mm rail without competing with the groove/PT100 pockets at the same z-level, and without introducing a uniformity penalty large enough to violate the <=0.05 K axial criterion (docs/physics_design/07_thermal_tec_configuration.md Sec.4). This is the single biggest piece of new engineering V1 requires; it is NOT drawn in the V0 CAD and is not drawn here either."},
+         "detail": "A copper (or other) interposer must carry the Tark module's 40x40 mm footprint down to the 60x12 mm rail without competing with the groove/PT100 pockets at the same z-level, and without introducing a uniformity penalty large enough to violate the <=0.05 K axial criterion (docs/physics_design/07_thermal_tec_configuration.md Sec.4). This is the single biggest piece of new engineering V1 requires; it is NOT drawn in the V0 CAD and is not drawn here either."},
         {"item": "V0 dummy print for this module (added 2026-11-17)", "status": "AVAILABLE -- `v0_print.v0_parts(path, window_variant, objective, tec_module='single')`",
-         "detail": "At the default cooled_length (50 mm) this module's 62x62 mm footprint does not even fit the feedthrough geometry (tests/test_cad.py). A V0-only comparison config now exists that lengthens cooled_length to 70 mm (rail_length 80 mm) SOLELY to make the module's own footprint envelope printable for a hands-on fit check, for both T1 and T2 rail topologies. This is a footprint-only mockup, exactly like the 3-module array dummy -- it does NOT validate the interposer above, which still does not exist in any CAD, and it does NOT mean a 70 mm rail is the V1 design length (that remains the interposer designer's call)."},
+         "detail": "The real module's 40x40 mm footprint fits the feedthrough geometry at the SAME default cooled_length (50 mm) as the array configs -- no rail-lengthening workaround is needed (the previously-assumed 62x62 mm footprint did not fit at the default and had forced one; that workaround has been removed). This is a footprint-only mockup, exactly like the 3-module array dummy -- it does NOT validate the interposer above, which still does not exist in any CAD."},
         {"item": "TEC assembly/compression load", "status": "constraint, carried forward",
          "detail": "Whatever interposer/mount geometry is designed, it must react its own TEC compression load through real metal -- never through a printed part, and never through the capillary or the PEEK kinematic adjusters (the same load-path rule Part A/B established for Path B's 675 N preload applies in spirit here: an unqualified compression load belongs in qualified metal hardware, not in a V0/V1 print)."},
     ]
@@ -107,15 +109,21 @@ def wiring_rows():
 
 def controller_interface_section():
     return (
-        "**TE Technology TC-720 (RS-485 PWM TEC controller)** -- the existing, already-identified controller "
-        "(docs/tec_integration_decision.md Sec.3 item 4; docs/tec_electrical_topology.md Sec.4). Against "
-        "Path A's requirements:\n\n"
-        "- Output up to 20 A, supply <=36 V, bidirectional (bipolar H-bridge) -- capacity is not a constraint "
-        "for either TEC path.\n"
+        "**TE Technology TC-720** -- the existing, already-identified controller (docs/tec_integration_decision.md "
+        "Sec.3 item 4; docs/tec_electrical_topology.md Sec.4). Its communication protocol, previously marked "
+        "UNKNOWN (\"Modbus RTU vs proprietary\"), is now RESOLVED 2026-11-17: the manufacturer's own Appendix B "
+        "ASCII hex/checksum packet protocol over a USB-FTDI virtual COM port, implemented in "
+        "backend/mh100_app/adapters/tc720_protocol.py (docs/integration_architecture.md Sec.4). Against "
+        "Path A's real module (the Tark CP14-127-06-L1-W4.5, 6.0 A / 13.9 V, corrected 2026-11-17):\n\n"
+        "- Output up to 20 A, supply <=36 V, bidirectional (bipolar H-bridge) -- comfortably covers this "
+        "module's 6.0 A / 13.9 V; capacity/voltage are not a constraint.\n"
         "- **Default mode is 337 Hz PWM (duty-cycle), not current-resolved.** The rail-temperature stability "
         "this project needs is reachable only in the TC-720's **analog-output linear mode**, driving a "
-        "programmable linear supply (the existing Lavolta BPS-305, 0-30 V/0-5 A nominal -- its function in "
-        "this role is still UNVERIFIED, docs/tec_integration_decision.md Sec.3 item 4).\n"
+        "programmable linear supply (the existing Lavolta BPS-305, 0-30 V/0-5 A nominal). Its 5 A nominal is "
+        "BELOW the Tark module's 6.0 A rating -- whether this matters depends on the actual operating current "
+        "at V1's design loads (modelled, not yet measured, at well under 6 A per docs/phase7_fluid_temperature_tec.md), "
+        "and the supply's suitability for this role is still UNVERIFIED either way (docs/tec_integration_decision.md "
+        "Sec.3 item 4).\n"
         "- Controls on a **thermistor**, not a PT100 -- see the sensor table above.\n"
         "- **Residual that genuinely needs the lab:** the end-to-end rail stability actually achieved in "
         "linear mode with this supply and sensor. No stability number (10 mK or otherwise) is claimed until "

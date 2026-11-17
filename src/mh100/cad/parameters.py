@@ -48,14 +48,17 @@ class Params:
                                                 # "legacy": Rev A visual-review geometry, capillary axis 55 um ABOVE the floor (r_max + clearance): NOT a verified contact arrangement
     # TEC decision (docs/tec_integration_decision.md, 2026-11-16): "CP50141x3" is the PROVISIONAL Rev A
     # architecture (owner direction, pending the 5 verification items in that doc -- none complete; NOT
-    # fabrication-ready). "HP127_single" (Wenqi's existing TE Technology HP-127-1.4-1.5-74, 62x62 mm) is
-    # retained as a documented fallback and is NOT drawn to a real cartridge interface (Path A would need
-    # the cartridge/base redesigned around a 62x62 mm plate -- that redesign has not been done; the single
-    # envelope below is sized only for the comparison in the decision doc, not for fabrication).
+    # fabrication-ready). "HP127_single" is the internal identifier only (kept for backward compatibility
+    # with existing config tags/exports) -- CORRECTED 2026-11-17: the real module it represents is the
+    # Tark Thermal Solutions CP14-127-06-L1-W4.5 (MFG P/N 56760-505, owner-supplied manufacturer datasheet),
+    # NOT the previously-assumed TE Technology HP-127-1.4-1.5-74. Still NOT drawn to a real cartridge
+    # interface (Path A would need the cartridge/base redesigned to go from the narrow 12 mm rail to this
+    # module's 40x40 mm cold face -- that redesign has not been done; the single envelope below is sized
+    # only for the comparison in the decision doc, not for fabrication).
     tec_module: str = "CP50141x3"
     tec_unit: tuple = (15.0, 15.0, 4.0)         # Same Sky CP50141 active footprint (SOURCED, docs/phase7_fluid_temperature_tec.md §4); used only if tec_module == "CP50141x3"
     tec_centers_x: tuple = (-15.6, 0.0, 15.6)   # module centres along X (docs/physics_design/07_thermal_tec_configuration.md §4): 46.2 mm span, meets the <=0.05 K axial-uniformity criterion
-    tec_single_size: tuple = (62.0, 62.0, 3.5)  # HP127_single fallback footprint (62x62 mm active area -- a PART-NUMBER ESTIMATE, not a verified datasheet figure, per docs/cooling_comparison.md and docs/tec_integration_decision.md Sec.2 (reconciled 2026-11-17, both now use the same caveat); thickness still a PLACEHOLDER -- not on the datasheet page used)
+    tec_single_size: tuple = (40.0, 40.0, 3.81) # HP127_single fallback footprint -- real Tark CP14-127-06-L1-W4.5 active area (40x40 mm) and thickness (3.81 mm, suffix L1), SOURCED from the manufacturer datasheet (MFG P/N 56760-505; owner-supplied 2026-11-17; docs/phase7_fluid_temperature_tec.md §4). Replaces the earlier 62x62x3.5 mm PART-NUMBER ESTIMATE for the (incorrect) HP-127-1.4-1.5-74 assumption.
     heat_block: tuple = (60.0, 30.0, 6.0)       # heat-rejection interface placeholder
     insulation_plate_t: float = 2.0
     insulation_thickness: float = 6.0           # DECISION: 6 mm closed-cell AF/ArmaFlex (k 0.036 W/m.K) laterally around the cold stack; grade/installation to verify
