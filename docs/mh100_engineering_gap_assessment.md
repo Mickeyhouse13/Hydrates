@@ -84,7 +84,7 @@ interpretation left for owner confirmation and never visibly closed.
 | Chen Eq.10 vs MH-100 fit | COMPLETE, correctly distinct | Eq.10 only in `kinetics/model.py`; `crystal_growth.py`/`chen_model.py` don't duplicate it | None — confirms the project's stated principle is honored |
 | Crystal morphology/front-tracking | **MISSING** | only scalar `growth_distance`; no image-derived front position | Needs a microscopy image-processing pipeline |
 | Dynamic plugging | MODEL-COMPLETE, VALIDATION-PENDING | `dynamic_plugging.py`: r_eff(z,t) = r₀ − δ_H(z,t), Hagen-Poiseuille r⁻⁴ ΔP scaling, axial profiles, timeline, hydrate-volume accounting; design point: t_block=2.63 s, ΔP doubles in 0.42 s | UNVALIDATED — v_r ASSUMED from Chen 2017 at 49.5 bar only; no feedback from constriction to flow/T/C; no surface-energy or wettability correction |
-| Coupled multiphysics solver | **MISSING entirely** | no integrator of any kind found anywhere in `src/mh100/` | Needs an actual integration layer before any submodel can run jointly |
+| Coupled multiphysics solver | MODEL-COMPLETE (skeleton), VALIDATION-PENDING | `coupled_solver.py`: one-way sequential coupling reactor_hydro → T(x) → C(x) → nucleation → plugging; `solve_snapshot()`, `solve_timeline()`, `design_point()`; simplified thermal profile (no Params dependency) | UNVALIDATED — one-way only (no feedback), simplified thermal resistance, no iterative convergence |
 | Dashboard/software integration | PARTIAL — Kinetics Studio only | zero backend/frontend references to solubility/induction_statistics/pressure_interfaces/crystal_growth | No API/UI surface for mass-transfer, nucleation-stats, or plugging modules yet |
 
 ## 5. Contradictions found (consolidated)
@@ -184,7 +184,17 @@ work.
    consistency with pressure_drop.py at t=0 (2), design-point integration (6).
    UNVALIDATED: v_r assumed from Chen 2017 at 49.5 bar only; no feedback from constriction to flow/T/C;
    no surface-energy or wettability correction. One-way coupled only — coupled solver is item 8.
-8. **Coupled-solver skeleton**, once at least two of the above produce compatible state representations.
+8. ~~**Coupled-solver skeleton**, once at least two of the above produce compatible state representations.~~
+   ✅ COMPLETE — `src/mh100/calculations/coupled_solver.py` (3 public functions + 2 named tuples + 2 helpers).
+   One-way sequential coupling: reactor_hydro → T(x) → C(x) → nucleation λ(x) → plugging r_eff(x,t).
+   `solve_snapshot()` computes full coupled state at one (P, T, Q, t) point.
+   `solve_timeline()` evolves the coupled state over time (n snapshots).
+   `design_point()` runs the MH-100 design case with Chen 2017 growth rate.
+   47 tests in `tests/test_coupled_solver.py`: thermal helpers (8), snapshot structure (16),
+   deposit evolution (4), timeline (9), design-point (6), cross-checks (4).
+   UNVALIDATED: one-way coupling only — no feedback from constriction to flow/T/C,
+   simplified thermal profile (exponential, no Params), R_total ASSUMED.
+   Iterative convergence and two-way coupling are future work.
 
 Items blocked on lab/vendor data (§6) proceed in parallel where possible but do not gate 1-8.
 
