@@ -1,7 +1,7 @@
 {
   "config": {
     "path": "A",
-    "window_variant": "extended_48mm",
+    "window_variant": "extended_50mm",
     "objective": "50x",
     "tec_module": "single",
     "interposer": true
@@ -18,16 +18,16 @@
       ]
     },
     "window_reconciliation": {
-      "pass": false,
-      "window_length_mm": 48.0,
-      "visible_length_used_mm": 45.62678139531401,
-      "scan_limit_frame_mm": 45.627,
+      "pass": true,
+      "window_length_mm": 50.0,
+      "visible_length_used_mm": 47.62678139531401,
+      "scan_limit_frame_mm": 47.627,
       "cooled_length_mm": 50.0,
-      "unobserved_margin_mm": 4.373,
+      "unobserved_margin_mm": 2.373,
       "target_mm": 2.5,
-      "lid_opening_length_mm": 52.421,
+      "lid_opening_length_mm": 54.421,
       "lid_opening_width_mm": 8.0,
-      "detail": "Option B (docs/cooled_observed_length_decision.md): extends window_length to 48mm and reconciles visible_length to the real achieved scan_limit_frame so the lid opening grows to match (v0_print.reconciled_visible_length). Gets close to the <=2.5mm unobserved-margin rule but does NOT fully close it (4.373 mm at this objective)."
+      "detail": "Option B (docs/cooled_observed_length_decision.md): window_length=50.0mm, reconciling visible_length to the real achieved scan_limit_frame so the lid opening grows to match (v0_print.reconciled_visible_length). Meets the <=2.5mm unobserved-margin rule (2.373 mm at this objective)."
     },
     "enclosure_margin": {
       "pass": true,
@@ -70,8 +70,8 @@
     "print_manifest": "/home/claude/hydrates/outputs/prototype_v0_1/print_manifest.csv",
     "assembly_manual": "/home/claude/hydrates/outputs/prototype_v0_1/assembly/assembly_manual.md",
     "fit_check_form": "/home/claude/hydrates/outputs/prototype_v0_1/assembly/fit_check_form.md",
-    "viewer": "/home/claude/hydrates/outputs/prototype_v0_1/renderings/viewer_pathA_T1_extended_48mm_tec-single_interposer.html",
-    "glb": "/home/claude/hydrates/outputs/prototype_v0_1/renderings/MH100_V0_1_assembly_pathA_T1_extended_48mm_tec-single_interposer.glb"
+    "viewer": "/home/claude/hydrates/outputs/prototype_v0_1/renderings/viewer_pathA_T1_extended_50mm_tec-single_interposer.html",
+    "glb": "/home/claude/hydrates/outputs/prototype_v0_1/renderings/MH100_V0_1_assembly_pathA_T1_extended_50mm_tec-single_interposer.glb"
   },
   "mesh_check_detail": [
     {
@@ -452,7 +452,7 @@
         "overhang_heuristic": {
           "pass": true,
           "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
+          "worst_overhang_from_vertical_deg": 8.537736420066722e-07,
           "threshold_deg": 45.0,
           "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
         },
@@ -713,16 +713,16 @@
         "scale_sanity": {
           "pass": true,
           "mesh_bbox_mm": [
-            56.82135009765625,
+            58.82135009765625,
             13.800000190734863,
             1.5
           ],
           "cad_bbox_mm": [
-            56.821348813790806,
+            58.821348813790806,
             13.8,
             1.4999999999999998
           ],
-          "max_relative_error": 2.259477240476479e-08,
+          "max_relative_error": 2.1826521663820634e-08,
           "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
         },
         "wall_thickness_sampled": {
@@ -744,7 +744,7 @@
         "build_plate_fit": {
           "pass": true,
           "part_bbox_mm": [
-            56.82135009765625,
+            58.82135009765625,
             13.800000190734863,
             1.5
           ],

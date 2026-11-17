@@ -25,7 +25,7 @@ CATEGORY_NOTE = {
 }
 
 
-def build_v0_1_glb(path="A", window_variant="extended_48mm", objective="50x", tec_module="single",
+def build_v0_1_glb(path="A", window_variant="extended_50mm", objective="50x", tec_module="single",
                     interposer=True, out=None):
     """Tessellate every part v0_print.v0_parts() returns for this config and write one GLB, with each
     node's extras carrying its print_category (PRINT_ONLY/REFERENCE_ONLY/BLOCKED_DO_NOT_PRINT) so a GLB
@@ -53,7 +53,7 @@ def build_v0_1_glb(path="A", window_variant="extended_48mm", objective="50x", te
     return write_glb(meshes, out, extras=extras, part_meta=part_meta), tag
 
 
-def build_v0_1_viewer(path="A", window_variant="extended_48mm", objective="50x", tec_module="single",
+def build_v0_1_viewer(path="A", window_variant="extended_50mm", objective="50x", tec_module="single",
                        interposer=True, out_dir=None):
     glb_path, tag = build_v0_1_glb(path, window_variant, objective, tec_module, interposer)
     out_dir = pathlib.Path(out_dir) if out_dir else glb_path.parent

@@ -7,9 +7,12 @@ Chosen V0.1 configuration (documented, not silently assumed):
   - tec_module="single" (HP127_single / the real Tark CP14-127-06-L1-W4.5): the interposer targets this
     module's footprint.
   - interposer=True: the Path A monolithic T-spreader, PROVISIONAL/geometry-only (docs/path_a_interposer_review.md).
-  - window_variant="extended_48mm": Option B (docs/cooled_observed_length_decision.md), per owner
+  - window_variant="extended_50mm": Option B (docs/cooled_observed_length_decision.md), per owner
     instruction item 3, with `visible_length` reconciled to the real achieved scan_limit_frame (not left
-    at its stale 27 mm default) -- see v0_print.reconciled_visible_length().
+    at its stale 27 mm default) -- see v0_print.reconciled_visible_length(). Grown from the earlier
+    extended_48mm (V0.2 item 4, owner instruction, 2026-11-17): 48mm got close to the owner's own
+    <=2.5mm unobserved-cooled-length rule (4.373mm) but did not close it; 50mm closes it (2.373mm,
+    verified via the real vignetting formula) -- see docs/cooled_observed_length_decision.md Sec.5.
   - objective="50x": the only CONFIRMED_CURRENT, drawing-backed objective in this repo (Olympus
     LCPLN50XIR; the 10x MPlanN envelope is still a historical placeholder) and Params' own default.
 
@@ -38,7 +41,7 @@ from .parameters import Params
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 OUT = ROOT / "outputs" / "prototype_v0_1"
 
-CONFIG = dict(path="A", window_variant="extended_48mm", objective="50x", tec_module="single", interposer=True)
+CONFIG = dict(path="A", window_variant="extended_50mm", objective="50x", tec_module="single", interposer=True)
 
 
 def _rebuild_category_tree(out=OUT):
@@ -104,19 +107,28 @@ def _write_renderings(out=OUT):
 
 
 def _window_reconciliation_check(p):
+    """V0.2 item 4 fix, 2026-11-17: window_length grown 48mm -> 50mm (docs/cooled_observed_length_decision.md
+    Sec.5) closes the owner's own <=2.5mm unobserved-cooled-length rule at the 50x objective (2.373mm), which
+    48mm got close to (4.373mm) but did not close. Detail text below reports the CURRENT window_length and
+    margin dynamically, not a hardcoded "48mm, does not close it" string, so it stays accurate if the
+    window_variant or objective is ever changed again."""
     unobserved = p.cooled_length - p.scan_limit_frame
     target = 2.5   # docs/physics_design/01_requirements_matrix.md Sec.2.1
+    passed = unobserved <= target
+    detail = (f"Option B (docs/cooled_observed_length_decision.md): window_length={p.window_length:.1f}mm, "
+              f"reconciling visible_length to the real achieved scan_limit_frame so the lid opening grows to "
+              f"match (v0_print.reconciled_visible_length). "
+              + (f"Meets the <=2.5mm unobserved-margin rule ({unobserved:.3f} mm at this objective)." if passed
+                 else f"Gets close to the <=2.5mm unobserved-margin rule but does NOT fully close it "
+                      f"({unobserved:.3f} mm at this objective)."))
     return {
-        "pass": unobserved <= target,
+        "pass": passed,
         "window_length_mm": p.window_length, "visible_length_used_mm": p.visible_length,
         "scan_limit_frame_mm": round(p.scan_limit_frame, 3), "cooled_length_mm": p.cooled_length,
         "unobserved_margin_mm": round(unobserved, 3), "target_mm": target,
         "lid_opening_length_mm": round(p.lid_opening_length, 3),
         "lid_opening_width_mm": round(p.lid_opening_width, 3),
-        "detail": ("Option B (docs/cooled_observed_length_decision.md): extends window_length to 48mm and "
-                   "reconciles visible_length to the real achieved scan_limit_frame so the lid opening grows "
-                   "to match (v0_print.reconciled_visible_length). Gets close to the <=2.5mm unobserved-margin "
-                   f"rule but does NOT fully close it ({unobserved:.3f} mm at this objective)."),
+        "detail": detail,
     }
 
 
@@ -255,12 +267,20 @@ def _report_markdown(report: dict) -> str:
         f"submitter-flagged bolt-edge-ligament defect). This does NOT re-verify the base against the real HORIBA "
         f"stage/specimen-plate footprint -- that question is still open (task #79)."
     )
+    win_gate = g["window_reconciliation"]
+    win_line = (
+        f"- `window_reconciliation` FAIL means the {win_gate['window_length_mm']:.0f} mm extended window, even "
+        "with the lid opening properly resized to match, does not fully close the repo's own <=2.5mm "
+        "unobserved-length rule -- it gets close (see the margin above), not there. This is an "
+        "optical-performance caveat, not a mechanical 3D-print blocker."
+    ) if not win_gate["pass"] else (
+        f"- `window_reconciliation` PASS: growing the window to {win_gate['window_length_mm']:.0f} mm (item 4 "
+        f"fix, docs/cooled_observed_length_decision.md Sec.5) closes the <=2.5mm unobserved-length rule "
+        f"({win_gate['unobserved_margin_mm']} mm), verified against the real vignetting formula, not assumed."
+    )
     L += ["", "## What this means",  "",
           mesh_line,
-          "- `window_reconciliation` FAIL means the 48 mm extended window, even with the lid opening properly "
-          "resized to match, does not fully close the repo's own <=2.5mm unobserved-length rule -- it gets "
-          "close (see the margin above), not there. This is an optical-performance caveat, not a mechanical "
-          "3D-print blocker.",
+          win_line,
           margin_line,
           "- `interposer_fabrication_readiness` is FAIL by construction and always will be from this release "
           "alone: the interposer is explicitly geometry-only, per the owner's own instruction.",

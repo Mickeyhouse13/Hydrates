@@ -39,7 +39,13 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 OUT = ROOT / "outputs" / "prototype_v0"
 
 PATHS = {"A": "T1", "B": "T2"}          # the collaborator's "Path A/B" naming <-> the CAD's own thermal_topology values
-WINDOW_VARIANTS = {"baseline_30mm": 30.0, "extended_48mm": 48.0}   # docs/cooled_observed_length_decision.md Option B
+WINDOW_VARIANTS = {"baseline_30mm": 30.0, "extended_48mm": 48.0, "extended_50mm": 50.0}
+# docs/cooled_observed_length_decision.md Option B. extended_48mm (2026-11-17) got close to the owner's
+# own <=2.5mm unobserved-cooled-length rule (4.373mm) but did not close it. V0.2 item 4 (owner instruction,
+# 2026-11-17): extended_50mm closes it (2.373mm unobserved, verified via the real scan_limit_frame
+# vignetting formula, not assumed) -- see docs/cooled_observed_length_decision.md Sec.5. Kept extended_48mm
+# as its own named preset rather than changing its value, since other docs/configs may cite it by name
+# and value together.
 TEC_MODULES = {"array": "CP50141x3", "single": "HP127_single"}    # added 2026-11-17 -- see module docstring; "single" = real Tark CP14-127-06-L1-W4.5
 
 

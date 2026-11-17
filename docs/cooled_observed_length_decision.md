@@ -73,3 +73,48 @@ concentrates) but is blocked on the axial heat-transfer model, not on anything t
 
 **No default is changed here.** This needs an owner decision the same way the TEC path did, because — like
 that one — it is consequential and not easily reversed once drawings depend on it.
+
+## 5. V0.2 item 4 — closing the remaining gap (owner instruction, 2026-11-17)
+
+The owner picked Option B (`window_variant="extended_48mm"`, `window_length`=48 mm). At the 50x objective
+(this release's own configuration), that leaves `unobserved = cooled_length - scan_limit_frame` = 50 −
+45.627 = **4.373 mm** — closer to the ≤2.5 mm rule than the Rev A baseline's 23 mm, but still over it. The
+owner's item 4 instruction: close this against the 2.5 mm requirement, or keep any alternative that does
+not meet it explicitly labelled an experimental geometry mockup.
+
+`scan_limit_frame = window_length - 2*cone_radius_at_z(z_frame_top)`, where `cone_radius_at_z(z_frame_top)`
+(the NA-0.65 vignetting cone's radius at the frame's top, 1.1865 mm) does **not** depend on `window_length`
+— so the gap closes by growing `window_length` further, computed directly from the same real vignetting
+formula already used for the 48 mm case, not assumed:
+
+| `window_length` | `scan_limit_frame` | unobserved |
+|---|---|---|
+| 48.0 mm (previous) | 45.627 mm | 4.373 mm |
+| 49.873 mm | 47.500 mm | 2.500 mm (exact) |
+| **50.0 mm (chosen)** | **47.627 mm** | **2.373 mm** |
+
+50.0 mm was chosen over the exact 49.873 mm because it is a plain, realistic machining dimension with a
+small margin under the 2.5 mm target, not a false-precision number chased to meet the rule by the smallest
+possible amount. Added as a new named preset, `extended_50mm` (`v0_print.WINDOW_VARIANTS`) — `extended_48mm`
+itself is left unchanged (still 48.0 mm) since other, earlier V0 deliverable docs (e.g.
+`docs/MH100_V0_printability_report.md`, `docs/MH100_V0_final_deliverables_package.md`) cite it by name and
+value together and are not being rewritten here.
+
+**Checked, not assumed, before adopting it:**
+- `rail_length` (60 mm) must exceed `window_length + 2` (`Params.__post_init__`'s own guard) — 50.0 mm
+  clears this with 8 mm to spare, unlike e.g. 58+ mm, which would not.
+- The lid-seal perimeter budget this document's §2 flagged for re-running (`docs/phase5_instrumentation_hotside.md`
+  §6, "lid perimeter gap ≲35 µm") turns out to be about the MAIN lid's own outer O-ring seal
+  (`seal_leak.perimeter_m(p)`, computed from `base`/`enclosure_inset` only) — independent of `window_length`,
+  which only changes the aperture cut INTO that lid, not the lid's own outer footprint or its O-ring groove
+  perimeter. Confirmed by reading the actual formula, not assumed from the name: growing the window did not
+  reopen this budget. (A conceptually separate, window-aperture-specific micro-seal is not modeled anywhere
+  in this repo, at 48 mm or 50 mm — an existing gap, not introduced by this change.)
+- Full `src/` test suite re-run after the change (979 passed, 8 skipped, 0 failed) and
+  `v0_1_release.print_readiness_report()`'s `window_reconciliation` gate re-checked directly (now PASS,
+  2.373 mm vs the 2.5 mm target) rather than inferred.
+
+This closes the gap genuinely (a real geometry change, verified against the real formula and the
+downstream checks it touches), not by narrowing the 2.5 mm rule itself or by excusing the shortfall as an
+"experimental mockup" — the alternative the owner offered is not needed here because the requirement is
+actually met.
