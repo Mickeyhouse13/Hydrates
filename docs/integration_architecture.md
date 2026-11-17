@@ -112,10 +112,19 @@ MH-100 PumpAdapter → RS-232 serial → query pump status → parse response �
 ## 4. TE Technology Controller (Temperature Control)
 
 ### Current State
-- Controller: RS485 PID, model unknown (OWNER_CONFIRMED_REUSE)
+- Controller: **TE Technology TC-720** (RS-485 PWM TEC controller) — IDENTIFIED 2026-11-16 from the source
+  paper (Chen et al., *Lab Chip* 2017, 17, 3051); see `docs/tec_integration_decision.md` item 4 and
+  `docs/tec_electrical_topology.md`. This supersedes the "model unknown" note this section carried before
+  that date (OWNER_CONFIRMED_REUSE).
 - Observed: COM9, address 99 (OBSERVED_SOFTWARE_SETTING)
 - Setpoint/reading: 10.00 / 9.82 °C (observed)
-- Communication protocol: **UNKNOWN** (Modbus RTU or TE Technology proprietary)
+- Communication protocol: **still UNKNOWN** (Modbus RTU or TE Technology proprietary) — the model is now
+  identified, but the register-level protocol is not; this remains a lab/vendor fact, not resolved by model
+  identification alone (`docs/tec_integration_decision.md` item 4, "Controller identification and regulation
+  at sub-ampere ... remain BLOCKED").
+- Control-loop note (new, from `docs/tec_integration_decision.md` §6 / `docs/tec_electrical_topology.md` §5):
+  the TC-720 controls on a **thermistor**, not the PT100 array this section's §5 below assumes feeds it —
+  see Part E's integration matrix for how this reconciles with the DAQ telemetry path.
 
 ### Integration Path
 
