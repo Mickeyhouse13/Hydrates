@@ -63,7 +63,7 @@ interpretation left for owner confirmation and never visibly closed.
 | Pressure loss, clean channel | COMPLETE | `pressure_drop.py::hagen_poiseuille` | — |
 | Pressure loss, two-phase | COMPLETE — **driver wired**, self-flagged non-validated | `pressure_drop.py::homogeneous_two_phase` → `reactor_hydro.compute()`; Bretherton cap ΔP also computed | Artifact flag raised when ΔP_2ph < ΔP_liq; real two-phase correlation + fittings still needed |
 | Evolving/dynamic blockage ΔP | **MISSING** | not in `pressure_drop.py` | Phase 9 dependency |
-| T_fluid/T_wall/T_rail | MODEL-COMPLETE, VALIDATION-PENDING, **steady only** | `thermal_network.py`, `fluid_temperature.py` — rigorous steady 1-D 3-contact-model with uncertainty budget | Not axial/transient (mission 4.1 asks for both); **`subcooling_budget.py` has 0 tests** despite underpinning the uncertainty claims |
+| T_fluid/T_wall/T_rail | MODEL-COMPLETE, VALIDATION-PENDING, **steady + axial** | `thermal_network.py`, `fluid_temperature.py`, `axial_thermal.py` — steady 1-D 3-contact-model with uncertainty budget + axial exponential-integrator profile | `subcooling_budget.py` now has **35 dedicated tests**; `axial_thermal.py` has **51 dedicated tests**; validation against measured offsets still pending |
 | Hydrate exothermicity coupling | PARTIAL | `q'_hyd` in `thermal_network.py` is a flat upper bound (3.89 mW/50mm), not tied to local formation rate | Needs coupling to Phase 8 growth rate |
 | TEC thermal curves | COMPLETE (path-agnostic) | `tec_model.py`, `tec_curves.py`, `cooling_budget.py` | No module selected/integrated — see §2 |
 | Hydrate equilibrium | COMPLETE, cross-validated | `equilibrium.py` + 4 test files vs Böttger 2016 + Chen 2017 | CSMGem comparison still absent |
@@ -125,7 +125,7 @@ license/data.
 - Wire `fluids.py`'s real-gas flow into a reactor-level hydrodynamics driver.
 - Axial mass-balance *structure* (with kLa explicitly flagged unvalidated rather than omitted).
 - Dynamic-plugging r_eff(z,t) model structure.
-- `subcooling_budget.py` test coverage (currently zero, despite underpinning uncertainty claims used elsewhere).
+- ~~`subcooling_budget.py` test coverage~~ ✅ **COMPLETE** — 35 dedicated tests in `test_subcooling_budget.py` + 51 dedicated tests in `test_axial_thermal.py`.
 - Dashboard wiring for existing, already-tested modules (solubility, induction stats).
 - A coupled-solver integration *skeleton* (state vector + stepper), even before every submodel feeding it is
   individually validated.
@@ -146,7 +146,12 @@ work.
 3. ~~**Wire existing validated primitives into a reactor-level hydrodynamics driver**~~ ✅ **COMPLETE** —
    `reactor_hydro.py`: `compute()`, `design_case()`, `sweep()`, `chen_envelope_sweep()`;
    43 tests; `docs/reactor_hydrodynamics.md` generated with 0 verification problems.
-4. **Make the axial/transient heat-transfer model** (currently steady-only) and **test `subcooling_budget.py`**.
+4. ~~**Make the axial/transient heat-transfer model** (currently steady-only) and **test `subcooling_budget.py`**~~ ✅ **COMPLETE** —
+   `test_subcooling_budget.py` (35 tests): all 4 public functions with hand-calculation cross-checks,
+   component formulas, RSS algebra, physical bounds.
+   `test_axial_thermal.py` (51 tests): gain models, fluid profile (exponential integrator), entrance
+   length, TEC cool-down, hydrate heat, ice melting point, calibration references, Churchill-Chu
+   correlation. Axial model in `axial_thermal.py` already existed and is now fully tested.
 5. **Mass-transfer structure** (axial balance with kLa explicitly flagged unvalidated) — only once steps 3-4
    give it a real geometry and temperature field to run against.
 6. **Nucleation λ(t) layer** on top of the now-real local subcooling/concentration fields — not before.
