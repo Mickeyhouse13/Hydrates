@@ -43,6 +43,26 @@ OUT = ROOT / "outputs" / "prototype_v0_1"
 
 CONFIG = dict(path="A", window_variant="extended_50mm", objective="50x", tec_module="single", interposer=True)
 
+# V0.2 item 5 fix, 2026-11-17 (owner instruction): "Do not let an intentionally unqualified functional
+# component [cold_spreader/interposer -- geometry-only by design, no FEA/fastener/clamp-bridge work, see
+# docs/path_a_interposer_review.md Sec.5] automatically invalidate an otherwise safe nonfunctional dummy
+# [the PRINT_ONLY mockup parts]." Before this fix, `overall_pass` was the AND of every gate including
+# `interposer_fabrication_readiness`, which is explicitly, permanently FAIL by construction -- so no amount
+# of real progress on the printable parts could ever produce a clean PASS verdict; the two concerns were
+# entangled in one boolean. Split into two independent, separately-reported verdicts:
+#   V0_MECHANICAL_GATES: can the PRINT_ONLY dummy/mockup parts, and the printed enclosure/lid/frame geometry
+#     around them, be safely fabricated and fit together as specified? (thin walls, window/lid optical
+#     reconciliation, enclosure/insulation clearance, OCC interference, part classification safety.)
+#   V1_FUNCTIONAL_GATES: is the Path A interposer (cold_spreader) ready to fabricate and use as a REAL,
+#     functional, thermal/preload-bearing part? (FEA, fastener spec, clamp-bridge/preload design -- none
+#     of which exist; stays FAIL until real engineering work is done, same as always.)
+# `v0_mechanical_print_pass` can reach PASS on its own merits; `v1_interposer_fabrication_pass` cannot, by
+# design, and never gates the former. `overall_pass` is removed (not kept as an AND of the two) precisely
+# because that was the bug: a field a future reader could check instead of the two real ones, silently
+# reintroducing the same entanglement.
+V0_MECHANICAL_GATES = ("mesh_checks", "window_reconciliation", "enclosure_margin", "geometry_interference", "classification_safety")
+V1_FUNCTIONAL_GATES = ("interposer_fabrication_readiness",)
+
 
 def _rebuild_category_tree(out=OUT):
     """Copy/re-export every part's STEP+STL into outputs/prototype_v0_1/<CATEGORY>/{step,stl}/ -- flat at
@@ -172,9 +192,14 @@ def _interference_check(p, parts):
 
 def print_readiness_report(out=OUT) -> dict:
     """The explicit PASS/FAIL print-readiness report (item 9 + the deliverable's own requirement). Every
-    gate below is computed here, not asserted -- see each check's own 'detail'. The overall verdict is the
-    AND of every gate; a single FAIL anywhere makes the whole release FAIL, by construction, not by a
-    separate judgment call that could drift from the gates themselves."""
+    gate below is computed here, not asserted -- see each check's own 'detail'.
+
+    V0.2 item 5 fix, 2026-11-17: reports TWO independent verdicts, not one combined `overall_pass` --
+    `v0_mechanical_print_pass` (V0_MECHANICAL_GATES) and `v1_interposer_fabrication_pass`
+    (V1_FUNCTIONAL_GATES) -- so an intentionally, permanently unqualified functional component
+    (the interposer) cannot silently invalidate an otherwise genuinely safe nonfunctional dummy package.
+    Each verdict is still the strict AND of its own gates -- a single FAIL within a group still fails that
+    group, by construction -- only the cross-group entanglement is removed."""
     out = pathlib.Path(out)
     p, parts, categories, print_only_parts = _rebuild_category_tree(out)
     manifest_csv, manifest_rows = _write_print_manifest(out)
@@ -209,10 +234,15 @@ def print_readiness_report(out=OUT) -> dict:
                       "print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction.",
         },
     }
-    overall_pass = all(g["pass"] for g in gates.values())
+    v0_mechanical_print_pass = all(gates[name]["pass"] for name in V0_MECHANICAL_GATES)
+    v1_interposer_fabrication_pass = all(gates[name]["pass"] for name in V1_FUNCTIONAL_GATES)
 
     report = {
-        "config": CONFIG, "overall_pass": overall_pass, "gates": gates,
+        "config": CONFIG,
+        "v0_mechanical_print_pass": v0_mechanical_print_pass,
+        "v1_interposer_fabrication_pass": v1_interposer_fabrication_pass,
+        "v0_mechanical_gates": list(V0_MECHANICAL_GATES), "v1_functional_gates": list(V1_FUNCTIONAL_GATES),
+        "gates": gates,
         "n_parts": len(parts), "n_print_only": len(print_only_parts),
         "outputs": {"category_tree": str(out), "print_manifest": str(manifest_csv),
                     "assembly_manual": str(manual_path), "fit_check_form": str(form_path),
@@ -226,19 +256,12 @@ def print_readiness_report(out=OUT) -> dict:
 
 def _report_markdown(report: dict) -> str:
     g = report["gates"]
-    verdict = "PASS" if report["overall_pass"] else "FAIL"
+    v0_verdict = "PASS" if report["v0_mechanical_print_pass"] else "FAIL"
+    v1_verdict = "PASS" if report["v1_interposer_fabrication_pass"] else "FAIL"
     cfg = report["config"]
     tag = V.config_tag(cfg["path"], cfg["window_variant"], cfg["tec_module"], cfg["interposer"])
-    L = [f"# MH-100 V0.1 print-readiness report -- **{verdict}**", "",
-         f"Configuration: `{tag}` -- "
-         f"path={report['config']['path']}, window_variant={report['config']['window_variant']}, "
-         f"objective={report['config']['objective']}, tec_module={report['config']['tec_module']}, "
-         f"interposer={report['config']['interposer']}.",
-         "",
-         "**Do not claim this assembly ready until every gate below reads PASS.** As generated, the "
-         f"overall verdict is **{verdict}** -- do not treat this as a pass pending the items below.", "",
-         "## Gates", "", "| Gate | Result | Detail |", "|---|---|---|"]
-    for name, gate in g.items():
+
+    def _gate_row(name, gate):
         result = "PASS" if gate["pass"] else "FAIL"
         detail = gate.get("detail", "")
         if name == "mesh_checks" and not gate["pass"]:
@@ -247,7 +270,31 @@ def _report_markdown(report: dict) -> str:
             detail = gate["detail"] + f" ({gate['unobserved_margin_mm']} mm vs {gate['target_mm']} mm target)"
         if name == "enclosure_margin":
             detail = gate["detail"] + f" ({gate['clearance_per_side_mm']} mm/side remaining)"
-        L.append(f"| {name} | {result} | {detail} |")
+        return f"| {name} | {result} | {detail} |"
+
+    L = [f"# MH-100 V0.1 print-readiness report", "",
+         f"Configuration: `{tag}` -- "
+         f"path={report['config']['path']}, window_variant={report['config']['window_variant']}, "
+         f"objective={report['config']['objective']}, tec_module={report['config']['tec_module']}, "
+         f"interposer={report['config']['interposer']}.",
+         "",
+         f"## V0 mechanical-print readiness -- **{v0_verdict}**", "",
+         "Can the PRINT_ONLY nonfunctional dummy/mockup parts, and the printed enclosure/lid/frame geometry "
+         "around them, be safely fabricated and fit together as specified? **Do not claim this package "
+         f"ready to print until every gate below reads PASS.** As generated, this verdict is **{v0_verdict}**.",
+         "", "| Gate | Result | Detail |", "|---|---|---|"]
+    for name in report["v0_mechanical_gates"]:
+        L.append(_gate_row(name, g[name]))
+    L += ["", f"## V1 functional-interposer fabrication readiness -- **{v1_verdict}**", "",
+          "Is the Path A interposer (`cold_spreader`) ready to fabricate and use as a REAL, functional, "
+          "thermal/preload-bearing part -- as opposed to a geometry-only concept? **This verdict is "
+          "reported separately from, and never gates, the V0 mechanical-print verdict above** (V0.2 item "
+          "5, owner instruction, 2026-11-17: an intentionally unqualified functional component must not "
+          "automatically invalidate an otherwise safe nonfunctional dummy). As generated, this verdict is "
+          f"**{v1_verdict}**, and will remain FAIL from this release alone by construction (see below).",
+          "", "| Gate | Result | Detail |", "|---|---|---|"]
+    for name in report["v1_functional_gates"]:
+        L.append(_gate_row(name, g[name]))
     mesh_gate = g["mesh_checks"]
     mesh_line = (f"- `mesh_checks` FAIL means specific PRINT_ONLY parts have a locally thin wall (below ~0.8 mm, "
                  f"~2 nozzle widths) found by a sampled ray-cast estimate: currently {', '.join(mesh_gate['failing_parts'])}"
@@ -294,5 +341,6 @@ def _report_markdown(report: dict) -> str:
 
 if __name__ == "__main__":
     r = print_readiness_report()
-    print(f"V0.1 print-readiness: {'PASS' if r['overall_pass'] else 'FAIL'}")
+    print(f"V0 mechanical-print readiness: {'PASS' if r['v0_mechanical_print_pass'] else 'FAIL'}")
+    print(f"V1 interposer fabrication readiness: {'PASS' if r['v1_interposer_fabrication_pass'] else 'FAIL'}")
     print(json.dumps({k: v["pass"] for k, v in r["gates"].items()}, indent=2))

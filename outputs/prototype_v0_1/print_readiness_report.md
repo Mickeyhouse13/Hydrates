@@ -1,10 +1,10 @@
-# MH-100 V0.1 print-readiness report -- **FAIL**
+# MH-100 V0.1 print-readiness report
 
 Configuration: `pathA_T1_extended_50mm_tec-single_interposer` -- path=A, window_variant=extended_50mm, objective=50x, tec_module=single, interposer=True.
 
-**Do not claim this assembly ready until every gate below reads PASS.** As generated, the overall verdict is **FAIL** -- do not treat this as a pass pending the items below.
+## V0 mechanical-print readiness -- **FAIL**
 
-## Gates
+Can the PRINT_ONLY nonfunctional dummy/mockup parts, and the printed enclosure/lid/frame geometry around them, be safely fabricated and fit together as specified? **Do not claim this package ready to print until every gate below reads PASS.** As generated, this verdict is **FAIL**.
 
 | Gate | Result | Detail |
 |---|---|---|
@@ -12,8 +12,15 @@ Configuration: `pathA_T1_extended_50mm_tec-single_interposer` -- path=A, window_
 | window_reconciliation | PASS | Option B (docs/cooled_observed_length_decision.md): window_length=50.0mm, reconciling visible_length to the real achieved scan_limit_frame so the lid opening grows to match (v0_print.reconciled_visible_length). Meets the <=2.5mm unobserved-margin rule (2.373 mm at this objective). (2.373 mm vs 2.5 mm target) |
 | enclosure_margin | PASS | docs/path_a_interposer_review.md Sec.4/6: 2.000 mm clearance per side between the lateral insulation (62.0 mm) and the internal enclosure width (66.0 mm). (2.0 mm/side remaining) |
 | geometry_interference | PASS |  |
-| interposer_fabrication_readiness | FAIL | docs/path_a_interposer_review.md Sec.5: no FEA, no thermal-contact verification, no fastener specification, no clamp-bridge/preload design. PROVISIONAL, geometry-only by the owner's own instruction -- this gate exists to make sure no future automated run of this module can silently start reporting PASS here without a real engineering change, not to be satisfied by this release. |
 | classification_safety | PASS | every part classified (v0_classification.audit_coverage asserts this in v0_parts()); no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction. |
+
+## V1 functional-interposer fabrication readiness -- **FAIL**
+
+Is the Path A interposer (`cold_spreader`) ready to fabricate and use as a REAL, functional, thermal/preload-bearing part -- as opposed to a geometry-only concept? **This verdict is reported separately from, and never gates, the V0 mechanical-print verdict above** (V0.2 item 5, owner instruction, 2026-11-17: an intentionally unqualified functional component must not automatically invalidate an otherwise safe nonfunctional dummy). As generated, this verdict is **FAIL**, and will remain FAIL from this release alone by construction (see below).
+
+| Gate | Result | Detail |
+|---|---|---|
+| interposer_fabrication_readiness | FAIL | docs/path_a_interposer_review.md Sec.5: no FEA, no thermal-contact verification, no fastener specification, no clamp-bridge/preload design. PROVISIONAL, geometry-only by the owner's own instruction -- this gate exists to make sure no future automated run of this module can silently start reporting PASS here without a real engineering change, not to be satisfied by this release. |
 
 ## What this means
 

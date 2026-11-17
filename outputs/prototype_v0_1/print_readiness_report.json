@@ -6,7 +6,18 @@
     "tec_module": "single",
     "interposer": true
   },
-  "overall_pass": false,
+  "v0_mechanical_print_pass": false,
+  "v1_interposer_fabrication_pass": false,
+  "v0_mechanical_gates": [
+    "mesh_checks",
+    "window_reconciliation",
+    "enclosure_margin",
+    "geometry_interference",
+    "classification_safety"
+  ],
+  "v1_functional_gates": [
+    "interposer_fabrication_readiness"
+  ],
   "gates": {
     "mesh_checks": {
       "pass": false,

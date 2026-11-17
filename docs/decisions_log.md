@@ -312,3 +312,46 @@ per the owner's own instruction — this gate cannot pass from this release alon
 Chosen configuration for this release: `path="A"`, `tec_module="single"`, `interposer=True`,
 `window_variant="extended_48mm"`, `objective="50x"`. Does not touch the pressurized reactor design or any
 other V0 configuration's existing exports.
+
+## V0.2 corrections (2026-11-17, review branch, in progress)
+
+Owner's independent review of commit `c9bc5b7` found an additional problem the V0.1 release report above
+did not capture, and gave an 8-item correction list. Work so far (items 2–5 of 8; items 1, 6, 7, 8
+pending):
+
+**Item 2 — thin-wall fixes**: `enclosure_shell`'s reported defect (O-ring groove centred in a 2.0 mm wall,
+0.4 mm margin) is fixed via a new `enclosure_rim_wall` parameter, built as an ADDITIVE boss (a subtractive
+step construction was tried first and produced a different non-deterministic sliver at every margin tried
+— an OCC coincident-face robustness issue, not a dimensional one; see `parameters.py`'s long comment).
+`lid_port_insert_50x`'s 0.3 mm margin is fixed via a named `lid_port_insert_wall_margin` parameter. Raising
+the mesh check's own sample density (400 → 4000; small-area defects were going undetected at 400) surfaced
+a SEPARATE, genuine, previously-undetected finding: the IN-03 (PT100) gland hole's curved wall sits a
+fixed ~0.10 mm from the O-ring groove's Z-start, independent of `enclosure_rim_wall` — left as a genuine
+FAIL, not weakened, and routed (with `retaining_frame`'s pre-existing, deliberately-budgeted 0.65 mm) to
+item 6. See `docs/path_a_interposer_review.md` Sec.6.
+
+**Item 3 — enclosure/interposer zero-clearance**: trade study (Sec.7 of the same doc) rejects narrowing
+the spreader (the submission's own concept already flags its bolt-hole edge ligament as only 0.5 mm at
+the current 50 mm width — narrowing would compound that defect, not fix clearance) in favour of enlarging
+the enclosure: a new `interposer_enclosure_clearance` parameter (2.0 mm/side) grows `base[1]` by exactly
+the shortfall, only when the interposer is active (verified byte-identical for every other configuration).
+`enclosure_margin` and the direct OCC `geometry_interference` check both now PASS.
+
+**Item 4 — optical coverage shortfall**: `window_length` grown 48 → 50 mm (new `extended_50mm` preset)
+closes the repo's own ≤2.5 mm unobserved-cooled-length rule (2.373 mm now, vs 4.373 mm before), computed
+directly from the real vignetting formula, not assumed. Checked and confirmed NOT to reopen the lid-seal
+perimeter budget this doc's earlier entry flagged for re-running — that budget (`seal_leak.perimeter_m`)
+turns out to depend on the enclosure's own outer footprint only, independent of the window aperture cut
+into the lid. See `docs/cooled_observed_length_decision.md` Sec.5.
+
+**Item 5 — separate V0/V1 gates**: `v0_1_release.print_readiness_report()` no longer reports one combined
+`overall_pass`. It reports two independent verdicts — `v0_mechanical_print_pass` (mesh/window/enclosure-
+margin/interference/classification gates) and `v1_interposer_fabrication_pass`
+(`interposer_fabrication_readiness` alone, permanently FAIL by construction, exactly as before) — so the
+intentionally-unqualified interposer can no longer silently poison the printable-dummy-package verdict.
+With items 2–4 above, `v0_mechanical_print_pass` is now FAIL for exactly two, precisely identified reasons
+(`retaining_frame`, `enclosure_shell`'s PT100/groove finding), not a tangle of five.
+
+Full `src/` test suite re-run after every change in this entry: 979 passed, 8 skipped, 0 failed, each time.
+Chosen configuration updated to `window_variant="extended_50mm"` (from `extended_48mm`); everything else
+unchanged from the V0.1 entry above.
