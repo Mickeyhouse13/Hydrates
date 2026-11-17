@@ -74,10 +74,10 @@ interpretation left for owner confirmation and never visibly closed.
 
 | Requirement | Status | Evidence | Next |
 |---|---|---|---|
-| Dissolved-CH4 mass balance | **MISSING** | No axial C(z,t) equation anywhere; only disconnected primitives | Build ∂C/∂t = kLa(C*−C) − r_hydrate; needs kLa first |
-| kL/kLa estimation | **MISSING** | `diffusion_time=δ²/D` is a bare film estimate; `chen_model.py` back-derives D from Chen's own fitted kC, not independent | No value in the repo should be treated as validated for MH-100 |
+| Dissolved-CH4 mass balance | steady + axial | `mass_transfer.py` — dC/dx = kLa(C*−C) − r_hyd; exponential integrator over x, one-way coupled to T(x) via `axial_thermal.fluid_profile()` | 47 dedicated tests |
+| kL/kLa estimation | UNVALIDATED (film theory) | `mass_transfer.kl_film_theory()` — kL = D/δ with Bretherton film; design-point kLa ≈ 63 s⁻¹; explicitly flagged UNVALIDATED in code and tests | Validate against measured kLa or published microfluidic correlations |
 | Equilibrium solubility C* | COMPLETE (sourced; extrapolated at the op. point) | `solubility.py` — Krichevsky-Kasarnovsky fit to Böttger 2016; `is_extrapolated()` flags 278K as outside the 283–298K fit range | Flag the extrapolation wherever C* at 278K is used |
-| Concentration profiles | **MISSING** | depends on mass balance | Blocked on the above |
+| Concentration profiles | COMPLETE (steady, 1-way coupled) | `mass_transfer.concentration_profile()` — C(x) with T(x)-dependent C*, analytical cross-checks pass, mass conservation verified | Couple hydrate heat back into T(x) (item §4.7) |
 | Nucleation hazard/survival λ(t) | **MISSING** | `induction_statistics.py` is purely statistical (Epstein CI, Weibull CV, censoring), not a physical λ(t) | Build as a separate layer; preserve existing stats tooling |
 | Induction-time statistics | COMPLETE | `induction_statistics.py`, with documented memory-effect caveat | — |
 | Optical-detection-bias quantification | COMPLETE, **and reveals a live violation** | `docs/physics_design/01_requirements_matrix.md` §2.1: hard rule cooled−observed ≤ 2.5 mm; Rev A default (50/27 mm) leaves 23 mm unobserved — **~9x over the repo's own derived limit** | Geometry fix or documented acceptance — not a modeling gap, a compliance gap (see §5, §6) |
@@ -123,7 +123,7 @@ license/data.
 - Resolve the cooled/observed length contradiction (§5 item 2) — pure geometry/design-rule compliance.
 - Interface-control port map and TEC electrical-topology analysis (§2) — uses already-published module specs.
 - Wire `fluids.py`'s real-gas flow into a reactor-level hydrodynamics driver.
-- Axial mass-balance *structure* (with kLa explicitly flagged unvalidated rather than omitted).
+- ~~Axial mass-balance *structure* (with kLa explicitly flagged unvalidated rather than omitted)~~ ✅ **COMPLETE** — `mass_transfer.py` with 47 dedicated tests in `test_mass_transfer.py`.
 - Dynamic-plugging r_eff(z,t) model structure.
 - ~~`subcooling_budget.py` test coverage~~ ✅ **COMPLETE** — 35 dedicated tests in `test_subcooling_budget.py` + 51 dedicated tests in `test_axial_thermal.py`.
 - Dashboard wiring for existing, already-tested modules (solubility, induction stats).
@@ -152,8 +152,14 @@ work.
    `test_axial_thermal.py` (51 tests): gain models, fluid profile (exponential integrator), entrance
    length, TEC cool-down, hydrate heat, ice melting point, calibration references, Churchill-Chu
    correlation. Axial model in `axial_thermal.py` already existed and is now fully tested.
-5. **Mass-transfer structure** (axial balance with kLa explicitly flagged unvalidated) — only once steps 3-4
-   give it a real geometry and temperature field to run against.
+5. ~~**Mass-transfer structure** (axial balance with kLa explicitly flagged unvalidated)~~ ✅ **COMPLETE** —
+   `mass_transfer.py`: `kl_film_theory()` (UNVALIDATED film theory, D/δ), `specific_area()` (geometric),
+   `concentration_profile()` (exponential integrator dC/dx = kLa(C*−C) − r_hyd, one-way coupled to T(x)),
+   `design_point_kla()`, `dissolution_length_m()`.
+   `test_mass_transfer.py` (47 tests): 7 kL tests, 6 area tests, 4 C* consistency tests, 16 profile tests
+   (analytical cross-check, conservation, limiting cases, T-coupling, error handling), 4 design-point tests,
+   6 dissolution-length tests, 2 mass-conservation integration tests.
+   Every unvalidated parameter explicitly flagged in code, docstrings, and status dicts.
 6. **Nucleation λ(t) layer** on top of the now-real local subcooling/concentration fields — not before.
 7. **Dynamic plugging structure**, coupled to growth rate once a growth model exists.
 8. **Coupled-solver skeleton**, once at least two of the above produce compatible state representations.
