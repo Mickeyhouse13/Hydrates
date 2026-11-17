@@ -42,6 +42,8 @@ TABLE = {
                        "same print, pending V1 seal validation", True, "ASA or PC"),
     "lid_port_insert_10x": (PRINTABLE_POTENTIAL, "swappable objective-port insert, no pressure function",
                              "same print, pending port-seal validation", True, "PETG/ASA"),
+    "lid_port_insert_50x": (PRINTABLE_POTENTIAL, "as lid_port_insert_10x -- the 50x objective is itself provisional (1.06 mm front-lens margin, not validated)",
+                             "same print, pending port-seal validation AND the 50x objective-margin validation this config has not yet passed", True, "PETG/ASA"),
     "retaining_frame": (PRINTABLE_MOCKUP, "holds the cover glass; frame itself is NOT load-bearing against TEC preload (Figure 9 finding)",
                          "machined aluminium", True, "PETG/ASA"),
     "insulation_lateral": (PURCHASE, "closed-cell AF insulation sheet, cut to size; a solid print is not thermally equivalent to the intended foam",
@@ -147,6 +149,8 @@ TABLE = {
     # ---- imaging ------------------------------------------------------------------------------------
     "objective_10x_envelope": (PURCHASE, "this IS the real HORIBA-compatible 10x MPlanN objective (existing instrument), not fabricated",
                                 "the real objective (already owned); print a stand-in cylinder ONLY for a bench mock-up away from the microscope", True, "N/A (printed stand-in optional, envelope-only)"),
+    "objective_50x_envelope": (PURCHASE, "the real 50x objective, itself provisional/not validated (1.06 mm front-lens margin) -- not fabricated here either way",
+                                "the real 50x objective IF the owner proceeds with it; print a stand-in cylinder ONLY for a bench mock-up away from the microscope", True, "N/A (printed stand-in optional, envelope-only)"),
 
     # ---- T1 ("Path A") topology-only parts: rail on TEC on hot block on spacers (no PEEK cartridge) ----
     "heat_rejection_block": (MACHINE, "T1 placeholder hot-side block; heat-leaves-through-copper-strap path, not yet a real thermal design",
