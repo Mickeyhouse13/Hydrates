@@ -14,7 +14,7 @@ import time
 
 STEPS = ["fig1", "fig1b", "fig1c", "fig1d", "fig2", "fig3", "fig4", "fig5", "fig6", "fig7", "fig8", "fig9",
          "fig10", "fig11", "fig12", "fig13", "fig14", "fig15",
-         "pres1", "pres2", "pres3", "pres4", "pres5", "glb", "schedule", "pdf"]
+         "pres1", "pres2", "pres3", "pres4", "pres5", "glb", "viewer", "schedule", "index", "pdf"]
 # pres1-5 = presentation hero set (figures4.py), each rendered white + dark, 4K: views 1,2,3,4,5
 # of the 18-view spec. Slow (~2.5 min each x2 colors); run selectively while iterating.
 PRESENTATION_STEPS = {"pres1": "closed", "pres2": "closed_opposite", "pres3": "hero_lid_removed",
@@ -72,9 +72,15 @@ def run(step):
     if step == "glb":
         from . import glb
         return glb.export()
+    if step == "viewer":
+        from . import viewer
+        return viewer.build()
     if step == "schedule":
         from . import schedule_doc
         return schedule_doc.write()
+    if step == "index":
+        from . import rendering_index
+        return rendering_index.write()
     if step == "pdf":
         from . import review_pdf
         return review_pdf.build()

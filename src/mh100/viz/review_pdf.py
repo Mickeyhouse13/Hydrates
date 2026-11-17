@@ -19,8 +19,12 @@ OUT = ROOT / "docs" / "MH100_RevA_3D_Design_Review.pdf"
 PAGE = (11.69, 8.27)          # A4 landscape
 
 SECTIONS = ["1 Cover", "2 Design objectives", "3 Fully assembled reactor", "4 Exploded assembly", "5 Longitudinal section", "6 Transverse section and capillary detail",
-            "7 Thermal architecture", "8 Optical and Raman integration", "9 Complete flow and instrumentation diagram", "10 Component schedule and status",
-            "11 Limitations, unresolved items and future work", "12 Interface review: corrections after the design review"]
+            "7 Capillary groove / window detail", "8 Thermal architecture", "9 TEC arrangement and leads", "10 TEC preload / clamp-bridge feasibility",
+            "11 Coolant and heat-rejection path", "12 Optical and Raman integration", "13 CH4/water inlet, mixing and outlet", "14 Sensor wiring, connectors and feedthroughs",
+            "15 Dry-N2 purge and seals", "16 Complete flow and instrumentation diagram", "17 Capillary cartridge replacement sequence",
+            "18 Full assembly - every service routed and labeled", "19 Component schedule and status",
+            "20 Limitations, unresolved items and future work", "21 Interface review: corrections after the design review",
+            "22 Interactive 3D model and rendering index"]
 
 OBJECTIVES = [
     "Continuous-flow methane-hydrate capillary microreactor with in-situ Raman and video observation of nucleation and growth.",
@@ -109,17 +113,35 @@ def build(path=OUT):
         _page(pdf, "Exploded assembly (numbers match the component schedule)", SECTIONS[3], image=R / "fig02_exploded_assembly.png")
         _page(pdf, "Longitudinal section", SECTIONS[4], image=R / "fig03_longitudinal_section.png")
         _page(pdf, "Transverse section and capillary detail", SECTIONS[5], image=R / "fig04_transverse_section.png")
-        _page(pdf, "Thermal architecture", SECTIONS[6], bullets=THERMAL)
-        _page(pdf, "Optical and Raman integration", SECTIONS[7], image=R / "fig05_optical_integration.png")
-        _page(pdf, "Complete flow and instrumentation diagram", SECTIONS[8], image=R / "fig06_system_diagram.png")
-        # 10 schedule (tables over pages)
+        if (R / "fig07_capillary_groove_window.png").exists():
+            _page(pdf, "Capillary groove / window detail (true scale)", SECTIONS[6], image=R / "fig07_capillary_groove_window.png")
+        _page(pdf, "Thermal architecture", SECTIONS[7], bullets=THERMAL)
+        if (R / "fig08_tec_arrangement_leads.png").exists():
+            _page(pdf, "TEC arrangement and leads", SECTIONS[8], image=R / "fig08_tec_arrangement_leads.png")
+        if (R / "fig09_clamp_bridge_feasibility.png").exists():
+            _page(pdf, "TEC preload / clamp-bridge feasibility - NO CAD geometry exists for the bridge", SECTIONS[9], image=R / "fig09_clamp_bridge_feasibility.png")
+        if (R / "fig10_coolant_heat_rejection.png").exists():
+            _page(pdf, "Coolant and heat-rejection path", SECTIONS[10], image=R / "fig10_coolant_heat_rejection.png")
+        _page(pdf, "Optical and Raman integration", SECTIONS[11], image=R / "fig05_optical_integration.png")
+        if (R / "fig11_ch4_water_inlet_mixing_outlet.png").exists():
+            _page(pdf, "CH4/water inlet, mixing and outlet", SECTIONS[12], image=R / "fig11_ch4_water_inlet_mixing_outlet.png")
+        if (R / "fig12_sensor_wiring_feedthroughs.png").exists():
+            _page(pdf, "Sensor wiring, connectors and feedthroughs", SECTIONS[13], image=R / "fig12_sensor_wiring_feedthroughs.png")
+        if (R / "fig13_purge_seals.png").exists():
+            _page(pdf, "Dry-N2 purge and seals", SECTIONS[14], image=R / "fig13_purge_seals.png")
+        _page(pdf, "Complete flow and instrumentation diagram", SECTIONS[15], image=R / "fig06_system_diagram.png")
+        if (R / "fig14_capillary_replacement_sequence.png").exists():
+            _page(pdf, "Capillary cartridge replacement sequence", SECTIONS[16], image=R / "fig14_capillary_replacement_sequence.png")
+        if (R / "fig15_full_assembly_all_services.png").exists():
+            _page(pdf, "Full assembly - every service routed and labeled", SECTIONS[17], image=R / "fig15_full_assembly_all_services.png")
+        # 19 schedule (tables over pages)
         rows = [(str(i), g[1], g[3], g[5]) for i, g in enumerate(S.GROUPS, 1)]
         colors = {S.FULL: "#c7e9c0", S.PARAM: "#fff2b3", S.PLACE: "#fdd0a2", S.NONE: "#f4a6a6"}
         per = 17
         for pi in range(0, len(rows), per):
             fig = plt.figure(figsize=PAGE, dpi=150)
             fig.text(0.04, 0.955, "Component schedule and modelling status", fontsize=15, fontweight="bold", color="#102030")
-            fig.text(0.04, 0.925, f"Section {SECTIONS[9]}  |  no component is FULLY MODELED; colour = status", fontsize=7.5, color="#556677")
+            fig.text(0.04, 0.925, f"Section {SECTIONS[18]}  |  no component is FULLY MODELED; colour = status", fontsize=7.5, color="#556677")
             ax = fig.add_axes([0.03, 0.04, 0.94, 0.86])
             ax.axis("off")
             chunk = rows[pi:pi + per]
@@ -144,11 +166,27 @@ def build(path=OUT):
             y -= 0.075
         pdf.savefig(fig)
         plt.close(fig)
-        _page(pdf, "Limitations, unresolved items and future work", SECTIONS[10], bullets=LIMITS)
-        _page(pdf, "Interface review: corrected interfaces and remaining blockers", SECTIONS[11], bullets=INTERFACE)
+        _page(pdf, "Limitations, unresolved items and future work", SECTIONS[19], bullets=LIMITS)
+        _page(pdf, "Interface review: corrected interfaces and remaining blockers", SECTIONS[20], bullets=INTERFACE)
         if (ROOT / "outputs" / "plots" / "interface_review.png").exists():
-            _page(pdf, "Interface review: contact offset, cover clearance, rail bow", SECTIONS[11], image=ROOT / "outputs" / "plots" / "interface_review.png",
+            _page(pdf, "Interface review: contact offset, cover clearance, rail bow", SECTIONS[20], image=ROOT / "outputs" / "plots" / "interface_review.png",
                   footer="Predicted, uncalibrated; tolerances ASSUMED. Source: docs/rev_a_interface_review.md (generated by mh100.validation.interface_review).")
+        _page(pdf, "Interactive 3D model and rendering index", SECTIONS[21], bullets=[
+            "MH100_RevA_assembly.glb (outputs/renderings/): every part as a glTF node, grouped under 5 subsystem nodes "
+            "(fluidic/thermal/electrical/optical/structural); each part node carries its schedule group, design status "
+            "and a provisional V0 fabrication provenance (printable/purchased/machined/not yet qualified) in glTF extras.",
+            "MH100_RevA_viewer.html (outputs/renderings/): a bundled three.js viewer for the GLB above -- rotate/zoom, "
+            "click-to-select part info, show/hide by subsystem, a transparent-enclosure toggle and an exploded-assembly "
+            "toggle (same Z offsets as this PDF's exploded-assembly page), and colour-by status/provenance/material. "
+            "Open it from the same folder as the .glb; a static file server avoids browser file:// CORS restrictions.",
+            "docs/MH100_rendering_index.md: every figure and interactive file in this review, with its view number "
+            "(of the 18-view spec), the CAD and code commit it was generated from, its assembly configuration and "
+            "component visibility, its engineering purpose, and its outstanding uncertainties -- the authoritative "
+            "cross-reference this PDF does not duplicate.",
+            "Neither the GLB nor the viewer invents geometry: every part's visual appearance (including the diagonal-"
+            "hatch texture on PLACEHOLDER parts) comes from the same build_meshes() pipeline as every static figure in "
+            "this document.",
+        ])
         d = pdf.infodict()
         d["Title"] = "MH-100 Rev A 3D Design Review"
         d["Subject"] = "Generated by mh100.viz.review_pdf"

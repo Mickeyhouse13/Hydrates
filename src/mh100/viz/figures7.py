@@ -24,19 +24,10 @@ from .figures import SIZE, SS, P10, _paths, centre, top_point, iso_camera
 
 ALL_PARTS = frozenset(n for g in S.GROUPS for n in g[2])
 
-# subsystem grouping for the colour-coded legend/callouts in fig15, keyed by schedule.py group key
-SUBSYSTEM = {
-    "base": "structural", "brackets": "structural", "posts": "structural", "carriers": "structural", "adjusters": "structural",
-    "shell": "structural", "lid": "structural", "gasket": "structural", "notch": "structural",
-    "springs": "thermal", "coldplate": "thermal", "tec": "thermal", "rail": "thermal", "insulation": "thermal",
-    "coolant": "thermal", "manifold": "thermal", "tecleads": "electrical",
-    "pt100": "electrical", "pt100cab": "electrical",
-    "capillary": "fluidic", "coating": "fluidic", "fittings": "fluidic", "tee": "fluidic", "feeds": "fluidic",
-    "tap": "fluidic", "transducers": "fluidic", "warmblock": "fluidic", "outlet": "fluidic",
-    "cover": "optical", "frame": "optical", "insert": "optical", "window": "optical", "objective": "optical",
-    "purge": "structural", "probe": "structural",
-}
-SUBSYSTEM_COLOR = {"fluidic": "#1f4e79", "thermal": "#c1440e", "electrical": "#7b3294", "optical": "#1b7837", "structural": "#555555"}
+# subsystem grouping now lives in schedule.py (S.SUBSYSTEM / S.SUBSYSTEM_COLOR) so the GLB's node
+# hierarchy and the interactive viewer's show/hide groups stay in lock-step with this figure's legend.
+SUBSYSTEM = S.SUBSYSTEM
+SUBSYSTEM_COLOR = S.SUBSYSTEM_COLOR
 
 
 # ---------------------------------------------------------------------------------------------------- Figure 14 (view 16)
