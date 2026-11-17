@@ -374,11 +374,35 @@ def test_tec_lead_exit_clears_the_tec_module_footprint(built):
     half_span = p.tec_size[0] / 2
     for x in p.tec_lead_x:
         assert x > half_span, f"tec_lead_x={p.tec_lead_x} does not clear the TEC footprint half-span {half_span}"
-    # HP127_single is NOT checked here: its 62 mm footprint (half-span 31 mm) is already wider than the
-    # default 60 mm rail (docs/tec_integration_decision.md section 2), so no lead position within the rail
-    # margin can clear it -- that is the pre-existing "does not fit" finding, not a new defect from this fix.
-    p_a = Params(tec_module="HP127_single")
-    assert p_a.tec_size[0] / 2 > p_a.rail_length / 2 - 2.5, "if this ever becomes false, add the HP127_single clearance check too"
+
+
+def test_tec_lead_x_raises_on_infeasible_short_rails_instead_of_silently_violating_clearance():
+    """Second-pass robustness fix (2026-11-16): the first version of tec_lead_x silently clamped the lead
+    position with min(...), which could place a lead back inside the module footprint when the rail was too
+    short. It must now raise ValueError instead of returning geometry that violates its own clearance rule."""
+    # Case 1: rail too short to fit even the centre CP50141 module -- there would be no TEC cooling at all.
+    p = Params(cooled_length=2.0, visible_length=1.0, window_length=4.0)
+    assert p.tec_fitted_centers_x == []
+    with pytest.raises(ValueError, match="no 15 mm module fits"):
+        _ = p.tec_lead_x
+
+    # Case 2: the centre module fits, but the rail is too short to also fit a clearing lead position.
+    p2 = Params(cooled_length=10.0, visible_length=6.0, window_length=12.0)
+    assert p2.tec_fitted_centers_x == [0.0]
+    with pytest.raises(ValueError, match="not geometrically feasible"):
+        _ = p2.tec_lead_x
+
+    # Case 3: HP127_single's 62 mm footprint (half-span 31 mm) is already wider than the default 60 mm rail
+    # (docs/tec_integration_decision.md section 2) -- no lead position within the rail margin can clear it.
+    # This is the pre-existing "does not fit" finding surfacing as a loud error, not a new defect.
+    p3 = Params(tec_module="HP127_single")
+    with pytest.raises(ValueError, match="not geometrically feasible"):
+        _ = p3.tec_lead_x
+
+    # Sanity: a rail long enough for the full 3-module row AND lead clearance does not raise.
+    p4 = Params(cooled_length=50.0)
+    assert len(p4.tec_fitted_centers_x) == 3
+    assert p4.tec_lead_x[1] <= p4.rail_length / 2
 
 
 def test_gasket_is_flush_and_cartridge_still_lifts_with_the_plugs(built):

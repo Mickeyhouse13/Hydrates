@@ -169,22 +169,70 @@ class Params:
         return (span_x, uy, uz)
 
     @property
+    def tec_fitted_centers_x(self):
+        """CP50141x3 module centres that actually fit within the available stack length (p.stack_x), i.e. the
+        same set cooling_block.build() draws. Empty for HP127_single (that path is drawn as one envelope, not
+        per-module -- see tec_size). A short rail/cooled_length can drop the outer modules (or all of them);
+        this property is the single source of truth for "which modules are really there" so the drawing code
+        and the lead-clearance check (tec_lead_x) can never disagree about it."""
+        if self.tec_module != "CP50141x3":
+            return []
+        ux = self.tec_unit[0]
+        half_stack = self.stack_x / 2
+        return [x for x in self.tec_centers_x if -half_stack <= x - ux / 2 and x + ux / 2 <= half_stack]
+
+    @property
     def tec_lead_x(self):
         """(x, x) positions of the two external TEC power-lead feedthroughs. Found 2026-11-16: the previous
         fixed constant (18.0, 22.0) sat squarely inside the CP50141x3 row's module 3 footprint (x 8.1-23.1 mm)
         once that row was drawn as discrete modules -- a port-coordination defect, not a literal solid clash
         (the leads route at a different z, below the TEC hot face), but still wrong: a lead meant to exit
-        beside the TEC was instead routed underneath one. Now derived to sit just outside whichever TEC
-        footprint is selected, within the rail margin, with >=1.5 mm clearance on both sides:
-          - CP50141x3: just past the row's outer (+X) edge, before the rail end
+        beside the TEC was instead routed underneath one. Derived to sit just outside whichever TEC footprint
+        is actually drawn, within the rail margin, with >=1.5 mm clearance on both sides:
+          - CP50141x3: just past the outer edge of whichever modules actually fit (tec_fitted_centers_x),
+            not the nominal full-row span -- so a short rail that only fits the centre module still gets a
+            correctly-cleared lead position instead of an over-conservative one
           - HP127_single (comparison envelope, not integrated): past that envelope's edge instead
+
+        Raises ValueError, rather than silently returning a position that violates clearance, when:
+          - CP50141x3 and NO module fits within stack_x at all (this tec_module choice is infeasible for the
+            given cooled_length/rail_length -- not just the lead, the cooling itself would not be drawn)
+          - the clearing position does not fit within the rail half-length (minus 1 mm end clearance) for
+            whichever footprint IS drawn
+
+        Found 2026-11-16 (second pass): the first version of this property silently clamped x0 with min(...),
+        which could place the lead back inside the module footprint on a short rail instead of failing loudly.
+        A design-infeasibility should stop the build, not produce geometry that quietly violates its own
+        clearance rule.
+
         If the lead count itself needs to change (e.g. CP50141x3 modules wired in series externally still need
-        inter-module jumpers, or in parallel need up to 6 external leads), that is an open electrical-design
-        item (docs/tec_integration_decision.md section 3 item 4: controller compatibility), NOT resolved here
-        -- this property only fixes WHERE the drawn 2-lead envelope exits, not how many real leads exist."""
-        edge = self.tec_size[0] / 2   # half-span of whichever TEC footprint is selected
-        x0 = min(edge + 1.5, self.rail_length / 2 - 2.5)
-        return (x0, x0 + 3.0)
+        inter-module jumpers, or in parallel need up to 6 external leads), that is a separate, still-open
+        electrical-design item (docs/tec_integration_decision.md section 3 item 4: controller compatibility),
+        NOT resolved here -- this property only fixes WHERE the drawn 2-lead envelope exits, not how many
+        real leads exist."""
+        if self.tec_module == "CP50141x3":
+            fitted = self.tec_fitted_centers_x
+            if not fitted:
+                raise ValueError(
+                    f"tec_module='CP50141x3' is geometrically infeasible for cooled_length={self.cooled_length:.1f} mm "
+                    f"(stack_x={self.stack_x:.1f} mm): no 15 mm module fits within the available stack length, so "
+                    "there would be no TEC cooling at all, not just a lead-routing problem. Increase cooled_length, "
+                    "or use tec_module='HP127_single'."
+                )
+            edge = max(abs(x) + self.tec_unit[0] / 2 for x in fitted)
+        else:
+            edge = self.tec_size[0] / 2
+        x0 = edge + 1.5
+        x1 = x0 + 3.0
+        limit = self.rail_length / 2 - 1.0   # clearance to the physical rail end
+        if x1 > limit:
+            raise ValueError(
+                f"TEC lead feedthrough needs x in [{x0:.1f}, {x1:.1f}] mm to clear the {self.tec_module} footprint "
+                f"(edge {edge:.1f} mm), but the rail half-length minus end clearance is only {limit:.1f} mm "
+                f"(rail_length={self.rail_length:.1f} mm). This rail/TEC combination is not geometrically feasible "
+                "as specified -- lengthen the rail (cooled_length), or pick a different tec_module."
+            )
+        return (x0, x1)
 
     @property
     def tec_module_positions(self):

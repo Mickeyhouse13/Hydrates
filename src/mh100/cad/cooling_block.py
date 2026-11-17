@@ -34,12 +34,13 @@ def build(p):
                           notes="PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"))
     if p.tec_module == "CP50141x3":
         ux, uy, uz = p.tec_unit
-        half_stack = p.stack_x / 2
+        fitted = set(p.tec_fitted_centers_x)   # single source of truth shared with Params.tec_lead_x -- a module
+                                                # that doesn't fit within p.stack_x (short-rail configuration) is
+                                                # omitted here rather than mis-drawn overhanging or resized, and
+                                                # the lead-clearance check in parameters.py agrees with this same set
         for i, (x, y) in enumerate(p.tec_module_positions, start=1):
-            if x - ux / 2 < -half_stack or x + ux / 2 > half_stack:
-                continue    # this module's 15 mm footprint does not fit within the current rail/stack length (p.stack_x);
-                            # a short-rail configuration cannot physically carry the full 46.2 mm CP50141x3 row -- omit rather
-                            # than mis-draw an overhanging or resized module
+            if x not in fitted:
+                continue
             parts.append(Part(f"tec_module_{i}", box(x - ux / 2, x + ux / 2, y - uy / 2, y + uy / 2, p.z_tec_bottom, p.z_rail_bottom),
                               "tec", "thermal", provisional=True,
                               notes=(f"Same Sky CP50141 (15x15x4.0 mm, sealed, 5A/2.1V/5.5W, dTmax 68K) active-area envelope, centre x={x:g} mm; "
