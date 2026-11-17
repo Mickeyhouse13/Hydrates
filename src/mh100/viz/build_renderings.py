@@ -12,7 +12,7 @@ from __future__ import annotations
 import sys
 import time
 
-STEPS = ["fig1", "fig1b", "fig1c", "fig1d", "fig2", "fig3", "fig4", "fig5", "fig6",
+STEPS = ["fig1", "fig1b", "fig1c", "fig1d", "fig2", "fig3", "fig4", "fig5", "fig6", "fig7",
          "pres1", "pres2", "pres3", "pres4", "pres5", "glb", "schedule", "pdf"]
 # pres1-5 = presentation hero set (figures4.py), each rendered white + dark, 4K: views 1,2,3,4,5
 # of the 18-view spec. Slow (~2.5 min each x2 colors); run selectively while iterating.
@@ -51,6 +51,8 @@ def run(step):
     if step == "fig6":
         from . import system_diagram
         return system_diagram.build()
+    if step == "fig7":
+        return F3.fig7()
     if step in PRESENTATION_STEPS:
         from . import figures4 as F4
         fn = getattr(F4, PRESENTATION_STEPS[step])
