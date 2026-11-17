@@ -20,7 +20,9 @@ It deliberately does NOT invent:
     in the repo -- a lab/vendor fact, see docs/tec_selection_curves.md),
   - any manufacturer-qualified pressure fitting, ferrule or feedthrough seal (BLOCKED, institutional
     qualification -- see docs/mh100_engineering_gap_assessment.md and docs/rev_a_interface_review.md),
-  - connector part numbers or terminal hardware (UNDECIDED; left as envelopes in the CAD).
+  - connector part numbers or terminal hardware for PW-01/IN-03/IN-03b: now SELECTED, see
+    docs/connector_terminal_selection.md (src/mh100/validation/connector_selection.py). Pressure-wetted
+    connectors (FL-01…07, IN-01/02) stay out of scope -- institutional qualification, not invented here.
 
 Operating-point numbers are CITED from docs/tec_selection_curves.md / docs/phase7_fluid_temperature_tec.md
 rather than recomputed here, so there is a single source of truth for them.
@@ -108,7 +110,8 @@ REGISTRY = (
     Port("IN-04", "Humidity / dew-point probe", ("humidity_dewpoint_probe",), "+Y", "RH-DP", "instrument", False,
          "enclosure dew-point monitor (humidity_dewpoint.md); probe at enclosure level (z offset from the power rail); not pressure-wetted"),
     Port("PW-01", "TEC power leads (x2) + terminal", ("tec_lead_1", "tec_lead_2", "tec_terminal_block"), "+Y", "TEC-PWR", "power", False,
-         "series-array drive pair; gauge from the Joule/drop sweep; connector UNDECIDED; feedthrough seal NOT designed"),
+         "series-array drive pair; gauge from the Joule/drop sweep; connector SELECTED "
+         "(docs/connector_terminal_selection.md); feedthrough seal NOT designed"),
     Port("TH-01", "Coolant supply", ("coolant_line_supply",), "+Y", "COOL-S", "thermal", False,
          "liquid-cooling line envelope; hose/tube, fitting and penetration seal NOT designed"),
     Port("TH-02", "Coolant return", ("coolant_line_return",), "+Y", "COOL-R", "thermal", False,
@@ -240,8 +243,10 @@ def _port_map_md(parts):
                 "(`docs/mh100_engineering_gap_assessment.md` §2 pressure boundary; `docs/rev_a_interface_review.md`).")
     body.append("- **Feedthrough / penetration seals (PW-01, TH-01…03, IN-03, EN-01/02):** every enclosure penetration "
                 "is drawn as a hole; none is sealed in the model.")
-    body.append("- **Connectors and terminal hardware:** TEC and PT100 terminal blocks are PEEK envelopes; no connector "
-                "part number is chosen.")
+    body.append("- **Connectors and terminal hardware for PW-01/IN-03/IN-03b:** SELECTED, see "
+                "`docs/connector_terminal_selection.md` -- real catalogue parts with a computed current/voltage/AWG "
+                "margin check. The breakout-PCB outline that carries them inside the existing PEEK envelopes is "
+                "not drawn there either.")
     body.append("- **Gas-delivery architecture (FL-01/02):** the two-ISCO vs MFC question is unresolved by owner "
                 "decision; the two feed stubs are placeholders, not a committed scheme.")
     body.append("- **Carrier / capillary-wall temperature sensing:** required by the mission's instrumentation list but "
