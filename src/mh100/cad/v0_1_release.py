@@ -121,16 +121,27 @@ def _window_reconciliation_check(p):
 
 
 def _enclosure_margin_check(p):
+    """V0.2 item 3 fix, 2026-11-17: this gate used to always fail with the interposer active (lateral
+    insulation footprint == internal enclosure width exactly, docs/path_a_interposer_review.md Sec.4).
+    parameters.py's Params.__post_init__ now grows base[1] (only when path_a_interposer_thickness > 0,
+    never for any other configuration) to give interposer_enclosure_clearance mm of real margin per
+    side -- see that parameter's own long comment for the enlarge-vs-narrow-spreader trade study and why
+    narrowing the spreader was NOT chosen. This check now reports the CURRENT margin either way, so it
+    stays meaningful (and correctly fails again) if a future change ever shrinks it back to zero."""
     ix, iy = p.insulation_outer
     internal_w = (p.base[1] - 2 * p.enclosure_inset) - 2 * p.enclosure_wall
     clearance_per_side = (internal_w - iy) / 2
+    passed = clearance_per_side > 0
+    detail = (f"docs/path_a_interposer_review.md Sec.4/6: {clearance_per_side:.3f} mm clearance per side between "
+              f"the lateral insulation ({iy:.1f} mm) and the internal enclosure width ({internal_w:.1f} mm).") if passed else (
+              "docs/path_a_interposer_review.md Sec.4: with the interposer active, the lateral insulation "
+              "footprint equals or exceeds the internal enclosure width, leaving zero or negative clearance for "
+              "the insulation material itself, let alone installation tolerance.")
     return {
-        "pass": clearance_per_side > 0,
+        "pass": passed,
         "insulation_outer_y_mm": iy, "internal_enclosure_width_mm": internal_w,
         "clearance_per_side_mm": round(clearance_per_side, 3),
-        "detail": ("docs/path_a_interposer_review.md Sec.4: with the interposer active, the lateral insulation "
-                   "footprint equals the internal enclosure width exactly, leaving zero clearance for the "
-                   "insulation material itself, let alone installation tolerance."),
+        "detail": detail,
     }
 
 
@@ -225,18 +236,32 @@ def _report_markdown(report: dict) -> str:
         if name == "enclosure_margin":
             detail = gate["detail"] + f" ({gate['clearance_per_side_mm']} mm/side remaining)"
         L.append(f"| {name} | {result} | {detail} |")
+    mesh_gate = g["mesh_checks"]
+    mesh_line = (f"- `mesh_checks` FAIL means specific PRINT_ONLY parts have a locally thin wall (below ~0.8 mm, "
+                 f"~2 nozzle widths) found by a sampled ray-cast estimate: currently {', '.join(mesh_gate['failing_parts'])}"
+                 f" (see mesh_check_detail in the JSON report, and docs/path_a_interposer_review.md Sec.6, for the exact "
+                 f"measured value and root cause behind each). Thicken those local features, redesign the interfering "
+                 f"geometry, or confirm a finer nozzle/resin process before printing those parts."
+                 ) if not mesh_gate["pass"] else "- `mesh_checks` PASS: every PRINT_ONLY part clears the 0.8 mm minimum print-wall threshold."
+    margin_gate = g["enclosure_margin"]
+    margin_line = (
+        "- `enclosure_margin` FAIL means the Path A interposer, once its required lateral insulation is "
+        "included (not just the bare copper spreader), leaves zero or negative clearance inside the enclosure -- a "
+        "real open item for anyone pursuing the interposer further (see docs/path_a_interposer_review.md Sec.4)."
+    ) if not margin_gate["pass"] else (
+        f"- `enclosure_margin` PASS: the enclosure was grown (item 3 fix, docs/path_a_interposer_review.md Sec.4/6) to "
+        f"give the interposer's lateral insulation {margin_gate['clearance_per_side_mm']} mm of real clearance per "
+        f"side, rather than narrowing the spreader (which would have worsened an already-marginal, "
+        f"submitter-flagged bolt-edge-ligament defect). This does NOT re-verify the base against the real HORIBA "
+        f"stage/specimen-plate footprint -- that question is still open (task #79)."
+    )
     L += ["", "## What this means",  "",
-          "- `mesh_checks` FAIL means specific PRINT_ONLY parts have a locally thin wall (below ~0.8 mm, "
-          "~2 nozzle widths) found by a sampled ray-cast estimate -- likely the O-ring/retention grooves cut "
-          "into the enclosure shell, lid port insert and retaining frame. Thicken those local features or "
-          "confirm a finer nozzle/resin process before printing those three parts.",
+          mesh_line,
           "- `window_reconciliation` FAIL means the 48 mm extended window, even with the lid opening properly "
           "resized to match, does not fully close the repo's own <=2.5mm unobserved-length rule -- it gets "
           "close (see the margin above), not there. This is an optical-performance caveat, not a mechanical "
           "3D-print blocker.",
-          "- `enclosure_margin` FAIL means the Path A interposer, once its required lateral insulation is "
-          "included (not just the bare copper spreader), leaves zero clearance inside the enclosure -- a real "
-          "open item for anyone pursuing the interposer further (see docs/path_a_interposer_review.md Sec.4).",
+          margin_line,
           "- `interposer_fabrication_readiness` is FAIL by construction and always will be from this release "
           "alone: the interposer is explicitly geometry-only, per the owner's own instruction.",
           "", "## Do not", "",

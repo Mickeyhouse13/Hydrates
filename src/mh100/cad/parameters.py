@@ -78,6 +78,34 @@ class Params:
     path_a_interposer_width: float = 50.0        # mm, across Y (SPREADER_WIDTH in the submitted concept); only used if thickness > 0
     path_a_interposer_bolt_xy: tuple = (27.0, 22.5)   # mm, candidate M2 clearance-hole centres (+/-x, +/-y) on the spreader flanges -- DIMENSIONAL FEASIBILITY CANDIDATES only, not a fastener spec (concept's own framing)
     path_a_interposer_bolt_hole_d: float = 2.2   # mm, M2 clearance (candidate)
+    # V0.2 item 3 fix, 2026-11-17 (owner instruction: "resolve the zero-clearance condition... compare
+    # enlargement of the enclosure against a narrower spreader"): with the interposer active, the lateral
+    # insulation's outer footprint (insulation_outer[1] = path_a_interposer_width + 2*insulation_thickness
+    # = 50 + 12 = 62 mm) exactly equals the enclosure's internal cavity width (base[1] - 2*enclosure_inset -
+    # 2*enclosure_wall = 70-4-4 = 62 mm) -- zero clearance, confirmed by direct OCC interference check
+    # (docs/path_a_interposer_review.md Sec.4).
+    #
+    # Narrowing the spreader (the other option asked for) is NOT taken: the submission's own concept
+    # (mh100_interposer_concept/README.md) already flags its 4 candidate M2 bolt holes at y=+/-22.5 mm on
+    # the 50-mm-wide flange as having only a 0.5 mm edge ligament beyond a 4 mm OD washer -- "too little to
+    # release without proper mechanical design" IN THE SUBMITTER'S OWN WORDS, at the CURRENT width.
+    # Narrowing the spreader shrinks that already-marginal edge ligament further (or forces the bolt
+    # pattern inward, shrinking the structural flange that holds the preload), compounding an unresolved
+    # fastener-design defect rather than fixing the clearance one. The submission's own text also
+    # recommends this direction ("Either modify the enclosure/insulation... or use Path A initially as an
+    # unsealed bench stage").
+    #
+    # So: enlarge the enclosure instead, by the minimum amount that gives a real, nonzero clearance.
+    # interposer_enclosure_clearance is that margin, per side -- 2.0 mm, a modest, explicit choice (smaller
+    # than the 6 mm/side insulation itself) meant to give real assembly/service margin for the compressible
+    # insulation sheet, not to be generous. Applied ONLY when path_a_interposer_thickness > 0 (__post_init__
+    # grows base[1] by exactly the shortfall, never more, and never for any configuration with the
+    # interposer off -- so every existing, non-interposer configuration's base/enclosure geometry stays
+    # BYTE-IDENTICAL, preserving the same invariant Sec.2 established for thickness=0). This does reopen
+    # the still-OPEN, unmeasured question of the real HORIBA stage/specimen-plate fit (task #79's finding:
+    # the earlier base-vs-stage check compared against the wrong figure and was removed, not resolved) --
+    # a 120x74 mm base is not verified against the real stage any more than the existing 120x70 mm one was.
+    interposer_enclosure_clearance: float = 2.0  # mm, per side, each side of the interposer's lateral insulation; only applied if path_a_interposer_thickness > 0
     insulation_plate_t: float = 2.0
     insulation_thickness: float = 6.0           # DECISION: 6 mm closed-cell AF/ArmaFlex (k 0.036 W/m.K) laterally around the cold stack; grade/installation to verify
     insulation_length: float = 100.0            # along X (posts abut at +/-50 mm)
@@ -248,6 +276,15 @@ class Params:
             if self.path_a_interposer_width < self.rail_width:
                 raise ValueError("path_a_interposer_width must be >= rail_width (the spreader must be at least "
                                   "as wide as the rail it spreads)")
+            # Item 3 fix (see interposer_enclosure_clearance's comment above for the full trade-study
+            # reasoning): grow base[1] (and so the whole enclosure built from it) only enough to give the
+            # interposer's lateral insulation stack a real, nonzero clearance -- never less than what the
+            # non-interposer default already provides (max(...) below), and never applied when the
+            # interposer is off (this whole branch is gated on path_a_interposer_thickness > 0).
+            required_ey = self.stack_y_envelope + 2 * self.insulation_thickness + 2 * self.interposer_enclosure_clearance
+            required_base_y = required_ey + 2 * self.enclosure_inset + 2 * self.enclosure_wall
+            if required_base_y > self.base[1]:
+                object.__setattr__(self, "base", (self.base[0], required_base_y, self.base[2]))
 
     @property
     def tec_size(self):

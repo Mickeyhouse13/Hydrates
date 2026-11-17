@@ -173,3 +173,55 @@ offered alternative ("provide printer-specific validation"), this is intentional
 gate (owner instruction item 6 / V0.2 task tracking) rather than a CAD change: a real printer/process can
 be shown to handle a 0.65 mm wall even where the generic 0.8 mm threshold is conservative, or it cannot —
 that determination needs the owner's actual printer, not an invented one.
+
+## 7. V0.2 item 3 — enclosure/interposer zero-clearance: trade study and fix (owner instruction, 2026-11-17)
+
+§4 found the Path A interposer's lateral insulation footprint (`insulation_outer[1]` = 62 mm) exactly
+equals the enclosure's internal cavity width (62 mm) — zero clearance for the insulation material itself,
+confirmed by direct OCC interference (`insulation_lateral` vs `enclosure_shell` = 0.0 mm³, touching, not
+overlapping, only because the solids were drawn to exactly coincident boundaries). The owner asked for a
+comparison of enlarging the enclosure against using a narrower spreader, considering thermal and
+mechanical effects, before resolving it.
+
+**Option A: narrow the spreader.** The 50 mm width is not an arbitrary round number — the submitted
+concept's own README gives its reasoning and its own caveat:
+- The spreader must cover the full 40×40 mm TEC hot face (`tec_single_size`), so it cannot be narrower
+  than 40 mm without leaving part of the module's hot face unsupported.
+- At the *current* 50 mm width, the 4 candidate M2 bolt holes (`path_a_interposer_bolt_xy` y = ±22.5 mm)
+  already leave, in the submitter's own words, "only 0.5 mm" edge ligament beyond a hypothetical 4 mm OD
+  washer — explicitly flagged as "too little to release without proper mechanical design," at the width
+  as submitted, before any narrowing.
+- Narrowing the spreader below 50 mm therefore does one of two things, both bad: shrink that already-
+  marginal edge ligament further (worse than the submitter's own flagged defect), or force the bolt
+  pattern inward, which shrinks the structural flange that has to carry the TEC preload — compounding an
+  already-open, unresolved fastener-design item (§3/§5: "no fastener specification, no clamp-bridge/preload
+  design") rather than fixing the clearance problem.
+- Thermally, the 5 mm of spreading margin per side (50 mm spreader − 40 mm TEC, halved) beyond the TEC's
+  own footprint is already the minimum the concept's own axial-conduction estimate (§README: ~0.004 K
+  through-plane drop over the 40×40 contact, ~0.011 K per end from a 5 mm rail overhang) was computed
+  against — narrowing it further moves away from, not closer to, the concept's own margin.
+- The concept's own text recommends the other direction: *"Either modify the enclosure/insulation... or
+  use Path A initially as an unsealed bench stage."*
+
+Option A is not taken: it has no slack to give without first fixing a different, already-flagged, still-
+open defect (the bolt-pattern edge ligament), so it would compound two unresolved problems instead of
+resolving one.
+
+**Option B: enlarge the enclosure (taken).** `parameters.py` adds `interposer_enclosure_clearance` (2.0 mm
+per side — a modest, explicit choice, smaller than the 6 mm/side insulation itself, meant to give real
+assembly/service margin for the compressible insulation sheet, not to be generous) and `Params.__post_init__`
+grows `base[1]` by exactly the shortfall needed to provide it — **only** when `path_a_interposer_thickness
+> 0**. Verified: for every non-interposer configuration, `base` stays `(120.0, 70.0, 8.0)`, byte-identical
+to before (confirmed by direct comparison, not assumed); for the interposer configuration, `base` becomes
+`(120.0, 74.0, 8.0)` — a 4 mm growth in the enclosure's Y dimension — giving 2.0 mm/side real clearance.
+Both the `enclosure_margin` gate and the direct OCC interference check now PASS (0.0 mm³ intersection with
+genuine separation, not a coincident-boundary touch) in `v0_1_release.print_readiness_report()`.
+
+Mechanical effect: the whole enclosure (shell, lid, base plate, retaining frame — everything downstream of
+`base`) grows 4 mm in Y, only for this one opt-in configuration. This re-opens, but does not newly violate,
+the still-unresolved question of whether the V0 base fits the real HORIBA stage/specimen-plate (task #79's
+own finding: the earlier base-vs-stage check compared against the stage's XY travel range, not the real
+plate/insert size, and was removed as invalid rather than resolved — it was already open and unmeasured at
+the non-interposer 70 mm width; it remains open and unmeasured at 74 mm). Thermal effect: none — the
+insulation thickness, the spreader, and the stack itself are all unchanged; only the surrounding enclosure
+wall moved outward.

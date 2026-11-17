@@ -30,14 +30,14 @@
       "detail": "Option B (docs/cooled_observed_length_decision.md): extends window_length to 48mm and reconciles visible_length to the real achieved scan_limit_frame so the lid opening grows to match (v0_print.reconciled_visible_length). Gets close to the <=2.5mm unobserved-margin rule but does NOT fully close it (4.373 mm at this objective)."
     },
     "enclosure_margin": {
-      "pass": false,
+      "pass": true,
       "insulation_outer_y_mm": 62.0,
-      "internal_enclosure_width_mm": 62.0,
-      "clearance_per_side_mm": 0.0,
-      "detail": "docs/path_a_interposer_review.md Sec.4: with the interposer active, the lateral insulation footprint equals the internal enclosure width exactly, leaving zero clearance for the insulation material itself, let alone installation tolerance."
+      "internal_enclosure_width_mm": 66.0,
+      "clearance_per_side_mm": 2.0,
+      "detail": "docs/path_a_interposer_review.md Sec.4/6: 2.000 mm clearance per side between the lateral insulation (62.0 mm) and the internal enclosure width (66.0 mm)."
     },
     "geometry_interference": {
-      "pass": false,
+      "pass": true,
       "checks": [
         {
           "pair": "cold_spreader vs insulation_lateral",
@@ -46,8 +46,8 @@
         },
         {
           "pair": "insulation_lateral vs enclosure_shell",
-          "intersection_volume_mm3": 222.26758802889728,
-          "pass": false
+          "intersection_volume_mm3": 0.0,
+          "pass": true
         }
       ]
     },
@@ -87,12 +87,12 @@
           "pass": true,
           "mesh_bbox_mm": [
             120.0,
-            70.0,
+            74.0,
             8.0
           ],
           "cad_bbox_mm": [
             120.0,
-            70.0,
+            74.0,
             8.0
           ],
           "max_relative_error": 0.0,
@@ -118,7 +118,7 @@
           "pass": true,
           "part_bbox_mm": [
             120.0,
-            70.0,
+            74.0,
             8.0
           ],
           "printer_volume_mm": [
@@ -600,12 +600,12 @@
           "pass": true,
           "mesh_bbox_mm": [
             116.0,
-            66.0,
+            70.0,
             23.71000051498413
           ],
           "cad_bbox_mm": [
             116.0,
-            66.0,
+            70.0,
             23.709999999999997
           ],
           "max_relative_error": 2.1720123726673868e-08,
@@ -613,7 +613,7 @@
         },
         "wall_thickness_sampled": {
           "pass": false,
-          "min_mm": 0.1076554144967351,
+          "min_mm": 0.12488565346792802,
           "median_mm": 1.9998999999999967,
           "n_valid_samples": 4000,
           "n_requested": 4000,
@@ -631,7 +631,7 @@
           "pass": true,
           "part_bbox_mm": [
             116.0,
-            66.0,
+            70.0,
             23.71000051498413
           ],
           "printer_volume_mm": [
@@ -657,12 +657,12 @@
           "pass": true,
           "mesh_bbox_mm": [
             116.0,
-            66.0,
+            70.0,
             1.5
           ],
           "cad_bbox_mm": [
             116.0,
-            66.0,
+            70.0,
             1.4999999999999998
           ],
           "max_relative_error": 1.4802973661668756e-16,
@@ -688,7 +688,7 @@
           "pass": true,
           "part_bbox_mm": [
             116.0,
-            66.0,
+            70.0,
             1.5
           ],
           "printer_volume_mm": [
