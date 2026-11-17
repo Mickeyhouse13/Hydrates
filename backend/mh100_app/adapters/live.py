@@ -3,9 +3,19 @@
 
 Documented so far (docs/phase7 §8, observed software only): LabSpec (Horiba) Raman software with a 532/633/785 nm laser selection and a
 Synapse detector; a TE Technology temperature controller on COM9, address 99 (serial). No camera model, pump protocol or pressure
-transducer interface is documented. Drivers are therefore stubs with explicit NotImplemented behaviour.
+transducer interface is documented. Most drivers below are therefore stubs with explicit NotImplemented behaviour.
+
+Exception: LiveRaman (2026-11-17). Unlike the sensor bus, TE controller, and camera -- whose underlying
+communication PROTOCOLS are genuinely undocumented in this repo -- the Raman path's file FORMAT is
+documented (docs/integration_architecture.md Sec.1: LabSpec 6 exports .txt, tab-separated
+wavenumber/intensity, to a watched folder). That is enough to implement and unit-test a real parser
+against synthetic files matching the documented format, so LiveRaman is no longer a NotImplemented stub.
+It still carries an explicit, unremovable caveat: it has never been run against an actual LabSpec 6
+export, and the .spc (Thermo Galactic binary) export path is not implemented at all.
 """
 from __future__ import annotations
+
+from pathlib import Path
 
 from ..models import InstrumentStatus, Kind, RamanSpectrum, Sample
 from .base import CameraAdapter, RamanAdapter, SensorAdapter, missing_sample
@@ -68,16 +78,66 @@ class LiveCamera(LiveStatusMixin, CameraAdapter):
         return None
 
 
-class LiveRaman(LiveStatusMixin, RamanAdapter):
-    id, name = "live-raman", "Raman (LabSpec export watch folder, LIVE, unverified)"
-    protocol = "file export from LabSpec (folder watch); not verified"
+class LiveRaman(RamanAdapter):
+    """Watches a folder for LabSpec 6 .txt exports (docs/integration_architecture.md Sec.1) and parses the
+    documented tab-separated wavenumber/intensity format into a RamanSpectrum. This is a real, testable
+    parser/file-watcher -- NOT a NotImplemented stub like the other LIVE adapters in this module -- but it
+    has never been run against a real LabSpec 6 export, only against synthetic .txt files matching the
+    documented format (backend/tests/test_live_raman_adapter.py). `.spc` exports are not supported: no
+    parsing library decision has been made for that binary format, so files with that extension are
+    ignored by the default `pattern`."""
+    id, name = "live-raman", "Raman (LabSpec export watch folder, LIVE, parser implemented but unvalidated against real hardware)"
+    protocol = "file export from LabSpec 6 (.txt, tab-separated wavenumber/intensity, docs/integration_architecture.md Sec.1); .spc not implemented"
 
-    def __init__(self, watch_dir: str | None = None):
+    def __init__(self, watch_dir: str | Path | None = None, pattern: str = "*.txt"):
         super().__init__()
-        self.watch_dir = watch_dir
+        self.watch_dir = Path(watch_dir) if watch_dir else None
+        self.pattern = pattern
 
     async def connect(self):
-        self._connected = False
+        self._connected = self.watch_dir is not None and self.watch_dir.is_dir()
+
+    def status(self, now_s, stale_after_s=5.0):
+        st = super().status(now_s, stale_after_s)
+        return InstrumentStatus(**{**st.model_dump(), "detail": (
+            "file parser implemented against the DOCUMENTED .txt export format "
+            "(docs/integration_architecture.md Sec.1) -- never run against a real LabSpec 6 export; "
+            "validated only against synthetic .txt files in the matching unit test. .spc exports are "
+            "not supported.")})
+
+    def _latest_file(self) -> Path | None:
+        if not self._connected or self.watch_dir is None:
+            return None
+        files = sorted(self.watch_dir.glob(self.pattern), key=lambda p: p.stat().st_mtime)
+        return files[-1] if files else None
+
+    @staticmethod
+    def _parse_txt(path: Path) -> tuple[list[float], list[float]]:
+        """Parse LabSpec 6's documented export: one tab-separated (or whitespace-separated)
+        wavenumber/intensity pair per line. LabSpec's exact header text is not documented in this repo, so
+        non-numeric lines (headers, blank lines, comments) are skipped rather than raising."""
+        x: list[float] = []
+        y: list[float] = []
+        for line in path.read_text().splitlines():
+            parts = line.strip().split("\t")
+            if len(parts) != 2:
+                parts = line.strip().split()
+            if len(parts) != 2:
+                continue
+            try:
+                xi, yi = float(parts[0]), float(parts[1])
+            except ValueError:
+                continue
+            x.append(xi)
+            y.append(yi)
+        return x, y
 
     async def spectrum(self, t):
-        return None
+        p = self._latest_file()
+        if p is None:
+            return None
+        x, y = self._parse_txt(p)
+        if not x:
+            return None
+        self.last_update_s = t
+        return RamanSpectrum(t_s=p.stat().st_mtime, x_cm1=x, y=y, kind=Kind.MEASURED, source=self.id)

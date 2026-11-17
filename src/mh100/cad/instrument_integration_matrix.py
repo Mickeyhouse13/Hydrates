@@ -34,9 +34,9 @@ def integration_rows():
             "system": "HORIBA LabSpec 6 software (Raman spectra + live video)",
             "integration_path": "File-based (primary): LabSpec 6 exports .txt/.spc to a watched folder; MH-100 RamanAdapter parses and republishes over WebSocket (docs/integration_architecture.md Sec.1)",
             "mechanical_status": "see the microscope-mount row above -- this row is the software path only",
-            "data_status": "OPEN -- the file-based path is designed, not yet tested against a real LabSpec export (no action item in docs/integration_architecture.md Sec.1 is marked done). Automation (Script/ActiveX/EzSpec-SDK) is explicitly deferred and licence-status UNKNOWN.",
-            "covered_by": "docs/integration_architecture.md Sec.1",
-            "action_items": "Configure LabSpec 6 auto-export to a folder; run the RamanAdapter file watcher against a real exported file (not a synthetic one) and confirm parse + WebSocket delivery end to end.",
+            "data_status": "PARTIALLY ADVANCED (2026-11-17): `backend/mh100_app/adapters/live.py` LiveRaman is no longer a NotImplemented stub -- it now parses the documented .txt (tab-separated wavenumber/intensity) format for real and is unit-tested against synthetic files matching that format (backend/tests/test_live_raman_adapter.py). This closes the 'is the parser code written and tested' question, nothing more: it has NEVER been run against a real LabSpec export, is not wired to an actual auto-export folder on the lab machine, and .spc parsing remains unimplemented (no library decision made). Automation (Script/ActiveX/EzSpec-SDK) is still explicitly deferred and licence-status UNKNOWN.",
+            "covered_by": "docs/integration_architecture.md Sec.1; backend/mh100_app/adapters/live.py LiveRaman; backend/tests/test_live_raman_adapter.py",
+            "action_items": "Configure LabSpec 6 auto-export to a folder on the lab machine; point `MH100_LIVE_RAMAN_WATCH_DIR` at it; run the now-implemented RamanAdapter file watcher against a REAL exported file (not a synthetic one) and confirm parse + WebSocket delivery end to end. This is a lab verification step, not further coding.",
             "gates": "Protocol C (equilibrium) and any Raman-based hydrate detection depend on this path actually working, not just being designed.",
         },
         {

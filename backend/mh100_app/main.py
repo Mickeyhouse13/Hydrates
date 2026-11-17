@@ -9,6 +9,11 @@ Usage:
 
     # Live mode (requires hardware – all instruments report disconnected/unsupported until drivers implemented)
     MH100_MODE=LIVE uvicorn mh100_app.main:app --port 8100
+
+    # Live mode with the Raman file-watcher pointed at a real LabSpec 6 export folder (the sensor bus,
+    # TE controller, and camera still report disconnected/unsupported -- only the Raman path has an
+    # implemented, documented-format parser; see backend/mh100_app/adapters/live.py)
+    MH100_MODE=LIVE MH100_LIVE_RAMAN_WATCH_DIR=/path/to/labspec/export uvicorn mh100_app.main:app --port 8100
 """
 from __future__ import annotations
 
@@ -41,6 +46,10 @@ REPLAY_DIR = os.environ.get("MH100_REPLAY_DIR", "")
 DATA_DIR = os.environ.get("MH100_DATA_DIR", "mh100_data")
 SAMPLE_INTERVAL = float(os.environ.get("MH100_SAMPLE_INTERVAL", "0.5"))
 PORT = int(os.environ.get("MH100_PORT", "8100"))
+# Folder LabSpec 6 is configured to auto-export .txt spectra into (docs/integration_architecture.md Sec.1).
+# Unset by default: LiveRaman then stays "disconnected" exactly as before, same as the other LIVE adapters,
+# until someone actually points it at a real export folder.
+LIVE_RAMAN_WATCH_DIR = os.environ.get("MH100_LIVE_RAMAN_WATCH_DIR") or None
 
 # ---------------------------------------------------------------------------
 # Adapter factory
@@ -64,7 +73,7 @@ def _make_bus() -> TelemetryBus:
         from .adapters.live import LiveCamera, LiveRaman, LiveSerialSensors
         sensors = LiveSerialSensors()
         camera = LiveCamera()
-        raman = LiveRaman()
+        raman = LiveRaman(watch_dir=LIVE_RAMAN_WATCH_DIR)
     else:
         raise ValueError(f"unknown mode {MODE}")
     return TelemetryBus(sensors, camera, raman, mode=MODE, sample_interval_s=SAMPLE_INTERVAL)
