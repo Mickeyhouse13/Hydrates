@@ -78,7 +78,7 @@ interpretation left for owner confirmation and never visibly closed.
 | kL/kLa estimation | UNVALIDATED (film theory) | `mass_transfer.kl_film_theory()` — kL = D/δ with Bretherton film; design-point kLa ≈ 63 s⁻¹; explicitly flagged UNVALIDATED in code and tests | Validate against measured kLa or published microfluidic correlations |
 | Equilibrium solubility C* | COMPLETE (sourced; extrapolated at the op. point) | `solubility.py` — Krichevsky-Kasarnovsky fit to Böttger 2016; `is_extrapolated()` flags 278K as outside the 283–298K fit range | Flag the extrapolation wherever C* at 278K is used |
 | Concentration profiles | COMPLETE (steady, 1-way coupled) | `mass_transfer.concentration_profile()` — C(x) with T(x)-dependent C*, analytical cross-checks pass, mass conservation verified | Couple hydrate heat back into T(x) (item §4.7) |
-| Nucleation hazard/survival λ(t) | **MISSING** | `induction_statistics.py` is purely statistical (Epstein CI, Weibull CV, censoring), not a physical λ(t) | Build as a separate layer; preserve existing stats tooling |
+| Nucleation hazard/survival λ(t) | MODEL-COMPLETE, VALIDATION-PENDING | `nucleation_hazard.py`: CNT-based J(x), axial hazard Λ(x), survival S(x); `induction_statistics.py` preserved as-is | UNVALIDATED — σ_sl, J0 are ASSUMED; fit to MH-100 induction data required |
 | Induction-time statistics | COMPLETE | `induction_statistics.py`, with documented memory-effect caveat | — |
 | Optical-detection-bias quantification | COMPLETE, **and reveals a live violation** | `docs/physics_design/01_requirements_matrix.md` §2.1: hard rule cooled−observed ≤ 2.5 mm; Rev A default (50/27 mm) leaves 23 mm unobserved — **~9x over the repo's own derived limit** | Geometry fix or documented acceptance — not a modeling gap, a compliance gap (see §5, §6) |
 | Chen Eq.10 vs MH-100 fit | COMPLETE, correctly distinct | Eq.10 only in `kinetics/model.py`; `crystal_growth.py`/`chen_model.py` don't duplicate it | None — confirms the project's stated principle is honored |
@@ -160,7 +160,20 @@ work.
    (analytical cross-check, conservation, limiting cases, T-coupling, error handling), 4 design-point tests,
    6 dissolution-length tests, 2 mass-conservation integration tests.
    Every unvalidated parameter explicitly flagged in code, docstrings, and status dicts.
-6. **Nucleation λ(t) layer** on top of the now-real local subcooling/concentration fields — not before.
+6. ~~**Nucleation λ(t) layer** on top of the now-real local subcooling/concentration fields~~ ✅ **COMPLETE** —
+   `nucleation_hazard.py`: CNT framework (Kashchiev-Firoozabadi) with `supersaturation_from_subcooling()`
+   (Clausius-Clapeyron), `supersaturation_from_concentration()` (ln C/C_eq), `critical_barrier_J()`,
+   `critical_radius_m()`, `nucleation_rate()` (J = J0 exp(−ΔG*/kBT)), `axial_nucleation_hazard()` (axial
+   integration of J(x)·V_elem/u → cumulative hazard Λ(x) and P_nuc(x) = 1−exp(−Λ)), plus
+   `induction_time_estimate()` convenience and `sensitivity_to_sigma_sl()` diagnostic.
+   `test_nucleation_hazard.py` (75 tests): 8 constant tests, 7+7 supersaturation tests (subcooling &
+   concentration), 8+5 barrier/radius tests, 8 rate tests, 18 axial-hazard tests (uniform, varying-T,
+   concentration mode, limiting cases, error handling), 4 induction-time tests, 5 sensitivity tests,
+   5 physical cross-checks (barrier↔radius, rate↔barrier, analytical integral, P↔Λ).
+   `induction_statistics.py` preserved unchanged (purely statistical: Epstein CI, Weibull CV, campaign).
+   Every unvalidated parameter (σ_sl=0.020 J/m², J0=10³⁰, V_element) explicitly flagged ASSUMED.
+   CNT yields ΔG*≈7000 kBT at design subcooling (1.57 K) → J≈0 for homogeneous nucleation; physically
+   correct — real nucleation at mild subcooling is heterogeneous (wall-catalysed), which is a future layer.
 7. **Dynamic plugging structure**, coupled to growth rate once a growth model exists.
 8. **Coupled-solver skeleton**, once at least two of the above produce compatible state representations.
 
