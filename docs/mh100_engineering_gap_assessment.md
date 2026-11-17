@@ -83,7 +83,7 @@ interpretation left for owner confirmation and never visibly closed.
 | Optical-detection-bias quantification | COMPLETE, **and reveals a live violation** | `docs/physics_design/01_requirements_matrix.md` §2.1: hard rule cooled−observed ≤ 2.5 mm; Rev A default (50/27 mm) leaves 23 mm unobserved — **~9x over the repo's own derived limit** | Geometry fix or documented acceptance — not a modeling gap, a compliance gap (see §5, §6) |
 | Chen Eq.10 vs MH-100 fit | COMPLETE, correctly distinct | Eq.10 only in `kinetics/model.py`; `crystal_growth.py`/`chen_model.py` don't duplicate it | None — confirms the project's stated principle is honored |
 | Crystal morphology/front-tracking | **MISSING** | only scalar `growth_distance`; no image-derived front position | Needs a microscopy image-processing pipeline |
-| Dynamic plugging | **MISSING** — static only | clean-channel + unvalidated homogeneous two-phase estimate; `trapped_dissociation_bar` is a static full-bore-plug safety bound, not r_eff(z,t) | Build r_eff(z,t)=r0−δH(z,t) coupled to growth rate |
+| Dynamic plugging | MODEL-COMPLETE, VALIDATION-PENDING | `dynamic_plugging.py`: r_eff(z,t) = r₀ − δ_H(z,t), Hagen-Poiseuille r⁻⁴ ΔP scaling, axial profiles, timeline, hydrate-volume accounting; design point: t_block=2.63 s, ΔP doubles in 0.42 s | UNVALIDATED — v_r ASSUMED from Chen 2017 at 49.5 bar only; no feedback from constriction to flow/T/C; no surface-energy or wettability correction |
 | Coupled multiphysics solver | **MISSING entirely** | no integrator of any kind found anywhere in `src/mh100/` | Needs an actual integration layer before any submodel can run jointly |
 | Dashboard/software integration | PARTIAL — Kinetics Studio only | zero backend/frontend references to solubility/induction_statistics/pressure_interfaces/crystal_growth | No API/UI surface for mass-transfer, nucleation-stats, or plugging modules yet |
 
@@ -174,7 +174,16 @@ work.
    Every unvalidated parameter (σ_sl=0.020 J/m², J0=10³⁰, V_element) explicitly flagged ASSUMED.
    CNT yields ΔG*≈7000 kBT at design subcooling (1.57 K) → J≈0 for homogeneous nucleation; physically
    correct — real nucleation at mild subcooling is heterogeneous (wall-catalysed), which is a future layer.
-7. **Dynamic plugging structure**, coupled to growth rate once a growth model exists.
+7. ~~**Dynamic plugging structure**, coupled to growth rate once a growth model exists.~~
+   ✅ COMPLETE — `src/mh100/calculations/dynamic_plugging.py` (14 public functions + 3 named tuples).
+   r_eff(z,t) = r₀ − δ_H(z,t) with Hagen-Poiseuille r⁻⁴ ΔP scaling. Axial plugging profiles (uniform
+   and spatially-varying v_r), plugging timeline, hydrate volume/mass/CH₄ accounting, design-point
+   integration. At 19 µm/s Chen growth in 50 µm bore: t_block = 2.63 s, ΔP doubles in 0.42 s, 16× at 50%
+   constriction. 67 tests in `tests/test_dynamic_plugging.py`: geometry (15), deposit growth (5),
+   pressure drop (7), blockage time (6), axial profile (12), timeline (9), hydrate volume (5),
+   consistency with pressure_drop.py at t=0 (2), design-point integration (6).
+   UNVALIDATED: v_r assumed from Chen 2017 at 49.5 bar only; no feedback from constriction to flow/T/C;
+   no surface-energy or wettability correction. One-way coupled only — coupled solver is item 8.
 8. **Coupled-solver skeleton**, once at least two of the above produce compatible state representations.
 
 Items blocked on lab/vendor data (§6) proceed in parallel where possible but do not gate 1-8.
