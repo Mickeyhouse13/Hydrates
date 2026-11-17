@@ -13,6 +13,7 @@ from . import annot as an, meshes as M, raster as R, schedule as S
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 OUT = ROOT / "outputs" / "renderings"
 SIZE = (2000, 1250)
+PRESENTATION_SIZE = (3840, 2160)   # 4K target for photorealistic presentation views only (see docs/rendering_index.md)
 P10 = Params.for_objective("10x")
 P50 = Params.for_objective("50x")
 SS = int(os.environ.get("MH100_SS", "2"))

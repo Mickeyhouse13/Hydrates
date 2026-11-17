@@ -19,10 +19,11 @@ class Mesh:
     N: np.ndarray                      # (n, 3) vertex normals
     color: tuple                       # rgb 0..1
     alpha: float = 1.0
-    cap: np.ndarray | None = None      # (m,) bool: triangle lies on a section plane
+    cap: np.ndarray | None = None      # (m,) bool: triangle lies on a section plane OR belongs to a provisional part (both get the same diagonal-hatch texture)
     fid: np.ndarray | None = None      # (m,) int: CAD face index of each triangle (outlines are drawn along face boundaries)
     group: str = ""
     outline: bool = True
+    provisional: bool = False          # True if this whole part is a placeholder/envelope (Part.provisional); every rendering must show this distinctly, never as finished geometry
 
 
 @dataclass

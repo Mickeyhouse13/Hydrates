@@ -12,7 +12,12 @@ from __future__ import annotations
 import sys
 import time
 
-STEPS = ["fig1", "fig1b", "fig1c", "fig1d", "fig2", "fig3", "fig4", "fig5", "fig6", "glb", "schedule", "pdf"]
+STEPS = ["fig1", "fig1b", "fig1c", "fig1d", "fig2", "fig3", "fig4", "fig5", "fig6",
+         "pres1", "pres2", "pres3", "pres4", "pres5", "glb", "schedule", "pdf"]
+# pres1-5 = presentation hero set (figures4.py), each rendered white + dark, 4K: views 1,2,3,4,5
+# of the 18-view spec. Slow (~2.5 min each x2 colors); run selectively while iterating.
+PRESENTATION_STEPS = {"pres1": "closed", "pres2": "closed_opposite", "pres3": "hero_lid_removed",
+                       "pres4": "hero_transparent", "pres5": "hero_exploded"}
 
 
 def _check_geometry_fresh(allow_stale: bool):
@@ -46,6 +51,12 @@ def run(step):
     if step == "fig6":
         from . import system_diagram
         return system_diagram.build()
+    if step in PRESENTATION_STEPS:
+        from . import figures4 as F4
+        fn = getattr(F4, PRESENTATION_STEPS[step])
+        p_white = fn(dark=False)
+        p_dark = fn(dark=True)
+        return f"{p_white.name}, {p_dark.name}"
     if step == "glb":
         from . import glb
         return glb.export()

@@ -10,6 +10,7 @@ import cadquery as cq
 from mh100.cad import assembly as A
 from mh100.cad.parameters import Params
 from .raster import Mesh
+from . import schedule as S
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 STEP_DIR = ROOT / "outputs" / "cad" / "step"
@@ -24,6 +25,16 @@ PALETTE = {
 
 def part_meta(p: Params):
     return {x.name: x for x in A.build_parts(p)}
+
+
+# Narrower than Part.provisional (59/61 parts carry that flag -- it means "preliminary design
+# status", true of nearly the whole Rev A assembly). What the rendering must visually mark as
+# a crude stand-in -- "do not represent as a completed engineering design" -- is the curated
+# PLACEHOLDER-envelope class from schedule.py's own component schedule (S.PLACE): TEC modules,
+# springs, cold plate, fittings, seals, the objective envelope, etc. PARAMETRIC parts (cold
+# rail, capillary, enclosure shell...) are real dimensioned geometry awaiting validation, not
+# placeholders, and are rendered normally.
+PLACEHOLDER_PARTS = frozenset(n for g in S.GROUPS if g[3] == S.PLACE for n in g[2])
 
 
 def _step_path(name, tag):
@@ -63,8 +74,12 @@ def clip_box(wp, x0, x1, y0, y1, z0, z1):
         return None
 
 
-def tessellate(wp, color, alpha, name, tol=0.03, ang=0.25, plane=None, group="", outline=True, offset=(0.0, 0.0, 0.0)):
-    """Mesh of all faces with smooth vertex normals per CAD face. plane = (axis, value): faces lying on that plane are flagged as section caps."""
+def tessellate(wp, color, alpha, name, tol=0.03, ang=0.25, plane=None, group="", outline=True, offset=(0.0, 0.0, 0.0), provisional=False):
+    """Mesh of all faces with smooth vertex normals per CAD face. plane = (axis, value): faces lying on that plane are flagged as section caps.
+    provisional=True (from meshes.PLACEHOLDER_PARTS, the schedule.py PLACE class): every triangle gets the same diagonal-hatch texture as a
+    section cap, regardless of plane -- a whole-part visual marker so a placeholder/envelope (unselected hardware, unbuilt clamp bridge, etc.)
+    is never rendered indistinguishably from finished, dimensioned geometry. Required by the engineering-integrity rule: never visually
+    represent a placeholder as a completed design."""
     shape = wp.val()
     V, F, N, cap, fid = [], [], [], [], []
     base = 0
@@ -114,7 +129,10 @@ def tessellate(wp, color, alpha, name, tol=0.03, ang=0.25, plane=None, group="",
         base += len(P)
     if not V:
         return None
-    return Mesh(name=name, V=np.vstack(V), F=np.vstack(F), N=np.vstack(N), color=color, alpha=alpha, cap=np.concatenate(cap), fid=np.concatenate(fid), group=group, outline=outline)
+    cap_arr = np.concatenate(cap)
+    if provisional:
+        cap_arr = np.ones_like(cap_arr)
+    return Mesh(name=name, V=np.vstack(V), F=np.vstack(F), N=np.vstack(N), color=color, alpha=alpha, cap=cap_arr, fid=np.concatenate(fid), group=group, outline=outline, provisional=provisional)
 
 
 def tol_for(x):
@@ -147,7 +165,7 @@ def build_meshes(p: Params, tag="scenarioA", alpha_override=None, hide=(), cut=N
         if color_override and name in color_override:
             col = color_override[name]
         off = offsets.get(name, (0, 0, 0)) if offsets else (0, 0, 0)
-        m = tessellate(wp, col, al, name, tol=tol_for(x) * tol_scale, plane=plane, offset=off, outline=True)
+        m = tessellate(wp, col, al, name, tol=tol_for(x) * tol_scale, plane=plane, offset=off, outline=True, provisional=(name in PLACEHOLDER_PARTS))
         if m is not None:
             out.append(m)
     return out

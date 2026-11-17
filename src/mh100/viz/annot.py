@@ -10,10 +10,18 @@ import matplotlib.pyplot as plt
 FONT = "DejaVu Sans"
 
 
-def compose(img, cam, draw, png, pdf=None, title=None, subtitle=None, footer=None, size_px=None, dpi=200):
+def compose(img, cam, draw, png, pdf=None, title=None, subtitle=None, footer=None, size_px=None, dpi=200, dark=False):
+    """dark=True: premium presentation style -- near-black page, light caption text, no white
+    annotation boxes under it (the `draw` callback, if given, is responsible for its own
+    dark-safe colors; the built-in engineering annotation helpers in this module assume a
+    white page and are not dark-safe -- use them only with dark=False)."""
     H, W = img.shape[:2]
-    fig = plt.figure(figsize=(W / dpi, H / dpi), dpi=dpi)
-    ax = fig.add_axes([0, 0, 1, 1])
+    face = "#0a0b0d" if dark else "white"
+    title_col = "#e8ecef" if dark else "#102030"
+    sub_col = "#9aa6b2" if dark else "#445566"
+    foot_col = "#c99" if dark else "#6a1b1b"
+    fig = plt.figure(figsize=(W / dpi, H / dpi), dpi=dpi, facecolor=face)
+    ax = fig.add_axes([0, 0, 1, 1], facecolor=face)
     ax.imshow(img, extent=[0, W, H, 0], interpolation="lanczos")
     ax.set_xlim(0, W)
     ax.set_ylim(H, 0)
@@ -21,14 +29,14 @@ def compose(img, cam, draw, png, pdf=None, title=None, subtitle=None, footer=Non
     if draw:
         draw(ax, cam)
     if title:
-        ax.text(24, 40, title, fontsize=12.5, fontweight="bold", va="center", color="#102030")
+        ax.text(24, 40, title, fontsize=12.5, fontweight="bold", va="center", color=title_col)
     if subtitle:
-        ax.text(24, 72, subtitle, fontsize=7.6, va="center", color="#445566")
+        ax.text(24, 72, subtitle, fontsize=7.6, va="center", color=sub_col)
     if footer:
-        ax.text(24, H - 20, footer, fontsize=7.4, va="center", color="#6a1b1b")
-    fig.savefig(png, dpi=dpi)
+        ax.text(24, H - 20, footer, fontsize=7.4, va="center", color=foot_col)
+    fig.savefig(png, dpi=dpi, facecolor=face)
     if pdf:
-        fig.savefig(pdf, dpi=dpi)
+        fig.savefig(pdf, dpi=dpi, facecolor=face)
     plt.close(fig)
 
 
