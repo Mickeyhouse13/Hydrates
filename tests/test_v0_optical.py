@@ -66,6 +66,18 @@ def test_capillary_visibility_rows_state_the_dummy_rod_limitation():
     assert "no bore" in main["limitation"] and "real" in main["limitation"]
 
 
+def test_real_capillary_row_offers_an_actual_imaging_path_without_pressure():
+    """Added 2026-11-17: the opaque dummy rod can never itself produce a real image (milestone: 'optical
+    integration'). This row must offer the real, dry, unpressurized capillary as the way to actually
+    capture one -- and must not let that be mistaken for pressure qualification (Part F PB-01 stays open)."""
+    rows = O.capillary_visibility_rows("B", "baseline_30mm", "10x")
+    real_row = next(r for r in rows if "Real capillary image" in r["check"])
+    assert "dry" in real_row["v0_action"] and "unpressurized" in real_row["v0_action"]
+    assert "NOT connected" in real_row["v0_action"] or "not connected" in real_row["v0_action"].lower()
+    assert "PB-01" in real_row["limitation"]
+    assert "pressure" in real_row["limitation"].lower()
+
+
 def test_recording_section_uses_direct_not_inferred():
     text = O.recording_storage_section()
     assert 'kind="direct"' in text
