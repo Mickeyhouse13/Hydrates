@@ -10,12 +10,11 @@
   "gates": {
     "mesh_checks": {
       "pass": false,
-      "n_pass": 13,
+      "n_pass": 14,
       "n_total": 16,
       "failing_parts": [
         "retaining_frame",
-        "enclosure_shell",
-        "lid_port_insert_50x"
+        "enclosure_shell"
       ]
     },
     "window_reconciliation": {
@@ -38,7 +37,7 @@
       "detail": "docs/path_a_interposer_review.md Sec.4: with the interposer active, the lateral insulation footprint equals the internal enclosure width exactly, leaving zero clearance for the insulation material itself, let alone installation tolerance."
     },
     "geometry_interference": {
-      "pass": true,
+      "pass": false,
       "checks": [
         {
           "pair": "cold_spreader vs insulation_lateral",
@@ -47,8 +46,8 @@
         },
         {
           "pair": "insulation_lateral vs enclosure_shell",
-          "intersection_volume_mm3": 0.0,
-          "pass": true
+          "intersection_volume_mm3": 222.26758802889728,
+          "pass": false
         }
       ]
     },
@@ -103,10 +102,10 @@
           "pass": true,
           "min_mm": 2.3004294799804654,
           "median_mm": 7.9999,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -160,10 +159,10 @@
           "pass": true,
           "min_mm": 3.809899465942383,
           "median_mm": 3.809899465942383,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -215,12 +214,12 @@
         },
         "wall_thickness_sampled": {
           "pass": true,
-          "min_mm": 1.5869006204164917,
-          "median_mm": 1.5869068388305911,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "min_mm": 1.586896031604416,
+          "median_mm": 1.5869068388305894,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -272,12 +271,12 @@
         },
         "wall_thickness_sampled": {
           "pass": true,
-          "min_mm": 1.5869006204164917,
-          "median_mm": 1.5869068388305911,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "min_mm": 1.586896031604416,
+          "median_mm": 1.5869068388305894,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -329,12 +328,12 @@
         },
         "wall_thickness_sampled": {
           "pass": true,
-          "min_mm": 1.5869006204164917,
-          "median_mm": 1.5869068388305911,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "min_mm": 1.586896031604416,
+          "median_mm": 1.5869068388305894,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -387,11 +386,11 @@
         "wall_thickness_sampled": {
           "pass": true,
           "min_mm": 1.586906530652102,
-          "median_mm": 1.5869065733813565,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "median_mm": 1.586906572655727,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -445,10 +444,10 @@
           "pass": false,
           "min_mm": 0.645699994468689,
           "median_mm": 1.3999000143423677,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -502,10 +501,10 @@
           "pass": true,
           "min_mm": 2.9998999999999967,
           "median_mm": 2.9999000000000002,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -559,10 +558,10 @@
           "pass": true,
           "min_mm": 2.9998999999999967,
           "median_mm": 2.9999000000000002,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -614,17 +613,17 @@
         },
         "wall_thickness_sampled": {
           "pass": false,
-          "min_mm": 0.39989961853027367,
+          "min_mm": 0.1076554144967351,
           "median_mm": 1.9998999999999967,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
           "needs_support_likely": true,
-          "worst_overhang_from_vertical_deg": 88.57193671820136,
+          "worst_overhang_from_vertical_deg": 89.22669756412608,
           "threshold_deg": 45.0,
           "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
         },
@@ -671,17 +670,17 @@
         },
         "wall_thickness_sampled": {
           "pass": true,
-          "min_mm": 1.4998999999999996,
+          "min_mm": 1.4998999999999998,
           "median_mm": 1.4999,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
           "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 8.537736420066722e-07,
+          "worst_overhang_from_vertical_deg": 0.0,
           "threshold_deg": 45.0,
           "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
         },
@@ -714,26 +713,26 @@
         "scale_sanity": {
           "pass": true,
           "mesh_bbox_mm": [
-            55.421348571777344,
+            56.82135009765625,
             13.800000190734863,
             1.5
           ],
           "cad_bbox_mm": [
-            55.4213488137908,
+            56.821348813790806,
             13.8,
             1.4999999999999998
           ],
-          "max_relative_error": 1.3821366852949801e-08,
+          "max_relative_error": 2.259477240476479e-08,
           "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
         },
         "wall_thickness_sampled": {
-          "pass": false,
-          "min_mm": 0.2998992370605471,
+          "pass": true,
+          "min_mm": 0.9998999999999998,
           "median_mm": 1.4999,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -745,7 +744,7 @@
         "build_plate_fit": {
           "pass": true,
           "part_bbox_mm": [
-            55.421348571777344,
+            56.82135009765625,
             13.800000190734863,
             1.5
           ],
@@ -757,7 +756,7 @@
           "detail": "PLACEHOLDER printer volume -- confirm against the real machine before relying on this"
         }
       },
-      "pass": false
+      "pass": true
     },
     {
       "part_name": "purge_inlet",
@@ -786,11 +785,11 @@
         "wall_thickness_sampled": {
           "pass": true,
           "min_mm": 3.9986556935662216,
-          "median_mm": 3.998656799305409,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "median_mm": 3.998656824025143,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -843,11 +842,11 @@
         "wall_thickness_sampled": {
           "pass": true,
           "min_mm": 3.9986556935662216,
-          "median_mm": 3.998656799305409,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "median_mm": 3.998656824025143,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -901,10 +900,10 @@
           "pass": true,
           "min_mm": 7.999899999999997,
           "median_mm": 7.999900953674317,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,
@@ -958,10 +957,10 @@
           "pass": true,
           "min_mm": 7.999899999999997,
           "median_mm": 7.99990011920929,
-          "n_valid_samples": 400,
-          "n_requested": 400,
+          "n_valid_samples": 4000,
+          "n_requested": 4000,
           "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 400/400 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
+          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
         },
         "overhang_heuristic": {
           "pass": true,

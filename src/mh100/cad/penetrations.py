@@ -36,30 +36,36 @@ def shell_cuts(p):
     """
     hx, hy, ex, ey = _geom(p)
     w, c = p.enclosure_wall, p.penetration_clearance
+    # V0.2 fix, 2026-11-17: cut to wr (enclosure_rim_wall, the shell's local thicker wall near the top rim
+    # -- see enclosure.py build()), not the plain w, wherever a cut's Z-extent can reach into the rim band.
+    # Using wr everywhere below is always safe outside the rim band too (wr >= w, so it just cuts slightly
+    # further into what is already open cavity there -- a no-op). Without this, several of these holes left
+    # an un-penetrated sliver of the rim boss's extra thickness (found as a genuine sub-mm-thin wall).
+    wr = p.enclosure_rim_wall
     zm = _zmid(p)
     if p.thermal_topology == "T2":
         # TH-01/TH-02: cut for the SELECTED real part's mounting hole (SMC KQ2E04-00 bulkhead union,
         # M12x1 -> 13 mm), not just clearance around the 4 mm tube passing through it -- the fitting
         # body is what actually has to fit in the wall. See parameters.py's coolant_feedthrough_mount_hole_d.
-        cuts = [cyl_y(ey / 2 - w - 1, ey / 2 + 1, x, zm, p.coolant_feedthrough_mount_hole_d) for x in p.coolant_x]     # coolant supply/return holes
+        cuts = [cyl_y(ey / 2 - wr - 1, ey / 2 + 1, x, zm, p.coolant_feedthrough_mount_hole_d) for x in p.coolant_x]     # coolant supply/return holes
     else:
-        cuts = [box(p.strap_x - p.strap_w / 2 - c, p.strap_x + p.strap_w / 2 + c, ey / 2 - w - 1, ey / 2 + 1, zm - p.strap_t / 2 - c, zm + p.strap_t / 2 + c)]
+        cuts = [box(p.strap_x - p.strap_w / 2 - c, p.strap_x + p.strap_w / 2 + c, ey / 2 - wr - 1, ey / 2 + 1, zm - p.strap_t / 2 - c, zm + p.strap_t / 2 + c)]
     # PW-01: ONE round bundled-gland hole (MISUMI CRMPT-M6-2540, 6 mm) centred on the two TEC lead
     # positions, not a rectangular clearance slot spanning both -- both leads are bundled through the
     # same gland at the wall (the leads still separate again inside, at their own tec_lead_x positions).
     xs = p.tec_lead_x
     x_bundle = 0.5 * (xs[0] + xs[1])
-    cuts.append(cyl_y(ey / 2 - w - 1, ey / 2 + 1, x_bundle, zm, p.pw01_mount_hole_d))
+    cuts.append(cyl_y(ey / 2 - wr - 1, ey / 2 + 1, x_bundle, zm, p.pw01_mount_hole_d))
     zs = 0.5 * (p.z_rail_top + p.z_rail_bottom)
     for x in (-p.cooled_length / 2 + 3.0, 0.0, p.cooled_length / 2 - 3.0):     # IN-03, x3 (inlet/mid/outlet)
-        cuts.append(cyl_y(-ey / 2 - 1, -ey / 2 + w + 1, x, zs, p.pt100_mount_hole_d))
+        cuts.append(cyl_y(-ey / 2 - 1, -ey / 2 + wr + 1, x, zs, p.pt100_mount_hole_d))
     # EN-01/EN-02 (dry-N2 purge supply/exhaust) and IN-04 (humidity/dew-point probe): same x and z as the
     # tubing/probe Parts already drawn in enclosure.py (purge_inlet/purge_outlet) and sensors.py
     # (humidity_dewpoint_probe) -- these positions are real and fixed, just never had a matching shell cut.
     zp = 0.5 * (p.z_base_top + p.z_lid_bottom)
-    cuts.append(cyl_y(-ey / 2 - 1, -ey / 2 + w + 1, -40.0, zp, p.purge_mount_hole_d))              # EN-01, -Y wall, x=-40
-    cuts.append(cyl_y(ey / 2 - w - 1, ey / 2 + 1, 40.0, zp, p.purge_mount_hole_d))                  # EN-02, +Y wall, x=+40
-    cuts.append(cyl_y(ey / 2 - w - 1, ey / 2 + 1, -40.0, zp, p.humidity_probe_mount_hole_d))        # IN-04, +Y wall, x=-40
+    cuts.append(cyl_y(-ey / 2 - 1, -ey / 2 + wr + 1, -40.0, zp, p.purge_mount_hole_d))              # EN-01, -Y wall, x=-40
+    cuts.append(cyl_y(ey / 2 - wr - 1, ey / 2 + 1, 40.0, zp, p.purge_mount_hole_d))                  # EN-02, +Y wall, x=+40
+    cuts.append(cyl_y(ey / 2 - wr - 1, ey / 2 + 1, -40.0, zp, p.humidity_probe_mount_hole_d))        # IN-04, +Y wall, x=-40
     return cuts
 
 

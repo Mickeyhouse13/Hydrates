@@ -139,6 +139,53 @@ class Params:
     enclosure_window_glass: float = 0.5
     enclosure_inset: float = 2.0                # shell outer = base - 2*inset
     enclosure_slot_open_top: bool = True        # open-top end notches allow vertical cartridge removal (closed slots trap the capillary)
+    # V0.2 fix, 2026-11-17 (outputs/prototype_v0_1 mesh-check findings): the O-ring groove (gasket_groove,
+    # 1.2 mm wide) used to be centred in the plain 2.0 mm enclosure_wall, leaving only 0.4 mm of material
+    # on each side -- below any printable/machinable minimum. enclosure_rim_wall is a LOCAL, thicker wall
+    # used only in the top rim band (where seals.groove() cuts), leaving everywhere else -- penetrations,
+    # stack_y_envelope/insulation_outer, the interposer enclosure-margin check -- keyed to the unchanged
+    # enclosure_wall. enclosure_rim_band_height must cover gasket_groove[1] (0.8 mm) with margin; confirmed
+    # clear of every shell_cuts() Z-level (TH-01/02, PW-01, IN-03, EN-01/02, IN-04 all sit >=10 mm below it
+    # for every V0 config checked) so the thicker rim never intrudes on an existing penetration.
+    #
+    # CONSTRUCTION, not just margin: the rim band is built as an ADDITIVE boss (enclosure.py build():
+    # the original plain-wall shell, unioned with a separate boss solid that overlaps 1 mm past
+    # z_rim_start -- but never past z_lid_bottom itself -- into material the plain shell already has),
+    # not as two subtractive step-cuts sharing an exact coincident Z-face. The subtractive form was tried
+    # first and is NOT just a margin choice to avoid: at wr=4..9 it produced a different non-deterministic
+    # sliver (0.10-0.70 mm) at almost every value tried, regardless of margin size -- an OCC boolean
+    # coincident-face robustness issue, not a dimensional one. The additive boss does not have this
+    # failure mode. A first version of the boss over-extended its own top past z_lid_bottom (meant as
+    # "give it 1 mm of clean overlap," applied to the wrong end) and silently added an unwanted 1 mm
+    # protrusion above the real lid rim; fixed by capping the boss's own top at z1 exactly, leaving only
+    # its DOWNWARD overlap past z_rim_start for the union to grab onto solid material cleanly.
+    #
+    # wr=4.0 gives the groove a margin a=(wr-gasket_groove[0])/2=1.4 mm per side, verified (after the
+    # additive-boss fix) with the mesh check's own sampling raised to 4000 points (see v0_1_mesh_checks.py)
+    # to reliably see small-area features: min wall thickness 0.93 mm at 400 samples, but a genuine
+    # ~0.10 mm localized defect at 4000+ samples, unrelated to wr or the boss at all -- see the KNOWN,
+    # UNRESOLVED finding below.
+    #
+    # KNOWN, UNRESOLVED (left for owner decision, NOT fixed by any wr value tried: 4.0 through 9.0 all
+    # still fail here): the IN-03 (PT100) cable gland hole's own curved wall (radius pt100_mount_hole_d/2
+    # = 3 mm, centred at the rail height zs) comes within a FIXED 0.0999 mm of the O-ring groove's Z-start
+    # (z_lid_bottom - gasket_groove[1]) at its highest point, directly above each of the 3 PT100 holes --
+    # independent of enclosure_rim_wall, since the gap is set entirely by zs (real rail-height geometry)
+    # and the groove's own Z position (real gasket geometry), neither of which this parameter touches.
+    # This is a genuine design interference between two real, fixed features, not a construction defect:
+    # resolving it needs an owner decision (relocate the PT100 cable exit away from the rim; accept a
+    # local groove-path deviation around each hole; or qualify it as printer/process-dependent, the same
+    # path item 6 uses for retaining_frame) -- see docs/path_a_interposer_review.md Sec.6.
+    enclosure_rim_wall: float = 4.0             # local wall thickness in the O-ring rim band only
+    enclosure_rim_band_height: float = 1.5      # how far down from z_lid_bottom the thicker rim wall extends
+    # V0.2 fix, 2026-11-17: the lid-port-insert's own outer wall around the window glass seat pocket used
+    # to be (0.8/2 - lid_port_clearance - 0.1 seat-overcut) = 0.3 mm for the extended-window 50x config --
+    # a print-wall-thickness failure. lid_port_insert_wall_margin replaces that bare "0.8" constant (was
+    # inlined in enclosure.py); raised to leave a full 1.0 mm margin. Grows only the port/insert's OUTER
+    # size (already dynamically enlarged for a big window, per the pre-existing max() against the
+    # documented lid_port baseline) -- the window aperture and glass-seat dimensions, i.e. the optical
+    # geometry itself, are unchanged.
+    lid_port_insert_wall_margin: float = 2.2
     # ---- supports / fittings (simplified, provisional) ----
     post_x: float = 52.0
     post_size: tuple = (4.0, 6.0)

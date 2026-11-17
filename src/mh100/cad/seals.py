@@ -11,10 +11,10 @@ def _geom(p):
     return ex, ey
 
 
-def _loop(p, z0, z1):
+def _loop(p, z0, z1, wall=None):
     ex, ey = _geom(p)
     g_w, g_d = p.gasket_groove
-    w = p.enclosure_wall
+    w = p.enclosure_wall if wall is None else wall
     a = (w - g_w) / 2                      # distance from the outer face to the groove
     outer = box(-ex / 2 + a, ex / 2 - a, -ey / 2 + a, ey / 2 - a, z0, z1)
     inner = box(-ex / 2 + a + g_w, ex / 2 - a - g_w, -ey / 2 + a + g_w, ey / 2 - a - g_w, z0 - 1, z1 + 1)
@@ -22,16 +22,19 @@ def _loop(p, z0, z1):
 
 
 def groove(p):
-    """Solid to subtract from the shell top rim."""
+    """Solid to subtract from the shell top rim. V0.2, 2026-11-17: uses enclosure_rim_wall (the shell's
+    local, thicker rim-band wall -- see enclosure.py build()), not the plain enclosure_wall, so the groove
+    sits centred in the wall it is ACTUALLY cut into and leaves a printable margin on each side (was 0.4 mm
+    centred in the thin 2.0 mm wall; now ~1.4 mm centred in the 4.0 mm rim boss)."""
     z1 = p.z_lid_bottom
-    return _loop(p, z1 - p.gasket_groove[1], z1 + 0.1)
+    return _loop(p, z1 - p.gasket_groove[1], z1 + 0.1, wall=p.enclosure_rim_wall)
 
 
 def build(p):
     ex, ey = _geom(p)
     z1 = p.z_lid_bottom
     parts = []
-    ring = _loop(p, z1 - p.gasket_groove[1], z1)
+    ring = _loop(p, z1 - p.gasket_groove[1], z1, wall=p.enclosure_rim_wall)   # must match groove()'s rim wall to actually fit the slot it seats in
     for sgn in (-1, 1):                    # keep the ring clear of the end-wall notches (y within +/-2.5 of the capillary)
         ring = ring.cut(box(sgn * ex / 2 - 3, sgn * ex / 2 + 3, -2.5, 2.5, z1 - 3, z1 + 1))
     parts.append(Part("lid_gasket", ring, "insulation", "enclosure", provisional=True,

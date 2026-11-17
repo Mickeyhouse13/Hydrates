@@ -122,3 +122,54 @@ remains geometry-only: no thermal-contact verification, no FEA, no fastener spec
 clamp-bridge/preload design, and (per §4) no enclosure-margin solution. Do not fabricate the
 `cold_spreader` part as a functional component from this review alone — see
 `outputs/prototype_v0_1/`'s print-readiness classification for how it is and is not allowed to be printed.
+
+## 6. V0.2 thin-wall corrections (owner instruction, 2026-11-17) — two fixed, one genuine new finding
+
+The owner's independent review of commit `c9bc5b7` found a separate problem this review did not capture:
+thin-wall failures in `retaining_frame` (0.646 mm), `enclosure_shell` (0.400 mm), and `lid_port_insert_50x`
+(0.300 mm) against the 0.8 mm print-wall-thickness threshold, with the instruction to redesign or provide
+printer-specific validation for each while preserving optical, gasket, and connector geometry.
+
+**`lid_port_insert_50x` — fixed.** The glass-seat-pocket's outer wall margin was a bare `0.8` constant
+that produced 0.3 mm for the extended-window 50x config. Replaced with a named `lid_port_insert_wall_margin`
+parameter (2.2 mm), growing only the insert/port's outer size, not the optical aperture or glass
+dimensions. Verified: 0.9999 mm, stable across a 5000-sample independent re-check (no sliver, consistent
+value — a real, non-marginal fix).
+
+**`enclosure_shell` — one root cause fixed, a second, deeper one found and left genuinely unresolved.**
+The originally-reported defect (the O-ring groove centred in the plain 2.0 mm wall) is fixed: a new
+`enclosure_rim_wall` parameter locally thickens the top rim band only, built as an additive boss (not a
+subtractive step — see the long comment on `enclosure_rim_wall` in `parameters.py` for why the first,
+subtractive, construction was abandoned: it produced a different non-deterministic sliver at every margin
+value tried, 4.0 mm through 9.0 mm, an OCC coincident-face robustness issue rather than a dimensional one).
+Every `shell_cuts()` penetration and the capillary slots were deepened to match, since several left an
+un-penetrated sliver of the new rim boss otherwise. This is a genuine, verified fix for the reported
+defect.
+
+However, raising the mesh check's own sample density (400 → 4000; see `v0_1_mesh_checks.py` — 400 samples
+was missing this because its surface area is small relative to the whole shell) surfaced an **independent,
+previously-undetected** near-miss: the IN-03 (PT100) cable gland hole's own curved wall comes within a
+**fixed 0.0999 mm** of the O-ring groove's Z-start at its highest point, above each of the 3 PT100 holes.
+This gap is set entirely by the rail height (`zs`, real hardware geometry) and the groove's own Z position
+(real gasket geometry) — it is NOT a function of `enclosure_rim_wall` or the boss construction; every value
+of `enclosure_rim_wall` tried (4.0 through 9.0) still fails here. This is a genuine interference between
+two real, fixed features, not a construction defect, and resolving it needs an owner decision rather than
+a blind CAD redesign:
+  - relocate the PT100 cable exit further from the lid rim, or
+  - accept a local deviation in the O-ring groove's path around each PT100 hole (adds a seal-path kink —
+    increases leak risk, needs its own review), or
+  - qualify it as printer/process-dependent (the same path §6's `retaining_frame` item below uses) if the
+    actual print process is shown to bridge a sub-0.2 mm gap directly above a drilled hole without issue.
+
+`enclosure_shell` is correctly reported **FAIL** in `v0_1_release.print_readiness_report()` for this reason
+— the check was not weakened or bypassed to reach PASS.
+
+**`retaining_frame` — deliberately not redesigned; routed to process validation instead.** Its thinness
+(`cover_retention = z_frame_top - z_cover_top`, min 0.6457 mm) traces to `frame_thickness`, which is
+*already* a documented, deliberate trade-off reducing from 1.6 mm to protect a separate, already-thin
+1.0 mm margin for a different objective/config (`docs/cad_dimension_traceability.md`) — not an oversight.
+Blindly increasing `frame_thickness` here risks silently violating that other budget. Per the owner's own
+offered alternative ("provide printer-specific validation"), this is intentionally left to the real-printer
+gate (owner instruction item 6 / V0.2 task tracking) rather than a CAD change: a real printer/process can
+be shown to handle a 0.65 mm wall even where the generic 0.8 mm threshold is conservative, or it cannot —
+that determination needs the owner's actual printer, not an invented one.

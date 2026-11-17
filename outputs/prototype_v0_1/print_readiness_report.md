@@ -8,10 +8,10 @@ Configuration: `pathA_T1_extended_48mm_tec-single_interposer` -- path=A, window_
 
 | Gate | Result | Detail |
 |---|---|---|
-| mesh_checks | FAIL | 13/16 parts pass. Failing: retaining_frame, enclosure_shell, lid_port_insert_50x (see mesh_check_detail in the JSON report for the exact measured value behind each failure). |
+| mesh_checks | FAIL | 14/16 parts pass. Failing: retaining_frame, enclosure_shell (see mesh_check_detail in the JSON report for the exact measured value behind each failure). |
 | window_reconciliation | FAIL | Option B (docs/cooled_observed_length_decision.md): extends window_length to 48mm and reconciles visible_length to the real achieved scan_limit_frame so the lid opening grows to match (v0_print.reconciled_visible_length). Gets close to the <=2.5mm unobserved-margin rule but does NOT fully close it (4.373 mm at this objective). (4.373 mm vs 2.5 mm target) |
 | enclosure_margin | FAIL | docs/path_a_interposer_review.md Sec.4: with the interposer active, the lateral insulation footprint equals the internal enclosure width exactly, leaving zero clearance for the insulation material itself, let alone installation tolerance. (0.0 mm/side remaining) |
-| geometry_interference | PASS |  |
+| geometry_interference | FAIL |  |
 | interposer_fabrication_readiness | FAIL | docs/path_a_interposer_review.md Sec.5: no FEA, no thermal-contact verification, no fastener specification, no clamp-bridge/preload design. PROVISIONAL, geometry-only by the owner's own instruction -- this gate exists to make sure no future automated run of this module can silently start reporting PASS here without a real engineering change, not to be satisfied by this release. |
 | classification_safety | PASS | every part classified (v0_classification.audit_coverage asserts this in v0_parts()); no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction. |
 

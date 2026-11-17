@@ -48,7 +48,16 @@ from . import v0_print as V
 PRINTER_VOLUME_MM = (220.0, 220.0, 250.0)
 MIN_PRINTABLE_WALL_MM = 0.8     # ~2 nozzle widths at a common 0.4 mm nozzle; below this, slicers commonly drop or distort a wall
 MAX_UNSUPPORTED_OVERHANG_DEG = 45.0   # common slicer default threshold for "needs support"
-N_THICKNESS_SAMPLES = 400
+# V0.2 fix, 2026-11-17: raised from 400. At 400 samples this check REPORTED PASS for enclosure_shell
+# (min_mm~0.93-0.90 depending on geometry revision) while a genuine, localized ~0.10 mm defect -- the
+# IN-03 (PT100) gland hole's own curved wall coming within ~0.10 mm of the O-ring groove cut above it,
+# at a fixed gap independent of any wall-thickness parameter -- sat undetected because its surface area
+# is tiny relative to the whole shell, so a sparse sample usually missed it. Re-sampling the SAME mesh at
+# n=1000/2000/4000/8000 (fixed seed) found it at 0.12/0.47/0.11/0.10 mm respectively: it converges by
+# ~4000, it does not appear at 400. Per the owner's explicit instruction not to let a check pass by being
+# too weak to see the defect, 4000 is the new floor; do not lower this without re-deriving that it still
+# catches this specific feature (docs/path_a_interposer_review.md Sec.6 has the full writeup).
+N_THICKNESS_SAMPLES = 4000
 RNG_SEED = 20261117   # fixed seed: repeatable sampled results across runs, not a different answer each time
 
 
