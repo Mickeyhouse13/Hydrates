@@ -264,19 +264,22 @@ async def hydro(
 
 @router.get("/api/analysis/restriction")
 async def restriction():
-    f = bus().latest()
-    if not f:
-        return {"indicator": None}
-    vals = f.get("values", {})
-    dp = vals.get("dp_mbar", {}).get("value")
-    if dp is None:
-        return {"indicator": None, "reason": "dp_mbar not available"}
-    # get model dp from hydro at current conditions
-    p_up = vals.get("p_up_bar", {}).get("value", 50) or 50
-    t_rail = vals.get("t_rail_c", {}).get("value", 4.4) or 4.4
-    h = hydro_summary(100, 50, p_up, t_rail, 1.84, 1.0)
-    dp_model = h.get("dP_total_mbar", dp)
-    return {"restriction": restriction_indicator(dp, dp_model), "mode": bus().mode.value}
+    """Fail closed: two coarse WIKA absolute sensors cannot quantify plugging onset.
+
+    A synthetic dP trace may be plotted in SIMULATION but is NOT a validated
+    restriction/plugging metric. Never substitute nominal P/T/Q to produce a
+    severity badge when real measurement channels are missing.
+    """
+    return {
+        "available": False,
+        "restriction": None,
+        "mode": bus().mode.value,
+        "reason": "NOT VALIDATED: differential pressure is presently estimated from two "
+                  "WIKA A-10 absolute transducers (approximately 1770 mbar combined "
+                  "uncertainty). Expected early film/plugging signatures are far smaller. "
+                  "A calibrated dedicated differential-pressure transducer and an "
+                  "experimentally validated interpretation are required.",
+    }
 
 
 @router.get("/api/analysis/plugging")

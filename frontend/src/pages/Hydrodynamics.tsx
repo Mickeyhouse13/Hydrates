@@ -28,6 +28,11 @@ interface RestrictionResult {
   level: string;
   note?: string;
 }
+interface RestrictionResponse {
+  available: boolean;
+  restriction: RestrictionResult | null;
+  reason?: string;
+}
 
 interface Props {
   frames: TelemetryFrame[];
@@ -35,7 +40,7 @@ interface Props {
 
 export function Hydrodynamics({ frames }: Props) {
   const [hydro, setHydro] = useState<HydroResult | null>(null);
-  const [restriction, setRestriction] = useState<RestrictionResult | null>(null);
+  const [restriction, setRestriction] = useState<RestrictionResponse | null>(null);
   const [qg, setQg] = useState<number>(1.84);
   const [ql, setQl] = useState<number>(1.0);
 
@@ -48,8 +53,8 @@ export function Hydrodynamics({ frames }: Props) {
 
   const fetchRestriction = async () => {
     try {
-      const r = await get<{ restriction?: RestrictionResult }>('/api/analysis/restriction');
-      setRestriction(r.restriction ?? null);
+      const r = await get<RestrictionResponse>('/api/analysis/restriction');
+      setRestriction(r);
     } catch { /* ignore */ }
   };
 
@@ -108,18 +113,13 @@ export function Hydrodynamics({ frames }: Props) {
             <Button onClick={fetchRestriction} size="xs" mb="sm">Refresh</Button>
             {restriction && (
               <Stack gap="xs">
-                <Group>
-                  <Text size="sm">Indicator:</Text>
-                  <Badge
-                    size="lg"
-                    color="gray"
-                  >
-                    {restriction.level}
-                  </Badge>
-                </Group>
-                <Text size="sm">dP ratio: {Number.isFinite(restriction.dp_ratio_vs_model) ? restriction.dp_ratio_vs_model.toFixed(3) : "not available"}</Text>
-                <Text size="xs" c="dimmed">Unvalidated estimate. Never use for pressure or shutoff decisions.</Text>
-                {restriction.note && <Code block>{restriction.note}</Code>}
+                <Badge color="orange" size="sm">
+                  {restriction.available ? 'Research-only estimate' : 'Unavailable — unvalidated sensor resolution'}
+                </Badge>
+                <Text size="sm">{restriction.reason ?? 'No validated restriction measurement available.'}</Text>
+                {restriction.available && restriction.restriction && (
+                  <Text size="xs" c="dimmed">Model/measurement ratio: {restriction.restriction.dp_ratio_vs_model.toFixed(3)} (NOT an interlock)</Text>
+                )}
               </Stack>
             )}
 
