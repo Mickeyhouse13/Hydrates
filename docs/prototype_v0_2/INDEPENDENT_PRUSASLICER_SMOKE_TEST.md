@@ -27,3 +27,14 @@ remain BLOCKED. No printed component is approved for methane containment.
 Workflow: .github/workflows/v02-independent-slicer.yml
 Test script: scripts/validate_prusaslicer_cli.py
 Physical acceptance checklist: GitHub Issue #4
+
+## Verified CI execution — 18 November 2026
+
+- Source revision: `a865faac1e45d7cc115ea408ccb73a8ff4f2615b` on `main`.
+- Workflow: https://github.com/niwamanyanoah13/Hydrates/actions/runs/44370046888 — **SUCCESS**.
+- Engine identified by its CLI help header: `PrusaSlicer-2.7.2+UNKNOWN` (Ubuntu 24.04 apt package).
+- **17/17 CLI toolpaths generated:** 16 universal V0.2 STL meshes plus one FDM calibration coupon. The workflow log records each input.
+- GitHub Actions artifact: https://github.com/niwamanyanoah13/Hydrates/actions/runs/44370046888/artifacts/14457004717 (CSV/JSON evidence; GitHub artifact retention initially 30 days).
+- **Limitations:** these are generic CLI toolpath smoke-test successes only. No visual layer inspection, per-hole/per-slot dimensional preservation, real Bambu Studio profile, calibration measurements, HORIBA microscope fit, functional seal/optics/TEC testing or methane pressure validation was performed. The V0 physical print release remains PENDING and V1 remains BLOCKED.
+
+The earlier failed run 44369801162 was a version-flag incompatibility (`--version` unsupported by the packaged CLI), **not an STL geometry defect**. It was corrected in the tested source revision.
