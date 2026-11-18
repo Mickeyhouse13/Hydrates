@@ -86,8 +86,8 @@ async def test_parser_skips_a_header_line_and_blank_lines(tmp_path):
 
 @pytest.mark.asyncio
 async def test_picks_the_most_recently_modified_txt_file(tmp_path):
-    _write_txt(tmp_path, "older.txt", [(2900.0, 1.0)])
-    newer = _write_txt(tmp_path, "newer.txt", [(2950.0, 2.0)])
+    _write_txt(tmp_path, "older.txt", [(2900.0, 1.0), (2901.0, 1.1)])
+    newer = _write_txt(tmp_path, "newer.txt", [(2950.0, 2.0), (2951.0, 2.1)])
     # make sure mtimes are unambiguous regardless of filesystem timestamp resolution
     import os
     import time
@@ -96,7 +96,7 @@ async def test_picks_the_most_recently_modified_txt_file(tmp_path):
     r = LiveRaman(watch_dir=tmp_path)
     await r.connect()
     spec = await r.spectrum(0.0)
-    assert spec.x_cm1 == [2950.0]
+    assert spec.x_cm1 == [2950.0, 2951.0]
 
 
 @pytest.mark.asyncio
