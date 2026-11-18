@@ -1,0 +1,143 @@
+{
+  "version": "1.0",
+  "design": "MH-100",
+  "baseline_commit": "e92221438fe27f2a373d780836268bde24cec631",
+  "policy": "No software- or self-approved physical print / methane operation.",
+  "gates": {
+    "V0-BAMBU-GUI": {
+      "status": "OPEN",
+      "requirement": "Real Bambu Studio GUI import, correct printer/nozzle/material/bed, per-layer preview of applicable plates and coupon; native project and screenshots",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "V0-COUPON-MEASURED": {
+      "status": "OPEN",
+      "requirement": "Physical calibration-coupon dimensions, hole/slot measurements, instrument uncertainty, photos, tolerances and human signoff",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "V0-HORIBA-FIT": {
+      "status": "OPEN",
+      "requirement": "Actual HORIBA specimen stage insert, clamp, moving stage, selected Olympus objective, optics and cable routing measured and dry-fitted",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "V1-GLASS-RETENTION": {
+      "status": "OPEN",
+      "requirement": "Positive engineered glass retainer, seal and fastener design; measured optical seal tests; V0 open-top ring cannot retain glass",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "V1-TEC-PRELOAD": {
+      "status": "OPEN",
+      "requirement": "Real TEC datasheet, machined cold/hot interface and measured clamp force; no printed functional TEC load path",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "V1-THERMAL": {
+      "status": "OPEN",
+      "requirement": "Measured nonpressurized rail/fluid thermal offset, hot-side rejection, dew-point and electrical fault/temperature-control tests",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "V1-OPTICAL-RAMAN": {
+      "status": "OPEN",
+      "requirement": "Confirmed Raman excitation and objective wavelength compatibility, clearance, field of view, video and measured optical signal",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "PB-01": {
+      "status": "OPEN",
+      "requirement": "Manufacturer written capillary pressure rating/qualification for exact finished TSU100375 and temperature/fluid conditions",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "PB-02": {
+      "status": "OPEN",
+      "requirement": "Complete manufacturer-rated methane/water-compatible capillary-to-line fittings, tee, regulators, sensors, pump, valves and as-built pressure assembly",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "PB-03": {
+      "status": "OPEN",
+      "requirement": "Reviewed assembled MAWP and documented independent mechanical relief, overpressure pump limit and trip specification",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "PB-04": {
+      "status": "OPEN",
+      "requirement": "Facility hazard review covering hydrate plug, trapped liquid expansion, methane escape, capillary fracture and power/cooling failures",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "PB-05": {
+      "status": "OPEN",
+      "requirement": "Approved as-built pressure proof/leak test record under facility-approved procedure with calibrated instrumentation",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "PB-06": {
+      "status": "OPEN",
+      "requirement": "Independently reviewed start/stop/isolated/stopped-flow safety valves and relief flow paths",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "PB-07": {
+      "status": "OPEN",
+      "requirement": "Designed and reviewed methane detection, emergency shutoff, suitable vent, enclosure relief and glass fragment containment",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    },
+    "PB-08": {
+      "status": "OPEN",
+      "requirement": "Actual signed NYU Tandon EHS institutional authorization for specific as-built reactor and operating envelope",
+      "evidence": [],
+      "reviewer": null,
+      "review_date": null,
+      "notes": "Physical or independently signed evidence has not yet been submitted."
+    }
+  },
+  "external_authorizations": {
+    "v0_fit_check_printing": {
+      "status": "NOT_GRANTED",
+      "signed_by": null,
+      "signed_date": null,
+      "evidence": []
+    },
+    "methane_pressurized_operation": {
+      "status": "NOT_GRANTED",
+      "authority_kind": "NYU_TANDON_SAFETY_EHS",
+      "signed_by": null,
+      "signed_date": null,
+      "evidence": []
+    }
+  }
+}

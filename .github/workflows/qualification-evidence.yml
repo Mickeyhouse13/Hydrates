@@ -1,0 +1,30 @@
+name: MH-100 qualification evidence integrity (no safety approval)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evidence-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fail-closed evidence consistency verification
+        run: |
+          python scripts/qualification_evidence_gate.py --output "${RUNNER_TEMP}/mh100-qualification-evidence.json"
+          python -m pytest -q tests/test_qualification_evidence_gate.py
+      - name: Archive validation status (NOT physical or pressure authorization)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mh100-qualification-gate-status-NOT-APPROVAL
+          path: ${{ runner.temp }}/mh100-qualification-evidence.json
+          retention-days: 30
+          if-no-files-found: warn
