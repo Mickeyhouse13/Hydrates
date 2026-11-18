@@ -135,7 +135,13 @@ def assembly_sequence_rows(path="B", window_variant="baseline_30mm", objective="
             for i in (1, 2, 3):
                 n_t1 += 1
                 rows.append(row(f"tec_module_{i}", n_t1, "Set the dummy TEC mock directly on the hot block/isolation stack. No compression load."))
-        # n_t1: last step number used above (TEC dummy placed later by the dynamic loop below for tec_module="single")
+        else:
+            n_t1 += 1
+            rows.append(row("tec_envelope_HP127_single", n_t1,
+                            "Fit ONE NONFUNCTIONAL single-TEC footprint dummy (internal CAD alias HP127_single). "
+                            "No electrical power, clamp, or mechanical preload is permitted. "
+                            "The actual manufacturer part and its mounted stack must be checked independently."))
+        # n_t1: last TEC dummy placement, before the hot block and strap routing
         rows += [
             row("heat_rejection_block", n_t1 + 1, "Place the hot-side block on top of the dummy TEC stack."),
             row("hot_side_strap", n_t1 + 2, "Lay the copper-strap mock from the hot block toward external_sink_block."),
@@ -144,9 +150,18 @@ def assembly_sequence_rows(path="B", window_variant="baseline_30mm", objective="
 
     n = max(r["step"] for r in rows)
     rows += [
-        row("capillary_dummy_rod", n + 1, "Lay the dummy capillary rod along the rail groove, through both end carriers, centred on the rail midpoint. This is a solid OD-matched rod -- NEVER substitute a real capillary or a printed fluid bore here.", "friction-seated in the groove, no clamp (real ferrule/seal undesigned -- FL-04/FL-05)"),
-        row("capillary_post_inlet", n + 2, "Set the inlet free-span catch post beyond the -X carrier (docs/capillary_routing.md: 48 mm free span)."),
-        row("capillary_post_outlet", n + 3, "Set the outlet free-span catch post beyond the +X carrier."),
+        row("capillary_dummy_rod", n + 1,
+            "Lay the geometry-only dummy rod along the rail groove"
+            + (", through both PEEK end carriers" if topo == "T2" else ", without T2 end carriers")
+            + ", centred on the rail midpoint. It is a solid surrogate, NOT a real silica capillary or fluid bore.",
+            "dry geometry check only; no seal, clamp, or real capillary (FL-04/FL-05)"),
+        row("capillary_post_inlet", n + 2,
+            "Position the -X free-span catch post beyond the "
+            + ("PEEK end carrier" if topo == "T2" else "rail end")
+            + ". The 48 mm free-span reference is NOT yet a verified T1 fitting dimension."),
+        row("capillary_post_outlet", n + 3,
+            "Position the +X free-span catch post beyond the "
+            + ("PEEK end carrier" if topo == "T2" else "rail end") + "."),
         row("retaining_frame", n + 4, "Lower the retaining frame over the rail/capillary, clear of the optical aperture.", "hand-set; real retaining frame/cover fasteners are omitted in the CAD (optical_window.py) -- V0: weight of the frame + lid only, no screws"),
         row("optical_cover", n + 5, "Set the cover glass (or an acrylic V0 surrogate) into the retaining frame."),
         row("enclosure_shell", n + 6, "Lower the enclosure shell over the whole stack."),
@@ -230,16 +245,35 @@ def fit_check_form_rows(path="B", window_variant="baseline_30mm", objective="10x
         {"check": "Rail length (cold_rail)", "nominal_mm": f"{p.rail_length:.3f}", "tolerance_mm": "+/-0.2", "method": "calipers", "pass_fail": ""},
         {"check": "Rail groove width (capillary seat)", "nominal_mm": f"{p.groove_width:.3f}" if hasattr(p, "groove_width") else "see cartridge.py groove param", "tolerance_mm": "+/-0.1", "method": "pin gauge or feeler, 3 points along the groove", "pass_fail": ""},
         {"check": "Dummy capillary rod OD slip-fit in groove", "nominal_mm": f"{p.finished_od_max:.3f}", "tolerance_mm": "must slide by hand, no more than 0.1 mm radial play", "method": "insert dummy rod, rock by hand, feel for play", "pass_fail": ""},
-        {"check": "Cartridge end-carrier free span (inlet-to-fitting-face)", "nominal_mm": "48.0 (docs/capillary_routing.md Sec.3)", "tolerance_mm": "+/-1.0", "method": "calipers, carrier face to post face", "pass_fail": ""},
-        {"check": "Kinematic adjuster ball diameter", "nominal_mm": f"{p.cart_adjuster_d:.3f}", "tolerance_mm": "+/-0.05", "method": "ball/pin gauge against coupon_cartridge_kinematic ladder (v0_coupons.py)", "pass_fail": ""},
-        {"check": "Kinematic seat depth (cone/vee)", "nominal_mm": f"{p.cart_seat_depth:.3f}", "tolerance_mm": "+/-0.1", "method": "depth gauge, both seats", "pass_fail": ""},
         {"check": "Lid port opening", "nominal_mm": f"{p.lid_port[0]:.1f} x {p.lid_port[1]:.1f}", "tolerance_mm": f"clearance {p.lid_port_clearance:.2f}/side", "method": "calipers; insert should drop in without force and without >0.3mm total play", "pass_fail": ""},
         {"check": f"{objective}-objective port insert slip-fit", "nominal_mm": f"{p.lid_port[0]-2*p.lid_port_clearance:.2f} x {p.lid_port[1]-2*p.lid_port_clearance:.2f}", "tolerance_mm": "insert seats fully, no rock", "method": "hand insertion + rock test", "pass_fail": ""},
         {"check": "Observation window length vs. cooled length margin", "nominal_mm": f"window {p.window_length:.1f} / cooled {p.cooled_length:.1f}", "tolerance_mm": "n/a -- record actual", "method": "visually sight the groove through the assembled window; measure unobstructed length with a scale", "pass_fail": ""},
-        {"check": "Dummy TEC module footprint in pocket", "nominal_mm": "per tec_module_* bbox (see print manifest)", "tolerance_mm": "+/-0.3, must not bind", "method": "drop-fit each of 3 dummies, check no forced fit", "pass_fail": ""},
+        {"check": "Dummy TEC module footprint in pocket",
+         "nominal_mm": ("tec_envelope_HP127_single bbox (see print manifest)" if tec_module == "single"
+                        else "tec_module_1/2/3 bboxes (see print manifest)"),
+         "tolerance_mm": "+/-0.3, must not bind",
+         "method": ("dry-fit ONE single-TEC footprint dummy; no compression" if tec_module == "single"
+                    else "dry-fit all THREE separate TEC footprint dummies; no compression"),
+         "pass_fail": ""},
         {"check": "Shell-to-lid overlap / seat", "nominal_mm": "see enclosure_shell/enclosure_lid bbox", "tolerance_mm": "full perimeter contact, no visible gap >0.5mm", "method": "visual + feeler gauge at 4 corners + 4 edge midpoints", "pass_fail": ""},
         {"check": "Retaining-frame clearance over optical aperture", "nominal_mm": "aperture per optical_window.py", "tolerance_mm": "no encroachment", "method": "visual, sight down the objective port", "pass_fail": ""},
     ]
+    if path == "B":
+        rows.extend([
+            {"check": "Cartridge end-carrier free span (inlet-to-fitting-face)",
+             "nominal_mm": "48.0 (docs/capillary_routing.md Sec.3)", "tolerance_mm": "+/-1.0",
+             "method": "measure carrier face to post face; no real capillary", "pass_fail": ""},
+            {"check": "Kinematic adjuster ball diameter", "nominal_mm": f"{p.cart_adjuster_d:.3f}",
+             "tolerance_mm": "+/-0.05", "method": "ball/pin gauge, three points", "pass_fail": ""},
+            {"check": "Kinematic seat depth (cone/vee)", "nominal_mm": f"{p.cart_seat_depth:.3f}",
+             "tolerance_mm": "+/-0.1", "method": "depth gauge, both seats", "pass_fail": ""},
+        ])
+    else:
+        rows.append({"check": "T1 capillary-post free-span envelope (not T2 carrier)",
+                     "nominal_mm": "48.0 reference ONLY (fitting interface unverified)",
+                     "tolerance_mm": "record actual, do not call it a qualified free span",
+                     "method": "measure -X/+X rail-end-to-post geometry without real glass",
+                     "pass_fail": ""})
     for port_id, fh in FEEDTHROUGH.items():
         already_matches = "match" in fh[2].lower()
         rows.append({
@@ -263,8 +297,9 @@ def assembly_manual_markdown(path="B", window_variant="baseline_30mm", objective
         f"# MH-100 V0 assembly manual -- {V.format_config_identity_line(identity)}",
         "",
         "Generated by `mh100.cad.v0_assembly`. This is the printed V0 mechanical fit-check prototype only: "
-        "no TEC compression preload is applied anywhere in this sequence (the 675 N / 225 N-per-module path "
-        "is BLOCKED, see `docs/MH100_V0_printability_report.md`), no real capillary or pressure fitting is "
+        "no TEC compression preload is applied anywhere in this sequence (the single-TEC and the "
+        "three-module load paths are NOT qualified, see `docs/MH100_V0_printability_report.md`), "
+        "no real capillary or pressure fitting is "
         "installed, and the enclosure is never pressurised or purged with methane. Part numbers below are "
         "`MH100-V0-<config>-NNN`, exactly as assigned in the Part A print manifest; they identify the PRINTED "
         "part, not a final qualified part.",
@@ -295,29 +330,26 @@ def assembly_manual_markdown(path="B", window_variant="baseline_30mm", objective
         "",
         "## 2. Removable capillary cartridge -- installation and removal",
         "",
-        "Installation is step 4 (rail) through the cartridge/post steps above. Removal follows the project's "
-        "own documented procedure (README 'How the capillary is removed and replaced'; "
-        "`docs/capillary_routing.md` Sec.3), not a new one invented here:",
+        "Removal must preserve the capillary bend-radius constraint and keep the pressure fittings "
+        "isolated and depressurized; no pressure tubing is installed in this V0 mockup.",
         "",
-        "1. Lift the lid (`enclosure_lid`) and set it aside.",
-        "2. Lift the retaining frame (`retaining_frame`) and cover glass (`optical_cover`) clear of the rail.",
-        "3. **Release at least one end fitting/post before lifting the cartridge** -- "
-        "`docs/capillary_routing.md` Sec.3 shows the free-span beam deflection at both ends held reaches "
-        "9.1 mm at the Molex minimum bend radius, which risks cracking the (real) capillary; the V0 dummy "
-        "rod does not need this care, but the procedure is rehearsed identically so it transfers to the "
-        "functional build.",
-        "4. Lift the cartridge (rail + both end carriers + dummy rod) out of its three kinematic seats as one "
-        "assembly.",
-        "5. Reverse for reinstallation; re-seat all three kinematic points (ball/cone, ball/vee, flat) before "
-        "resting any load on the rail.",
+        "1. Remove the enclosure lid, then lift the NONRETENTIVE retaining frame and any surrogate cover.",
+        "2. Release at least one geometry-only post or end fitting surrogate BEFORE lifting the rail. "
+        "Never lift a future real silica capillary with both ends fixed.",
+        ("3. Lift the T2 PEEK-supported rail/cartridge from the three kinematic seats (cone/vee/flat). "
+         "No load is applied." if topo == "T2" else
+         "3. For T1 Path A, lift the rail and provisional interposer ONLY after separating the "
+         "dummy post/fitting geometries. There are NO T2 carrier or kinematic seats in this configuration."),
+        "4. Reverse for dry-only reassembly. This is not a pressure-seal or functional TEC procedure.",
         "",
         "## 3. Dummy TEC installation",
         "",
-        f"Set `tec_module_1`/`2`/`3` into their pockets {'under the rail (T2 liquid cold plate present, uninstalled spring)' if topo == 'T2' else 'directly on the hot block/isolation stack (T1)'}. "
-        "These are printable mechanical mocks (Part A item 8) with NO compression load and NO thermal function. "
-        "Do not clamp, bolt, or press these to simulate the 225 N/module preload -- that load path is BLOCKED "
-        "and unresolved; applying it through a printed part or a printed clamp risks cracking the print and "
-        "proves nothing about the real preload design.",
+        ("Dry-fit ONE `tec_envelope_HP127_single` footprint dummy at its indicated step, "
+         "before the hot-block surrogate. This is an UNPOWERED geometric envelope, not the actual "
+         "Tark module. Do NOT apply preload, electrical power or any thermal load." if tec_module == "single" else
+         "Dry-fit THREE separate `tec_module_1`/`2`/`3` footprint dummies. "
+         "These are not real TEC modules; NO preload or power may be applied. "
+         "Do not infer safe clamp force from printed parts."),
         "",
         "## 4. Optical lid / window installation",
         "",
@@ -355,7 +387,8 @@ def assembly_manual_markdown(path="B", window_variant="baseline_30mm", objective
         "## 7. What this manual explicitly does not authorize",
         "",
         "- No step here installs a real pressure fitting, ferrule, gasket, or the TEC preload hardware.",
-        "- No step applies the 675 N (225 N/module) TEC compression preload through any printed part.",
+        "- No step applies TEC compression preload of any magnitude through a printed part. "
+        "The single-TEC load path is NOT qualified.",
         "- Completing this sequence does not make the enclosure a pressure vessel, qualify any feedthrough, "
         "or mark the functional reactor fabrication-ready.",
     ]
