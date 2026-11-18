@@ -84,6 +84,7 @@ export interface StatusResponse {
   running: boolean;
   experiment_id: string | null;
   recording: boolean;
+  recording_fault?: string | null;
   ring_size: number;
   ws_clients: number;
   instruments: InstrumentStatus[];

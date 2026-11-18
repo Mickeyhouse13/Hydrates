@@ -34,6 +34,13 @@ export function SystemStatus() {
     <Stack gap="md">
       <Title order={3}>System Status</Title>
 
+      {status?.recording_fault && (
+        <Alert icon={<IconAlertTriangle size={16} />} color="red" variant="filled">
+          <Text size="sm" fw={700}>Experiment recording failed and was stopped.</Text>
+          <Text size="sm">{status.recording_fault}</Text>
+        </Alert>
+      )}
+
       <Alert icon={<IconAlertTriangle size={16} />} color="orange" variant="light">
         <Text size="sm" fw={600}>MONITORING ONLY</Text>
         <Text size="xs">

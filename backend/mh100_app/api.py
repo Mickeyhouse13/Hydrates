@@ -47,6 +47,10 @@ def configure(bus: "TelemetryBus", storage: "Storage"):
     global _bus, _storage
     _bus, _storage = bus, storage
     bus.record_sink = storage.append_telemetry
+    def on_record_failure(eid: str, t_s: float, event: dict):
+        storage.update_experiment(eid, status="failed", stopped_t_s=t_s)
+        storage.append_event(eid, event)
+    bus.record_failure_handler = on_record_failure
 
 
 def bus() -> "TelemetryBus":
@@ -74,6 +78,7 @@ async def status():
         "running": b._running,
         "experiment_id": b.experiment_id,
         "recording": b.recording,
+        "recording_fault": b.recording_fault,
         "ring_size": len(b.ring),
         "ws_clients": len(b._ws_clients),
         "instruments": b.instruments(),
@@ -346,6 +351,7 @@ async def start_experiment(eid: str):
     t = time.monotonic() - bus().t0
     store().update_experiment(eid, status="running", started_t_s=t)
     bus().experiment_id = eid
+    bus().recording_fault = None
     bus().recording = True
     return {"started": eid, "t_s": t}
 

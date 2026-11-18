@@ -81,6 +81,8 @@ class TelemetryBus:
         self.recording = False
         # Assigned by api.configure(); never persist frames outside an explicit recording.
         self.record_sink = None
+        self.record_failure_handler = None
+        self.recording_fault: str | None = None
         self.t0: float = 0.0
 
     # -- lifecycle ----------------------------------------------------------
@@ -132,14 +134,29 @@ class TelemetryBus:
                 sampled_wall_unix_s=time.time(),
             )
             fd = frame.model_dump(mode="json")
-            self.ring.append(fd)
-            if self.recording and self.experiment_id and self.record_sink is not None:
+            if self.recording and self.experiment_id:
                 try:
+                    if self.record_sink is None:
+                        raise RuntimeError("no experiment storage writer configured")
                     self.record_sink(self.experiment_id, fd)
                 except Exception:
-                    # Disk/storage failures cannot be hidden behind a fabricated successful sample.
-                    self.record_event('recording_write_failed', 'Storage write failed; inspect backend logs')
-                    logger.exception('Experiment %s recording write failed', self.experiment_id)
+                    # A disk fault is a FAILED recording, never a merely logged
+                    # warning with a still-green recording banner. In-memory
+                    # telemetry can continue, but scientific evidence cannot.
+                    failed_id = self.experiment_id
+                    self.recording_fault = "Experiment recording failed: inspect disk/storage and event log."
+                    logger.exception("Experiment %s recording failed; stopping evidence capture", failed_id)
+                    event = self.record_event("recording_write_failed", self.recording_fault)
+                    self.recording = False
+                    self.experiment_id = None
+                    fd["recording"] = False
+                    fd["recording_error"] = True
+                    if self.record_failure_handler is not None:
+                        try:
+                            self.record_failure_handler(failed_id, t, event)
+                        except Exception:
+                            logger.exception("Unable to persist the failed status of experiment %s", failed_id)
+            self.ring.append(fd)
             await self._broadcast(fd)
             await asyncio.sleep(self.sample_interval_s)
 
