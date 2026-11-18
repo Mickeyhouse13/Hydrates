@@ -50,3 +50,15 @@ async def test_docs_stay_reachable_without_the_key_even_when_one_is_configured(c
     monkeypatch.setenv(security.API_KEY_ENV_VAR, "s3cret")
     r = await client.get("/openapi.json")
     assert r.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_cookie_login_shell_is_public_while_data_api_is_private(client, monkeypatch):
+    """Regression: blocking '/' or compiled /assets stops login from rendering."""
+    monkeypatch.setenv(security.API_KEY_ENV_VAR, "s3cret")
+    for route in ("/", "/assets/app.js", "/experiments", "/favicon.svg"):
+        response = await client.get(route)
+        assert response.status_code != 401, f"Protected React shell route: {route}"
+    private = await client.get("/api/channels")
+    assert private.status_code == 401
+    assert (await client.get("/api/auth/status")).status_code == 200

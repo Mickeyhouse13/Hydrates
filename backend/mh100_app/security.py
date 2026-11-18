@@ -33,9 +33,8 @@ API_KEY_ENV_VAR = "MH100_API_KEY"
 
 # Paths that stay reachable without the key even when one is configured: the OpenAPI/docs UIs (so an
 # operator can see how to authenticate) and the SPA's own static assets (the dashboard has to be able to
-# load before it can send the key on its API calls). The API routes themselves (/api/*, /ws/*) are never
-# in this list.
-_UNPROTECTED_PATH_PREFIXES = ("/docs", "/openapi.json", "/redoc", "/api/auth/")
+# load before it can send the key on its API calls). The /api/* routes are protected except /api/auth/*; WebSockets
+# have their own handshake authorization.
 SESSION_COOKIE_NAME = "mh100_session"
 SESSION_TTL_SECONDS = 12 * 60 * 60
 
@@ -105,7 +104,12 @@ async def api_key_middleware(request: Request, call_next):
     """FastAPI/Starlette HTTP middleware enforcing `configured_api_key()` when one is set. A no-op
     (today's exact behaviour) when `MH100_API_KEY` is unset, so every existing local-bench deployment is
     unaffected unless the operator opts in."""
-    if request.url.path.startswith(_UNPROTECTED_PATH_PREFIXES):
+    # The HTML app shell and fingerprinted /assets/* JS/CSS MUST be public:
+    # otherwise an unauthenticated browser cannot even render the login page.
+    # Confidential data is behind /api/*; WebSockets use their own handshake
+    # authorization in api.ws_telemetry. A missing asset remains a 404, not
+    # a fake successful HTML response or a 401.
+    if not request.url.path.startswith("/api/") or request.url.path.startswith("/api/auth/"):
         return await call_next(request)
     if not is_authorized(request.headers, request.query_params):
         return JSONResponse({"error": "missing or invalid API key"}, status_code=401)
