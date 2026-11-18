@@ -20,8 +20,32 @@ def test_real_browser_login_websocket_recording_export_and_spa_routes(tmp_path):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         page = browser.new_page(viewport={"width": 1280, "height": 820})
-        page.goto(BASE, wait_until="domcontentloaded")
-        page.get_by_label("Monitoring access key").fill(DUMMY_KEY)
+        errors = []
+        page.on("pageerror", lambda err: errors.append("PAGE ERROR: " + str(err)))
+        page.on("console", lambda msg: errors.append("CONSOLE: " + msg.text) if msg.type == "error" else None)
+        response = page.goto(BASE, wait_until="domcontentloaded")
+        page.wait_for_timeout(1200)
+        auth_response = page.request.get(BASE + "/api/auth/status")
+        print("BROWSER DIAGNOSTICS: root HTTP", response.status if response else None,
+              "title", page.title(), "auth endpoint", auth_response.status,
+              "auth response", auth_response.json(), flush=True)
+        print("BROWSER BODY (unauthed, 700 chars):", page.locator("body").inner_text()[:700], flush=True)
+        print("BROWSER JS ERRORS:", errors[:12], flush=True)
+        try:
+            page.get_by_label("Monitoring access key").fill(DUMMY_KEY, timeout=12000)
+        except Exception:
+            path = os.environ.get("MH100_BROWSER_ARTIFACT")
+            if path:
+                dest = Path(path)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(dest), full_page=True)
+                dest.with_suffix(".html").write_text(page.content(), encoding="utf-8")
+                dest.with_suffix(".txt").write_text(
+                    "Response=" + str(response.status if response else "none") +
+                    "\\nAuth=" + str(auth_response.status) +
+                    "\\nBody=" + page.locator("body").inner_text()[:2000] +
+                    "\\nErrors=" + str(errors[:30]), encoding="utf-8")
+            raise
         page.get_by_role("button", name="Unlock dashboard").click()
         page.get_by_text("SIMULATION — Generated signals, no hardware").wait_for(timeout=30000)
         page.get_by_text("WebSocket connected").wait_for(timeout=20000)
