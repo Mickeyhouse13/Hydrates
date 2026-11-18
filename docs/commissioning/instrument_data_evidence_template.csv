@@ -1,0 +1,7 @@
+gate,device_model,software_version,record_file,original_sha256,clock_basis,unit_conventions,connection_observed,source_data_verified,reviewer,review_date,result,notes
+LABVIEW_CSV,,,,,,,,,,,NOT_TESTED,
+LABSPEC_RAMAN_TXT,,,,,,,,,,,NOT_TESTED,
+HORIBA_IMAGE_EXPORT,,,,,,,,,,,NOT_TESTED,
+TE_CONTROLLER_READBACK,,,,,,,,,,,NOT_TESTED,
+ISCO_READONLY_STATUS,,,,,,,,,,,NOT_TESTED,
+CROSS_INSTRUMENT_CLOCK_SYNC,,,,,,,,,,,NOT_TESTED,
