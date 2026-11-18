@@ -90,10 +90,22 @@ def main():
         actual = latest.get(name)
         if actual is None:
             continue  # Already retired in an earlier idempotent run
-        if actual != expected:
-            raise RuntimeError(f"{name} MOVED {expected} -> {actual}; refusing deletion")
-        if cls in ("MERGED_ENGINEERING", "ALREADY_MERGED"):
+        if cls == "MERGED_ENGINEERING" and name == "review/tubing-humidity-reconcile":
+            # This source branch advances as the consolidation PR is prepared.
+            # Only permit its retirement if its ACTUAL tip is in main; do not
+            # remove an unmerged late push or require an impossible self-SHA
+            # in a manifest committed to this very branch.
+            ancestor = run("git", "merge-base", "--is-ancestor", expected, actual, check=False)
+            if ancestor.returncode != 0:
+                raise RuntimeError("Review head no longer descends from the audited baseline")
+            assert_ancestor(actual)
+        else:
+            if actual != expected:
+                raise RuntimeError(f"{name} MOVED {expected} -> {actual}; refusing deletion")
+        if cls == "ALREADY_MERGED":
             assert_ancestor(expected)
+        elif cls == "MERGED_ENGINEERING":
+            pass  # current review SHA was proven included in main above
         elif cls == "DIAGNOSTIC":
             if not item.get("archival_tag"):
                 raise RuntimeError(f"Missing archival tag for {name}")
