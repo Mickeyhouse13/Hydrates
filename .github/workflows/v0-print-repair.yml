@@ -1,5 +1,8 @@
 name: MH-100 V0 print repair verification
 
+permissions:
+  contents: write
+
 on:
   pull_request:
     branches: [review/tubing-humidity-reconcile]
@@ -11,6 +14,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -48,6 +54,27 @@ jobs:
           else
             echo 'CAD regeneration failed. No print readiness assertion.'
             exit 1
+          fi
+      - name: Regenerate stale authoritative CAD and synchronize the draft PR outputs
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          TARGET_BRANCH: ${{ github.head_ref }}
+        run: |
+          if python -c 'import sys; from mh100.cad import check_stale; sys.exit(0 if check_stale.check()["stale"] else 1)'; then
+            echo "Committed CAD outputs are stale: regenerating authoritative source-derived files."
+            python -m mh100.cad.build
+            python -m pytest -q tests/test_v0_2_fit_check_repairs.py tests/test_v0_1_release.py
+            python -c 'from mh100.cad.v0_2_universal_package import build; build()'
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add outputs/cad outputs/plots outputs/calculations outputs/prototype_v0_1 outputs/prototype_v0_2
+            if ! git diff --cached --quiet; then
+              git commit -m "Regenerate source-matched CAD and audited V0 print outputs (still NOT print-approved)"
+              git push origin "HEAD:refs/heads/${TARGET_BRANCH}"
+            fi
+          else
+            echo "Authoritative CAD outputs are already current; no generated-geometry commit needed."
           fi
       - name: Archive generated candidate for independent examination
         if: always()
