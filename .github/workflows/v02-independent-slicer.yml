@@ -1,0 +1,33 @@
+name: MH-100 independent PrusaSlicer CLI smoke test (not print approval)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  independent-slicer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install independent CLI slicer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends prusa-slicer xvfb
+          prusa-slicer --version
+      - name: Slice 16 universal STL meshes plus coupon with GENERIC assumptions
+        run: |
+          mkdir -p "$RUNNER_TEMP/mh100-prusaslicer"
+          xvfb-run -a python scripts/validate_prusaslicer_cli.py --output "$RUNNER_TEMP/mh100-prusaslicer"
+      - name: Preserve report (NOT G-code and NOT machine-specific print instructions)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mh100-v02-independent-prusaslicer-cli-only
+          path: ${{ runner.temp }}/mh100-prusaslicer/
+          retention-days: 30
+          if-no-files-found: warn
