@@ -1,6 +1,6 @@
 {
   "report": "V1 functional-fabrication PASS/FAIL (load-bearing/thermal/sealed-function claims)",
-  "git_commit": "ab0ba1e69f7926431890dd0462100b9f95321f70",
+  "git_commit": "df62193064aa3f0ac42325aa5d4cb2c05c13dab4",
   "config": {
     "path": "A",
     "window_variant": "extended_50mm",
