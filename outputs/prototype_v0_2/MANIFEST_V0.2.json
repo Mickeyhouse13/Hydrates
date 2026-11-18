@@ -1,0 +1,49 @@
+{
+  "generated_utc": "2026-11-18T03:14:27+00:00",
+  "git_commit_at_generation": "56090fa18efadffb614b0e0aaea8b15209969a5c",
+  "source_v0_1_package": "/home/claude/hydrates/outputs/prototype_v0_1",
+  "config": {
+    "path": "A",
+    "window_variant": "extended_50mm",
+    "objective": "50x",
+    "tec_module": "single",
+    "interposer": true
+  },
+  "n_universal_stl_files": 14,
+  "n_step_reference_files": 14,
+  "files_sha256": {
+    "UNIVERSAL_STL/base_V0.2.stl": "f7efc0005aeff0b1eb66cfeb73e2c5e72477fe88920ad1dca30c2f1f3c35ae85",
+    "UNIVERSAL_STL/enclosure_lid_V0.2.stl": "3e54bdcefece0961351e028a14a7af4094bae3d6925178f89208a74c20997e9f",
+    "UNIVERSAL_STL/end_bracket_inlet_V0.2.stl": "edfc21be915ea7977d2535f57df7679b3c383717615e2e9494aa87b60735c669",
+    "UNIVERSAL_STL/end_bracket_outlet_V0.2.stl": "61a744d623c804cc41d0518322a805ff2f328d6335484a13d81825f64fbc8032",
+    "UNIVERSAL_STL/lid_port_insert_50x_V0.2.stl": "882b714b55f344145010c7653d925dd52c75f0ca5f62732ed4363e2550b79d1a",
+    "UNIVERSAL_STL/methane_feed_stub_V0.2.stl": "27510c7f994c4fe8a1cc780a15559771ed5487705fb31d72e6746c81ae81afde",
+    "UNIVERSAL_STL/outlet_stub_to_bpr_V0.2.stl": "cb547d9325da3501a5ab8021ed5ebda3bd8b144dbafe0bafb9e9a3fda7ba4a67",
+    "UNIVERSAL_STL/pressure_tap_stub_V0.2.stl": "d1e6cea9cb9badc841bc560ab241a34e7bb8ab9bc53665892392a9eec25cd34b",
+    "UNIVERSAL_STL/pt100_terminal_block_V0.2.stl": "e02d2643684759af6262a39613394d6e2f7e3ad69dd659cf5bec06f530a6b7fc",
+    "UNIVERSAL_STL/purge_inlet_V0.2.stl": "7e98c751a215e6be06e6e95220cea4ad53932d854c199cff526d8fba79561b48",
+    "UNIVERSAL_STL/purge_outlet_V0.2.stl": "b0849a2a1dbcc15df3416bbde0158d505694c9b845ae604c2e85afa63db80847",
+    "UNIVERSAL_STL/tec_envelope_HP127_single_V0.2.stl": "c96b76b95f18fdd2f4f2a28a612113f36cd5372b27bbe6739d608cccc9c6ed2d",
+    "UNIVERSAL_STL/tec_terminal_block_V0.2.stl": "350d4baad75ba7c4d4751ca4842498013cc2811129ce2632527c8215fee4cb9e",
+    "UNIVERSAL_STL/water_feed_stub_V0.2.stl": "0144481c2707fa36bb11dd428f4633c8674724887a8641dc1c1aebcad282a99b",
+    "STEP_REFERENCE/base_V0.2.step": "15546393a69ae4eb6899b674f87a337414144c5f08e49fc37a81f425f1bbc9ee",
+    "STEP_REFERENCE/enclosure_lid_V0.2.step": "378f1ba97df293731834d076b23aaec73fac19550c501ddeacde6d9002d991c6",
+    "STEP_REFERENCE/end_bracket_inlet_V0.2.step": "fff539335fb5e68a6103492d743ce8bcfdc065b10d67a422e2d094ca0485c038",
+    "STEP_REFERENCE/end_bracket_outlet_V0.2.step": "4c3afbeb025c1e688280c6b846646f1c898bcc3206361b8f647124138ee0b8cd",
+    "STEP_REFERENCE/lid_port_insert_50x_V0.2.step": "ef25598f1c23a3cab86904a19522d12f4ac64cadd9ba85c00c9090fe8d7a5a16",
+    "STEP_REFERENCE/methane_feed_stub_V0.2.step": "b2b58a17c1c6ccd6e729aec26f4794ab100dde16d4ae09177a325c3a2764864f",
+    "STEP_REFERENCE/outlet_stub_to_bpr_V0.2.step": "e7e6be19cb981a1c578591eb2d9ba6b8e26172908205fa5c0b43e93f32d40b4b",
+    "STEP_REFERENCE/pressure_tap_stub_V0.2.step": "a32a091c510444fcaa167261604c71eae5736cda9d25fbf1db4ae2d645659b98",
+    "STEP_REFERENCE/pt100_terminal_block_V0.2.step": "9b7778aad291f0f7d3bad4b2a6feaed3886beb10b38a7eda56a88da3f85aeb36",
+    "STEP_REFERENCE/purge_inlet_V0.2.step": "78bdd2727b35ffe8de19a2b1546488606dc824bfca5dcfbf92f7ab8d62c088e4",
+    "STEP_REFERENCE/purge_outlet_V0.2.step": "c0af887dd174806241e9876a6d8000291fd7ad5d774144d3cf9f949b80e9deb2",
+    "STEP_REFERENCE/tec_envelope_HP127_single_V0.2.step": "77f5f29bdf5feaf5c1857dd935c1023dda478df8f7d9c9eb37bf4c0a73a5aea8",
+    "STEP_REFERENCE/tec_terminal_block_V0.2.step": "360e11647a21023b834177ac01862fe111fbb016c877e4dc49b188899dd262a8",
+    "STEP_REFERENCE/water_feed_stub_V0.2.step": "de5130b025651509c2084ae9ec0df71bc7310bf5833031b2d56cbad23d041421"
+  },
+  "excluded_from_universal_stl": [
+    "enclosure_shell",
+    "retaining_frame"
+  ],
+  "exclusion_reason": "mesh-check FAIL (thin wall below 0.8mm print threshold); not approved for print -- see V0_mechanical_print_PASS_FAIL.json"
+}
