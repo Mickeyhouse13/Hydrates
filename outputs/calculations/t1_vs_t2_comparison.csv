@@ -1,14 +1,14 @@
 criterion,T1,T2,note
-cold-side load at rail 2 C [W],0.4606,0.562,"T2 = T1 + cartridge carriers 0.101 W (adjusters 8.3 mW + air gap 27.4 mW + exposed faces 65.6 mW, isothermal upper bound)"
-cold-side load at rail 5 C [W],0.3905,0.4766,"T2 = T1 + cartridge carriers 0.086 W (adjusters 7.0 mW + air gap 23.3 mW + exposed faces 55.8 mW, isothermal upper bound)"
-cold-side load increase T2 vs T1 [%],0.0,22.1,range: exposed-face term is an upper bound; lower bound drops it
-stainless adjusters instead of PEEK [W added to T2],,0.364,why the adjuster screws are PEEK (ceramic ball ASSUMED)
+cold-side load at rail 2 C [W],0.4529,0.5558,"T2 = T1 + cartridge carriers 0.103 W (adjusters 8.0 mW + air gap 27.4 mW + exposed faces 67.4 mW, isothermal upper bound)"
+cold-side load at rail 5 C [W],0.3839,0.4714,"T2 = T1 + cartridge carriers 0.087 W (adjusters 6.8 mW + air gap 23.3 mW + exposed faces 57.3 mW, isothermal upper bound)"
+cold-side load increase T2 vs T1 [%],0.0,22.8,range: exposed-face term is an upper bound; lower bound drops it
+stainless adjusters instead of PEEK [W added to T2],,0.352,why the adjuster screws are PEEK (ceramic ball ASSUMED)
 "hot-plate to base leak, hot plate 2 K above base [W]",0.078,0.0,T1 spacers/gas under the hot plate; T2 springs are warm-to-warm and the cold plate floats (no cold-node path)
 "hot-plate to base leak, hot plate 4 K above base [W]",0.1561,0.0,T1 spacers/gas under the hot plate; T2 springs are warm-to-warm and the cold plate floats (no cold-node path)
 rail end temperature rise (T1) [K],0.0008,,end load 0.1 mW per end; rail as a fin on the passive TEC conductance K/A = 419 W/m2K (CP040 K)
-rail end temperature rise (T2) [K],,0.3627,end load 43.2 mW per end; rail as a fin on the passive TEC conductance K/A = 419 W/m2K (CP040 K)
-capillary drop on cooling 17 K [um],2.08,7.06,"wave DOF at 532 nm: 10x 8.5 um, 50x 1.26 um (manufacturer 50x DOF 0.65 um): T2 drop = 0.83 DOF at 10x, 5.6 DOF at 50x; refocus after cool-down in both, mandatory for 50x"
+rail end temperature rise (T2) [K],,0.3681,end load 43.8 mW per end; rail as a fin on the passive TEC conductance K/A = 419 W/m2K (CP040 K)
+capillary drop on cooling 17 K [um],2.08,7.26,"wave DOF at 532 nm: 10x 8.5 um, 50x 1.26 um (manufacturer 50x DOF 0.65 um): T2 drop = 0.85 DOF at 10x, 5.8 DOF at 50x; refocus after cool-down in both, mandatory for 50x"
 "rail height set-up repeatability, RSS [um]",122.5,10.4,ASSUMED tolerance chains (TEC thickness/interface in T1; ball-seat + thread backlash in T2); replace with datasheet/measured values
 carrier axial stiffness / compression under 0.5 N [N/um | um],TEC stack stiffness UNKNOWN (module datasheet),5.09 | 0.10,three PEEK screws in parallel; creep not included (PEEK under sustained load: verify)
-thermal+structural part count in the cooled stack (CAD),16,18,"T2 adds carriers, adjusters, springs, three seats; removes spacers/fasteners/strap/sink; counts are model parts, not fasteners or hose"
+thermal+structural part count in the cooled stack (CAD),18,20,"T2 adds carriers, adjusters, springs, three seats; removes spacers/fasteners/strap/sink; counts are model parts, not fasteners or hose"
 assembly steps (qualitative),rail clamped onto the TEC stack; sensors and rail removed together with the stack,cartridge lifts out on three adjusters; TEC and cold plate stay; needs spring preload and thermal-interface re-seat each time,qualitative; no assembly time estimate

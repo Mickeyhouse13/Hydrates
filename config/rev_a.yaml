@@ -3,11 +3,13 @@
 capillary:
   id_um:               {value: 100,   tol_um: 4,  status: supplier}
   datasheet_od_um:     {value: 363,   tol_um: 10, status: supplier, note: "Molex 987651-3471; UNCLEAR whether this includes the coating"}
-  od_includes_coating: {value: true, status: PROVISIONAL, note: "supported by supplier table + Polymicro cross-section; not confirmed in writing by Molex. The earlier 393 um (bare-silica) reading is NOT in the active configuration; preserved in docs/assumptions_register.md A10"}
-  silica_od_um:        {value: 333, status: derived, note: "363 - 2*15"}
+  od_includes_coating: {value: true, status: supplier-confirmed, source: "Molex written reply to the owner, 2026-11-15", note: "363 +/-10 um OD includes the coating. The earlier 393 um (bare-silica) reading is NOT in the active configuration; preserved in docs/assumptions_register.md A10"}
+  silica_od_um:        {value: 333, status: supplier-target, source: "Molex written reply to the owner, 2026-11-15", note: "glass target OD; tolerance not stated; equals 363 - 2*15"}
   silica_wall_um:      {value: 116.5, status: derived, note: "(333 - 100)/2"}
   coating_um_per_side: {value: 15,    status: supplier-nominal}
-  finished_od_um:      {value: 363,  status: PROVISIONAL, note: "+/-10 um; groove, ferrule and seal remain provisional; do NOT substitute 375; 100 kpsi proof test is not an internal-pressure rating"}
+  finished_od_um:      {value: 363,  status: supplier-confirmed, source: "Molex written reply to the owner, 2026-11-15", note: "+/-10 um coated OD; groove/ferrule/seal drawings still to be designed (OD no longer the blocker); do NOT substitute 375"}
+  min_bend_radius_mm:  {value: 42.1, status: supplier, source: "Molex written reply to the owner, 2026-11-15", note: "recommended minimum to maximise lifetime, corresponds to 40 kpsi (275.8 MPa) surface stress; check: E*r_silica/R = 73 GPa*166.5 um/42.1 mm = 289 MPa"}
+  proof_test_kpsi:     {value: 100, status: supplier, source: "Molex written reply to the owner, 2026-11-15", note: "industry-standard flaw screen; NOT a working-stress allowable and NOT an internal-pressure rating"}
   operating_temperature_C: {value: [-65, 125], status: supplier}
   total_length_mm:     {value: 200,   status: proposed}
   cooled_length_mm:    {value: 50,    status: proposed}

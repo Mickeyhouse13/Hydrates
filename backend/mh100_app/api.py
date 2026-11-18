@@ -1,0 +1,392 @@
+"""REST + WebSocket API for the MH-100 dashboard.
+
+Every response includes the current mode.  LIVE mode never claims connected
+unless hardware is verified.  Simulated values are always tagged kind=simulated.
+"""
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import logging
+import time
+from typing import TYPE_CHECKING
+
+from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse, StreamingResponse
+
+from . import __version__
+from . import security
+from .channels import CHANNELS
+from .models import ExperimentCreate, Mode
+from .physics import (
+    analyze_frames,
+    classify_raman,
+    fluid_estimate_c,
+    hydro_summary,
+    plugging_prediction,
+    restriction_indicator,
+    t_eq_c,
+)
+
+if TYPE_CHECKING:
+    from .storage import Storage
+    from .telemetry import TelemetryBus
+
+logger = logging.getLogger("mh100.api")
+
+router = APIRouter()
+
+# These are set by main.py at startup
+_bus: TelemetryBus | None = None
+_storage: Storage | None = None
+
+
+def configure(bus: "TelemetryBus", storage: "Storage"):
+    global _bus, _storage
+    _bus, _storage = bus, storage
+
+
+def bus() -> "TelemetryBus":
+    assert _bus is not None
+    return _bus
+
+
+def store() -> "Storage":
+    assert _storage is not None
+    return _storage
+
+
+# ---------------------------------------------------------------------------
+# System
+# ---------------------------------------------------------------------------
+
+@router.get("/api/status")
+async def status():
+    b = bus()
+    return {
+        "mode": b.mode.value,
+        "version": __version__,
+        "channels": len(CHANNELS),
+        "uptime_s": time.monotonic() - b.t0 if b._running else 0,
+        "running": b._running,
+        "experiment_id": b.experiment_id,
+        "recording": b.recording,
+        "ring_size": len(b.ring),
+        "ws_clients": len(b._ws_clients),
+        "instruments": b.instruments(),
+    }
+
+
+@router.get("/api/mode")
+async def get_mode():
+    return {"mode": bus().mode.value}
+
+
+@router.post("/api/mode")
+async def set_mode(mode: str):
+    try:
+        m = Mode(mode)
+    except ValueError:
+        return JSONResponse({"error": f"invalid mode: {mode}"}, 400)
+    # changing mode requires a bus restart — the caller triggers that via main.py
+    return {"mode": m.value, "note": "mode change requires app restart to take effect"}
+
+
+@router.get("/api/channels")
+async def list_channels():
+    return {k: v.model_dump(mode="json") for k, v in CHANNELS.items()}
+
+
+@router.get("/api/instruments")
+async def instruments():
+    return {"mode": bus().mode.value, "instruments": bus().instruments()}
+
+
+# ---------------------------------------------------------------------------
+# Telemetry
+# ---------------------------------------------------------------------------
+
+@router.get("/api/telemetry/latest")
+async def telemetry_latest():
+    f = bus().latest()
+    if not f:
+        return {"frame": None, "mode": bus().mode.value}
+    return {"frame": f, "mode": bus().mode.value}
+
+
+@router.get("/api/telemetry/history")
+async def telemetry_history(since_s: float | None = None, last_n: int | None = Query(None, le=36000)):
+    return {"frames": bus().history(since_s=since_s, last_n=last_n), "mode": bus().mode.value}
+
+
+# ---------------------------------------------------------------------------
+# Video / imaging
+# ---------------------------------------------------------------------------
+
+@router.get("/api/video/frame")
+async def video_frame():
+    cam = bus().camera
+    if cam is None or not cam._connected:
+        return JSONResponse({"error": "camera not connected", "mode": bus().mode.value}, 503)
+    t = time.monotonic() - bus().t0
+    result = await cam.frame(t)
+    if result is None:
+        return JSONResponse({"error": "no frame available"}, 503)
+    frame_arr, meta = result
+    # encode as JPEG
+    try:
+        from PIL import Image
+        img = Image.fromarray(frame_arr)
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=85)
+        buf.seek(0)
+        headers = {
+            "X-Frame-Meta": json.dumps(meta),
+            "X-Mode": bus().mode.value,
+        }
+        return StreamingResponse(buf, media_type="image/jpeg", headers=headers)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, 500)
+
+
+@router.get("/api/video/stream")
+async def video_stream():
+    """MJPEG stream of camera frames."""
+    cam = bus().camera
+    if cam is None or not cam._connected:
+        return JSONResponse({"error": "camera not connected"}, 503)
+
+    async def generate():
+        while True:
+            t = time.monotonic() - bus().t0
+            result = await cam.frame(t)
+            if result is not None:
+                frame_arr, meta = result
+                from PIL import Image
+                img = Image.fromarray(frame_arr)
+                buf = io.BytesIO()
+                img.save(buf, format="JPEG", quality=80)
+                data = buf.getvalue()
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n"
+                    b"Content-Length: " + str(len(data)).encode() + b"\r\n\r\n"
+                    + data + b"\r\n"
+                )
+            await asyncio.sleep(1.0 / (cam.fps or 10))
+
+    return StreamingResponse(generate(), media_type="multipart/x-mixed-replace; boundary=frame")
+
+
+@router.post("/api/video/analyze")
+async def video_analyze(
+    roi_y0: int = 0, roi_y1: int = -1, roi_x0: int = 0, roi_x1: int = -1,
+    n_frames: int = Query(100, le=1000), baseline_n: int = 20,
+):
+    """Run nucleation detection + front tracking on the last n_frames from camera."""
+    cam = bus().camera
+    if cam is None or not cam._connected:
+        return JSONResponse({"error": "camera not connected"}, 503)
+    # collect frames
+    import numpy as np
+    frames, t_arr = [], []
+    t = time.monotonic() - bus().t0
+    for i in range(n_frames):
+        ti = t - (n_frames - 1 - i) * (1.0 / (cam.fps or 10))
+        result = await cam.frame(ti)
+        if result:
+            f, m = result
+            frames.append(f)
+            t_arr.append(m.get("t_s", ti))
+    if not frames:
+        return JSONResponse({"error": "no frames collected"}, 400)
+    roi = (roi_y0, roi_y1 if roi_y1 > 0 else frames[0].shape[0], roi_x0, roi_x1 if roi_x1 > 0 else frames[0].shape[1])
+    um_per_px = cam.um_per_px or 0.86
+    result = analyze_frames(frames, t_arr, roi, {"um_per_px": um_per_px, "um_per_px_sigma": 0.02}, baseline_n)
+    return {"analysis": result, "mode": bus().mode.value}
+
+
+# ---------------------------------------------------------------------------
+# Raman
+# ---------------------------------------------------------------------------
+
+@router.get("/api/raman/latest")
+async def raman_latest():
+    ram = bus().raman
+    if ram is None or not ram._connected:
+        return JSONResponse({"error": "raman not connected", "mode": bus().mode.value}, 503)
+    t = time.monotonic() - bus().t0
+    spec = await ram.spectrum(t)
+    if spec is None:
+        return {"spectrum": None, "mode": bus().mode.value}
+    return {"spectrum": spec.model_dump(mode="json"), "mode": bus().mode.value}
+
+
+@router.post("/api/raman/classify")
+async def raman_classify(resolution_cm1: float = 4.0):
+    ram = bus().raman
+    if ram is None or not ram._connected:
+        return JSONResponse({"error": "raman not connected"}, 503)
+    t = time.monotonic() - bus().t0
+    spec = await ram.spectrum(t)
+    if spec is None:
+        return JSONResponse({"error": "no spectrum available"}, 400)
+    result = classify_raman(spec.x_cm1, spec.y, resolution_cm1)
+    return {"classification": result, "mode": bus().mode.value}
+
+
+# ---------------------------------------------------------------------------
+# Analysis / physics
+# ---------------------------------------------------------------------------
+
+@router.get("/api/analysis/equilibrium")
+async def equilibrium(p_bar: float = 50.0):
+    return {"t_eq_c": t_eq_c(p_bar), "p_bar": p_bar, "note": "Klauda-Sandler via p2f"}
+
+
+@router.get("/api/analysis/hydro")
+async def hydro(
+    id_um: int = 100, l_cool_mm: float = 50, p_bar: float = 50,
+    t_c: float = 4.4, q_g_ul_min: float = 1.84, q_l_ul_min: float = 1.0,
+):
+    return {"hydro": hydro_summary(id_um, l_cool_mm, p_bar, t_c, q_g_ul_min, q_l_ul_min), "mode": bus().mode.value}
+
+
+@router.get("/api/analysis/restriction")
+async def restriction():
+    f = bus().latest()
+    if not f:
+        return {"indicator": None}
+    vals = f.get("values", {})
+    dp = vals.get("dp_mbar", {}).get("value")
+    if dp is None:
+        return {"indicator": None, "reason": "dp_mbar not available"}
+    # get model dp from hydro at current conditions
+    p_up = vals.get("p_up_bar", {}).get("value", 50) or 50
+    t_rail = vals.get("t_rail_c", {}).get("value", 4.4) or 4.4
+    h = hydro_summary(100, 50, p_up, t_rail, 1.84, 1.0)
+    dp_model = h.get("dP_total_mbar", dp)
+    return {"restriction": restriction_indicator(dp, dp_model), "mode": bus().mode.value}
+
+
+@router.get("/api/analysis/plugging")
+async def plugging():
+    return plugging_prediction()
+
+
+@router.get("/api/analysis/fluid_temperature")
+async def fluid_temp(t_rail_c: float):
+    t_fluid, sigma = fluid_estimate_c(t_rail_c)
+    return {"t_fluid_c": t_fluid, "sigma_k": sigma, "kind": "estimated", "note": f"rail + {t_fluid - t_rail_c:.2f} K offset (±{sigma})"}
+
+
+@router.get("/api/analysis/calibration")
+async def cal():
+    cam = bus().camera
+    um = cam.um_per_px if cam and cam.um_per_px else 0.86
+    sigma = getattr(cam, "um_per_px_sigma", 0.02)
+    return {"um_per_px": um, "um_per_px_sigma": sigma, "method": "adapter-reported", "mode": bus().mode.value}
+
+
+# ---------------------------------------------------------------------------
+# Experiments
+# ---------------------------------------------------------------------------
+
+@router.get("/api/experiments")
+async def list_experiments():
+    return {"experiments": [e.model_dump(mode="json") for e in store().list_experiments()], "mode": bus().mode.value}
+
+
+@router.post("/api/experiments")
+async def create_experiment(req: ExperimentCreate):
+    exp = store().create_experiment(req, bus().mode)
+    return {"experiment": exp.model_dump(mode="json")}
+
+
+@router.get("/api/experiments/{eid}")
+async def get_experiment(eid: str):
+    exp = store().get_experiment(eid)
+    if not exp:
+        return JSONResponse({"error": "not found"}, 404)
+    return {"experiment": exp.model_dump(mode="json")}
+
+
+@router.delete("/api/experiments/{eid}")
+async def delete_experiment(eid: str):
+    store().delete_experiment(eid)
+    return {"deleted": eid}
+
+
+@router.post("/api/experiments/{eid}/start")
+async def start_experiment(eid: str):
+    t = time.monotonic() - bus().t0
+    store().update_experiment(eid, status="running", started_t_s=t)
+    bus().experiment_id = eid
+    bus().recording = True
+    return {"started": eid, "t_s": t}
+
+
+@router.post("/api/experiments/{eid}/stop")
+async def stop_experiment(eid: str):
+    t = time.monotonic() - bus().t0
+    store().update_experiment(eid, status="stopped", stopped_t_s=t)
+    bus().experiment_id = None
+    bus().recording = False
+    return {"stopped": eid, "t_s": t}
+
+
+@router.post("/api/experiments/{eid}/event")
+async def add_event(eid: str, label: str, detail: str = "", channel: str | None = None):
+    ev = bus().record_event(label, detail, channel)
+    store().append_event(eid, ev)
+    return {"event": ev}
+
+
+@router.get("/api/experiments/{eid}/export/json")
+async def export_json(eid: str):
+    return store().export_json(eid)
+
+
+@router.get("/api/experiments/{eid}/export/csv")
+async def export_csv(eid: str):
+    d = store()._exp_dir(eid) / "telemetry.csv"
+    if not d.exists():
+        return JSONResponse({"error": "no telemetry data"}, 404)
+    return StreamingResponse(open(d, "rb"), media_type="text/csv",
+                             headers={"Content-Disposition": f"attachment; filename={eid}_telemetry.csv"})
+
+
+# ---------------------------------------------------------------------------
+# Events
+# ---------------------------------------------------------------------------
+
+@router.get("/api/events")
+async def list_events():
+    return {"events": bus().events, "mode": bus().mode.value}
+
+
+# ---------------------------------------------------------------------------
+# WebSocket
+# ---------------------------------------------------------------------------
+
+@router.websocket("/ws/telemetry")
+async def ws_telemetry(websocket: WebSocket):
+    # Opt-in access control (security.py, audit fix 2026-11-17): a no-op unless MH100_API_KEY is set.
+    # Browsers cannot set custom headers on a WebSocket handshake, so the key (when required) is passed
+    # as an ?api_key= query parameter instead of the X-API-Key header the HTTP middleware checks.
+    if not security.is_authorized(websocket.headers, websocket.query_params):
+        await websocket.close(code=4401)
+        return
+    await websocket.accept()
+    q = bus().subscribe()
+    try:
+        while True:
+            data = await q.get()
+            await websocket.send_json(data)
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        logger.exception("ws error")
+    finally:
+        bus().unsubscribe(q)

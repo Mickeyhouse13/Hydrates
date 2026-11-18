@@ -18,7 +18,8 @@ PLOTS = pathlib.Path(__file__).resolve().parents[3] / "outputs" / "plots"
 EXPLODE_DZ = {  # mm along +Z; grouped so the stack separates
     "enclosure_lid": 46, "enclosure_window": 46, "retaining_frame": 30, "optical_cover": 22,
     "capillary_silica": 12, "capillary_coating": 12, "cold_rail": 0, "pt100_inlet": 0, "pt100_mid": 0, "pt100_outlet": 0,
-    "insulation_lateral": -4, "tec_envelope": -10, "heat_rejection_block": -16, "insulation_plate": -22, "base": -32,
+    "insulation_lateral": -4, "tec_module_1": -10, "tec_module_2": -10, "tec_module_3": -10, "tec_envelope_HP127_single": -10,
+    "heat_rejection_block": -16, "insulation_plate": -22, "base": -32,
     "enclosure_shell": 14, "capillary_post_inlet": 4, "capillary_post_outlet": 4,
 }
 
@@ -117,7 +118,9 @@ def render_all(p, parts: list[Part], tag=""):
     out.append(_save(fig, "exploded", tag))
     # detail: window region iso
     fig = plt.figure(figsize=(9, 6)); ax = fig.add_subplot(111, projection="3d")
-    detail = [q for q in parts if q.name in ("base", "insulation_lateral", "insulation_plate", "cold_rail", "tec_envelope", "heat_rejection_block",
+    detail = [q for q in parts if q.name in ("base", "insulation_lateral", "insulation_plate", "cold_rail",
+                                              "tec_module_1", "tec_module_2", "tec_module_3", "tec_envelope_HP127_single",
+                                              "heat_rejection_block",
                                               "retaining_frame", "optical_cover", "capillary_silica", "capillary_coating", "enclosure_lid",
                                               "enclosure_window", "pt100_inlet", "pt100_mid", "pt100_outlet")]
     cutter = box(-45, 45, -40, 40, -100, 100)

@@ -3,12 +3,13 @@
 Coordinate system (fixed): X along the capillary, flow from -X (inlet) to +X (outlet); Y across; Z up.
 Origin = capillary centreline at the middle of the cooled length. All other z-levels are derived from it.
 
-ACTIVE Rev A capillary (scenario A, PROVISIONAL - written Molex confirmation outstanding): finished coated OD 363 +/-10 um,
-coating 15 um/side, silica OD 333 um (derived), ID 100 +/-4 um, silica wall 116.5 um (derived).
+ACTIVE Rev A capillary (scenario A, CONFIRMED in writing by Molex 2026-11-15): finished coated OD 363 +/-10 um,
+coating 15 um/side, silica OD 333 um (Molex glass target), ID 100 +/-4 um, silica wall 116.5 um (derived).
 Scenario "B" (363 um = bare silica, finished 393 um) is NOT part of the active configuration; it is retained only as a legacy
 sensitivity switch (the 393 um interpretation is recorded in docs/assumptions_register.md A10).
-OD-dependent features (groove, bores, cover height) are sized from the larger-OD bound (363+10 um) and are PROVISIONAL:
-do not release groove, ferrule or seal drawings. The 100 kpsi proof test is not an internal-pressure rating.
+OD-dependent features (groove, bores, cover height) are sized from the larger-OD bound (363+10 um). The OD is now confirmed, but the
+groove, ferrule and seal are not yet designed: do not release those drawings. Molex minimum bend radius 42.1 mm (40 kpsi, lifetime).
+The 100 kpsi proof test is a flaw screen, not an allowable stress or an internal-pressure rating.
 """
 from __future__ import annotations
 
@@ -45,8 +46,66 @@ class Params:
     groove_depth_fraction: float = 0.6          # of the larger finished OD (provisional; partial contact); only used by capillary_seating = "legacy"
     capillary_seating: str = "floor"            # "floor": the nominal capillary rests on the groove floor (gravity + retention; contact line + gas wedge); rail top z unchanged.
                                                 # "legacy": Rev A visual-review geometry, capillary axis 55 um ABOVE the floor (r_max + clearance): NOT a verified contact arrangement
-    tec_size: tuple = (60.0, 30.0, 3.5)         # generic envelope, not a selected module
+    # TEC decision (docs/tec_integration_decision.md, 2026-11-16): "CP50141x3" is the PROVISIONAL Rev A
+    # architecture (owner direction, pending the 5 verification items in that doc -- none complete; NOT
+    # fabrication-ready). "HP127_single" is the internal identifier only (kept for backward compatibility
+    # with existing config tags/exports) -- CORRECTED 2026-11-17: the real module it represents is the
+    # Tark Thermal Solutions CP14-127-06-L1-W4.5 (MFG P/N 56760-505, owner-supplied manufacturer datasheet),
+    # NOT the previously-assumed TE Technology HP-127-1.4-1.5-74. Still NOT drawn to a real cartridge
+    # interface (Path A would need the cartridge/base redesigned to go from the narrow 12 mm rail to this
+    # module's 40x40 mm cold face -- that redesign has not been done; the single envelope below is sized
+    # only for the comparison in the decision doc, not for fabrication).
+    tec_module: str = "CP50141x3"
+    tec_unit: tuple = (15.0, 15.0, 4.0)         # Same Sky CP50141 active footprint (SOURCED, docs/phase7_fluid_temperature_tec.md §4); used only if tec_module == "CP50141x3"
+    tec_centers_x: tuple = (-15.6, 0.0, 15.6)   # module centres along X (docs/physics_design/07_thermal_tec_configuration.md §4): 46.2 mm span, meets the <=0.05 K axial-uniformity criterion
+    tec_single_size: tuple = (40.0, 40.0, 3.81) # HP127_single fallback footprint -- real Tark CP14-127-06-L1-W4.5 active area (40x40 mm) and thickness (3.81 mm, suffix L1), SOURCED from the manufacturer datasheet (MFG P/N 56760-505; owner-supplied 2026-11-17; docs/phase7_fluid_temperature_tec.md §4). Replaces the earlier 62x62x3.5 mm PART-NUMBER ESTIMATE for the (incorrect) HP-127-1.4-1.5-74 assumption.
     heat_block: tuple = (60.0, 30.0, 6.0)       # heat-rejection interface placeholder
+    # ---- Path A monolithic T-spreader interposer (PROVISIONAL, geometry-only; owner-submitted concept,
+    # 2026-11-17, independently reviewed against this file's live values at commit f571422 -- see
+    # mh100_interposer_concept/README.md and docs/path_a_interposer_review.md). Disabled by default
+    # (thickness 0.0 -> every z-level formula below is byte-identical to its pre-existing value; this
+    # option changes NOTHING unless explicitly turned on). When enabled it inserts one extra copper layer
+    # between the rail and the TEC -- a wide spreader plate that lets the narrow 12 mm rail reach the full
+    # 40x40 mm TEC hot face (tec_module="HP127_single") that heat_block/insulation_outer above cannot
+    # currently support (heat_block[1]=30 mm is 10 mm narrower than that TEC -- confirmed from this same
+    # file, not merely asserted by the submitted concept). NOT validated: thermal contact resistance,
+    # fastener preload/clamp-bridge load path, and the resulting enclosure-width margin are all unverified
+    # (see docs/path_a_interposer_review.md Secs 3-5). Never combine with thermal_topology=="T2" (the
+    # spring-loaded floating cold plate and a rigid bolted spreader would overconstrain the assembly -- the
+    # concept's own README states this) or tec_module=="CP50141x3" (the interposer targets the single
+    # 40x40 mm module's footprint, not the 3-module row) -- __post_init__ raises if combined incorrectly.
+    path_a_interposer_thickness: float = 0.0     # mm; 0.0 = feature OFF (no geometry/levels change). 3.0 = the submitted concept's SPREADER_THICKNESS.
+    path_a_interposer_width: float = 50.0        # mm, across Y (SPREADER_WIDTH in the submitted concept); only used if thickness > 0
+    path_a_interposer_bolt_xy: tuple = (27.0, 22.5)   # mm, candidate M2 clearance-hole centres (+/-x, +/-y) on the spreader flanges -- DIMENSIONAL FEASIBILITY CANDIDATES only, not a fastener spec (concept's own framing)
+    path_a_interposer_bolt_hole_d: float = 2.2   # mm, M2 clearance (candidate)
+    # V0.2 item 3 fix, 2026-11-17 (owner instruction: "resolve the zero-clearance condition... compare
+    # enlargement of the enclosure against a narrower spreader"): with the interposer active, the lateral
+    # insulation's outer footprint (insulation_outer[1] = path_a_interposer_width + 2*insulation_thickness
+    # = 50 + 12 = 62 mm) exactly equals the enclosure's internal cavity width (base[1] - 2*enclosure_inset -
+    # 2*enclosure_wall = 70-4-4 = 62 mm) -- zero clearance, confirmed by direct OCC interference check
+    # (docs/path_a_interposer_review.md Sec.4).
+    #
+    # Narrowing the spreader (the other option asked for) is NOT taken: the submission's own concept
+    # (mh100_interposer_concept/README.md) already flags its 4 candidate M2 bolt holes at y=+/-22.5 mm on
+    # the 50-mm-wide flange as having only a 0.5 mm edge ligament beyond a 4 mm OD washer -- "too little to
+    # release without proper mechanical design" IN THE SUBMITTER'S OWN WORDS, at the CURRENT width.
+    # Narrowing the spreader shrinks that already-marginal edge ligament further (or forces the bolt
+    # pattern inward, shrinking the structural flange that holds the preload), compounding an unresolved
+    # fastener-design defect rather than fixing the clearance one. The submission's own text also
+    # recommends this direction ("Either modify the enclosure/insulation... or use Path A initially as an
+    # unsealed bench stage").
+    #
+    # So: enlarge the enclosure instead, by the minimum amount that gives a real, nonzero clearance.
+    # interposer_enclosure_clearance is that margin, per side -- 2.0 mm, a modest, explicit choice (smaller
+    # than the 6 mm/side insulation itself) meant to give real assembly/service margin for the compressible
+    # insulation sheet, not to be generous. Applied ONLY when path_a_interposer_thickness > 0 (__post_init__
+    # grows base[1] by exactly the shortfall, never more, and never for any configuration with the
+    # interposer off -- so every existing, non-interposer configuration's base/enclosure geometry stays
+    # BYTE-IDENTICAL, preserving the same invariant Sec.2 established for thickness=0). This does reopen
+    # the still-OPEN, unmeasured question of the real HORIBA stage/specimen-plate fit (task #79's finding:
+    # the earlier base-vs-stage check compared against the wrong figure and was removed, not resolved) --
+    # a 120x74 mm base is not verified against the real stage any more than the existing 120x70 mm one was.
+    interposer_enclosure_clearance: float = 2.0  # mm, per side, each side of the interposer's lateral insulation; only applied if path_a_interposer_thickness > 0
     insulation_plate_t: float = 2.0
     insulation_thickness: float = 6.0           # DECISION: 6 mm closed-cell AF/ArmaFlex (k 0.036 W/m.K) laterally around the cold stack; grade/installation to verify
     insulation_length: float = 100.0            # along X (posts abut at +/-50 mm)
@@ -68,6 +127,14 @@ class Params:
     cart_adjuster_top_gap: float = 2.5          # adjuster top below the carrier top (blind thread)
     spring_d: float = 4.0                       # cold-plate preload spring envelope [mm]
     coolant_line_d: float = 4.0                 # liquid-cooling line envelope (hose/tube not selected) [mm]
+    coolant_feedthrough_mount_hole_d: float = 13.0  # TH-01/TH-02 shell cut: the SELECTED real part (SMC KQ2E04-00
+                                                 # bulkhead union, 4 mm push-in x2, M12x1) needs a 13 mm mounting
+                                                 # hole for its threaded body -- the tube itself is only 4 mm, but
+                                                 # the fitting that has to pass through the wall is not (audit
+                                                 # finding 2026-11-17; was coolant_line_d + 2*penetration_clearance
+                                                 # = 5.0 mm, sized for tube clearance only, see
+                                                 # docs/dry_feedthrough_sealing.md and validation/dry_feedthrough_
+                                                 # sealing.py's SEALS["TH-01"]/["TH-02"] mount_hole_mm)
     coolant_x: tuple = (-26.0, -16.0)           # supply / return line positions along X
     coolant_manifold: tuple = (30.0, 14.0, 14.0)  # external manifold / quick-connect envelope (not designed)
     lid_port: tuple = (40.0, 14.0)              # standard lid-frame port for the swappable objective insert (10x primary, 50x provisional)
@@ -79,10 +146,21 @@ class Params:
     strap_end_y: float = 40.0                   # strap reaches the external sink here
     sink_block: tuple = (30.0, 30.0, 20.0)      # external finned-sink envelope outside the enclosure (not designed)
     tec_lead_d: float = 1.6
-    tec_lead_x: tuple = (18.0, 22.0)
     pt100_wire_d: float = 1.6
     penetration_clearance: float = 0.5          # radial/side clearance in shell cuts
     gasket_groove: tuple = (1.2, 0.8)           # lid O-ring groove width, depth in the shell rim (flush gasket)
+    # ---- dry-service connector mounting holes, corrected 2026-11-17 to the SELECTED real catalogue parts
+    # (src/mh100/validation/dry_feedthrough_sealing.py's SEALS dict) rather than tube/wire clearance alone.
+    # PW-01/IN-03/EN-01/EN-02/IN-04 -- see that module's docstring for the live-finding audit this answers.
+    pw01_mount_hole_d: float = 6.0              # MISUMI CRMPT-M6-2540 slim cable gland (TEC power leads, bundled)
+    # Optional V0 nonpressure fit-check routing: lowers the external gland without
+    # moving the three actual PT100 sensing pockets on the copper rail. The default
+    # stays zero so authoritative Rev A and all existing production comparisons
+    # are unchanged. V0 only; validate actual cable bend/strain-relief in the lab.
+    pt100_v0_exit_drop_mm: float = 0.0
+    pt100_mount_hole_d: float = 6.0             # MISUMI CRMPT-M6-2540 slim cable gland (IN-03, x3 inlet/mid/outlet)
+    purge_mount_hole_d: float = 13.0            # SMC KQ2E04-00 bulkhead union (EN-01/EN-02, same fitting family as TH-01/TH-02)
+    humidity_probe_mount_hole_d: float = 8.0    # Essentra standard open grommet (IN-04) -- already matches the probe's own drawn envelope diameter
     # ---- base (proposed) ----
     base: tuple = (120.0, 70.0, 8.0)
     # ---- retaining frame / enclosure ----
@@ -94,6 +172,53 @@ class Params:
     enclosure_window_glass: float = 0.5
     enclosure_inset: float = 2.0                # shell outer = base - 2*inset
     enclosure_slot_open_top: bool = True        # open-top end notches allow vertical cartridge removal (closed slots trap the capillary)
+    # V0.2 fix, 2026-11-17 (outputs/prototype_v0_1 mesh-check findings): the O-ring groove (gasket_groove,
+    # 1.2 mm wide) used to be centred in the plain 2.0 mm enclosure_wall, leaving only 0.4 mm of material
+    # on each side -- below any printable/machinable minimum. enclosure_rim_wall is a LOCAL, thicker wall
+    # used only in the top rim band (where seals.groove() cuts), leaving everywhere else -- penetrations,
+    # stack_y_envelope/insulation_outer, the interposer enclosure-margin check -- keyed to the unchanged
+    # enclosure_wall. enclosure_rim_band_height must cover gasket_groove[1] (0.8 mm) with margin; confirmed
+    # clear of every shell_cuts() Z-level (TH-01/02, PW-01, IN-03, EN-01/02, IN-04 all sit >=10 mm below it
+    # for every V0 config checked) so the thicker rim never intrudes on an existing penetration.
+    #
+    # CONSTRUCTION, not just margin: the rim band is built as an ADDITIVE boss (enclosure.py build():
+    # the original plain-wall shell, unioned with a separate boss solid that overlaps 1 mm past
+    # z_rim_start -- but never past z_lid_bottom itself -- into material the plain shell already has),
+    # not as two subtractive step-cuts sharing an exact coincident Z-face. The subtractive form was tried
+    # first and is NOT just a margin choice to avoid: at wr=4..9 it produced a different non-deterministic
+    # sliver (0.10-0.70 mm) at almost every value tried, regardless of margin size -- an OCC boolean
+    # coincident-face robustness issue, not a dimensional one. The additive boss does not have this
+    # failure mode. A first version of the boss over-extended its own top past z_lid_bottom (meant as
+    # "give it 1 mm of clean overlap," applied to the wrong end) and silently added an unwanted 1 mm
+    # protrusion above the real lid rim; fixed by capping the boss's own top at z1 exactly, leaving only
+    # its DOWNWARD overlap past z_rim_start for the union to grab onto solid material cleanly.
+    #
+    # wr=4.0 gives the groove a margin a=(wr-gasket_groove[0])/2=1.4 mm per side, verified (after the
+    # additive-boss fix) with the mesh check's own sampling raised to 4000 points (see v0_1_mesh_checks.py)
+    # to reliably see small-area features: min wall thickness 0.93 mm at 400 samples, but a genuine
+    # ~0.10 mm localized defect at 4000+ samples, unrelated to wr or the boss at all -- see the KNOWN,
+    # UNRESOLVED finding below.
+    #
+    # KNOWN, UNRESOLVED (left for owner decision, NOT fixed by any wr value tried: 4.0 through 9.0 all
+    # still fail here): the IN-03 (PT100) cable gland hole's own curved wall (radius pt100_mount_hole_d/2
+    # = 3 mm, centred at the rail height zs) comes within a FIXED 0.0999 mm of the O-ring groove's Z-start
+    # (z_lid_bottom - gasket_groove[1]) at its highest point, directly above each of the 3 PT100 holes --
+    # independent of enclosure_rim_wall, since the gap is set entirely by zs (real rail-height geometry)
+    # and the groove's own Z position (real gasket geometry), neither of which this parameter touches.
+    # This is a genuine design interference between two real, fixed features, not a construction defect:
+    # resolving it needs an owner decision (relocate the PT100 cable exit away from the rim; accept a
+    # local groove-path deviation around each hole; or qualify it as printer/process-dependent, the same
+    # path item 6 uses for retaining_frame) -- see docs/path_a_interposer_review.md Sec.6.
+    enclosure_rim_wall: float = 4.0             # local wall thickness in the O-ring rim band only
+    enclosure_rim_band_height: float = 1.5      # how far down from z_lid_bottom the thicker rim wall extends
+    # V0.2 fix, 2026-11-17: the lid-port-insert's own outer wall around the window glass seat pocket used
+    # to be (0.8/2 - lid_port_clearance - 0.1 seat-overcut) = 0.3 mm for the extended-window 50x config --
+    # a print-wall-thickness failure. lid_port_insert_wall_margin replaces that bare "0.8" constant (was
+    # inlined in enclosure.py); raised to leave a full 1.0 mm margin. Grows only the port/insert's OUTER
+    # size (already dynamically enlarged for a big window, per the pre-existing max() against the
+    # documented lid_port baseline) -- the window aperture and glass-seat dimensions, i.e. the optical
+    # geometry itself, are unchanged.
+    lid_port_insert_wall_margin: float = 2.2
     # ---- supports / fittings (simplified, provisional) ----
     post_x: float = 52.0
     post_size: tuple = (4.0, 6.0)
@@ -136,17 +261,143 @@ class Params:
             raise ValueError("unknown fastener_material")
         if self.od_scenario not in ("A", "B"):
             raise ValueError("od_scenario must be 'A' or 'B'")
+        if self.tec_module not in ("CP50141x3", "HP127_single"):
+            raise ValueError("tec_module must be 'CP50141x3' or 'HP127_single'")
         if self.capillary_seating not in ("floor", "legacy"):
             raise ValueError("capillary_seating must be 'floor' or 'legacy'")
         if self.capillary_id <= 0 or self.capillary_id >= self.silica_od:
             raise ValueError("capillary_id must be >0 and < silica_od")
         if self.rail_length < self.window_length + 2.0:
             raise ValueError("rail too short for the optical window")
+        if self.path_a_interposer_thickness > 0:
+            if self.thermal_topology != "T1":
+                raise ValueError("path_a_interposer_thickness > 0 requires thermal_topology='T1' -- mixing the "
+                                  "rigid bolted spreader with T2's spring-loaded floating cold plate would "
+                                  "overconstrain the assembly (the submitted concept's own README states this)")
+            if self.tec_module != "HP127_single":
+                raise ValueError("path_a_interposer_thickness > 0 requires tec_module='HP127_single' -- the "
+                                  "interposer spreads the narrow rail to this single 40x40 mm module's hot "
+                                  "face, not the CP50141x3 three-module row")
+            if self.path_a_interposer_width < self.rail_width:
+                raise ValueError("path_a_interposer_width must be >= rail_width (the spreader must be at least "
+                                  "as wide as the rail it spreads)")
+            # Item 3 fix (see interposer_enclosure_clearance's comment above for the full trade-study
+            # reasoning): grow base[1] (and so the whole enclosure built from it) only enough to give the
+            # interposer's lateral insulation stack a real, nonzero clearance -- never less than what the
+            # non-interposer default already provides (max(...) below), and never applied when the
+            # interposer is off (this whole branch is gated on path_a_interposer_thickness > 0).
+            required_ey = self.stack_y_envelope + 2 * self.insulation_thickness + 2 * self.interposer_enclosure_clearance
+            required_base_y = required_ey + 2 * self.enclosure_inset + 2 * self.enclosure_wall
+            if required_base_y > self.base[1]:
+                object.__setattr__(self, "base", (self.base[0], required_base_y, self.base[2]))
+
+    @property
+    def tec_size(self):
+        """Overall bounding footprint (x, y, z) of the selected TEC arrangement -- kept as a derived
+        property (not a stored field) so existing consumers that read p.tec_size[0..2] as "the TEC row's
+        overall footprint" (enclosure_thermal.py, illumination.py, eng_matrix.py) do not need to change
+        when the module selection changes. CP50141x3: x-span covers all 3 module centres + one module
+        width each end (-> 46.2 mm, matching the documented span); y/z = one module's width/thickness
+        (all 3 sit at the same y, z). HP127_single: the single module's own footprint."""
+        if self.tec_module == "HP127_single":
+            return self.tec_single_size
+        ux, uy, uz = self.tec_unit
+        span_x = (max(self.tec_centers_x) - min(self.tec_centers_x)) + ux
+        return (span_x, uy, uz)
+
+    @property
+    def tec_fitted_centers_x(self):
+        """CP50141x3 module centres that actually fit within the available stack length (p.stack_x), i.e. the
+        same set cooling_block.build() draws. Empty for HP127_single (that path is drawn as one envelope, not
+        per-module -- see tec_size). A short rail/cooled_length can drop the outer modules (or all of them);
+        this property is the single source of truth for "which modules are really there" so the drawing code
+        and the lead-clearance check (tec_lead_x) can never disagree about it."""
+        if self.tec_module != "CP50141x3":
+            return []
+        ux = self.tec_unit[0]
+        half_stack = self.stack_x / 2
+        return [x for x in self.tec_centers_x if -half_stack <= x - ux / 2 and x + ux / 2 <= half_stack]
+
+    @property
+    def tec_lead_x(self):
+        """(x, x) positions of the two external TEC power-lead feedthroughs. Found 2026-11-16: the previous
+        fixed constant (18.0, 22.0) sat squarely inside the CP50141x3 row's module 3 footprint (x 8.1-23.1 mm)
+        once that row was drawn as discrete modules -- a port-coordination defect, not a literal solid clash
+        (the leads route at a different z, below the TEC hot face), but still wrong: a lead meant to exit
+        beside the TEC was instead routed underneath one. Derived to sit just outside whichever TEC footprint
+        is actually drawn, within the rail margin, with >=1.5 mm clearance on both sides:
+          - CP50141x3: just past the outer edge of whichever modules actually fit (tec_fitted_centers_x),
+            not the nominal full-row span -- so a short rail that only fits the centre module still gets a
+            correctly-cleared lead position instead of an over-conservative one
+          - HP127_single (comparison envelope, not integrated): past that envelope's edge instead
+
+        Raises ValueError, rather than silently returning a position that violates clearance, when:
+          - CP50141x3 and NO module fits within stack_x at all (this tec_module choice is infeasible for the
+            given cooled_length/rail_length -- not just the lead, the cooling itself would not be drawn)
+          - the clearing position does not fit within the rail half-length (minus 1 mm end clearance) for
+            whichever footprint IS drawn
+
+        Found 2026-11-16 (second pass): the first version of this property silently clamped x0 with min(...),
+        which could place the lead back inside the module footprint on a short rail instead of failing loudly.
+        A design-infeasibility should stop the build, not produce geometry that quietly violates its own
+        clearance rule.
+
+        If the lead count itself needs to change (e.g. CP50141x3 modules wired in series externally still need
+        inter-module jumpers, or in parallel need up to 6 external leads), that is a separate, still-open
+        electrical-design item (docs/tec_integration_decision.md section 3 item 4: controller compatibility),
+        NOT resolved here -- this property only fixes WHERE the drawn 2-lead envelope exits, not how many
+        real leads exist."""
+        if self.tec_module == "CP50141x3":
+            fitted = self.tec_fitted_centers_x
+            if not fitted:
+                raise ValueError(
+                    f"tec_module='CP50141x3' is geometrically infeasible for cooled_length={self.cooled_length:.1f} mm "
+                    f"(stack_x={self.stack_x:.1f} mm): no 15 mm module fits within the available stack length, so "
+                    "there would be no TEC cooling at all, not just a lead-routing problem. Increase cooled_length, "
+                    "or use tec_module='HP127_single'."
+                )
+            edge = max(abs(x) + self.tec_unit[0] / 2 for x in fitted)
+        else:
+            edge = self.tec_size[0] / 2
+        x0 = edge + 1.5
+        x1 = x0 + 3.0
+        limit = self.rail_length / 2 - 1.0   # clearance to the physical rail end
+        if x1 > limit:
+            raise ValueError(
+                f"TEC lead feedthrough needs x in [{x0:.1f}, {x1:.1f}] mm to clear the {self.tec_module} footprint "
+                f"(edge {edge:.1f} mm), but the rail half-length minus end clearance is only {limit:.1f} mm "
+                f"(rail_length={self.rail_length:.1f} mm). This rail/TEC combination is not geometrically feasible "
+                "as specified -- lengthen the rail (cooled_length), or pick a different tec_module."
+            )
+        return (x0, x1)
+
+    @property
+    def tec_module_positions(self):
+        """(x, y) centre of each physical TEC module, y always 0 (modules sit on the rail centreline).
+        Empty list for HP127_single (drawn as one envelope in cooling_block.py, not per-module)."""
+        if self.tec_module == "HP127_single":
+            return []
+        return [(x, 0.0) for x in self.tec_centers_x]
+
+    @property
+    def stack_y_envelope(self):
+        """Widest Y-footprint of any single layer in the cold-to-hot stack (TEC row, heat-rejection block,
+        or -- when enabled -- the Path A interposer spreader, which at its proposed 50 mm width is wider
+        than either). Single source of truth for both insulation_outer (below) and cooling_block.py's
+        drawn heat_block width, so the two can never disagree about how wide the stack actually is."""
+        w = max(self.tec_size[1], self.heat_block[1])
+        if self.path_a_interposer_thickness > 0:
+            w = max(w, self.path_a_interposer_width)
+        return w
 
     @property
     def insulation_outer(self):
-        """(x, y) footprint of the lateral insulation: fixed length along X, TEC width + 2 x thickness across Y."""
-        return (self.insulation_length, self.tec_size[1] + 2 * self.insulation_thickness)
+        """(x, y) footprint of the lateral insulation: fixed length along X, widest stack layer (see
+        stack_y_envelope) + 2 x thickness across Y. Uses max(...) rather than tec_size[1] alone because
+        the insulation must wrap the whole cold-to-hot stack, and the layer widths can differ (e.g. the
+        CP50141x3 row is 15 mm wide, narrower than the 30 mm heat_block it sits under; the Path A spreader,
+        when enabled, is wider than both)."""
+        return (self.insulation_length, self.stack_y_envelope + 2 * self.insulation_thickness)
 
     @property
     def stack_x(self):
@@ -226,8 +477,15 @@ class Params:
         return self.z_rail_top - self.rail_thickness
 
     @property
+    def z_spreader_bottom(self):
+        """Bottom of the optional Path A interposer spreader layer (z_rail_bottom when the feature is off,
+        i.e. path_a_interposer_thickness == 0 -- this property then equals z_rail_bottom exactly, so nothing
+        downstream changes unless the feature is explicitly enabled)."""
+        return self.z_rail_bottom - self.path_a_interposer_thickness
+
+    @property
     def z_tec_bottom(self):
-        return self.z_rail_bottom - self.tec_size[2]
+        return self.z_spreader_bottom - self.tec_size[2]
 
     @property
     def z_heat_bottom(self):
@@ -380,6 +638,9 @@ class Params:
         return rows
 
 
-PROVISIONAL = ["groove_width/depth (OD unconfirmed)", "fitting/bore sizes", "cover_gap (best case 0)", "obj_margin (unknown)",
-               "TEC and heat-rejection envelopes (module not selected)", "all supports, brackets, posts, T-junction",
+PROVISIONAL = ["groove_width/depth (OD confirmed 363 +/-10 um; profile not designed)", "fitting/bore sizes", "cover_gap (best case 0)", "obj_margin (unknown)",
+               "TEC module CP50141x3 PROVISIONALLY selected (docs/tec_integration_decision.md); preload/clamp-bridge mechanism, "
+               "controller compatibility and transmitted-illumination-through-the-gaps are NOT designed/demonstrated",
+               "heat-rejection envelope (hot-side plate design not finalized for either TEC path)",
+               "all supports, brackets, posts, T-junction",
                "enclosure seals (omitted)", "wiring (omitted)"]

@@ -61,7 +61,7 @@ def fig3():
                (anchor("enclosure_shell", x=-57, z=-9), "enclosure shell"), (anchor("insulation_lateral", x=-45, z=-6), "6 mm lateral insulation"), (anchor("capillary_silica", x=0), "capillary (to scale)"),
                (anchor("capillary_post_outlet"), "capillary post"), (anchor("cartridge_end_outlet"), "PEEK carrier")]
         an.row_labels(ax, cz, top, y_zoom + 22, min_gap=235, x_max=W - 110, fs=7.8)
-        bot = [(anchor("cold_rail", x=-14, z=-2.0), "cold copper rail"), (anchor("tec_envelope", x=-14, z=-5.8), "TEC (envelope)"), (anchor("liquid_cold_plate", x=0, z=-10), "liquid cold plate"),
+        bot = [(anchor("cold_rail", x=-14, z=-2.0), "cold copper rail"), (anchor("tec_module_2", x=-14, z=-5.8), "TEC (envelope)"), (anchor("liquid_cold_plate", x=0, z=-10), "liquid cold plate"),
                (anchor("cold_plate_spring_2"), "spring (envelope)"), (anchor("cartridge_adjuster_3", z=-14), "ball adjuster (kinematic)"), (anchor("base", x=0, z=-22.5), "structural base")]
         an.row_labels(ax, cz, bot, y_zoom + HB - 30, min_gap=250, x_max=W - 150, fs=7.8)
         ly = y_zoom + HB + 30

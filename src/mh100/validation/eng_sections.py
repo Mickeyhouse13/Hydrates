@@ -46,7 +46,7 @@ def sec_basis(d: Doc, s):
         ["temperature of the gas/liquid state", f"{R.T_OP-273.15:.0f} °C", "K", "ASSUMED"],
         ["methane flow", f"{R.QG_SCCM} sccm at 273.15 K, 101 325 Pa", "m³/s", "ASSUMED"],
         ["water flow", f"{R.QL_ULMIN} µL/min", "m³/s", "ASSUMED"],
-        ["interfacial tension σ (CH4–water at the operating state)", f"{R.SIGMA_ASSUMED} N/m (placeholder)", "N/m", "ASSUMED — no sourced value is embedded; results that use it are marked and swept (§3.5)"],
+        ["interfacial tension σ (CH4–water at the operating state)", f"{R.SIGMA_ASSUMED} N/m", "N/m", "SOURCED — weighted linear fit σ(P,T) to Yasuda, Mori & Ohmura 2016 (57 pendant-drop points, rms 0.7 mN/m); 50 bar/5 °C is slightly outside the hydrate-free envelope (extrapolated)"],
         ["ambient / enclosure", "22 °C, h_amb 10 W/m²K (exposed-capillary model)", "K, W/m²K", "ASSUMED — see §5.5 for what this boundary condition does to the result"]])
 
 
@@ -130,7 +130,7 @@ def sec_hydro(d: Doc, s):
            ["ANALYTICALLY-CALCULATED", "ASSUMED", EST],
            "Re = ρ u d / μ ;  Ca = μ u / σ ;  We = ρ u² d / σ ;  Bo = Δρ g d² / σ ;  δ/r = 1.34 Ca^(2/3) / (1 + 3.35 Ca^(2/3))",
            "Aussillous & Quéré, Phys. Fluids 12, 2367 (2000) (film thickness behind a long bubble, wetting liquid, Ca ≪ 1; extends Bretherton, J. Fluid Mech. 10, 166 (1961)).",
-           "fully wetting water on silica; long bubbles (Taylor flow); u = j for the liquid-slug velocity; σ is the ASSUMED 0.07 N/m; viscosities at 50 bar, 5 °C.",
+           "fully wetting water on silica; long bubbles (Taylor flow); u = j for the liquid-slug velocity; σ = 0.0667 N/m from the Yasuda 2016 fit; viscosities at 50 bar, 5 °C.",
            [("ρ_l, μ_l", "water density, viscosity", "kg/m³, Pa·s"), ("ρ_g, μ_g", "methane density, viscosity", "kg/m³, Pa·s"), ("σ", "interfacial tension (ASSUMED)", "N/m"), ("δ", "wall film thickness", "m")],
            [f"ρ_l = {s['rho_l']:.2f}, μ_l = {s['mu_l']:.4e}; ρ_g = {s['rho_g']:.3f}, μ_g = {s['mu_g']:.4e}",
             f"Re_l = ρ_l j_l d/μ_l = {s['rho_l']:.1f} × {s['jl']:.4e} × 1e-4 / {s['mu_l']:.4e} = {s['Re_l']:.4f}", f"Re_g = ρ_g j_g d/μ_g = {s['Re_g']:.4f} ;  Re_slug (liquid at j) = {s['Re_slug']:.4f}",
@@ -154,14 +154,14 @@ def sec_hydro(d: Doc, s):
     # pressure drop
     d.calc("3.5 Pressure drop: liquid-only (validated form) vs two-phase (provisional)",
            ["ANALYTICALLY-CALCULATED", "LITERATURE-VERIFIED", EST],
-           "single phase: ΔP = 128 μ L Q / (π d⁴)  (Hagen–Poiseuille);  Taylor flow: ΔP ≈ ΔP_liquid-slugs + ΔP_gas-slugs + N · 7.16 (3Ca)^(2/3) σ / r  (Bretherton)",
+           "single phase: ΔP = 128 μ L Q / (π d⁴)  (Hagen–Poiseuille);  Taylor flow: ΔP ≈ ΔP_liquid-slugs + ΔP_gas-slugs + N · 3.58 (3Ca)^(2/3) σ / r = N · 7.16 (3Ca)^(2/3) σ / D  (Bretherton 1961)",
            "Hagen–Poiseuille: Bird, Stewart & Lightfoot, Transport Phenomena (exact for laminar, fully developed, incompressible flow); Bretherton, J. Fluid Mech. 10, 166 (1961) (pressure drop across one long bubble).",
            "laminar (Re ≪ 1), incompressible liquid, long bubbles, Teflon AF coating outside only (inner wall is silica), no fittings or tees, no hydrate. N bubbles in 50 mm is NOT known: it depends on the slug generator.",
            [("μ_l", "water viscosity", "Pa·s"), ("L", "length", "m"), ("Q", "volumetric flow", "m³/s"), ("N", "number of bubbles in L", "—"), ("r", "bore radius", "m")],
            [f"ΔP_liquid-only = 128 × {s['mu_l']:.4e} × 0.05 × {s['ql']:.4e} / (π × (1e-4)⁴) = {s['dp_liq']:.2f} Pa = {s['dp_liq']/100:.3f} mbar",
             f"liquid slugs at j: 32 μ_l j (1 − β) L / d² = 32 × {s['mu_l']:.4e} × {s['jt']:.4e} × {1-s['beta']:.4f} × 0.05 / 1e-8 = {32*s['mu_l']*s['jt']*(1-s['beta'])*0.05/1e-8:.2f} Pa (same as liquid-only: volume conservation)",
             f"gas slugs: 32 μ_g j β L / d² = {32*fl.viscosity(s['P'], s['T'], 'Methane')*s['jt']*s['beta']*0.05/1e-8:.2f} Pa",
-            f"per bubble: 7.16 (3 Ca)^(2/3) σ / r = 7.16 × {(3*s['Ca'])**(2/3):.4e} × {R.SIGMA_ASSUMED} / 5e-5 = {s['dp_bubble']:.1f} Pa"],
+            f"per bubble: 3.58 (3 Ca)^(2/3) σ / r = 3.58 × {(3*s['Ca'])**(2/3):.4e} × {R.SIGMA_ASSUMED} / 5e-5 = {s['dp_bubble']:.1f} Pa"],
            "ΔP_liquid-only = %.2f mbar (a lower bound for the two-phase flow); each bubble adds ≈ %.2f mbar; N = 10, 25, 50 bubbles → %.2f, %.2f, %.2f mbar total. The homogeneous 'mixture-viscosity' estimate in the code, %.3f mbar, is **below the liquid-only value and is rejected for design** (it is not a bound)." % (
                s["dp_liq"] / 100, s["dp_bubble"] / 100, (s["dp_liq"] + 10 * s["dp_bubble"]) / 100, (s["dp_liq"] + 25 * s["dp_bubble"]) / 100, (s["dp_liq"] + 50 * s["dp_bubble"]) / 100, s["dp_homog"] / 100),
            "ΔP ∝ d⁻⁴ and ∝ μ_l(T): ID ±4 µm gives ΔP × 1.17/0.85; viscosity at 5 °C vs 20 °C changes ΔP by ≈ 1.5×; the bubble term scales with σ^(1/3) (via (3Ca)^(2/3) σ).",

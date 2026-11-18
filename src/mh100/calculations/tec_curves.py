@@ -28,7 +28,7 @@ RATINGS = {
     "CP35147": {"imax": 3.5, "vmax": 2.1, "qmax": {27: 3.9, 50: 4.3}, "dtmax": {27: 68.0, 50: 75.0}, "r_ac_ohm": 0.44, "size_mm": (15.0, 15.0, 4.7), "tol_mm": (0.3, 0.3, 0.1), "lead_awg": 20},
     "CP20151": {"imax": 2.0, "vmax": 3.8, "qmax": {27: 3.7, 50: 4.0}, "dtmax": {27: 66.0, 50: 72.0}, "r_ac_ohm": 1.6, "size_mm": (15.0, 15.0, 5.02), "tol_mm": (0.3, 0.3, 0.1), "lead_awg": 22},
 }
-COMPRESSION_MPA = 1.0        # 'assembly compression 1 MPa' (page 2, column ambiguous: treated as the recommended assembly pressure; to be confirmed with the manufacturer)
+COMPRESSION_MPA = 1.0        # 'assembly compression 1 MPa' -- SOURCED from the Same Sky CP50141 datasheet SPECIFICATIONS table (single value, no tolerance band; same figure across the CP50/CP39H/CP90H family)
 
 
 def compression_force_n(module: str) -> float:

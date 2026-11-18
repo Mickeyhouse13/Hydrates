@@ -1,7 +1,7 @@
 plate,R_plate_K_W,coolant_C,feasible,I_A,I_over_Imax,P_el_W,Qh_W,Th_C,dT_K,capacity_ratio
-plate 0.10 K/W (Phase 7 assumption),0.1,15.0,True,0.526,0.105,0.341,0.962,15.363,15.514,19.031
-plate 0.10 K/W (Phase 7 assumption),0.1,20.0,True,0.668,0.134,0.618,1.239,20.467,20.619,17.737
-plate 0.10 K/W (Phase 7 assumption),0.1,25.0,True,0.837,0.167,1.043,1.664,25.627,25.779,16.407
-2 mm serpentine estimate 0.83 K/W,0.8267195767195765,15.0,True,0.545,0.109,0.373,0.994,16.098,16.249,18.846
-2 mm serpentine estimate 0.83 K/W,0.8267195767195765,20.0,True,0.698,0.14,0.686,1.307,21.443,21.594,17.487
-2 mm serpentine estimate 0.83 K/W,0.8267195767195765,25.0,True,0.885,0.177,1.183,1.804,26.992,27.143,16.052
+plate 0.10 K/W (Phase 7 assumption),0.1,15.0,True,0.524,0.105,0.338,0.952,15.359,15.509,19.246
+plate 0.10 K/W (Phase 7 assumption),0.1,20.0,True,0.666,0.133,0.615,1.229,20.463,20.614,17.937
+plate 0.10 K/W (Phase 7 assumption),0.1,25.0,True,0.834,0.167,1.037,1.651,25.623,25.773,16.593
+2 mm serpentine estimate 0.83 K/W,0.8267195767195765,15.0,True,0.543,0.109,0.37,0.984,16.087,16.237,19.061
+2 mm serpentine estimate 0.83 K/W,0.8267195767195765,20.0,True,0.696,0.139,0.682,1.296,21.43,21.581,17.687
+2 mm serpentine estimate 0.83 K/W,0.8267195767195765,25.0,True,0.882,0.176,1.177,1.791,26.977,27.127,16.236

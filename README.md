@@ -2,6 +2,18 @@
 Parametric 3D design, engineering calculations, and simulation of a continuous-flow methane-hydrate microreactor featuring UV-transparent fused-silica capillaries, temperature-controlled cooling, extended optical observation, and in situ Raman spectroscopy.
 
 
+## V0.2 Bambu Studio print preparation (NONFUNCTIONAL ONLY)
+
+The current 3D-print handoff is version-controlled in
+[outputs/prototype_v0_2/BAMBU_HANDOFF](outputs/prototype_v0_2/BAMBU_HANDOFF),
+with a complete [GitHub ZIP](outputs/prototype_v0_2/MH100_V02_Bambu_Studio_Handoff.zip).
+It is generated reproducibly using [scripts/build_bambu_handoff.py](scripts/build_bambu_handoff.py)
+and the [Bambu CI workflow](.github/workflows/bambu-v02-handoff.yml).
+[Release gates and print-run instructions](docs/prototype_v0_2/GITHUB_PRINT_HANDOFF.md)
+are authoritative: generic unsliced 3MF geometry is NOT a verified Bambu slice, the
+printer-specific V0 release is PENDING, and no pressure, methane, TEC preload,
+functional cooling, or optical glass retention is authorized.
+
 ## MH-100 Rev A at a glance
 
 ![MH-100 Rev A complete reactor (CAD render)](outputs/renderings/fig01_assembly_isometric.png)
@@ -39,6 +51,9 @@ Regenerate everything: `PYTHONPATH=src python -m mh100.viz.build_renderings` (ne
 
 
 **Physics-driven design (next milestone, no CAD change yet):** [docs/physics_design/00_index.md](docs/physics_design/00_index.md) - requirements matrix, governing equations, geometry optimisation, multiphysics uncertainty, contact / cover / modular cartridge, mixing and operating modes, thermal / TEC justification, pressure-boundary requirements, supplier register and the CAD design-change specification. Regenerate with `PYTHONPATH=src python -m mh100.validation.physics_design`.
+
+**Review 2026-11-15 (branch `review/tubing-humidity-reconcile`):** [docs/review_2026-11-15.md](docs/review_2026-11-15.md) - test run, spot-checks, findings; brief §3.2 closed as a model in [docs/tubing_comparison.md](docs/tubing_comparison.md) (Teflon AF tubing excluded by CH4 permeation, TSU100375 retained) and §8.13 in [docs/humidity_dewpoint.md](docs/humidity_dewpoint.md). Regenerate with `PYTHONPATH=src python -m mh100.validation.tubing_humidity_report`. Follow-up: σ sourced (Yasuda 2016), Bretherton cap term corrected (2×), feed sensible load from room temperature, and capillary routing/length from the Molex bend radius in [docs/capillary_routing.md](docs/capillary_routing.md) (`python -m mh100.validation.routing_report`). 2026-11-16: six further gaps closed by calculation — [stopped flow](docs/stopped_flow.md), [induction-time statistics](docs/induction_statistics.md), [methane release safety](docs/safety_release.md), [solubility](docs/solubility.md), [start-up and gas capacitance](docs/startup_dead_volume.md), [detection limits](docs/detection_limits.md) (`python -m mh100.validation.gap_report`); open items #39–43 record the decisions they raise; a [fluidic schematic](docs/fluidic_schematic.md) (`python -m mh100.validation.fluidic_schematic`) proposes the resolution of #39–41.
+
 
 # MASTER PROJECT BRIEF
 ---

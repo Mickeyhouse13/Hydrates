@@ -1,0 +1,4 @@
+{"t_s": 0.0, "label": "experiment_start", "detail": "Demo run begins"}
+{"t_s": 90.0, "label": "nucleation_detected", "detail": "Optical detection: front visible"}
+{"t_s": 115.0, "label": "raman_confirmation", "detail": "Hydrate large-cavity peak detected"}
+{"t_s": 300.0, "label": "experiment_stop", "detail": "Demo run ends"}

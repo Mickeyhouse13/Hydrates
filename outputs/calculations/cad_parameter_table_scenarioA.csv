@@ -19,8 +19,16 @@ rail_thickness,4.0
 groove_clearance,0.05
 groove_depth_fraction,0.6
 capillary_seating,floor
-tec_size,"(60.0, 30.0, 3.5)"
+tec_module,CP50141x3
+tec_unit,"(15.0, 15.0, 4.0)"
+tec_centers_x,"(-15.6, 0.0, 15.6)"
+tec_single_size,"(40.0, 40.0, 3.81)"
 heat_block,"(60.0, 30.0, 6.0)"
+path_a_interposer_thickness,0.0
+path_a_interposer_width,50.0
+path_a_interposer_bolt_xy,"(27.0, 22.5)"
+path_a_interposer_bolt_hole_d,2.2
+interposer_enclosure_clearance,2.0
 insulation_plate_t,2.0
 insulation_thickness,6.0
 insulation_length,100.0
@@ -40,6 +48,7 @@ cart_adjuster_y,5.0
 cart_adjuster_top_gap,2.5
 spring_d,4.0
 coolant_line_d,4.0
+coolant_feedthrough_mount_hole_d,13.0
 coolant_x,"(-26.0, -16.0)"
 coolant_manifold,"(30.0, 14.0, 14.0)"
 lid_port,"(40.0, 14.0)"
@@ -50,10 +59,14 @@ strap_t,4.5
 strap_end_y,40.0
 sink_block,"(30.0, 30.0, 20.0)"
 tec_lead_d,1.6
-tec_lead_x,"(18.0, 22.0)"
 pt100_wire_d,1.6
 penetration_clearance,0.5
 gasket_groove,"(1.2, 0.8)"
+pw01_mount_hole_d,6.0
+pt100_v0_exit_drop_mm,0.0
+pt100_mount_hole_d,6.0
+purge_mount_hole_d,13.0
+humidity_probe_mount_hole_d,8.0
 base,"(120.0, 70.0, 8.0)"
 frame_width,24.0
 frame_thickness,1.4
@@ -63,6 +76,9 @@ enclosure_lid_gap,0.5
 enclosure_window_glass,0.5
 enclosure_inset,2.0
 enclosure_slot_open_top,True
+enclosure_rim_wall,4.0
+enclosure_rim_band_height,1.5
+lid_port_insert_wall_margin,2.2
 post_x,52.0
 post_size,"(4.0, 6.0)"
 bracket_length,45.0
@@ -98,8 +114,8 @@ z_cover_top,0.7415
 z_frame_top,1.3873
 z_lid_top,3.3872999999999998
 z_front_lens,11.3415
-z_base_top,-18.5127
-z_base_bottom,-26.5127
+z_base_top,-19.0127
+z_base_bottom,-27.0127
 total_glass_in_path,1.0
 scan_limit_frame,29.283601360507525
 window_length_for_visible,27.716398639492475

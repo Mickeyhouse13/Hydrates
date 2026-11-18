@@ -1,5 +1,5 @@
 module,n_modules,case,cooldown_s_at_Imax_20C_coolant
-CP50141,1,"A 60 bar, 3 K",79.0
+CP50141,1,"A 60 bar, 3 K",78.0
 CP50141,1,"B 45 bar, 5 K",110.0
 CP50141,1,"C 30 bar, 1 K (ice-limited)",110.0
 CP50141,1,"D 80 bar, 1 K",53.0
@@ -16,7 +16,7 @@ CP50141,4,"B 45 bar, 5 K",26.0
 CP50141,4,"C 30 bar, 1 K (ice-limited)",26.0
 CP50141,4,"D 80 bar, 1 K",13.0
 CP35147,1,"A 60 bar, 3 K",114.0
-CP35147,1,"B 45 bar, 5 K",161.0
+CP35147,1,"B 45 bar, 5 K",160.0
 CP35147,1,"C 30 bar, 1 K (ice-limited)",162.0
 CP35147,1,"D 80 bar, 1 K",76.0
 CP35147,2,"A 60 bar, 3 K",54.0
@@ -33,7 +33,7 @@ CP35147,4,"C 30 bar, 1 K (ice-limited)",37.0
 CP35147,4,"D 80 bar, 1 K",18.0
 CP20151,1,"A 60 bar, 3 K",120.0
 CP20151,1,"B 45 bar, 5 K",170.0
-CP20151,1,"C 30 bar, 1 K (ice-limited)",172.0
+CP20151,1,"C 30 bar, 1 K (ice-limited)",171.0
 CP20151,1,"D 80 bar, 1 K",80.0
 CP20151,2,"A 60 bar, 3 K",58.0
 CP20151,2,"B 45 bar, 5 K",79.0

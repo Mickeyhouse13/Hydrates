@@ -70,7 +70,7 @@ EQUATIONS = [
     ("Hydrodynamics", [
         "j = Q / A ; u_tot = j_l + j_g ; Re = rho j d / mu ; Ca = mu u / sigma ; We = rho u^2 d / sigma ; Bo = delta_rho g d^2 / sigma",
         "Film (Aussillous-Quere, wetting liquid, Ca << 1): delta / r = 1.34 Ca^(2/3) / (1 + 3.35 Ca^(2/3)) ; bubble speed U_b = u / (1 - 2 delta/d)^2 (stagnant film)",
-        "Single-phase: dP = 128 mu L Q / (pi d^4) ; bubble cap: dP_b = 7.16 (3 Ca)^(2/3) sigma / r per bubble (Bretherton) ; unit cell L_b/d = 1 + Qg/Ql, L_s/d = 1 + Ql/Qg (squeezing scaling, NOT validated here)",
+        "Single-phase: dP = 128 mu L Q / (pi d^4) ; bubble cap: dP_b = 3.58 (3 Ca)^(2/3) sigma / r = 7.16 (3 Ca)^(2/3) sigma / D per bubble (Bretherton 1961) ; unit cell L_b/d = 1 + Qg/Ql, L_s/d = 1 + Ql/Qg (squeezing scaling, NOT validated here)",
         "Gas actual flow: Q_g = n_dot Z R T / P ; interfacial area per volume a = 4 (1 - 2 delta/d) beta / d ; diffusion time t_D = (d/2)^2 / D"],
      ["inlet: Q_l, Q_g set by the pumps (flow-rate BC); outlet: back pressure P_out (pressure BC); no-slip at the wall with a wetting film", "UNKNOWN: methane-water interfacial tension at 278 K / 50 bar (bracket 0.060-0.075 N/m; pure-water 0.0750 SOURCED by CoolProp), contact angle on silica", "the mixer sets the unit cell: NOT predicted (document 06)"]),
     ("Thermodynamics", [

@@ -13,3 +13,7 @@ PyYAML==6.0.3
 CoolProp==8.0.0
 opencv-python-headless==5.0.0.93
 pytest==9.2.0
+trimesh==5.2.1          # added 2026-11-17: V0.1 print-readiness mesh checks (watertight/manifold, wall-thickness
+                        # approximation, overhang/support heuristic) -- src/mh100/cad/v0_1_mesh_checks.py
+numpy-stl==4.1.4        # STL read/write fallback used by the same module when trimesh's loader is unavailable
+rtree==1.4.1            # spatial index trimesh's ray-triangle intersection needs for the wall-thickness sample

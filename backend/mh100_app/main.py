@@ -1,0 +1,159 @@
+"""MH-100 Laboratory Monitoring Application – FastAPI entry point.
+
+Usage:
+    # Simulation mode (default)
+    cd backend && uvicorn mh100_app.main:app --reload --port 8100
+
+    # Replay mode (point to a recorded dataset)
+    MH100_MODE=REPLAY MH100_REPLAY_DIR=../mh100_data/experiments/abc123 uvicorn mh100_app.main:app --port 8100
+
+    # Live mode (requires hardware – all instruments report disconnected/unsupported until drivers implemented)
+    MH100_MODE=LIVE uvicorn mh100_app.main:app --port 8100
+
+    # Live mode with the Raman file-watcher pointed at a real LabSpec 6 export folder (the sensor bus,
+    # TE controller, and camera still report disconnected/unsupported -- only the Raman path has an
+    # implemented, documented-format parser; see backend/mh100_app/adapters/live.py)
+    MH100_MODE=LIVE MH100_LIVE_RAMAN_WATCH_DIR=/path/to/labspec/export uvicorn mh100_app.main:app --port 8100
+"""
+from __future__ import annotations
+
+import logging
+import os
+import pathlib
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from . import __version__
+from .api import configure, router
+from .models import Mode
+from .kinetics_api import router as kinetics_router
+from .protocol_api import configure as configure_protocols
+from .protocol_api import router as protocol_router
+from .security import api_key_middleware, configured_api_key
+from .storage import Storage
+from .telemetry import TelemetryBus
+
+logger = logging.getLogger("mh100")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+
+# ---------------------------------------------------------------------------
+# Configuration from environment
+# ---------------------------------------------------------------------------
+
+MODE = Mode(os.environ.get("MH100_MODE", "SIMULATION"))
+REPLAY_DIR = os.environ.get("MH100_REPLAY_DIR", "")
+DATA_DIR = os.environ.get("MH100_DATA_DIR", "mh100_data")
+SAMPLE_INTERVAL = float(os.environ.get("MH100_SAMPLE_INTERVAL", "0.5"))
+PORT = int(os.environ.get("MH100_PORT", "8100"))
+# Folder LabSpec 6 is configured to auto-export .txt spectra into (docs/integration_architecture.md Sec.1).
+# Unset by default: LiveRaman then stays "disconnected" exactly as before, same as the other LIVE adapters,
+# until someone actually points it at a real export folder.
+LIVE_RAMAN_WATCH_DIR = os.environ.get("MH100_LIVE_RAMAN_WATCH_DIR") or None
+# Serial port the TE Technology controller's virtual COM port shows up on. Defaults to the repo's own
+# prior observation (COM9, docs/tec_integration_decision.md item 4) but is overridable since that
+# assignment can change across reboots/machines.
+LIVE_TE_CONTROLLER_PORT = os.environ.get("MH100_LIVE_TE_CONTROLLER_PORT", "COM9")
+# Which of the two candidate protocols (see LiveTETemperatureController's docstring, 2026-11-17 finding)
+# the physical controller actually speaks: "tc720" (USB, default) or "rs485" (TC-24-25-family, addressed).
+# This repo cannot determine which from software alone -- it's a one-glance physical check (nameplate, or
+# USB-B vs RS-485 terminal on the rear panel), so the operator sets it here once they've looked.
+LIVE_TE_CONTROLLER_PROTOCOL_FAMILY = os.environ.get("MH100_LIVE_TE_CONTROLLER_PROTOCOL_FAMILY", "tc720")
+# CORS origins allowed to call this API (audit fix, 2026-11-17: this used to be the unconditional
+# allow_origins=["*"] below, with no configured access control at all -- see security.py). Defaults to
+# the Vite dev server's own origins so `npm run dev` keeps working with zero configuration; an operator
+# exposing this app beyond their own machine should narrow this to the dashboard's real origin(s) AND
+# set MH100_API_KEY (security.py) -- CORS alone is not an access-control mechanism, it only restricts
+# which browser origins are allowed to read the response.
+CORS_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get(
+    "MH100_CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
+
+# ---------------------------------------------------------------------------
+# Adapter factory
+# ---------------------------------------------------------------------------
+
+
+def _make_bus() -> TelemetryBus:
+    if MODE == Mode.SIMULATION:
+        from .adapters.simulation import Scenario, SimCamera, SimRaman, SimSensors
+        scenario = Scenario()
+        sensors = SimSensors(scenario)
+        camera = SimCamera(scenario)
+        raman = SimRaman(scenario)
+    elif MODE == Mode.REPLAY:
+        from .adapters.replay import ReplayCamera, ReplayRaman, ReplaySensors, ReplaySet
+        rs = ReplaySet(REPLAY_DIR)
+        sensors = ReplaySensors(rs)
+        camera = ReplayCamera(rs)
+        raman = ReplayRaman(rs)
+    elif MODE == Mode.LIVE:
+        from .adapters.live import (LiveCamera, LiveCompositeSensors, LiveRaman, LiveSerialSensors,
+                                     LiveTETemperatureController)
+        # LiveSerialSensors listed first so the TE controller's real t_rail_c/t_rail_setpoint_c values
+        # take priority over its still-stubbed versions of the same two channels (see
+        # LiveCompositeSensors' docstring); LiveSerialSensors alone still owns the DAQ-only channels
+        # (pressure/flow), which stay honestly missing until a real DAQ is selected.
+        sensors = LiveCompositeSensors((LiveSerialSensors(),
+                                        LiveTETemperatureController(port=LIVE_TE_CONTROLLER_PORT,
+                                                                     protocol_family=LIVE_TE_CONTROLLER_PROTOCOL_FAMILY)))
+        camera = LiveCamera()
+        raman = LiveRaman(watch_dir=LIVE_RAMAN_WATCH_DIR)
+    else:
+        raise ValueError(f"unknown mode {MODE}")
+    return TelemetryBus(sensors, camera, raman, mode=MODE, sample_interval_s=SAMPLE_INTERVAL)
+
+
+# ---------------------------------------------------------------------------
+# App
+# ---------------------------------------------------------------------------
+
+app = FastAPI(
+    title="MH-100 Laboratory Monitoring",
+    version=__version__,
+    description="Methane-hydrate capillary microreactor monitoring dashboard. "
+                "This application is MONITORING ONLY – it does not actuate pumps, "
+                "BPR, pressure regulators, or TEC controllers.",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ALLOWED_ORIGINS,   # MH100_CORS_ALLOWED_ORIGINS; defaults to the Vite dev server only
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+# Opt-in shared-key access control (security.py) -- a no-op unless MH100_API_KEY is set. Registered
+# after CORSMiddleware so CORS preflight (OPTIONS) requests are still answered correctly; the actual
+# key check runs on every request once this middleware fires.
+app.middleware("http")(api_key_middleware)
+if configured_api_key() is None:
+    logger.warning("MH100_API_KEY is not set -- the API has NO access control. Fine for a single, "
+                    "isolated lab bench; set MH100_API_KEY before exposing this app to any network "
+                    "wider than this one machine (see mh100_app/security.py).")
+
+app.include_router(router)
+app.include_router(protocol_router)
+app.include_router(kinetics_router)
+
+# Serve frontend build if present
+_frontend = pathlib.Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+if _frontend.exists():
+    app.mount("/", StaticFiles(directory=str(_frontend), html=True), name="frontend")
+
+
+@app.on_event("startup")
+async def startup():
+    storage = Storage(DATA_DIR)
+    bus = _make_bus()
+    configure(bus, storage)
+    configure_protocols(storage)
+    await bus.start()
+    logger.info("MH-100 app started — mode=%s, version=%s", MODE.value, __version__)
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    from .api import _bus
+    if _bus:
+        await _bus.stop()
+    logger.info("MH-100 app shut down")

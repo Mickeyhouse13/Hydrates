@@ -1,0 +1,11 @@
+{
+  "min_tec_to_bolt_hole_mm": 6.3330343736592525,
+  "min_washer_edge_ligament_mm": 0.5,
+  "min_planar_clearance_to_negY_pt100_cable_mm": 2.2,
+  "total_z_stack_addition_mm": 3.0,
+  "new_hot_plate_width_mm": 50.0,
+  "remaining_internal_shell_y_clearance_per_side_mm": 6.0,
+  "rail_z_top_mm": -0.012699999999999989,
+  "spreader_z_bottom_mm": -7.0127,
+  "hot_plate_z_bottom_mm": -16.822699999999998
+}

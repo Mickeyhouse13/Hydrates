@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from mh100.calculations import (equilibrium as eq, fluids as f, geometry as g, thermal_network as tn, mechanical as m,
-                                fluidics as fl)
+                                fluidics as fl, heat_transfer as ht)
 
 OUT = pathlib.Path(__file__).resolve().parents[3] / "outputs"
 (OUT / "calculations").mkdir(parents=True, exist_ok=True)
@@ -88,7 +88,7 @@ def equilibration_and_budget():
     a_exposed = a_frame_top + a_frame_sides + a_cover
     a_ins = (2 * (60 + 12) * 4 + 2 * (60 + 30) * 3.5) * 1e-6
     t_ins = 7e-3     # lateral insulation thickness beside the 60x30 TEC in the 100x44 block
-    sens = 0.365e-3
+    sens = ht.feed_capacity_rate() * (295.15 - 278.15)   # feeds from 22 C room to a 5 C rail (was a 1-5 K pre-cool constant 0.365 mW)
     rows = []
     for h, k_ins in itertools.product(tn.H_AMB_RANGE, tn.K_INS_RANGE):
         for d_t in (22.0, 26.0, 32.0):

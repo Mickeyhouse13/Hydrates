@@ -2,7 +2,7 @@
   "scenario": "A",
   "objective": "10x",
   "thermal_topology": "T2",
-  "n_parts": 59,
+  "n_parts": 61,
   "interference": [],
   "cone_vignetting": {},
   "barrel_collisions": {},
@@ -18,11 +18,12 @@
     ]
   },
   "provisional_items": [
-    "groove_width/depth (OD unconfirmed)",
+    "groove_width/depth (OD confirmed 363 +/-10 um; profile not designed)",
     "fitting/bore sizes",
     "cover_gap (best case 0)",
     "obj_margin (unknown)",
-    "TEC and heat-rejection envelopes (module not selected)",
+    "TEC module CP50141x3 PROVISIONALLY selected (docs/tec_integration_decision.md); preload/clamp-bridge mechanism, controller compatibility and transmitted-illumination-through-the-gaps are NOT designed/demonstrated",
+    "heat-rejection envelope (hot-side plate design not finalized for either TEC path)",
     "all supports, brackets, posts, T-junction",
     "enclosure seals (omitted)",
     "wiring (omitted)"

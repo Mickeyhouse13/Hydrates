@@ -1,0 +1,38 @@
+"""Channel definitions (ids, units, provenance). Pressure channels state absolute vs gauge explicitly (rev_a.yaml: absolute)."""
+from __future__ import annotations
+
+from .models import ChannelDef, Kind
+
+CHANNELS: dict[str, ChannelDef] = {c.id: c for c in [
+    ChannelDef(id="p_up_bar", label="Upstream pressure", unit="bar abs", kind=Kind.MEASURED, pressure_reference="absolute",
+               description="WIKA A-10 at the upstream tee (owner-confirmed); ±0.5% of span",
+               uncertainty_note="±1.25 bar for 250 bar range variant; exact installed range unverified"),
+    ChannelDef(id="p_down_bar", label="Downstream pressure (BPR inlet)", unit="bar abs", kind=Kind.MEASURED, pressure_reference="absolute",
+               description="WIKA A-10 downstream of capillary / BPR inlet (owner-confirmed); ±0.5% of span"),
+    ChannelDef(id="dp_mbar", label="Differential pressure (COMPUTED)", unit="mbar", kind=Kind.ESTIMATED, pressure_reference="differential",
+               description="Computed as p_up − p_down from two WIKA A-10 absolute transducers. "
+                           "Resolution ±1770 mbar — NOT suitable for plugging onset detection (signal ~5-40 mbar). "
+                           "Gross blockage alarm only. See docs/wika_a10_dp_assessment.md.",
+               uncertainty_note="±1.77 bar (RSS of two ±0.5% span sensors). A dedicated DP transducer is recommended for quantitative plugging measurements."),
+    ChannelDef(id="t_rail_c", label="Cooling rail temperature", unit="°C", kind=Kind.MEASURED, description="PT100 in the copper rail (IEC 60751 class A)"),
+    ChannelDef(id="t_rail_setpoint_c", label="Rail setpoint", unit="°C", kind=Kind.MEASURED, description="controller setpoint (read-back, not actuated here)"),
+    ChannelDef(id="t_fluid_est_c", label="Fluid temperature (ESTIMATE)", unit="°C", kind=Kind.ESTIMATED,
+               description="t_rail + modelled contact offset (Phase 7 wedge model 0.34 ± 0.08 K); not a measurement",
+               uncertainty_note="offset model unvalidated; k=2 budget ±0.5–0.6 K on subcooling"),
+    ChannelDef(id="t_eq_c", label="Hydrate equilibrium temperature at p_up (MODEL)", unit="°C", kind=Kind.ESTIMATED,
+               description="Klauda–Sandler model at the measured upstream pressure"),
+    ChannelDef(id="subcooling_est_k", label="Subcooling (ESTIMATE)", unit="K", kind=Kind.ESTIMATED, description="t_eq − t_fluid_est"),
+    ChannelDef(id="t_hot_c", label="TEC hot side", unit="°C", kind=Kind.MEASURED, description="hot-plate sensor, if instrumented"),
+    ChannelDef(id="t_coolant_in_c", label="Coolant inlet", unit="°C", kind=Kind.MEASURED),
+    ChannelDef(id="tec_current_a", label="TEC current", unit="A", kind=Kind.MEASURED, description="controller read-back"),
+    ChannelDef(id="q_ch4_sccm", label="Methane flow", unit="sccm (0 °C, 1 atm)", kind=Kind.MEASURED,
+               description="Teledyne ISCO 65DM syringe pump (methane) — read-back via serial; volumetric converted to sccm at STP"),
+    ChannelDef(id="q_h2o_ul_min", label="Water flow", unit="µL/min", kind=Kind.MEASURED,
+               description="Teledyne ISCO 65DM syringe pump (water) — read-back via serial"),
+    ChannelDef(id="purge_slpm", label="N₂ purge", unit="sL/min", kind=Kind.MEASURED),
+    ChannelDef(id="enclosure_dewpoint_c", label="Enclosure dew point", unit="°C", kind=Kind.MEASURED),
+    ChannelDef(id="hydrate_status", label="Hydrate status (INFERRED)", unit="-", kind=Kind.INFERRED,
+               description="0 none, 1 optical change detected, 2 Raman-confirmed; classification is inference"),
+]}
+
+PRESSURE_CHANNELS = ("p_up_bar", "p_down_bar")

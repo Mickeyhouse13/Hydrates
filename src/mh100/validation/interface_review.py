@@ -166,7 +166,7 @@ def build():
           f"Pitch 15.6 mm = 15 mm + 0.3 mm body tolerance + 0.3 mm assembly clearance (ASSUMED): modules cannot abut. Three modules cover +/-23.1 mm: the 30 mm opening (+/-15 mm) is covered with 8 mm to spare, the 50 mm cooled length to within 1.9 mm at each end. "
           f"The rail is 12 mm wide, the module 15 mm: the cold-side contact footprint is {f(pre['F_cold_footprint_N']/1.0,0)} mm2 (12 x 15), overhanging by {pre['cold_overhang_each_side_mm']:.1f} mm each side; the hot face is the full 225 mm2.", "",
           "### 3.2 Compression, load path, rail bow", "",
-          f"Datasheet assembly compression 1 MPa (column ambiguous: **to be confirmed with Same Sky**) -> {pre['F_hot_N']:.0f} N per module on the hot face ({pre['F_cold_footprint_N']:.0f} N if the cold footprint is held to 1 MPa; 1.25 MPa on the 12 mm footprint at 225 N). "
+          f"Same Sky CP50141 datasheet-specified assembly compression 1 MPa (SOURCED; SPECIFICATIONS table, consistent across the CP50 family) -> {pre['F_hot_N']:.0f} N per module on the hot face ({pre['F_cold_footprint_N']:.0f} N if the cold footprint is held to 1 MPa; 1.25 MPa on the 12 mm footprint at 225 N). "
           f"Three modules: {3*pre['F_hot_N']:.0f} N.", "",
           table(["load path", "rail mid-span movement [um]", "consequence"],
                 [["carriers react the load at the rail ends (simple support, 60 mm span)", f(r["bow"][(3, "ends")], 0), "unacceptable: 5x the 60 um cover clearance and ~1.5 capillary diameters of rail curvature"],
@@ -214,7 +214,7 @@ def build():
                 [["wedge conductance and offsets", "`capillary_support.conductance` (re-uses `fluid_temperature.g_wedge`, same equations as `offset_wedge`)", "NUMERICALLY-SIMULATED, EXPERIMENTALLY-UNVALIDATED (delta0, seating unmeasured)"],
                  ["Hertz contact, conformity wavelength, bending", "`capillary_support.hertz_half_width`, `conformity_wavelength_m`", "ANALYTICALLY-CALCULATED; E_AF, mu, flatness ASSUMED"],
                  ["cover clearance stack", "`cover_clearance.stack`", "ANALYTICALLY-CALCULATED; tolerances ASSUMED"],
-                 ["rail bow, spring/screw loads, channels", "`tec_mounting`", "ANALYTICALLY-CALCULATED; 1 MPa preload to be confirmed by the manufacturer; module stiffness ASSUMED"],
+                 ["rail bow, spring/screw loads, channels", "`tec_mounting`", "ANALYTICALLY-CALCULATED; 1 MPa preload SOURCED from the Same Sky datasheet; module stiffness ASSUMED"],
                  ["TEC operating points", "extracted manufacturer curves via `tec_curve_report.operate`", "from the manufacturer curves (extrapolation flagged there)"],
                  ["pressure scenarios", "`pressure_interfaces`", "bounding estimates; ASSUMED volumes"]]), "",
           "## 6. Remaining fabrication blockers", "",

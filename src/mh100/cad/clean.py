@@ -68,12 +68,15 @@ def archive_stale(expected_all: set, dry_run=False) -> list:
 
 
 def write_manifest(variants: list, expected_all: set, moved: list):
+    from . import check_stale as S
+
     files = {}
     for rel in sorted(expected_all):
         f = ROOT / rel
         if f.exists():
             files[rel] = _sha(f)
     man = {"generated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "git_commit_at_generation": git_commit(),
+           "geometry_source_sha256": S.source_hash(),
            "generator": "PYTHONPATH=src python -m mh100.cad.build", "variants": variants, "n_files": len(files), "files_sha256": files,
            "archived_this_run": moved,
            "status": "PRELIMINARY geometry; every file here is generated, provisional and NOT fabrication-ready"}

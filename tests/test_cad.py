@@ -27,7 +27,8 @@ def part(parts, name):
 @pytest.mark.parametrize("s", ["A", "B"])
 def test_all_parts_are_valid_solids(built, s):
     p, parts = built[s]
-    assert len(parts) == 59       # T2 default: 56 (T1) - 4 spacers - 4 fasteners - strap/sink + 2 springs-> 4 springs, 2 coolant lines, manifold, 2 carriers, 3 adjusters, lid insert
+    assert len(parts) == 61       # T2 default: 56 (T1) - 4 spacers - 4 fasteners - strap/sink + 2 springs-> 4 springs, 2 coolant lines, manifold, 2 carriers, 3 adjusters, lid insert;
+                                   # CP50141x3 (2026-11-16): 1 generic tec_envelope -> 3 discrete tec_module_{1,2,3} = +2
     for x in parts:
         assert x.wp.val().isValid(), x.name
         assert x.volume > 0, x.name
@@ -166,7 +167,7 @@ def test_parameter_validation():
 # ---------- provisional flags and status ----------
 def test_provisional_parts_flagged_and_status_text(built):
     _, parts = built["A"]
-    unflagged = [x.name for x in parts if x.role in ("fluidic", "reference", "sensor", "enclosure", "thermal", "structure") and not x.provisional]
+    unflagged = [x.name for x in parts if x.role in ("fluidic", "reference", "sensor", "enclosure", "thermal", "structure", "power") and not x.provisional]
     assert unflagged == ["capillary_silica", "capillary_coating"]   # datasheet-based, but their OD is still scenario-dependent
     assert part(parts, "cold_rail").notes.lower().count("provisional") >= 1
 
@@ -263,7 +264,7 @@ FULL = Params(imaging_config="full")
 def test_default_has_only_the_stepped_objective_envelope(built):
     p, parts = built["A"]
     assert {x.name for x in parts if x.role == "imaging"} == {"objective_50x_envelope"}
-    assert len(A.build_parts(Params(imaging_config="none"))) == 58
+    assert len(A.build_parts(Params(imaging_config="none"))) == 60   # 58 + 2 (CP50141x3 discrete modules, see test_all_parts_are_valid_solids)
 
 
 def test_objective_envelope_is_stepped_from_the_drawing(built):
@@ -296,7 +297,7 @@ def test_imaging_envelope_does_not_overlap_physical_parts(built):
 def test_transmitted_illumination_is_blocked_by_the_cooled_stack(built):
     p, parts = built["A"]
     blocked = IM.imaging_checks(p, parts)["transmission_from_below_blocked_by"]
-    assert {"cold_rail", "tec_envelope", "liquid_cold_plate", "base"} <= set(blocked)
+    assert {"cold_rail", "tec_module_2", "liquid_cold_plate", "base"} <= set(blocked)   # centre module (x=0) sits under the vertical transmission ray
 
 
 def test_real_nose_needs_about_72_degrees_for_an_oblique_view():
@@ -361,6 +362,52 @@ def test_wall_penetrations_are_cut_and_the_wires_clear_them(built):
     sb = part(p1parts, "hot_side_strap").bbox()
     assert sb[3] == pytest.approx(p1.strap_end_y) and sb[2] == pytest.approx(p1.heat_block[1] / 2)  # T1: copper strap to the external sink
     assert {"hot_side_strap", "external_sink_block"} <= {x.name for x in p1parts} and not {x.name for x in p1parts} & {"coolant_line_supply", "cartridge_end_inlet"}
+
+
+def test_tec_lead_exit_clears_the_tec_module_footprint(built):
+    """Port-coordination regression guard (found 2026-11-16): the TEC power-lead feedthrough must exit
+    outside the X-span of whichever TEC footprint is drawn, not underneath it. The leads and the modules sit
+    at different Z levels (leads are on the hot side, below the module), so this was never a literal solid
+    interference -- `A.interference` would not have caught it -- but routing a lead's exit point directly
+    under a TEC module is still a design defect a real assembly would be built with. Covers both TEC paths."""
+    p = Params(tec_module="CP50141x3")       # the integrated, drawn-to-fit build target
+    half_span = p.tec_size[0] / 2
+    for x in p.tec_lead_x:
+        assert x > half_span, f"tec_lead_x={p.tec_lead_x} does not clear the TEC footprint half-span {half_span}"
+
+
+def test_tec_lead_x_raises_on_infeasible_short_rails_instead_of_silently_violating_clearance():
+    """Second-pass robustness fix (2026-11-16): the first version of tec_lead_x silently clamped the lead
+    position with min(...), which could place a lead back inside the module footprint when the rail was too
+    short. It must now raise ValueError instead of returning geometry that violates its own clearance rule."""
+    # Case 1: rail too short to fit even the centre CP50141 module -- there would be no TEC cooling at all.
+    p = Params(cooled_length=2.0, visible_length=1.0, window_length=4.0)
+    assert p.tec_fitted_centers_x == []
+    with pytest.raises(ValueError, match="no 15 mm module fits"):
+        _ = p.tec_lead_x
+
+    # Case 2: the centre module fits, but the rail is too short to also fit a clearing lead position.
+    p2 = Params(cooled_length=10.0, visible_length=6.0, window_length=12.0)
+    assert p2.tec_fitted_centers_x == [0.0]
+    with pytest.raises(ValueError, match="not geometrically feasible"):
+        _ = p2.tec_lead_x
+
+    # Case 3: CORRECTED 2026-11-17. "HP127_single" now represents the real Tark CP14-127-06-L1-W4.5
+    # (40x40 mm, half-span 20 mm, SOURCED from the owner-supplied datasheet) -- this is NARROWER than the
+    # previously-assumed (and wrong) 62x62 mm HP-127-1.4-1.5-74 footprint, so it DOES fit the default 60 mm
+    # rail (unlike the old assumption, which raised here). A short-enough rail still raises (Case 3b).
+    p3 = Params(tec_module="HP127_single")
+    assert p3.tec_lead_x[1] <= p3.rail_length / 2 - 1.0
+
+    # Case 3b: a rail short enough that even the real 40x40 mm module's lead clearance does not fit.
+    p3b = Params(tec_module="HP127_single", cooled_length=30.0, visible_length=20.0, window_length=28.0)
+    with pytest.raises(ValueError, match="not geometrically feasible"):
+        _ = p3b.tec_lead_x
+
+    # Sanity: a rail long enough for the full 3-module row AND lead clearance does not raise.
+    p4 = Params(cooled_length=50.0)
+    assert len(p4.tec_fitted_centers_x) == 3
+    assert p4.tec_lead_x[1] <= p4.rail_length / 2
 
 
 def test_gasket_is_flush_and_cartridge_still_lifts_with_the_plugs(built):

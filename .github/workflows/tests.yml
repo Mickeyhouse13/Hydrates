@@ -1,0 +1,60 @@
+name: Tests
+
+# Audit fix, 2026-11-17: neither branch had a CI workflow before this, so a green test suite was only
+# ever Claude's own execution results, never independently reproduced (see docs/decisions_log.md and
+# docs/mh100_engineering_gap_assessment.md Sec.8 P1 "Establish automated CI and independent review").
+# This runs both test suites (src/ physics+CAD, backend/ FastAPI app) and the CAD stale-geometry gate on
+# every push and pull request, so staleness or a failing test actually blocks a merge instead of being
+# something only a local `pytest` run would catch -- or, for the stale-geometry case, only a skip.
+
+on:
+  push:
+    branches: ["main", "review/**"]
+  pull_request:
+
+jobs:
+  test-src:
+    name: src/ (physics + parametric CAD)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # check_stale.py inspects git history, not just the working tree
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Install mh100 (+ cad, dev extras)
+        run: pip install -e ".[cad,dev]" "trimesh==5.2.1" "rtree==1.4.1"
+      - name: CAD stale-geometry gate
+        run: |
+          python -c "
+          import sys
+          from mh100.cad import check_stale as S
+          r = S.check()
+          if r['stale']:
+              msg = r.get('reasons') or [r.get('reason', 'unknown')]
+              print('CAD outputs are STALE relative to source:', msg)
+              print('Regenerate (see src/mh100/viz/build_renderings.py and the CAD export scripts) '
+                    'and commit the result before merging.')
+              sys.exit(1)
+          print('CAD outputs current as of manifest commit', r.get('manifest_commit'))
+          "
+      - name: pytest (src/)
+        run: python -m pytest -q
+
+  test-backend:
+    name: backend/ (FastAPI dashboard)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Install mh100 (core only -- backend's physics bridge doesn't need the cad extra)
+        run: pip install -e .
+      - name: Install backend requirements
+        run: pip install -r backend/requirements.txt
+      - name: pytest (backend/)
+        run: python -m pytest backend/tests -q

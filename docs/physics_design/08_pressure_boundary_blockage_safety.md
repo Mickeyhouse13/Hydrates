@@ -27,7 +27,7 @@ Nothing here edits the CAD, selects or purchases a component, or releases a pres
 | S3 | locked liquid warms (stopped-flow mode, line isolated) | +41 bar for 5 -> 20 C; +68 bar for 5 -> 25 C | water-filled rigid segment between closed valves, 50 bar start | stopped-flow isolation needs thermal-expansion relief or a gas-cushion / compliant volume: NOT qualified |
 | S4 | back-pressure regulator or downstream valve fails closed | same as S1 at the pump flow | regulator spring/diaphragm failure (ASSUMED mode) | relief upstream of the regulator; do not rely on the regulator as a relief |
 | S5 | regulator or valve fails open / capillary breaks downstream | loss of back pressure; flow limited by pump and tube bore | 100 um bore, 50 bar: flow ~ pump limit | pump flow limit; vent to a defined location; methane detection |
-| S6 | capillary breaks inside the sealed enclosure | 24 J, +0.5 bar / 245 J, +5.0 bar / 1665 J, +33.9 bar | 60 bar; connected gas 1 / 10 / 68 mL; enclosure 142 mL | enclosure relief to an approved vent; limit connected methane inventory; fragment containment; flammable-gas management |
+| S6 | capillary breaks inside the sealed enclosure | 24 J, +0.5 bar / 245 J, +4.9 bar / 1665 J, +33.1 bar | 60 bar; connected gas 1 / 10 / 68 mL; enclosure 145 mL | enclosure relief to an approved vent; limit connected methane inventory; fragment containment; flammable-gas management |
 | S7 | pump over-range | ISCO 65DM range 690 bar vs documented 5000 psi (345 bar) union and 200 bar BPR | documented ratings (SOURCED) | pump pressure limit and relief set pressure below the lowest documented component rating, with the capillary rating still unknown |
 
 ## 3. Requirements

@@ -29,7 +29,7 @@ Rev A design case (README example, `config/rev_a.yaml`): **ASSUMED** operating s
 | temperature of the gas/liquid state | 5 °C | K | ASSUMED |
 | methane flow | 0.1 sccm at 273.15 K, 101 325 Pa | m³/s | ASSUMED |
 | water flow | 1.0 µL/min | m³/s | ASSUMED |
-| interfacial tension σ (CH4–water at the operating state) | 0.07 N/m (placeholder) | N/m | ASSUMED — no sourced value is embedded; results that use it are marked and swept (§3.5) |
+| interfacial tension σ (CH4–water at the operating state) | 0.0667 N/m | N/m | SOURCED — weighted linear fit σ(P,T) to Yasuda, Mori & Ohmura 2016 (57 pendant-drop points, rms 0.7 mN/m); 50 bar/5 °C is slightly outside the hydrate-free envelope (extrapolated) |
 | ambient / enclosure | 22 °C, h_amb 10 W/m²K (exposed-capillary model) | K, W/m²K | ASSUMED — see §5.5 for what this boundary condition does to the result |
 
 
@@ -224,7 +224,7 @@ Re = ρ u d / μ ;  Ca = μ u / σ ;  We = ρ u² d / σ ;  Bo = Δρ g d² / σ
 
 **Reference:** Aussillous & Quéré, Phys. Fluids 12, 2367 (2000) (film thickness behind a long bubble, wetting liquid, Ca ≪ 1; extends Bretherton, J. Fluid Mech. 10, 166 (1961)).
 
-**Physical assumptions:** fully wetting water on silica; long bubbles (Taylor flow); u = j for the liquid-slug velocity; σ is the ASSUMED 0.07 N/m; viscosities at 50 bar, 5 °C.
+**Physical assumptions:** fully wetting water on silica; long bubbles (Taylor flow); u = j for the liquid-slug velocity; σ = 0.0667 N/m from the Yasuda 2016 fit; viscosities at 50 bar, 5 °C.
 
 **Variables**
 
@@ -241,13 +241,13 @@ Re = ρ u d / μ ;  Ca = μ u / σ ;  We = ρ u² d / σ ;  Bo = Δρ g d² / σ
 ρ_l = 1002.36, μ_l = 1.5113e-03; ρ_g = 38.909, μ_g = 1.1568e-05
 Re_l = ρ_l j_l d/μ_l = 1002.4 × 2.1221e-03 × 1e-4 / 1.5113e-03 = 0.1407
 Re_g = ρ_g j_g d/μ_g = 1.3161 ;  Re_slug (liquid at j) = 0.4003
-Ca = 1.5113e-03 × 6.0351e-03 / 0.07 = 1.3030e-04
-We = 1002.4 × 6.0351e-03² × 1e-4 / 0.07 = 5.215e-05
-Bo = (1002.4 − 38.9) × 9.80665 × 1e-8 / 0.07 = 1.350e-03
-Ca^(2/3) = 2.5702e-03 ; δ/r = 1.34 × 2.5702e-03 / (1 + 3.35 × 2.5702e-03) = 3.4146e-03 ; δ = 0.171 µm
+Ca = 1.5113e-03 × 6.0351e-03 / 0.0667 = 1.3675e-04
+We = 1002.4 × 6.0351e-03² × 1e-4 / 0.0667 = 5.473e-05
+Bo = (1002.4 − 38.9) × 9.80665 × 1e-8 / 0.0667 = 1.417e-03
+Ca^(2/3) = 2.6542e-03 ; δ/r = 1.34 × 2.6542e-03 / (1 + 3.35 × 2.6542e-03) = 3.5253e-03 ; δ = 0.176 µm
 ```
 
-**Result:** Re ≈ 0.14–1.3 (creeping flow), Ca = 1.30e-04, We = 5.2e-05, Bo = 1.3e-03; film δ = 0.17 µm (0.68 % of the cross-section) (model prediction, EXPERIMENTALLY UNVALIDATED; the flow-geometry figure draws the film exaggerated).
+**Result:** Re ≈ 0.14–1.3 (creeping flow), Ca = 1.37e-04, We = 5.5e-05, Bo = 1.4e-03; film δ = 0.18 µm (0.71 % of the cross-section) (model prediction, EXPERIMENTALLY UNVALIDATED; the flow-geometry figure draws the film exaggerated).
 
 **Sensitivity and uncertainty:** σ is the unknown: see the sweep below (δ ∝ σ^(−2/3)); Re is independent of σ.
 
@@ -267,7 +267,7 @@ Ca^(2/3) = 2.5702e-03 ; δ/r = 1.34 × 2.5702e-03 / (1 + 3.35 × 2.5702e-03) = 3
 
 ### 3.4 Phase holdup: what is and is not known
 
-No-slip holdup is β = 0.648 (gas), 1 − β = 0.352 (liquid). For wetting Taylor flow the liquid left in the wall film occupies about 2δ/r = 0.68 % of the cross-section, so the gas holdup is within ≈1 % of β **if** slug flow with a fully wetting wall is established. If annular flow or a different slug topology forms (the mixing geometry is undesigned), holdup and the separate phase residence times are unknown. Classification: ANALYTICALLY-CALCULATED for β; EXPERIMENTALLY-UNVALIDATED for the slug assumption.
+No-slip holdup is β = 0.648 (gas), 1 − β = 0.352 (liquid). For wetting Taylor flow the liquid left in the wall film occupies about 2δ/r = 0.71 % of the cross-section, so the gas holdup is within ≈1 % of β **if** slug flow with a fully wetting wall is established. If annular flow or a different slug topology forms (the mixing geometry is undesigned), holdup and the separate phase residence times are unknown. Classification: ANALYTICALLY-CALCULATED for β; EXPERIMENTALLY-UNVALIDATED for the slug assumption.
 
 
 ### 3.5 Pressure drop: liquid-only (validated form) vs two-phase (provisional)
@@ -277,7 +277,7 @@ No-slip holdup is β = 0.648 (gas), 1 − β = 0.352 (liquid). For wetting Taylo
 **Governing equation**
 
 ```
-single phase: ΔP = 128 μ L Q / (π d⁴)  (Hagen–Poiseuille);  Taylor flow: ΔP ≈ ΔP_liquid-slugs + ΔP_gas-slugs + N · 7.16 (3Ca)^(2/3) σ / r  (Bretherton)
+single phase: ΔP = 128 μ L Q / (π d⁴)  (Hagen–Poiseuille);  Taylor flow: ΔP ≈ ΔP_liquid-slugs + ΔP_gas-slugs + N · 3.58 (3Ca)^(2/3) σ / r = N · 7.16 (3Ca)^(2/3) σ / D  (Bretherton 1961)
 ```
 
 **Reference:** Hagen–Poiseuille: Bird, Stewart & Lightfoot, Transport Phenomena (exact for laminar, fully developed, incompressible flow); Bretherton, J. Fluid Mech. 10, 166 (1961) (pressure drop across one long bubble).
@@ -300,10 +300,10 @@ single phase: ΔP = 128 μ L Q / (π d⁴)  (Hagen–Poiseuille);  Taylor flow: 
 ΔP_liquid-only = 128 × 1.5113e-03 × 0.05 × 1.6667e-11 / (π × (1e-4)⁴) = 513.14 Pa = 5.131 mbar
 liquid slugs at j: 32 μ_l j (1 − β) L / d² = 32 × 1.5113e-03 × 6.0351e-03 × 0.3516 × 0.05 / 1e-8 = 513.14 Pa (same as liquid-only: volume conservation)
 gas slugs: 32 μ_g j β L / d² = 7.24 Pa
-per bubble: 7.16 (3 Ca)^(2/3) σ / r = 7.16 × 5.3461e-03 × 0.07 / 5e-5 = 53.6 Pa
+per bubble: 3.58 (3 Ca)^(2/3) σ / r = 3.58 × 5.5211e-03 × 0.0667 / 5e-5 = 26.4 Pa
 ```
 
-**Result:** ΔP_liquid-only = 5.13 mbar (a lower bound for the two-phase flow); each bubble adds ≈ 0.54 mbar; N = 10, 25, 50 bubbles → 10.49, 18.53, 31.93 mbar total. The homogeneous 'mixture-viscosity' estimate in the code, 0.172 mbar, is **below the liquid-only value and is rejected for design** (it is not a bound).
+**Result:** ΔP_liquid-only = 5.13 mbar (a lower bound for the two-phase flow); each bubble adds ≈ 0.26 mbar; N = 10, 25, 50 bubbles → 7.77, 11.72, 18.31 mbar total. The homogeneous 'mixture-viscosity' estimate in the code, 0.172 mbar, is **below the liquid-only value and is rejected for design** (it is not a bound).
 
 **Sensitivity and uncertainty:** ΔP ∝ d⁻⁴ and ∝ μ_l(T): ID ±4 µm gives ΔP × 1.17/0.85; viscosity at 5 °C vs 20 °C changes ΔP by ≈ 1.5×; the bubble term scales with σ^(1/3) (via (3Ca)^(2/3) σ).
 
@@ -607,26 +607,26 @@ T1 = rail on TEC on hot plate on PEEK spacers on base (Phase 4/5 CAD). T2 = rail
 |---|---|---|---|---|
 | conduction through lid/window gas gaps (frame top, cover) | 0.179 | 0.179 | 0.210 | 0.210 |
 | conduction through supports/leads (PT100 leads) | 0.010 | 0.010 | 0.012 | 0.012 |
-| T2 carriers: adjusters + 4 mm air gap (conduction) | — | 0.030 | — | 0.036 |
-| T2 carriers: exposed faces (convection, isothermal upper bound) | — | 0.056 | — | 0.066 |
-| convection (frame edges, insulated stack) | 0.164 | 0.164 | 0.195 | 0.195 |
+| T2 carriers: adjusters + 4 mm air gap (conduction) | — | 0.030 | — | 0.035 |
+| T2 carriers: exposed faces (convection, isothermal upper bound) | — | 0.057 | — | 0.067 |
+| convection (frame edges, insulated stack) | 0.157 | 0.157 | 0.187 | 0.187 |
 | radiation | 0.028 | 0.028 | 0.033 | 0.033 |
 | purge enthalpy (0.2 sL/min) | 0.005 | 0.005 | 0.006 | 0.006 |
-| process heat (hydrate bound + feed sensible) | 0.004 | 0.004 | 0.004 | 0.004 |
-| **total cold-side load** | 0.390 | 0.477 | 0.461 | 0.562 |
+| process heat (hydrate bound + feed sensible) | 0.005 | 0.005 | 0.005 | 0.005 |
+| **total cold-side load** | 0.384 | 0.471 | 0.453 | 0.556 |
 
 **Superseded** (Phase 4c/4d accounting, kept for traceability): counting four 5×5×5 mm PEEK spacers with stainless/PEEK screws as a cold-node load gave 1.05 / 0.65 W at 5 °C; in T1 those spacers sit under the *hot* plate and are a hot-side loss, not cold load. They are valid only for a rail carried on spacers in parallel with the TEC (the old 'T2').
 
-T2 minus T1 = 0.086 W (+22 %) at 5 °C. With stainless adjusters it would be +0.36 W: the adjuster material is a first-order choice.
+T2 minus T1 = 0.087 W (+23 %) at 5 °C. With stainless adjusters it would be +0.35 W: the adjuster material is a first-order choice.
 
 **Hot-side loads** (Rev A design load = 1.5 × the 2 °C budget; reference single 15×15 module, UNSELECTED, 20 °C coolant; rated-parameter model, §8):
 
 | item | T1 | T2 |
 |---|---|---|
-| heat rejected Q_h = Q_c + P_el | 1.43 W (same module) | 1.43 W |
+| heat rejected Q_h = Q_c + P_el | 1.41 W (same module) | 1.41 W |
 | TEC electrical power P_el | 0.58 W | 0.58 W |
 | hot plate → base leak through spacers/gas (hot plate +2 K / +4 K above base) | 0.078 / 0.156 W | 0 (plate floats on springs, warm-to-warm) |
-| hot-side path | copper strap 0.71 K/W to an external sink (1.0 K rise before the contact resistance) | liquid cold plate; coolant rise 0.82 K at 25 mL/min |
+| hot-side path | copper strap 0.71 K/W to an external sink (1.0 K rise before the contact resistance) | liquid cold plate; coolant rise 0.81 K at 25 mL/min |
 
 
 ### 6.1 Mechanical alignment effects
@@ -655,14 +655,14 @@ T2 minus T1 = 0.086 W (+22 %) at 5 °C. With stainless adjusters it would be +0.
 **Substitution and derivation**
 
 ```
-T2: PEEK adjusters L ≈ 14.9 mm, α 47e-6, mean ΔT 8.5 K, + copper rail 4 mm α 16.5e-6 ΔT 17 K  →  Δz = 7.06 µm
+T2: PEEK adjusters L ≈ 15.4 mm, α 47e-6, mean ΔT 8.5 K, + copper rail 4 mm α 16.5e-6 ΔT 17 K  →  Δz = 7.26 µm
 T1: rail 4 mm Cu (17 K) + TEC 3.5 mm ceramic (8.5 K) + hot plate/spacers (+2 K)  →  Δz = 2.08 µm
 DOF(532 nm): 10× (NA 0.25) = 8.51 µm ;  50× (NA 0.65) = 1.26 µm (manufacturer 0.65 µm)
 set-up repeatability RSS (ASSUMED chains): T1 122 µm ; T2 10.4 µm
 three PEEK adjusters in parallel: k = 3 E A/L = 5.09 N/µm → 0.5 N compresses 0.10 µm
 ```
 
-**Result:** focus drop on a 17 K cool-down: T1 2.1 µm, T2 7.1 µm (0.83 DOF at 10×, 5.6 DOF at 50×); set-up repeatability T1 ≈ 122 µm vs T2 ≈ 10 µm (prediction).
+**Result:** focus drop on a 17 K cool-down: T1 2.1 µm, T2 7.3 µm (0.85 DOF at 10×, 5.8 DOF at 50×); set-up repeatability T1 ≈ 122 µm vs T2 ≈ 10 µm (prediction).
 
 **Sensitivity and uncertainty:** The repeatability numbers are tolerance-chain *predictions* from assumed tolerances (TEC thickness ±0.1 mm, interface ±0.05 mm; ball-seat 3 µm, thread backlash 10 µm); T2 is not experimentally proven. PEEK creep under the cartridge weight is not assessed.
 
@@ -688,7 +688,7 @@ Method: T_fluid,target = T_eq(P) − ΔT_sub; rail setpoint = T_fluid,target −
 | 70 | 9.83 | 8.5 \| 6.9 | 7.5 \| 5.9 | 6.5 \| 4.8 | 5.5 \| 3.7 | 4.5 \| 2.7 |
 | 80 | 11.07 | 9.8 \| 8.3 | 8.8 \| 7.2 | 7.7 \| 6.1 | 6.7 \| 5.1 | 5.7 \| 4.0 |
 
-- **Thermodynamically/thermally achievable:** 32 of 40 (P, ΔT_sub) points are reachable with the fluid ≥ 0 °C and a module capacity ≥ 1.5× the (derated) load; the worst derated capacity ratio over the whole map is 2.9× (wedge offset) and 2.5× (Phase 4 offset). The cold rail is *not* the limit.
+- **Thermodynamically/thermally achievable:** 32 of 40 (P, ΔT_sub) points are reachable with the fluid ≥ 0 °C and a module capacity ≥ 1.5× the (derated) load; the worst derated capacity ratio over the whole map is 3.0× (wedge offset) and 2.5× (Phase 4 offset). The cold rail is *not* the limit.
 - **The limit is ice:** points marked ICE put the liquid water below 0 °C (rail below 0 °C whenever the fluid target is below ≈ 0.3 °C): 1 / 2 / 3 / 4 / 5 K need ≥ 29.3 / 32.0 / 35.3 / 39.0 / 43.0 bar. Whether supercooled water in a 100 µm bore survives (Chen reached −2.5 °C in a silicon channel) is not established for this apparatus.
 - **The limit on what can be *claimed* is the uncertainty:** expanded subcooling uncertainty (k = 2) is ±0.50 to ±0.63 K. A 1 K point is therefore not resolved (±0.5 K), 2 K only barely; 3–5 K are meaningful. The dominant terms are the equilibrium model (0.18 K), the pressure reading (0.07–0.21 K) and the controller (0.10 K, ASSUMED).
 - **Offset model matters for the setpoint, not for feasibility:** the Phase 4 uniform-film offset (2.19 K) lowers every rail setpoint by ≈ 1.8 K relative to the wedge offset (0.36 K): the real setpoint cannot be fixed before the offset is calibrated in situ.

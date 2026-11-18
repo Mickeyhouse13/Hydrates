@@ -4,18 +4,20 @@ cold_rail,thermal,copper,60.0,12.0,4.0,2839.304,True,60 x 12 x 4 starting geomet
 pt100_inlet,sensor,sensor,1.5,9.149,1.5,16.167,True,"PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"
 pt100_mid,sensor,sensor,1.5,9.149,1.5,16.167,True,"PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"
 pt100_outlet,sensor,sensor,1.5,9.149,1.5,16.167,True,"PT100 envelope near the capillary; measures rail, NOT fluid temperature; wiring omitted"
-tec_envelope,thermal,tec,60.0,30.0,3.5,6300.0,True,generic envelope; module not selected; cooling power unknown
+tec_module_1,thermal,tec,15.0,15.0,4.0,900.0,True,"Same Sky CP50141 (15x15x4.0 mm, sealed, 5A/2.1V/5.5W, dTmax 68K) active-area envelope, centre x=-15.6 mm; PROVISIONALLY selected (docs/tec_integration_decision.md); preload (~225 N/module, 1 MPa SOURCED from the Same Sky datasheet) stands but its clamp-bridge reaction path is NOT designed"
+tec_module_2,thermal,tec,15.0,15.0,4.0,900.0,True,"Same Sky CP50141 (15x15x4.0 mm, sealed, 5A/2.1V/5.5W, dTmax 68K) active-area envelope, centre x=0 mm; PROVISIONALLY selected (docs/tec_integration_decision.md); preload (~225 N/module, 1 MPa SOURCED from the Same Sky datasheet) stands but its clamp-bridge reaction path is NOT designed"
+tec_module_3,thermal,tec,15.0,15.0,4.0,900.0,True,"Same Sky CP50141 (15x15x4.0 mm, sealed, 5A/2.1V/5.5W, dTmax 68K) active-area envelope, centre x=15.6 mm; PROVISIONALLY selected (docs/tec_integration_decision.md); preload (~225 N/module, 1 MPa SOURCED from the Same Sky datasheet) stands but its clamp-bridge reaction path is NOT designed"
 liquid_cold_plate,thermal,aluminium,60.0,30.0,6.0,10800.0,True,"liquid-cooled hot-side plate ENVELOPE (channels, ports and seals NOT designed); floats on preload springs so the rail position is set by the kinematic cartridge, not the TEC stack"
 cold_plate_spring_1,structure,stainless,4.001,4.0,5.001,62.832,True,preload spring ENVELOPE (warm plate to warm base; rate and preload NOT designed): holds the TEC in thermal contact with the rail
 cold_plate_spring_2,structure,stainless,4.001,4.0,5.001,62.832,True,preload spring ENVELOPE (warm plate to warm base; rate and preload NOT designed): holds the TEC in thermal contact with the rail
 cold_plate_spring_3,structure,stainless,4.001,4.0,5.001,62.832,True,preload spring ENVELOPE (warm plate to warm base; rate and preload NOT designed): holds the TEC in thermal contact with the rail
 cold_plate_spring_4,structure,stainless,4.001,4.0,5.001,62.832,True,preload spring ENVELOPE (warm plate to warm base; rate and preload NOT designed): holds the TEC in thermal contact with the rail
-insulation_lateral,thermal,insulation,100.0,42.001,13.5,32792.314,True,"surrounds TEC, heat block and rail; sensor wiring slots omitted"
-cartridge_end_inlet,structure,peek,8.0,14.0,14.5,1522.717,True,"PEEK end carrier butted to the rail end face (clamp fasteners omitted); carries the rail on kinematic adjusters, independent of the TEC; capillary clearance channel only: groove/ferrule/seal NOT designed"
-cartridge_end_outlet,structure,peek,8.0,14.0,14.5,1422.186,True,"PEEK end carrier butted to the rail end face (clamp fasteners omitted); carries the rail on kinematic adjusters, independent of the TEC; capillary clearance channel only: groove/ferrule/seal NOT designed"
-cartridge_adjuster_1,structure,peek,3.003,3.002,16.561,113.512,True,"ball-end adjuster resting in a 90 deg cone seat (3 DOF); PEEK screw + ceramic ball ASSUMED (a stainless screw would add a large cold-node leak); thread, lock and range NOT designed"
-cartridge_adjuster_2,structure,peek,3.003,3.002,16.561,113.512,True,"ball-end adjuster resting in a 90 deg vee groove aimed at the cone (2 DOF); PEEK screw + ceramic ball ASSUMED (a stainless screw would add a large cold-node leak); thread, lock and range NOT designed"
-cartridge_adjuster_3,structure,peek,3.003,3.002,15.982,109.422,True,"ball-end adjuster resting in a flat (1 DOF); PEEK screw + ceramic ball ASSUMED (a stainless screw would add a large cold-node leak); thread, lock and range NOT designed"
+insulation_lateral,thermal,insulation,100.0,42.001,14.0,33875.514,True,"surrounds TEC, heat block and rail; sensor wiring slots omitted"
+cartridge_end_inlet,structure,peek,8.0,14.0,15.0,1574.696,True,"PEEK end carrier butted to the rail end face (clamp fasteners omitted); carries the rail on kinematic adjusters, independent of the TEC; capillary clearance channel only: groove/ferrule/seal NOT designed"
+cartridge_end_outlet,structure,peek,8.0,14.0,15.0,1470.144,True,"PEEK end carrier butted to the rail end face (clamp fasteners omitted); carries the rail on kinematic adjusters, independent of the TEC; capillary clearance channel only: groove/ferrule/seal NOT designed"
+cartridge_adjuster_1,structure,peek,3.003,3.002,17.061,117.046,True,"ball-end adjuster resting in a 90 deg cone seat (3 DOF); PEEK screw + ceramic ball ASSUMED (a stainless screw would add a large cold-node leak); thread, lock and range NOT designed"
+cartridge_adjuster_2,structure,peek,3.003,3.002,17.061,117.046,True,"ball-end adjuster resting in a 90 deg vee groove aimed at the cone (2 DOF); PEEK screw + ceramic ball ASSUMED (a stainless screw would add a large cold-node leak); thread, lock and range NOT designed"
+cartridge_adjuster_3,structure,peek,3.003,3.002,16.482,112.956,True,"ball-end adjuster resting in a flat (1 DOF); PEEK screw + ceramic ball ASSUMED (a stainless screw would add a large cold-node leak); thread, lock and range NOT designed"
 capillary_silica,fluidic,fused_silica,200.0,0.363,0.363,19.127,False,"scenario B (PROVISIONAL): silica OD 363 um, ID 100 um, wall 131.5 um"
 capillary_coating,fluidic,teflon_af,200.0,0.393,0.393,3.563,False,Teflon AF 15 um/side nominal; exact grade unknown
 fitting_inlet,fluidic,peek,16.0,12.0,10.0,1916.821,True,simplified end fitting; bore from larger-OD bound + 0.1 mm; seal/ferrule NOT designed
@@ -29,11 +31,11 @@ warm_downstream_block,thermal,aluminium,30.0,12.0,8.0,2874.039,True,temperature-
 outlet_stub_to_bpr,reference,tubing,18.0,1.588,1.588,35.628,True,reference stub to back-pressure regulator / collection / approved vent
 optical_cover,optical,optical_glass,36.0,14.0,0.5,252.0,True,material and optical grade not selected; gap to capillary set by cover_gap (best case 0)
 retaining_frame,optical,aluminium,60.0,24.0,1.4,1466.904,True,clamp force path and fasteners omitted; thermal contact strategy open
-capillary_post_inlet,structure,peek,4.0,6.0,18.46,442.738,True,grooved catch support; capillary free span between posts and rail is unanalysed
-end_bracket_inlet,structure,aluminium,45.0,20.0,21.51,3810.582,True,L-bracket against the base end face; fasteners omitted
-capillary_post_outlet,structure,peek,4.0,6.0,18.46,442.738,True,grooved catch support; capillary free span between posts and rail is unanalysed
-end_bracket_outlet,structure,aluminium,85.0,20.0,21.51,6210.582,True,L-bracket against the base end face; fasteners omitted
-enclosure_shell,enclosure,enclosure_polymer,116.0,66.001,20.4,13954.08,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
+capillary_post_inlet,structure,peek,4.0,6.0,18.96,454.738,True,grooved catch support; capillary free span between posts and rail is unanalysed
+end_bracket_inlet,structure,aluminium,45.0,20.0,22.01,3840.582,True,L-bracket against the base end face; fasteners omitted
+capillary_post_outlet,structure,peek,4.0,6.0,18.96,454.738,True,grooved catch support; capillary free span between posts and rail is unanalysed
+end_bracket_outlet,structure,aluminium,85.0,20.0,22.01,6240.582,True,L-bracket against the base end face; fasteners omitted
+enclosure_shell,enclosure,enclosure_polymer,116.0,66.004,20.9,14761.332,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
 enclosure_lid,enclosure,enclosure_polymer,116.0,66.0,1.5,10644.0,True,serviceable lid FRAME with a standard objective port (lid_port); fasteners and gasket omitted; kept below the objective front-lens plane
 lid_port_insert_10x,enclosure,enclosure_polymer,39.8,13.8,1.5,418.67,True,"swappable port insert for the 10x objective (aperture from its cone); the PRIMARY 10x MPlanN (published WD 10.6 mm; envelope PLACEHOLDER) variant; retention, port seal and window bond NOT designed"
 enclosure_window,optical,optical_glass,31.951,10.2,0.5,162.949,True,second glass in the optical path: total glass cover + window must stay <= 1.2 mm collar range
@@ -45,14 +47,14 @@ pressure_transducer_downstream,sensor,sensor,8.002,16.002,8.0,804.248,True,downs
 coolant_line_supply,thermal,tubing,4.001,25.001,4.0,314.159,True,"liquid-cooling line envelope from the cold plate, through the insulation and a shell hole; hose/tube, fitting and penetration seal NOT designed"
 coolant_line_return,thermal,tubing,4.001,25.001,4.0,314.159,True,"liquid-cooling line envelope from the cold plate, through the insulation and a shell hole; hose/tube, fitting and penetration seal NOT designed"
 external_coolant_manifold,thermal,aluminium,30.0,14.0,14.0,5880.0,True,"external manifold / quick-connect ENVELOPE; pump, chiller or radiator, coolant and connector NOT selected"
-tec_lead_1,sensor,copper,1.6,25.0,1.6,50.265,True,TEC power lead from the HOT side to an external terminal; gauge from the Joule/voltage-drop sweep; module current UNKNOWN
-tec_lead_2,sensor,copper,1.6,25.0,1.6,50.265,True,TEC power lead from the HOT side to an external terminal; gauge from the Joule/voltage-drop sweep; module current UNKNOWN
-tec_terminal_block,sensor,peek,12.0,8.0,8.0,768.0,True,external terminal envelope; connector not selected
+tec_lead_1,power,copper,1.6,25.0,1.6,50.265,True,"TEC power lead from the HOT side to an external terminal; gauge from the Joule/voltage-drop sweep; module current UNKNOWN. role='power' (corrected 2026-11-16 from 'sensor'): these carry the TEC drive current, not a signal -- the distinction is what lets the +Y-power / -Y-sensor EMI-separation invariant (docs/interface_control_port_map.md) be checked by role"
+tec_lead_2,power,copper,1.6,25.0,1.6,50.265,True,"TEC power lead from the HOT side to an external terminal; gauge from the Joule/voltage-drop sweep; module current UNKNOWN. role='power' (corrected 2026-11-16 from 'sensor'): these carry the TEC drive current, not a signal -- the distinction is what lets the +Y-power / -Y-sensor EMI-separation invariant (docs/interface_control_port_map.md) be checked by role"
+tec_terminal_block,power,peek,11.0,8.0,8.0,704.0,True,external TEC power terminal envelope; connector not selected. role='power' (corrected 2026-11-16 from 'sensor')
 pt100_cable_inlet,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed
 pt100_cable_mid,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed
 pt100_cable_outlet,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed
 pt100_terminal_block,sensor,peek,52.0,8.0,8.0,3328.0,True,external terminal envelope; connector not selected
-lid_gasket,enclosure,insulation,115.2,65.2,0.8,332.16,True,"flush O-ring/gasket loop in the shell rim groove (compression, material and leak rate NOT designed); interrupted at the capillary notches, where the split plugs seal"
+lid_gasket,enclosure,insulation,113.2,63.2,0.8,324.48,True,"flush O-ring/gasket loop in the shell rim groove (compression, material and leak rate NOT designed); interrupted at the capillary notches, where the split plugs seal"
 notch_seal_lower_inlet,enclosure,insulation,2.0,3.9,2.0,15.347,True,"silicone/foam half plug with a capillary half-groove, seated in the shell notch; leaves the cartridge liftable"
 notch_seal_upper_inlet,enclosure,insulation,2.0,3.9,1.89,14.491,True,upper half plug carried by the lid; removed with the lid
 notch_seal_lower_outlet,enclosure,insulation,2.0,3.9,2.0,15.347,True,"silicone/foam half plug with a capillary half-groove, seated in the shell notch; leaves the cartridge liftable"

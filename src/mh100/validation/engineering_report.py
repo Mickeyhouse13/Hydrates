@@ -25,7 +25,9 @@ DOCS, OUTC, PLOTS = ROOT / "docs", ROOT / "outputs" / "calculations", ROOT / "ou
 P = Params.for_objective("10x")                 # Rev A primary configuration (T2 cartridge, 10x objective); the capillary/thermal numbers do not depend on the objective
 BAR = 1e5
 # ---- Rev A design case (README example, config/rev_a.yaml): ASSUMED operating state ----
-P_OP, T_OP, QG_SCCM, QL_ULMIN, L_COOL, SIGMA_ASSUMED = 50e5, 278.15, 0.1, 1.0, 0.05, 0.07
+P_OP, T_OP, QG_SCCM, QL_ULMIN, L_COOL = 50e5, 278.15, 0.1, 1.0, 0.05
+from mh100.calculations import interfacial_tension as _ift
+SIGMA_ASSUMED = round(_ift.sigma(P_OP, T_OP), 4)   # SOURCED fit to Yasuda et al. 2016 (0.0667 N/m); name kept for compatibility
 
 
 def _csv(name, rows):
@@ -60,7 +62,7 @@ def state():
     s["delta"] = hd.bretherton_film(d, s["Ca"])
     s["dp_liq"] = pdrop.hagen_poiseuille(s["mu_l"], L_COOL, s["ql"], d)
     s["dp_homog"] = pdrop.homogeneous_two_phase(s["mu_l"], s["mu_g"], L_COOL, s["ql"], s["qg"], d)
-    s["dp_bubble"] = 7.16 * (3 * s["Ca"]) ** (2 / 3) * SIGMA_ASSUMED / (d / 2)           # Bretherton 1961, pressure drop across one long bubble
+    s["dp_bubble"] = hd.bretherton_bubble_dp(s["Ca"], SIGMA_ASSUMED, d / 2)           # Bretherton 1961: 3.58 (3Ca)^(2/3) sigma/r (was 7.16 sigma/r, 2x high)
     return s
 
 

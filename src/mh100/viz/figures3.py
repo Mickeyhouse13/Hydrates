@@ -1,4 +1,6 @@
-"""Figures 4 (transverse section with capillary detail) and 5 (optical integration, 10x primary vs 50x provisional)."""
+"""Figures 4 (transverse section with capillary detail), 5 (optical integration, 10x primary vs 50x provisional),
+and 7 (standalone capillary-groove/window detail -- view 8 of the rendering spec, extracted from fig4 panel B at a
+larger size with its own full annotation set, for close-up inspection of the capillary support and window stack)."""
 from __future__ import annotations
 
 import math
@@ -52,7 +54,7 @@ def fig4():
                (anchor("optical_cover", y=0, z=0.5), "cover glass"), (anchor("capillary_silica", y=0, z=0), "capillary (detail B)"), (anchor("enclosure_shell", y=-33, z=-9), "enclosure shell"),
                (anchor("insulation_lateral", y=-18, z=-6), "6 mm lateral insulation")]
         an.row_labels(ax, cm, top, y_main + 40, min_gap=235, x_max=W - 110)
-        bot = [(anchor("cold_rail", y=-4.5, z=-2.0), "cold copper rail"), (anchor("tec_envelope", y=10, z=-5.8), "TEC (envelope)"), (anchor("liquid_cold_plate", y=-10, z=-10.5), "liquid cold plate"),
+        bot = [(anchor("cold_rail", y=-4.5, z=-2.0), "cold copper rail"), (anchor("tec_module_2", y=10, z=-5.8), "TEC (envelope)"), (anchor("liquid_cold_plate", y=-10, z=-10.5), "liquid cold plate"),
                (anchor("coolant_line_supply", z=-10.5), "coolant line (beyond plane)"), (anchor("pt100_cable_mid", y=-30, z=-2.0), "PT100 cable (mid)"), (anchor("base", y=0, z=-22.5), "structural base"),
                (anchor("cold_plate_spring_2", y=11, z=-16), "spring (envelope)")]
         an.row_labels(ax, cm, bot, y_main + h_main - 38, min_gap=190, x_max=W - 110)
@@ -194,4 +196,71 @@ def fig5():
     png, pdf = _paths("fig05_optical_integration")
     an.compose(canvas, None, draw, png, pdf, title="Figure 5 - Optical integration: 10x MPlanN (primary), 50x (provisional)",
                subtitle="Orange cone = marginal rays (asin NA) from the focus to the front-lens plane; same scale in both panels. Envelope drawing status is stated in each panel.")
+    return png
+
+
+# ---------------------------------------------------------------------------------------------------- Figure 7 (view 8: capillary-groove/window detail)
+def fig7():
+    """Standalone true-scale close-up of the capillary-in-groove/cover-window stack (transverse section, x = 0),
+    extracted from fig4 panel B and enlarged with a fuller annotation set: bore, silica OD, coated OD, groove
+    width/depth, cover clearance, coating thickness, and the seating/contact-line convention. Same CAD section
+    and geometry as fig4 -- this view exists because the principal-assembly and transverse-section figures render
+    the capillary at only a few pixels, too small to serve as the dedicated support/window inspection view the
+    rendering spec calls for (view 8)."""
+    live = M.part_meta(P10)
+    P = P10
+    ri, ro_si, ro_f = P.capillary_id / 2, P.silica_od / 2, P.finished_od / 2
+    clip = (-3.0, 3.0, -0.80, 0.80, -0.65, 0.65)
+    ms = M.build_meshes(P, "scenarioA", cut=("x", 0.0, True), clip=clip, tol_scale=0.1, alpha_override={"optical_cover": 0.45})
+    W, H = 1900, 1350
+    w_main, h_main = 1500, 980
+    cam = ortho_cam(np.array([[0, -0.78, -0.62], [0, 0.78, 0.62]]), "yz", (w_main, h_main), scale=950.0, center=(0, 0, 0.0))
+    img = R.render(cam, ms, ss=SS)
+    x0, y0 = (W - w_main) // 2, 150
+    canvas = an.paste_panels([(img, x0, y0)], (W, H))
+    cm = an.OffsetCam(cam, x0, y0)
+    z_cov_bot = live["optical_cover"].bbox()[4]
+    zb = P.z_groove_bottom
+    gw = P.groove_width / 2
+    gd = P.groove_depth
+
+    def draw(ax, _):
+        ax.text(24, 100, "True scale (950 px/mm), CAD section x = 0, viewed along +X; same geometry as Figure 4 panel B, enlarged for support/window inspection.", fontsize=8.5, color="#102030", fontweight="bold")
+        # numeric dimension lines, each on its own z-level through the section so none of them cross
+        an.dim3d(ax, cm, (0, ri, 0), (0, -ri, 0), f"bore {P.capillary_id*1e3:.0f} um", off=(0, 0, 0), fs=7.4, color="#0b3d91", ext=False)
+        an.dim3d(ax, cm, (0, ro_si, 0), (0, -ro_si, 0), "silica OD 333 um (derived)", off=(0, 0, 0.26), fs=7.8, ext=True)
+        an.dim3d(ax, cm, (0, ro_f, 0), (0, -ro_f, 0), "coated OD 363 um (+/-10; provisional)", off=(0, 0, 0.345), fs=7.8, ext=True)
+        an.dim3d(ax, cm, (0, gw, zb), (0, -gw, zb), f"groove width {P.groove_width*1e3:.0f} um (provisional)", off=(0, 0, -0.10), fs=7.8, ext=True)
+        an.dim3d(ax, cm, (0, gw + 0.10, zb), (0, gw + 0.10, zb + gd), f"groove depth {gd*1e3:.0f} um (provisional)", off=(0, 0, 0), fs=7.4, color="#7a3e00", ext=True)
+        an.dim3d(ax, cm, (0, ro_f + 0.04, ro_f), (0, ro_f + 0.04, z_cov_bot), "", off=(0, 0, 0), fs=6.6, color="#a02020", ext=False)
+        # material/engineering callouts, routed to the left/right margins by vertical position so none collide
+        an.margin_callouts(ax, cm, [
+            (np.array([0, ro_f + 0.04, (ro_f + z_cov_bot) / 2]), f"cover clearance {(z_cov_bot-ro_f)*1e3:.0f} um nominal\n(worst case +12 / +103 um)"),
+            (np.array([0, 0, z_cov_bot]), "cover glass (window) underside"),
+            (np.array([0, ro_f - 0.015, 0.02]), "15 um coating, nominal per side\n(tolerance unspecified)"),
+            (np.array([0, -gw, zb + gd * 0.72]), "groove wall (provisional profile,\nnot fabrication-ready)"),
+            (np.array([0, 0.0, -ro_f]), "SUPPORT: contact line on the groove floor\n(capillary_seating = floor; gap delta0 unmeasured)"),
+        ], W, H, top=y0 + 50, bottom=H - (y0 + h_main) + 10, col_w=360, fs=7.6)
+        sb = cm.project(np.array([[0, -0.60, -0.45], [0, -0.40, -0.45]]))[0]
+        ax.plot([sb[0][0], sb[1][0]], [sb[0][1], sb[1][1]], color="k", lw=2.4)
+        ax.text(sb[0][0], sb[0][1] - 18, "100 um scale bar", fontsize=8.0, ha="left")
+        yy = y0 + h_main + 44
+        for txt, col in ((f"Cover glass underside is {z_cov_bot*1e3:.0f} um above the capillary axis = {(z_cov_bot-ro_f)*1e3:.0f} um above the nominal coated surface.", "#334455"),
+                         ("Tolerance stack (ASSUMED, not yet measured): +12 / -103 um worst case against the coated-OD band; a 5 um nominal", "#334455"),
+                         ("clearance interferes at -43 um worst case. The bore is hollow in the CAD -- water and methane are not modelled here.", "#334455"),
+                         ("", "#334455"),
+                         ("The nominal capillary is SEATED on the groove floor (single contact line), not floated: the superseded geometry had a", "#a02020"),
+                         ("55 um air gap, which was never a verified dry-contact arrangement. Thermal contact today is a gas wedge of unmeasured", "#a02020"),
+                         ("gap delta0; predicted fluid-rail offset spans 0.14-0.45 K depending on support strategy (2.2 K under a uniform 50 um film", "#a02020"),
+                         ("assumption). None of this is a calibrated correction until the gap is measured on hardware.", "#a02020"),
+                         ("", "#334455"),
+                         ("NOT fabrication-ready: groove width/depth/profile, cover seat, retention pads. This is the same CAD section shown at", "#a02020"),
+                         ("principal-assembly scale in Figure 1 and in context in Figure 4; this view exists purely to make the support and window", "#a02020"),
+                         ("geometry legible for assembly and service review.", "#a02020")):
+            ax.text(24, yy, txt, fontsize=8.4, color=col, ha="left")
+            yy += 27
+
+    png, pdf = _paths("fig07_capillary_groove_window_detail")
+    an.compose(canvas, None, draw, png, pdf, title="Figure 7 - Capillary-groove / window detail (view 8): support and optical-path stack at true scale",
+               subtitle="Same CAD section as Figure 4 panel B (x = 0), enlarged and fully annotated. Groove and cover geometry are provisional, not fabrication-ready.")
     return png

@@ -1,0 +1,226 @@
+"""Local-first storage: sqlite for metadata, CSV/JSON/npz for bulk data.
+
+Layout (under a configurable base dir, default ./mh100_data):
+  experiments.db          sqlite – experiment metadata, event log
+  experiments/
+    <id>/
+      telemetry.csv       sensor time-series
+      telemetry.json      provenance metadata
+      raman/              <t_s>.csv spectra
+      video.npz           recorded frames (optional)
+      events.jsonl        event records
+      notes.md            operator notes
+"""
+from __future__ import annotations
+
+import csv
+import json
+import pathlib
+import sqlite3
+import uuid
+from datetime import datetime, timezone
+
+from .models import Experiment, ExperimentCreate, Mode
+
+
+def _db(base: pathlib.Path) -> sqlite3.Connection:
+    base.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(str(base / "experiments.db"))
+    db.row_factory = sqlite3.Row
+    db.execute("""CREATE TABLE IF NOT EXISTS experiments (
+        id TEXT PRIMARY KEY,
+        title TEXT,
+        notes TEXT,
+        operator TEXT,
+        sample TEXT,
+        conditions TEXT,
+        calibration TEXT,
+        data_sources TEXT,
+        mode TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'created',
+        created_utc TEXT NOT NULL,
+        started_t_s REAL,
+        stopped_t_s REAL
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        experiment_id TEXT,
+        t_s REAL,
+        label TEXT,
+        detail TEXT,
+        channel TEXT,
+        FOREIGN KEY (experiment_id) REFERENCES experiments(id)
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS protocol_runs (
+        id TEXT PRIMARY KEY,
+        template_id TEXT NOT NULL,
+        template_params TEXT,
+        experiment_id TEXT,
+        status TEXT NOT NULL,
+        created_utc TEXT NOT NULL,
+        updated_utc TEXT NOT NULL,
+        state_json TEXT NOT NULL
+    )""")
+    db.commit()
+    return db
+
+
+class Storage:
+    def __init__(self, base: str | pathlib.Path = "mh100_data"):
+        self.base = pathlib.Path(base)
+        self.db = _db(self.base)
+
+    # -- experiments --------------------------------------------------------
+
+    def create_experiment(self, req: ExperimentCreate, mode: Mode) -> Experiment:
+        eid = str(uuid.uuid4())[:8]
+        now = datetime.now(timezone.utc).isoformat()
+        self.db.execute(
+            "INSERT INTO experiments (id,title,notes,operator,sample,conditions,calibration,data_sources,mode,status,created_utc) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (eid, req.title, req.notes, req.operator,
+             json.dumps(req.sample) if req.sample else None,
+             json.dumps(req.conditions) if req.conditions else None,
+             json.dumps(req.calibration) if req.calibration else None,
+             json.dumps(req.data_sources) if req.data_sources else None,
+             mode.value, "created", now),
+        )
+        self.db.commit()
+        d = self._exp_dir(eid)
+        (d / "raman").mkdir(parents=True, exist_ok=True)
+        return self._row_to_exp(self.db.execute("SELECT * FROM experiments WHERE id=?", (eid,)).fetchone())
+
+    def get_experiment(self, eid: str) -> Experiment | None:
+        r = self.db.execute("SELECT * FROM experiments WHERE id=?", (eid,)).fetchone()
+        return self._row_to_exp(r) if r else None
+
+    def list_experiments(self) -> list[Experiment]:
+        return [self._row_to_exp(r) for r in self.db.execute("SELECT * FROM experiments ORDER BY created_utc DESC").fetchall()]
+
+    def update_experiment(self, eid: str, **kw):
+        sets = ", ".join(f"{k}=?" for k in kw)
+        self.db.execute(f"UPDATE experiments SET {sets} WHERE id=?", (*kw.values(), eid))
+        self.db.commit()
+
+    def delete_experiment(self, eid: str):
+        self.db.execute("DELETE FROM experiments WHERE id=?", (eid,))
+        self.db.execute("DELETE FROM events WHERE experiment_id=?", (eid,))
+        self.db.commit()
+        import shutil
+        d = self._exp_dir(eid)
+        if d.exists():
+            shutil.rmtree(d)
+
+    # -- protocol runs --------------------------------------------------------
+    # Full state is stored as a JSON snapshot (state_json) on every mutation, the same
+    # pattern used for Experiment.sample/conditions above. This module does not try to
+    # reconstruct a live ProtocolRun object from storage; the API layer keeps the live
+    # objects in memory for the lifetime of the process and uses storage for durability,
+    # listing, and export.
+
+    def save_protocol_run(self, run_id: str, template_id: str, template_params: dict,
+                           experiment_id: str | None, status: str, state: dict):
+        now = datetime.now(timezone.utc).isoformat()
+        exists = self.db.execute("SELECT 1 FROM protocol_runs WHERE id=?", (run_id,)).fetchone()
+        if exists:
+            self.db.execute(
+                "UPDATE protocol_runs SET template_id=?, template_params=?, experiment_id=?, status=?, updated_utc=?, state_json=? WHERE id=?",
+                (template_id, json.dumps(template_params), experiment_id, status, now, json.dumps(state), run_id),
+            )
+        else:
+            self.db.execute(
+                "INSERT INTO protocol_runs (id,template_id,template_params,experiment_id,status,created_utc,updated_utc,state_json) VALUES (?,?,?,?,?,?,?,?)",
+                (run_id, template_id, json.dumps(template_params), experiment_id, status, now, now, json.dumps(state)),
+            )
+        self.db.commit()
+
+    def get_protocol_run_state(self, run_id: str) -> dict | None:
+        r = self.db.execute("SELECT * FROM protocol_runs WHERE id=?", (run_id,)).fetchone()
+        return json.loads(r["state_json"]) if r else None
+
+    def list_protocol_runs(self) -> list[dict]:
+        rows = self.db.execute("SELECT id,template_id,experiment_id,status,created_utc,updated_utc FROM protocol_runs ORDER BY created_utc DESC").fetchall()
+        return [dict(r) for r in rows]
+
+    def delete_protocol_run(self, run_id: str):
+        self.db.execute("DELETE FROM protocol_runs WHERE id=?", (run_id,))
+        self.db.commit()
+
+    # -- telemetry persistence ----------------------------------------------
+
+    def append_telemetry(self, eid: str, frame: dict):
+        d = self._exp_dir(eid)
+        d.mkdir(parents=True, exist_ok=True)
+        csv_path = d / "telemetry.csv"
+        vals = frame.get("values", {})
+        channels = sorted(vals.keys())
+        write_header = not csv_path.exists()
+        with open(csv_path, "a", newline="") as f:
+            w = csv.writer(f)
+            if write_header:
+                w.writerow(["t_s"] + channels)
+            row = [frame.get("t_s", "")]
+            for ch in channels:
+                s = vals[ch]
+                row.append(s.get("value") if isinstance(s, dict) else "")
+            w.writerow(row)
+
+    def save_raman(self, eid: str, t_s: float, x: list, y: list):
+        d = self._exp_dir(eid) / "raman"
+        d.mkdir(parents=True, exist_ok=True)
+        with open(d / f"{t_s:.3f}.csv", "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["x_cm1", "y"])
+            for xi, yi in zip(x, y):
+                w.writerow([xi, yi])
+
+    def append_event(self, eid: str, ev: dict):
+        self.db.execute("INSERT INTO events (experiment_id,t_s,label,detail,channel) VALUES (?,?,?,?,?)",
+                        (eid, ev.get("t_s"), ev.get("label"), ev.get("detail"), ev.get("channel")))
+        self.db.commit()
+        d = self._exp_dir(eid)
+        d.mkdir(parents=True, exist_ok=True)
+        with open(d / "events.jsonl", "a") as f:
+            f.write(json.dumps(ev) + "\n")
+
+    # -- export -------------------------------------------------------------
+
+    def experiment_files(self, eid: str) -> list[pathlib.Path]:
+        d = self._exp_dir(eid)
+        if not d.exists():
+            return []
+        return sorted(d.rglob("*"))
+
+    def export_json(self, eid: str) -> dict:
+        exp = self.get_experiment(eid)
+        if not exp:
+            return {}
+        d = self._exp_dir(eid)
+        result = exp.model_dump(mode="json")
+        csv_path = d / "telemetry.csv"
+        if csv_path.exists():
+            with open(csv_path) as f:
+                reader = csv.DictReader(f)
+                result["telemetry"] = list(reader)
+        events_path = d / "events.jsonl"
+        if events_path.exists():
+            result["events"] = [json.loads(l) for l in events_path.read_text().splitlines() if l.strip()]
+        return result
+
+    # -- helpers ------------------------------------------------------------
+
+    def _exp_dir(self, eid: str) -> pathlib.Path:
+        return self.base / "experiments" / eid
+
+    @staticmethod
+    def _row_to_exp(r) -> Experiment:
+        return Experiment(
+            id=r["id"], title=r["title"], notes=r["notes"], operator=r["operator"],
+            sample=json.loads(r["sample"]) if r["sample"] else {},
+            conditions=json.loads(r["conditions"]) if r["conditions"] else {},
+            calibration=json.loads(r["calibration"]) if r["calibration"] else {},
+            data_sources=json.loads(r["data_sources"]) if r["data_sources"] else {},
+            mode=Mode(r["mode"]), status=r["status"],
+            created_utc=r["created_utc"],
+            started_t_s=r["started_t_s"], stopped_t_s=r["stopped_t_s"],
+            files=[],
+        )

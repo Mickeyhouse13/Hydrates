@@ -1,0 +1,1 @@
+NONFUNCTIONAL 80 x 32 x 4 mm test coupon. Five circular through holes: 1.6, 2.0, 2.4, 3.0, 4.0 mm. Three slots: 0.8, 1.2, 1.6 mm. Measure actual dimensions using the selected printer/nozzle/material. Does not validate a 0.363 mm capillary groove.

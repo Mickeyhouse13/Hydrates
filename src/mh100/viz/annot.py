@@ -10,10 +10,18 @@ import matplotlib.pyplot as plt
 FONT = "DejaVu Sans"
 
 
-def compose(img, cam, draw, png, pdf=None, title=None, subtitle=None, footer=None, size_px=None, dpi=200):
+def compose(img, cam, draw, png, pdf=None, title=None, subtitle=None, footer=None, size_px=None, dpi=200, dark=False):
+    """dark=True: premium presentation style -- near-black page, light caption text, no white
+    annotation boxes under it (the `draw` callback, if given, is responsible for its own
+    dark-safe colors; the built-in engineering annotation helpers in this module assume a
+    white page and are not dark-safe -- use them only with dark=False)."""
     H, W = img.shape[:2]
-    fig = plt.figure(figsize=(W / dpi, H / dpi), dpi=dpi)
-    ax = fig.add_axes([0, 0, 1, 1])
+    face = "#0a0b0d" if dark else "white"
+    title_col = "#e8ecef" if dark else "#102030"
+    sub_col = "#9aa6b2" if dark else "#445566"
+    foot_col = "#c99" if dark else "#6a1b1b"
+    fig = plt.figure(figsize=(W / dpi, H / dpi), dpi=dpi, facecolor=face)
+    ax = fig.add_axes([0, 0, 1, 1], facecolor=face)
     ax.imshow(img, extent=[0, W, H, 0], interpolation="lanczos")
     ax.set_xlim(0, W)
     ax.set_ylim(H, 0)
@@ -21,14 +29,14 @@ def compose(img, cam, draw, png, pdf=None, title=None, subtitle=None, footer=Non
     if draw:
         draw(ax, cam)
     if title:
-        ax.text(24, 40, title, fontsize=12.5, fontweight="bold", va="center", color="#102030")
+        ax.text(24, 40, title, fontsize=12.5, fontweight="bold", va="center", color=title_col)
     if subtitle:
-        ax.text(24, 72, subtitle, fontsize=7.6, va="center", color="#445566")
+        ax.text(24, 72, subtitle, fontsize=7.6, va="center", color=sub_col)
     if footer:
-        ax.text(24, H - 20, footer, fontsize=7.4, va="center", color="#6a1b1b")
-    fig.savefig(png, dpi=dpi)
+        ax.text(24, H - 20, footer, fontsize=7.4, va="center", color=foot_col)
+    fig.savefig(png, dpi=dpi, facecolor=face)
     if pdf:
-        fig.savefig(pdf, dpi=dpi)
+        fig.savefig(pdf, dpi=dpi, facecolor=face)
     plt.close(fig)
 
 
@@ -62,26 +70,29 @@ def callout(ax, cam, anchor3d, text, xy_text, fs=7.4, color="#112233", fc="white
 
 
 def numbered(ax, cam, items, W, H, top=110, bottom=70, left_x=None, right_x=None, fs=7.2, pad=110):
-    """Numbered callouts in two columns just outside the object (leaders stay short). items: [(number, anchor3d)]."""
-    pts = [(n, cam.project(np.asarray(p, float)[None, :])[0][0]) for n, p in items]
-    cx = np.mean([p[0] for _, p in pts])
-    xs = [p[0] for _, p in pts]
-    ys = [p[1] for _, p in pts]
+    """Numbered callouts in two columns just outside the object (leaders stay short).
+    items: [(number, anchor3d)] or [(number, anchor3d, color)] -- color defaults to "#1f4e79" (e.g. to group
+    callouts by subsystem: fluidic/thermal/electrical/optical/structural each get their own badge color)."""
+    norm = [(it[0], it[1], it[2] if len(it) > 2 else "#1f4e79") for it in items]
+    pts = [(n, cam.project(np.asarray(p, float)[None, :])[0][0], c) for n, p, c in norm]
+    cx = np.mean([p[0] for _, p, _ in pts])
+    xs = [p[0] for _, p, _ in pts]
+    ys = [p[1] for _, p, _ in pts]
     left_x = left_x if left_x is not None else max(60, min(xs) - pad)
     right_x = right_x if right_x is not None else min(W - 60, max(xs) + pad)
     y0, y1 = max(top, min(ys) - 40), min(H - bottom, max(ys) + 40)
-    left = sorted([(p[1], n, p) for n, p in pts if p[0] < cx])
-    right = sorted([(p[1], n, p) for n, p in pts if p[0] >= cx])
+    left = sorted([(p[1], n, p, c) for n, p, c in pts if p[0] < cx])
+    right = sorted([(p[1], n, p, c) for n, p, c in pts if p[0] >= cx])
     for col, side in ((left, left_x), (right, right_x)):
         k = len(col)
         if not k:
             continue
         yv = np.linspace(y0, y1, k) if k > 1 else [(y0 + y1) / 2]
-        for (y, n, p), yl in zip(col, yv):
+        for (y, n, p, c), yl in zip(col, yv):
             ax.plot([side, p[0]], [yl, p[1]], color="#7a8896", lw=0.55, zorder=3)
             ax.plot([p[0]], [p[1]], "o", ms=2.4, color="#aa2200", zorder=6)
             ax.text(side, yl, str(n), fontsize=fs, fontweight="bold", ha="center", va="center", color="white", zorder=7,
-                    bbox=dict(boxstyle="circle,pad=0.28", fc="#1f4e79", ec="white", lw=0.6))
+                    bbox=dict(boxstyle="circle,pad=0.28", fc=c, ec="white", lw=0.6))
 
 
 def arrow3d(ax, cam, p0, p1, color="#d62728", lw=2.0, text=None, fs=7.4, tpos=0.5, toff=(0, -14)):

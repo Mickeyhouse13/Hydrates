@@ -1,0 +1,116 @@
+"""Thin bridge from the backend to the existing scientific package (src/mh100). Nothing here changes scientific assumptions;
+it only calls the repository's functions and labels the results by provenance."""
+from __future__ import annotations
+
+import functools
+import math
+
+import numpy as np
+
+from mh100.calculations import equilibrium as eq, hydrodynamics as hd, interfacial_tension as ift
+from mh100.design import study as st
+from mh100.imaging import analysis as ia, raman as rm, sync as sy
+from mh100.imaging.metadata import Calibration, FrameMeta
+
+FLUID_OFFSET_K = 0.34          # Phase 7 wedge model (docs/phase7_fluid_temperature_tec.md); UNVALIDATED estimate
+FLUID_OFFSET_SIGMA_K = 0.08
+CHEN_V_RANGE_UM_S = (3.1, 196.3)
+
+
+@functools.lru_cache(maxsize=1)
+def _model():
+    return eq.primary_model()
+
+
+def t_eq_c(p_bar_abs: float) -> float | None:
+    try:
+        return float(_model().t_eq(p_bar_abs * 1e5) - 273.15)
+    except Exception:
+        return None
+
+
+def fluid_estimate_c(t_rail_c: float) -> tuple[float, float]:
+    return t_rail_c + FLUID_OFFSET_K, FLUID_OFFSET_SIGMA_K
+
+
+def hydro_summary(id_um: float, l_cool_mm: float, p_bar: float, t_c: float, q_g_ul_min: float, q_l_ul_min: float) -> dict:
+    """Taylor-flow regime indicators from the design study model at the current conditions (MODEL, not measurement)."""
+    q_tot = q_g_ul_min + q_l_ul_min
+    if q_tot <= 0:
+        return {"regime": "no flow", "model": True}
+    beta = q_g_ul_min / q_tot
+    c = st.Candidate(id_um=id_um, l_cool_mm=l_cool_mm)
+    v = math.pi / 4 * (id_um * 1e-6) ** 2 * l_cool_mm * 1e-3
+    tau = v / (q_tot * 1e-9 / 60)
+    r = st.hydro(c, tau_s=tau, p_bar=p_bar, t_k=t_c + 273.15, beta=min(max(beta, 1e-3), 0.999))
+    ca = r["Ca"]
+    regime = "Taylor (slug) flow" if ca < 1e-2 and r["Re_l"] < 2000 else ("transitional" if ca < 0.1 else "annular/film")
+    return {"regime": regime, "model": True, "beta": beta, "tau_s": tau, **{k: float(r[k]) for k in
+            ("Re_l", "Ca", "We", "Bo", "film_um", "L_bubble_um", "L_slug_um", "bubble_freq_Hz", "dP_total_mbar", "dP_slugs_mbar",
+             "dP_bubbles_mbar", "interfacial_area_per_volume_1_m", "diffusion_time_s", "u_mm_s")},
+            "sigma_N_m": float(ift.sigma(p_bar * 1e5, t_c + 273.15)),
+            "basis": "design/study.hydro: slug friction + Bretherton caps; σ from Yasuda 2016 fit; EXPERIMENTALLY UNVALIDATED"}
+
+
+def restriction_indicator(dp_mbar: float, dp_model_mbar: float) -> dict:
+    ratio = dp_mbar / dp_model_mbar if dp_model_mbar > 0 else float("nan")
+    level = "none" if ratio < 1.5 else ("developing" if ratio < 10 else "severe")
+    return {"dp_ratio_vs_model": float(ratio), "level": level,
+            "note": "ratio of measured ΔP to the unplugged-flow model; (r/(r−δ))^4 ≈ 1.5 for a 10 µm wall film over the whole length"}
+
+
+def plugging_prediction() -> dict:
+    return {"available": False,
+            "reason": "model-derived plugging-time predictions are withheld until a plugging model is experimentally validated (unresolved register)"}
+
+
+# ---- imaging ----
+def calibration(um_per_px: float, sigma: float, method: str, objective: str = "") -> Calibration:
+    return Calibration(um_per_px=um_per_px, um_per_px_sigma=sigma, method=method, objective=objective)
+
+
+def analyze_frames(frames: list[np.ndarray], t_s: list[float], roi: tuple[int, int, int, int], calib: Calibration, baseline_n: int = 20) -> dict:
+    """Run the repository pipeline (detect_nucleation -> track_front -> fit_velocity -> morphology) and return JSON-ready results."""
+    if len(frames) < max(baseline_n + 5, 10):
+        return {"ok": False, "reason": f"need at least {max(baseline_n + 5, 10)} frames, have {len(frames)}"}
+    y0, y1, x0, x1 = roi
+    h, w = frames[0].shape
+    r = ia.ROI(max(0, y0), min(h, y1), max(0, x0), min(w, x1))
+    metas = [FrameMeta(i, t) for i, t in enumerate(t_s)]
+    k, thr, stat = ia.detect_nucleation(frames, r, baseline_n=baseline_n)
+    out = {"ok": True, "roi": roi, "threshold": float(thr), "stat": [float(v) for v in stat], "detection_index": k,
+           "optical_detection_t_s": float(t_s[k]) if k is not None else None, "frame_stats": sy.frame_interval_stats(t_s)}
+    if k is None:
+        out["front"] = None
+        return out
+    sub_f, sub_m = frames[k:], metas[k:]
+    ts, xs, strength = ia.track_front(sub_f, sub_m, r, calib)
+    good = strength > 0.2 * np.median(strength)
+    front = {"t_s": [float(v) for v in ts], "x_um": [float(v) for v in xs], "good": [bool(g) for g in good]}
+    if good.sum() >= 5:
+        fit = ia.fit_velocity(ts[good], xs[good])
+        sig_cal = abs(fit["v_um_s"]) * calib.um_per_px_sigma / calib.um_per_px
+        fit["sigma_total_um_s"] = float(math.hypot(fit["sigma_v_um_s"], sig_cal))
+        fit["within_chen_range"] = CHEN_V_RANGE_UM_S[0] <= abs(fit["v_um_s"]) <= CHEN_V_RANGE_UM_S[1]
+        front["velocity"] = fit
+    base = r.crop(frames[0]).astype(float)
+    noise = max(float(np.std(base - r.crop(frames[1]).astype(float))), 1e-9)
+    mask = np.abs(r.crop(frames[-1]).astype(float) - base) > 3 * noise
+    morph = ia.morphology(mask, calib)
+    front["coverage_fraction"] = float(mask.mean())
+    front["morphology_final"] = {kk: (None if (isinstance(v, float) and (math.isnan(v) or math.isinf(v))) else float(v)) for kk, v in morph.items()}
+    out["front"] = front
+    out["inference"] = {"hydrate_present": "consistent with hydrate; NOT confirmed until Raman shows the 2904 cm-1 band", "kind": "inferred"}
+    return out
+
+
+def classify_raman(x, y, resolution_cm1: float | None = None) -> dict:
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    c = rm.classify(x, y, resolution_cm1=resolution_cm1)
+    m = (x >= rm.WINDOW[0]) & (x <= rm.WINDOW[1])
+    peaks, base, noise = rm.fit_peaks(x[m], y[m], (rm.HYDRATE_LARGE_CM1, rm.HYDRATE_SMALL_CM1, rm.GAS_CM1), (2.7, 3.6, 0.9))
+    return {"label": c.label, "kind": "inferred", "evidence": c.evidence, "large_cavity_snr": c.large_cavity_snr, "resolution_ok": c.resolution_ok,
+            "peaks": [{k: float(v) for k, v in p.items()} for p in peaks], "baseline": float(base), "noise": float(noise),
+            "limitations": ["reference positions from Chen, Pinho & Hartman 2017 (532 nm, 1800 gr/mm)",
+                            "2915 (hydrate) and 2916 (gas) bands are 1 cm-1 apart: only the 2904 large-cavity band discriminates",
+                            "no dissolved-methane band is used", "classification is an inference, not a direct measurement"]}

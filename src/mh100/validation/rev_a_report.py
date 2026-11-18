@@ -22,7 +22,8 @@ OUT = ROOT / "outputs"
 D, TOL, L = 100e-6, 4e-6, 0.050
 P, T = 50e5, 278.15
 QG_STD, QL = 0.1 * f.SCCM_TO_M3S, 1.0 * f.ULMIN_TO_M3S
-SIGMA_ASSUMED = 0.07  # N/m ASSUMED placeholder; no sourced water-methane IFT at 50 bar is embedded
+from mh100.calculations import interfacial_tension as _ift
+SIGMA_ASSUMED = round(_ift.sigma(50e5, 278.15), 4)  # N/m SOURCED fit to Yasuda, Mori & Ohmura 2016 (was a 0.07 placeholder)
 
 
 def case(d=D, length=L, p=P, t=T, qg_std=QG_STD, ql=QL, z_r=None):

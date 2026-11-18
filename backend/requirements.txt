@@ -1,0 +1,19 @@
+# MH-100 dashboard backend (FastAPI app) -- added 2026-11-17 alongside the CI workflow (audit fix: no
+# requirements file existed for this half of the repo, so there was nothing for CI, or a new
+# contributor, to install from). Pinned to the versions this repo's own dev/CI environment uses.
+#
+# `mh100` (the src/ physics package: equilibrium, hydrodynamics, mass-transfer, CAD) is imported by
+# backend/mh100_app/physics.py and must be installed too -- see the repo root's pyproject.toml. CI
+# installs both; a developer running the backend standalone needs
+#   pip install -e . && pip install -r backend/requirements.txt
+# from the repo root.
+fastapi==0.163.1
+uvicorn==0.54.0
+pydantic==2.13.5
+numpy==2.5.3
+pandas==3.0.5
+
+# test-only
+pytest==9.1.1
+pytest-asyncio==1.5.0
+httpx==0.28.1

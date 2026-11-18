@@ -1,4 +1,14 @@
-"""Equipment registry loader with provenance enforcement. Historical apparatus is never promoted to 'verified current equipment'."""
+"""Equipment registry loader with provenance enforcement.
+
+Provenance tiers (from most to least verified):
+  CONFIRMED_CURRENT              — physically identified in the current laboratory
+  OWNER_CONFIRMED_REUSE          — owner confirms the historical apparatus is the existing setup;
+                                   NOT equivalent to individually verified labels/interfaces/ratings
+  PUBLISHED_HISTORICAL_APPARATUS — apparatus reported in a cited paper (scientific reference only)
+  MANUFACTURER_DOCUMENT          — taken from a manufacturer datasheet/manual
+  OBSERVED_SOFTWARE_SETTING      — observed on laboratory computer screens
+  UNKNOWN                        — value is null; do not infer
+"""
 from __future__ import annotations
 
 import pathlib
@@ -6,7 +16,14 @@ import pathlib
 import yaml
 
 CONFIG = pathlib.Path(__file__).resolve().parents[2] / "config" / "equipment.yaml"
-ALLOWED = {"CONFIRMED_CURRENT", "PUBLISHED_HISTORICAL_APPARATUS", "MANUFACTURER_DOCUMENT", "UNKNOWN", "OBSERVED_SOFTWARE_SETTING"}
+ALLOWED = {
+    "CONFIRMED_CURRENT",
+    "OWNER_CONFIRMED_REUSE",
+    "PUBLISHED_HISTORICAL_APPARATUS",
+    "MANUFACTURER_DOCUMENT",
+    "UNKNOWN",
+    "OBSERVED_SOFTWARE_SETTING",
+}
 
 
 def load(path=CONFIG) -> dict:
@@ -37,6 +54,8 @@ def validate(reg=None):
             bad.append(f"{name}: historical apparatus must keep PUBLISHED_HISTORICAL_APPARATUS")
         if name.startswith("current_laboratory") and n["provenance"] == "PUBLISHED_HISTORICAL_APPARATUS":
             bad.append(f"{name}: published apparatus listed as current laboratory equipment")
+        if name.startswith("owner_confirmed_reuse") and n["provenance"] != "OWNER_CONFIRMED_REUSE":
+            bad.append(f"{name}: owner-confirmed reuse entries must keep OWNER_CONFIRMED_REUSE")
         if name.startswith("manufacturer_reference_config") and n["provenance"] != "MANUFACTURER_DOCUMENT":
             bad.append(f"{name}: manufacturer reference must keep MANUFACTURER_DOCUMENT")
         if name.startswith("current_laboratory_observations") and n["provenance"] != "OBSERVED_SOFTWARE_SETTING":
@@ -56,6 +75,11 @@ def validate(reg=None):
 
 def historical_raman(reg=None):
     return (reg or load())["published_historical_apparatus"]["raman_system"]
+
+
+def confirmed_apparatus(reg=None):
+    """Return the owner_confirmed_reuse section (the existing lab equipment)."""
+    return (reg or load())["owner_confirmed_reuse"]
 
 
 def unresolved(reg=None):

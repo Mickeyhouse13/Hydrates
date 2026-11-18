@@ -13,7 +13,9 @@ GROUPS = [
     ("brackets", "End brackets (x2)", ["end_bracket_inlet", "end_bracket_outlet"], PARAM, "L-brackets carrying the fitting blocks beyond the base ends", "fasteners and tolerances omitted"),
     ("springs", "Cold-plate preload springs (x4)", ["cold_plate_spring_1", "cold_plate_spring_2", "cold_plate_spring_3", "cold_plate_spring_4"], PLACE, "hold the TEC against the rail", "envelope only: 1 MPa module compression (225 N per 15 mm module) cannot be met by this size; rate/preload undesigned"),
     ("coldplate", "Liquid-cooled hot-side plate", ["liquid_cold_plate"], PLACE, "rejects TEC heat to the coolant loop", "no flow channels, ports or seals; resistance at 25-100 mL/min unknown"),
-    ("tec", "TEC module envelope", ["tec_envelope"], PLACE, "Peltier cooling of the rail", "no module selected; 60 x 30 x 3.5 mm envelope is oversized (15 x 15 mm modules under study)"),
+    ("tec", "TEC modules (x3, CP50141)", ["tec_module_1", "tec_module_2", "tec_module_3"], PLACE, "Peltier cooling of the rail",
+     "PROVISIONALLY selected (docs/tec_integration_decision.md); the preload clamp-bridge load path (rev_a_interface_review.md s0), "
+     "controller compatibility, and transmitted illumination through the inter-module gaps are open design items, not yet drawn/demonstrated"),
     ("rail", "Cold rail (copper, grooved)", ["cold_rail"], PARAM, "supports and cools the capillary by dry contact; carries the PT100s", "groove from the provisional OD; contact seating unmeasured"),
     ("pt100", "PT100 sensors (x3: inlet, mid, outlet)", ["pt100_inlet", "pt100_mid", "pt100_outlet"], PLACE, "rail temperature (not fluid temperature)", "sensor body is an envelope; calibration/wiring not designed"),
     ("pt100cab", "PT100 cables (x3) and terminal block", ["pt100_cable_inlet", "pt100_cable_mid", "pt100_cable_outlet", "pt100_terminal_block"], PLACE, "4-wire leads leaving through the enclosure wall", "gauge/connector/penetration seal undecided"),
@@ -77,6 +79,68 @@ NOT_MODELED = NOT_MODELED + [
     ("Rigid clamp bridge + disc springs for the TEC preload", "required: end-reacted load path bows the rail ~309 um; bridge height vs the objective cone undesigned"),
     ("Line relief, pump pressure limit, enclosure relief and approved vent", "pump range (690 bar) exceeds the fittings (345 bar) and the capillary is unrated: safety interfaces undesigned"),
 ]
+
+
+# ---- V0 physical-prototype provenance (Batch 7, for the next milestone: a full-scale V0 print) ----
+# NOT a procurement decision and NOT sourced from any BOM or vendor quote -- a provisional, reviewable
+# judgment call made here for prototype planning, keyed to this schedule. Every PLACEHOLDER-status group
+# defaults to NOT_YET_QUALIFIED: a fabrication method cannot be chosen for geometry that is not yet a real
+# design. Only PARAMETRIC groups (real dimensioned geometry) get an explicit method, and even those are
+# the V0 (fit-check-grade) choice, not necessarily the eventual flight/production choice.
+PRINTABLE, PURCHASED, MACHINED, NOT_YET_QUALIFIED = "printable", "purchased", "machined", "not yet qualified"
+_PROVENANCE_PARAM = {
+    "base": (MACHINED, "aluminium plate; stage-interface holes need real tolerances, not a printed fit"),
+    "brackets": (MACHINED, "aluminium; carries the fitting blocks beyond the base ends"),
+    "rail": (MACHINED, "copper, dry-contact groove floor: surface finish/flatness matter to the thermal contact"),
+    "insulation": (PURCHASED, "cut from closed-cell AF sheet stock, not fabricated in-house"),
+    "carriers": (MACHINED, "PEEK; clamps the rail independently of the TEC (T2) -- precision fit"),
+    "adjusters": (MACHINED, "PEEK screw + ball-tip kinematic seat; not printable to the needed precision"),
+    "posts": (MACHINED, "PEEK catch supports"),
+    "capillary": (PURCHASED, "fused-silica capillary stock (vendor-drawn, not fabricated here)"),
+    "coating": (PURCHASED, "vendor-applied fluoropolymer coating on the capillary stock"),
+    "cover": (PURCHASED, "optical glass window, bought to size"),
+    "frame": (MACHINED, "aluminium; holds the cover and defines the observation opening"),
+    "shell": (PRINTABLE, "enclosure housing: a strong V0 FDM/resin candidate for the fit-check prototype"),
+    "lid": (PRINTABLE, "removable lid housing"),
+    "insert": (PRINTABLE, "swappable objective-port insert"),
+    "window": (PURCHASED, "second optical glass window, bought to size"),
+}
+
+
+def provenance_of(key):
+    """(label, note) for a schedule group key. PLACEHOLDER-status groups are always NOT_YET_QUALIFIED
+    regardless of _PROVENANCE_PARAM (a part can't have a V0 fabrication method until its design exists)."""
+    g = next((g for g in GROUPS if g[0] == key), None)
+    if g is None:
+        return (NOT_YET_QUALIFIED, "unknown group")
+    if g[3] == PLACE:
+        return (NOT_YET_QUALIFIED, "placeholder envelope: no real design yet to fabricate")
+    return _PROVENANCE_PARAM.get(key, (NOT_YET_QUALIFIED, "not yet assigned"))
+
+
+# ---- subsystem grouping (Batch 5-7): the five systems named in the brief (fluidic/thermal/electrical/
+# optical/structural), used by the "all services" renderings (Figure 15), the interactive 3D viewer's
+# show/hide groups, and the GLB's node hierarchy. Keyed by schedule group key so it stays in lock-step
+# with GROUPS; purge/probe are grouped as structural (enclosure penetrations) rather than fluidic, since
+# they're part of the dry-N2 containment boundary, not the process fluid path.
+SUBSYSTEM = {
+    "base": "structural", "brackets": "structural", "posts": "structural", "carriers": "structural", "adjusters": "structural",
+    "shell": "structural", "lid": "structural", "gasket": "structural", "notch": "structural", "purge": "structural", "probe": "structural",
+    "springs": "thermal", "coldplate": "thermal", "tec": "thermal", "rail": "thermal", "insulation": "thermal",
+    "coolant": "thermal", "manifold": "thermal",
+    "tecleads": "electrical", "pt100": "electrical", "pt100cab": "electrical",
+    "capillary": "fluidic", "coating": "fluidic", "fittings": "fluidic", "tee": "fluidic", "feeds": "fluidic",
+    "tap": "fluidic", "transducers": "fluidic", "warmblock": "fluidic", "outlet": "fluidic",
+    "cover": "optical", "frame": "optical", "insert": "optical", "window": "optical", "objective": "optical",
+}
+SUBSYSTEM_COLOR = {"fluidic": "#1f4e79", "thermal": "#c1440e", "electrical": "#7b3294", "optical": "#1b7837", "structural": "#555555"}
+
+
+def subsystem_of(part_name):
+    for g in GROUPS:
+        if part_name in g[2]:
+            return SUBSYSTEM.get(g[0], "structural")
+    return "structural"
 
 
 def groups_of(part_names):

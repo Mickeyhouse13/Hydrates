@@ -20,7 +20,7 @@ def test_active_capillary_is_363_coated_od():
 
 def test_393_is_not_in_the_active_config():
     cfg = yaml.safe_load((ROOT / "config" / "rev_a.yaml").read_text(encoding="utf-8"))["capillary"]
-    assert cfg["finished_od_um"]["value"] == 363 and cfg["finished_od_um"]["status"] == "PROVISIONAL"
+    assert cfg["finished_od_um"]["value"] == 363 and cfg["finished_od_um"]["status"] == "supplier-confirmed"
     assert cfg["silica_wall_um"]["value"] == 116.5
     assert "393" not in str({k: v["value"] for k, v in cfg.items() if isinstance(v, dict)})
     assert "393" in (ROOT / "docs" / "assumptions_register.md").read_text(encoding="utf-8")   # interpretation preserved

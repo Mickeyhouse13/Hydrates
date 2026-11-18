@@ -41,3 +41,20 @@ def bretherton_film(d, ca):
 def diffusion_time(delta, diffusivity):
     """t_D ~ delta^2 / D. delta is the diffusion length, NOT assumed equal to the capillary radius."""
     return delta**2 / diffusivity
+
+
+def bretherton_bubble_dp(ca, sigma, r):
+    """Pressure drop across one long bubble [Pa], Bretherton (1961, J. Fluid Mech. 10:166), Ca -> 0, valid Ca < 5e-3:
+        P = 3.58 (3 Ca)^(2/3) sigma / r      (equivalently 7.16 (3 Ca)^(2/3) sigma / D, Warnier et al. 2010).
+    NOTE: 7.16 multiplies sigma/D, not sigma/r (the earlier repo form 7.16 sigma/r overstated the cap term by 2x)."""
+    return 3.58 * (3.0 * ca) ** (2.0 / 3.0) * sigma / r
+
+
+def bretherton_slip(ca):
+    """Fractional excess of bubble speed over the mean flow, W = 1.29 (3 Ca)^(2/3) (Bretherton 1961; <=10 % error for Ca < 5e-3)."""
+    return 1.29 * (3.0 * ca) ** (2.0 / 3.0)
+
+
+def gas_holdup(beta, ca):
+    """Gas holdup from the no-slip fraction beta and Bretherton slip: eps_g = beta / (1 + W)."""
+    return beta / (1.0 + bretherton_slip(ca))

@@ -1,0 +1,88 @@
+{
+  "report": "V0 mechanical-print PASS/FAIL (printability only -- no functional or scientific claim)",
+  "git_commit": "44ac606c51635110380fe99f386941e316a08ffc",
+  "config": {
+    "path": "A",
+    "window_variant": "extended_50mm",
+    "objective": "50x",
+    "tec_module": "single",
+    "interposer": true
+  },
+  "pass": false,
+  "gates": {
+    "mesh_checks": {
+      "pass": true,
+      "n_pass": 16,
+      "n_total": 16,
+      "failing_parts": []
+    },
+    "window_reconciliation": {
+      "pass": true,
+      "window_length_mm": 50.0,
+      "visible_length_used_mm": 47.62678139531401,
+      "scan_limit_frame_mm": 47.627,
+      "cooled_length_mm": 50.0,
+      "unobserved_margin_mm": 2.373,
+      "target_mm": 2.5,
+      "lid_opening_length_mm": 54.421,
+      "lid_opening_width_mm": 8.0,
+      "detail": "Option B (docs/cooled_observed_length_decision.md): window_length=50.0mm, reconciling visible_length to the real achieved scan_limit_frame so the lid opening grows to match (v0_print.reconciled_visible_length). Meets the <=2.5mm unobserved-margin rule (2.373 mm at this objective)."
+    },
+    "enclosure_margin": {
+      "pass": true,
+      "insulation_outer_y_mm": 62.0,
+      "internal_enclosure_width_mm": 66.0,
+      "clearance_per_side_mm": 2.0,
+      "detail": "docs/path_a_interposer_review.md Sec.4/6: 2.000 mm clearance per side between the lateral insulation (62.0 mm) and the internal enclosure width (66.0 mm)."
+    },
+    "geometry_interference": {
+      "pass": true,
+      "checks": [
+        {
+          "pair": "cold_spreader vs insulation_lateral",
+          "intersection_volume_mm3": 0.0,
+          "pass": true
+        },
+        {
+          "pair": "insulation_lateral vs enclosure_shell",
+          "intersection_volume_mm3": 0.0,
+          "pass": true
+        }
+      ]
+    },
+    "classification_safety": {
+      "pass": true,
+      "n_blocked_do_not_print": 9,
+      "n_reference_only": 32,
+      "n_print_only": 16,
+      "detail": "every part classified (v0_classification.audit_coverage asserts this in v0_parts()); no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction."
+    },
+    "fit_dummy_mesh_checks": {
+      "pass": true,
+      "n_candidate_machine_dummies": 12,
+      "n_mesh_pass": 12,
+      "mesh_failing_names": [],
+      "plate_layout_pass": true,
+      "detail": "MACHINE-class parts have separate nonfunctional mockups; these are NOT thermal/contact/load-bearing components. This gate fails if any intended printable dummy has an unchecked or failing mesh or cannot be laid out without collision."
+    },
+    "printer_specific_validation": {
+      "pass": false,
+      "detail": "No owner-supplied printer profile yet. Before print approval, the owner must supply: (1) the actual printer model, (2) the actual nozzle diameter/material (FDM) or resin/layer process (resin), (3) the actual build-volume dimensions in mm, (4) the actual print material, and (5) confirmation that the real arranged print-plate STL(s) were loaded in the real slicer and visually checked for fit/orientation/support -- see v0_1_mesh_checks.PrinterProfile and OWNER_PRINTER_PROFILE in this module. The build_plate_fit sub-check inside mesh_checks above uses v0_1_mesh_checks.PRINTER_VOLUME_MM, a clearly labeled PLACEHOLDER desktop-FDM volume -- it is informative only and does not satisfy this gate."
+    },
+    "print_plate_layout": {
+      "pass": true,
+      "n_plates": 2,
+      "n_overlap_fails": 0,
+      "too_tall": [],
+      "build_volume_mm": [
+        220.0,
+        220.0,
+        250.0
+      ],
+      "is_placeholder_volume": true,
+      "excluded_mesh_fail_parts": [],
+      "detail": "2 plate(s), 16 parts placed, 0 overlap failure(s) (exact OCC boolean check, not a bbox approximation), 0 part(s) too tall for the build volume after reorientation. Build volume used: [220.0, 220.0, 250.0] mm (PLACEHOLDER -- see printer_specific_validation above). This confirms the arrangement is GEOMETRICALLY genuine (every part actually placed at Z=0 with real part-to-part and bed-edge clearance, verified non-overlapping) -- it does NOT by itself mean a real slicer has reviewed it; that is printer_specific_validation's slicer_preview_confirmed, a separate requirement. No PRINT_ONLY part is currently excluded from these plates on mesh-check grounds."
+    }
+  },
+  "release_rule_applied": "Do not mark the MH-100 mechanical prototype PRINT READY until the genuine printability and fit-related blockers are resolved. This report is PASS only if every gate above is PASS; it is not weakened to reach PASS."
+}
