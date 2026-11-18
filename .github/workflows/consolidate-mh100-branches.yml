@@ -1,0 +1,62 @@
+name: MH-100 consolidate diagnostic branches after tested main promotion
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  verify-main:
+    if: contains(github.event.head_commit.message, 'CONSOLIDATE MH-100')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install CAD, test and mesh dependencies
+        run: python -m pip install -e ".[cad,dev]" "trimesh==5.2.1" "rtree==1.4.1"
+      - name: Verify committed CAD source-to-export consistency
+        run: |
+          python - <<'PY'
+          from mh100.cad import check_stale
+          result = check_stale.check()
+          assert not result['stale'], result
+          print('Authoritative CAD source hash is current')
+          PY
+      - name: Run complete source and parametric CAD suite
+        run: python -m pytest -q tests
+      - name: Run full backend suite
+        run: |
+          python -m pip install -r backend/requirements.txt
+          python -m pytest -q backend/tests
+  retire-obsolete-branches:
+    if: contains(github.event.head_commit.message, 'CONSOLIDATE MH-100')
+    needs: [verify-main]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Configure GitHub archive identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Verify exact branch heads and preserve diagnostic commit objects as tags
+        run: python scripts/retire_diagnostic_branches.py --apply
+      - name: Confirm only main remains
+        run: |
+          python - <<'PY'
+          from subprocess import check_output
+          names = [line.split('refs/heads/',1)[1] for line in
+                   check_output(['git','ls-remote','--heads','origin'],text=True).splitlines()]
+          assert names == ['main'], names
+          print('SUCCESS: only main remains; divergent diagnostics archived under archive/diagnostic-2026-11-18/')
+          PY
