@@ -56,6 +56,10 @@ LIVE_RAMAN_WATCH_DIR = os.environ.get("MH100_LIVE_RAMAN_WATCH_DIR") or None
 # Optional LabVIEW CSV export: requires a real, operator-verified file source and
 # stable canonical telemetry channel names. When absent the DAQ stays unsupported.
 LIVE_DAQ_CSV_PATH = os.environ.get("MH100_LIVE_DAQ_CSV_PATH") or None
+# Optional LabSpec microscope image export (not camera acquisition control).
+LIVE_CAMERA_IMAGE_DIR = os.environ.get("MH100_LIVE_CAMERA_IMAGE_DIR") or None
+LIVE_CAMERA_UM_PER_PX = os.environ.get("MH100_LIVE_CAMERA_UM_PER_PX") or None
+LIVE_CAMERA_SIGMA_UM_PER_PX = os.environ.get("MH100_LIVE_CAMERA_SIGMA_UM_PER_PX") or None
 # Serial port the TE Technology controller's virtual COM port shows up on. Defaults to the repo's own
 # prior observation (COM9, docs/tec_integration_decision.md item 4) but is overridable since that
 # assignment can change across reboots/machines.
@@ -94,7 +98,7 @@ def _make_bus() -> TelemetryBus:
         raman = ReplayRaman(rs)
     elif MODE == Mode.LIVE:
         from .adapters.live import (LiveCamera, LiveCompositeSensors, LiveLabviewCsvBridge,
-                                     LiveRaman, LiveSerialSensors, LiveTETemperatureController)
+                                     LiveImageDirectoryCamera, LiveRaman, LiveSerialSensors, LiveTETemperatureController)
         # LiveSerialSensors listed first so the TE controller's real t_rail_c/t_rail_setpoint_c values
         # take priority over its still-stubbed versions of the same two channels (see
         # LiveCompositeSensors' docstring); LiveSerialSensors alone still owns the DAQ-only channels
@@ -102,7 +106,11 @@ def _make_bus() -> TelemetryBus:
         sensors = LiveCompositeSensors((LiveLabviewCsvBridge(LIVE_DAQ_CSV_PATH) if LIVE_DAQ_CSV_PATH else LiveSerialSensors(),
                                         LiveTETemperatureController(port=LIVE_TE_CONTROLLER_PORT,
                                                                      protocol_family=LIVE_TE_CONTROLLER_PROTOCOL_FAMILY)))
-        camera = LiveCamera()
+        camera = (LiveImageDirectoryCamera(
+            LIVE_CAMERA_IMAGE_DIR,
+            um_per_px=float(LIVE_CAMERA_UM_PER_PX) if LIVE_CAMERA_UM_PER_PX else None,
+            sigma_um_per_px=float(LIVE_CAMERA_SIGMA_UM_PER_PX) if LIVE_CAMERA_SIGMA_UM_PER_PX else None,
+        ) if LIVE_CAMERA_IMAGE_DIR else LiveCamera())
         raman = LiveRaman(watch_dir=LIVE_RAMAN_WATCH_DIR)
     else:
         raise ValueError(f"unknown mode {MODE}")

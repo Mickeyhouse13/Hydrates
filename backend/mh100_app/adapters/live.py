@@ -305,6 +305,75 @@ class LiveCamera(LiveStatusMixin, CameraAdapter):
         return None
 
 
+
+
+class LiveImageDirectoryCamera(CameraAdapter):
+    """Read-only LabSpec image-export folder. No camera API, shutter or laser control.
+
+    A time-tagged image file can supply a frame but not proof that hardware is
+    calibrated, synchronized, or even connected to a real microscope.
+    Camera pixel calibration stays None until explicitly documented.
+    """
+    id, name = "live-labspec-images", "LabSpec image export directory (LIVE, hardware unvalidated)"
+    protocol = "read-only exported PNG/TIF/JPG files (not hardware camera driver)"
+    fps = 1.0
+    EXTENSIONS = (".png", ".tif", ".tiff", ".jpg", ".jpeg")
+
+    def __init__(self, directory: str | Path, um_per_px: float | None = None,
+                 sigma_um_per_px: float | None = None, max_age_s: float = 10.0):
+        super().__init__()
+        self.directory = Path(directory)
+        if ((um_per_px is None) != (sigma_um_per_px is None)
+                or (um_per_px is not None and (um_per_px <= 0 or sigma_um_per_px <= 0))):
+            raise ValueError("Both positive um/px and its uncertainty must be explicitly supplied together")
+        self.um_per_px = um_per_px
+        self.um_per_px_sigma = sigma_um_per_px
+        self.max_age_s = max_age_s
+
+    async def connect(self):
+        self._connected = self.directory.is_dir()
+
+    def status(self, now_s, stale_after_s=5.0):
+        st = super().status(now_s, stale_after_s)
+        return InstrumentStatus(**{**st.model_dump(), "detail": (
+            "Read-only exported image files; real HORIBA camera integration NOT verified. "
+            "No camera frames or µm/px values are invented. Frame timestamps are HOST READ "
+            f"times, not LabSpec exposure triggers. Pixel calibration: {self.um_per_px}, "
+            f"uncertainty: {self.um_per_px_sigma}.")})
+
+    async def frame(self, t):
+        if not self._connected:
+            await self.connect()
+        if not self._connected:
+            return None
+        try:
+            files = [p for p in self.directory.iterdir()
+                     if p.is_file() and p.suffix.lower() in self.EXTENSIONS]
+            if not files:
+                return None
+            latest = max(files, key=lambda p: p.stat().st_mtime)
+            modified = latest.stat().st_mtime
+            age_s = max(0.0, time.time() - modified)
+            # Avoid decoding partial writes; don't recycle a stale still image as LIVE.
+            if not 0.2 <= age_s <= self.max_age_s:
+                return None
+            from PIL import Image
+            import numpy as np
+            with Image.open(latest) as source:
+                gray = np.asarray(source.convert("L"), dtype=np.uint8).copy()
+            if gray.ndim != 2 or gray.size == 0:
+                return None
+            self.last_update_s = t
+            return gray, {
+                "t_s": t, "kind": "measured", "source": self.id,
+                "file": latest.name, "file_mtime_unix_s": modified,
+                "timestamp_source": "host_read_time_not_lab_hardware_trigger",
+                "um_per_px": self.um_per_px,
+                "um_per_px_sigma": self.um_per_px_sigma,
+            }
+        except (OSError, ValueError):
+            return None
+
 class LiveRaman(RamanAdapter):
     """Watches a folder for LabSpec 6 .txt exports (docs/integration_architecture.md Sec.1) and parses the
     documented tab-separated wavenumber/intensity format into a RamanSpectrum. This is a real, testable
