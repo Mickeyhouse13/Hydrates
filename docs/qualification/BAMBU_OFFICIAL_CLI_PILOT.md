@@ -44,3 +44,12 @@ Script: scripts/validate_bambu_vendor_cli.py
 
 Final verdict is read from the workflow artifacts, not inferred from this
 documentation; this text never substitutes for measured evidence.
+
+
+## Observed native CLI coupon result (2026-11-18)
+
+GitHub Actions run https://github.com/niwamanyanoah13/Hydrates/actions/runs/44374103074 (source commit 5d871beb3438fe7404b45fb94a8a49d43cdab42f) **completed successfully** using the SHA-256-verified official BambuStudio 2.9.1 Linux AppImage. The original calibration-coupon STL was imported; the vendor wiki example full machine/process/filament JSONs were loaded; the real --slice 0 CLI command returned exit 0 and produced a temporary, valid 124747-byte 3MF containing Metadata/plate_1.gcode and its MD5 entry. The temporary sliced 3MF was **discarded**, not published as printer-ready G-code.
+
+The CLI log also reports a nonfatal "Invalid T command (T65535)" and Wayland/GLFW headless graphics warnings. These must not be interpreted as a clean machine toolpath-validation result. Manufacturer sample configuration is NOT the unknown NYU Bambu printer model. Thus this is **coupon software slicing demonstrated**, with exact physical printer profile, full part/plate toolpath fidelity and hardware acceptance still NOT TESTED.
+
+Follow-up 17-file audit source revision: bd59d59f3c40adc2ef1312f6cc43c26da920cd04; its independent workflow outcome must be checked separately. No claim of 17/17 native Bambu slicing is made before that run reports.
