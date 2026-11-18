@@ -1,0 +1,66 @@
+name: MH-100 official Bambu Studio Linux CLI pilot (experimental NOT approval)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/bambu-official-cli-pilot.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vendor-bambu-cli-pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux headless-display support
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libfuse2t64 unzip
+      - name: Download and SHA-256 verify official Bambu Studio 2.9.1 Ubuntu 24 AppImage
+        run: |
+          mkdir -p "$RUNNER_TEMP/mh100-bambu" "$RUNNER_TEMP/bambu-extract"
+          curl -fL --retry 3 --retry-delay 3 \
+            https://github.com/bambulab/BambuStudio/releases/download/v02.09.01.70/BambuStudio_ubu24-v02.09.01.70-20261103183404.AppImage \
+            -o "$RUNNER_TEMP/BambuStudio.AppImage"
+          echo "668dabb1be53c758189ed6bc89935285dea5e0af46216546b1bafd6882e9aff0  $RUNNER_TEMP/BambuStudio.AppImage" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/BambuStudio.AppImage"
+          cd "$RUNNER_TEMP/bambu-extract"
+          "$RUNNER_TEMP/BambuStudio.AppImage" --appimage-extract > "$RUNNER_TEMP/mh100-bambu/extract.log" 2>&1
+      - name: Test actual vendor Bambu CLI import without machine approval
+        shell: bash
+        run: |
+          set -uo pipefail
+          cd "$RUNNER_TEMP/bambu-extract"
+          BINARY="./squashfs-root/AppRun"
+          SRC="$GITHUB_WORKSPACE/outputs/prototype_v0_2/BAMBU_HANDOFF"
+          OUTPUT="$RUNNER_TEMP/mh100-bambu"
+          echo "Official BambuStudio 2.9.1; SHA-pinned; no NYU printer model supplied" > "$OUTPUT/context.txt"
+          echo "CLI --help" >> "$OUTPUT/context.txt"
+          timeout 70 xvfb-run -a "$BINARY" --help > "$OUTPUT/cli_help.log" 2>&1
+          help_result=$?
+          echo "help_exit_code=$help_result" >> "$OUTPUT/context.txt"
+          echo "CLI --info on coupon" >> "$OUTPUT/context.txt"
+          timeout 120 xvfb-run -a "$BINARY" --info "$SRC/CALIBRATION_COUPON/MH100_FDM_Fit_Coupon.stl" > "$OUTPUT/coupon_info.log" 2>&1
+          coupon_result=$?
+          echo "coupon_info_exit_code=$coupon_result" >> "$OUTPUT/context.txt"
+          echo "CLI --info on first universal STL" >> "$OUTPUT/context.txt"
+          timeout 120 xvfb-run -a "$BINARY" --info "$SRC/UNIVERSAL_STL/base_V0.2.stl" > "$OUTPUT/base_info.log" 2>&1
+          base_result=$?
+          echo "base_info_exit_code=$base_result" >> "$OUTPUT/context.txt"
+          echo "NOTE: --info IMPORT is NOT --slice. No correct printer/nozzle/material/GUI verified." >> "$OUTPUT/context.txt"
+          if [ "$help_result" -ne 0 ] || [ "$coupon_result" -ne 0 ] || [ "$base_result" -ne 0 ]; then
+            echo "ERROR: Official Bambu CLI import pilot failed; examine uploaded logs"; exit 1
+          fi
+          echo "PASS ONLY: official Bambu Studio CLI launches and imports coupon+base; NO print release"
+      - name: Upload evidence and diagnostics regardless of success (NO G-code)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mh100-official-bambu-studio-cli-import-NOT-PRINT-APPROVAL
+          path: ${{ runner.temp }}/mh100-bambu/
+          retention-days: 30
+          if-no-files-found: warn
