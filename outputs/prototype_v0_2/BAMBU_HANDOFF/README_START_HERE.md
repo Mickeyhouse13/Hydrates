@@ -1,6 +1,6 @@
 # MH-100 V0.2 GitHub Bambu Studio preparation
 
-Source: review/tubing-humidity-reconcile. Built against source commit 0d9e42f2b3c28cf1b21807e89699a151a4e1e30d.
+Source: main. Built against source commit 9015587176959c7e9d083b36d93eae5931eb5fac.
 Original geometry is copied byte-for-byte from outputs/prototype_v0_2. All 58 original source hashes are verified before packing.
 
 This is a GEOMETRY-ONLY, NONPRESSURIZED FIT-CHECK. The generic 3MF files are UNSLICED scenes, not proprietary Bambu projects, filament profiles or G-code. Choose your actual Bambu printer model before slicing. The 180-mm group is intended for nominal A1 mini beds, the 256-mm group for nominal A1/P1/X1 beds. Physical printability depends on actual printable zones, nozzle, material, supports and slicer preview.

@@ -1,6 +1,6 @@
 # MH-100 V0.2 universal print package
 
-Generated 2026-11-18T03:38:47+00:00 from commit `44ac606c51635110380fe99f386941e316a08ffc`, re-packaging the independently re-verified outputs/prototype_v0_1/ files (see `../../docs/V0.2_independent_audit_report.md` for the Phase 1 audit this follows).
+Generated 2026-11-18T21:59:39+00:00 from commit `9015587176959c7e9d083b36d93eae5931eb5fac`, re-packaging the independently re-verified outputs/prototype_v0_1/ files (see `../../docs/V0.2_independent_audit_report.md` for the Phase 1 audit this follows).
 
 - `UNIVERSAL_STL/` -- printer-independent STL, one per approved part.
 - `STEP_REFERENCE/` -- matching authoritative (exact, non-tessellated) geometry.
