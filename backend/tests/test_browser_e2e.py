@@ -7,6 +7,10 @@ from __future__ import annotations
 import os
 import time
 from pathlib import Path
+import io
+import json
+import zipfile
+import hashlib
 import pytest
 
 BASE = "http://127.0.0.1:8100"
@@ -96,6 +100,17 @@ def test_real_browser_login_websocket_recording_export_and_spa_routes(tmp_path):
         assert any(p.startswith("images/") and p.endswith(".png") for p in evidence_paths)
         assert any(p.startswith("raman/") and p.endswith(".csv") for p in evidence_paths)
         assert any(p.startswith("raman/") and p.endswith(".json") for p in evidence_paths)
+        archive_response = page.request.get(BASE+"/api/experiments/"+eid+"/export/archive")
+        assert archive_response.ok
+        with zipfile.ZipFile(io.BytesIO(archive_response.body())) as package:
+            manifest=json.loads(package.read("MH100_EXPERIMENT_MANIFEST.json"))
+            assert manifest["experiment_id"]==eid
+            for evidence in manifest["files"]:
+                raw=package.read("evidence/"+evidence["path"])
+                assert len(raw)==evidence["size_bytes"]
+                assert hashlib.sha256(raw).hexdigest()==evidence["sha256"]
+            assert any(i["path"].startswith("images/") for i in manifest["files"])
+            assert any(i["path"].startswith("raman/") for i in manifest["files"])
 
         # The browser must be able to revoke its session, not merely close a tab.
         page.get_by_role("button", name="Sign out").click()

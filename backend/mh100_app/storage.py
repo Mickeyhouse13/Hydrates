@@ -18,7 +18,9 @@ import hashlib
 import json
 import pathlib
 import sqlite3
+import tempfile
 import uuid
+import zipfile
 from datetime import datetime, timezone
 
 from .models import Experiment, ExperimentCreate, Mode
@@ -233,6 +235,49 @@ class Storage:
                 "metadata": meta_path.relative_to(self._exp_dir(eid)).as_posix(),
                 "source": frame_meta.get("source"), "kind": frame_meta.get("kind"),
                 "t_s": capture["t_s"]}
+
+
+    def export_complete_archive(self, eid: str):
+        """Create a bounded-RAM ZIP of STOPPED experiment evidence + SHA256 manifest.
+
+        The API must deny running experiments before invoking this method.
+        Scientific files are copied byte-for-byte; no derived "measured" data
+        are produced. The caller owns and must close the returned temp file.
+        """
+        if self.get_experiment(eid) is None:
+            raise ValueError("Experiment does not exist")
+        files = self.evidence_file_index(eid)
+        if len(files) > 100_000:
+            raise ValueError("Too many evidence files to export")
+        stream = tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024, mode="w+b")
+        try:
+            base = self._exp_dir(eid)
+            with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as zipf:
+                for info in files:
+                    relative = info["path"]
+                    file = base / relative
+                    if file.is_symlink() or not file.is_file():
+                        raise ValueError("Unsafe or missing evidence file: " + relative)
+                    zipf.write(file, arcname="evidence/" + relative)
+                    # Detect a file changed during archive creation, including
+                    # accidental acquisition or a concurrent external file writer.
+                    import hashlib
+                    sha = hashlib.sha256()
+                    with file.open("rb") as source:
+                        for block in iter(lambda: source.read(1024 * 1024), b""):
+                            sha.update(block)
+                    if sha.hexdigest() != info["sha256"]:
+                        raise RuntimeError("Evidence changed during export: " + relative)
+                manifest = {"format_version": 1, "experiment_id": eid,
+                            "scientific_evidence_kind": "original_mode_labelled_file_evidence",
+                            "files": files, "external_hardware_verified": False}
+                zipf.writestr("MH100_EXPERIMENT_MANIFEST.json",
+                              json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+            stream.seek(0)
+            return stream
+        except Exception:
+            stream.close()
+            raise
 
     def evidence_file_index(self, eid: str) -> list[dict]:
         """List evidence paths/hashes; never return bytes in this listing."""

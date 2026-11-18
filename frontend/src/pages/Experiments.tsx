@@ -146,6 +146,17 @@ export function Experiments() {
                         <IconPlayerStop size={16} />
                       </ActionIcon>
                     )}
+                    {exp.status !== 'running' && exp.status !== 'recording' && (
+                      <ActionIcon
+                        component="a"
+                        href={`/api/experiments/${exp.id}/export/archive`}
+                        variant="light"
+                        color="indigo"
+                        title="Download complete evidence ZIP"
+                      >
+                        <IconDownload size={16} />
+                      </ActionIcon>
+                    )}
                     <ActionIcon
                       component="a"
                       href={`/api/experiments/${exp.id}/export/json`}

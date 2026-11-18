@@ -448,6 +448,31 @@ async def experiment_evidence_files(eid: str):
     return {"files": files, "mode": bus().mode.value}
 
 
+@router.get("/api/experiments/{eid}/export/archive")
+async def complete_experiment_archive(eid: str):
+    exp = store().get_experiment(eid)
+    if exp is None:
+        return JSONResponse({"error": "experiment not found"}, 404)
+    if exp.status == "running" or (bus().recording and bus().experiment_id == eid):
+        return JSONResponse({"error": "stop recording before exporting a complete archive"}, 409)
+    try:
+        stream = store().export_complete_archive(eid)
+    except (OSError, RuntimeError, ValueError):
+        logger.exception("Experiment %s complete evidence archive failed", eid)
+        return JSONResponse({"error": "archive incomplete; verify data and storage"}, 503)
+    def iter_bytes():
+        try:
+            while True:
+                chunk = stream.read(1024 * 1024)
+                if not chunk:
+                    return
+                yield chunk
+        finally:
+            stream.close()
+    return StreamingResponse(iter_bytes(), media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="MH100_{eid}_evidence.zip"'})
+
+
 @router.get("/api/experiments/{eid}/export/json")
 async def export_json(eid: str):
     return store().export_json(eid)

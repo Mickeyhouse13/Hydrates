@@ -1,0 +1,7 @@
+# Complete MH-100 scientific evidence ZIP export
+
+The operator can download a **complete ZIP evidence bundle** for any created, stopped, or failed experiment from the Experiments page or GET `/api/experiments/{id}/export/archive`. The endpoint refuses a running experiment (HTTP 409) rather than silently exporting an incomplete moving dataset. The ZIP contains the original stored files under `evidence/` including telemetry CSV, per-sample JSONL with source/kind/quality/clock metadata, event records, Raman spectral CSV/JSON, microscope PNG/JSON and any attached records. The `MH100_EXPERIMENT_MANIFEST.json` inside records file sizes and SHA-256 checksums.
+
+The server builds the archive into a bounded-RAM temporary file, closing it after streaming the response. It re-hashes files during export to detect concurrent modification. An exported ZIP does not imply real-instrument data validity or manufacturer/EHS qualification; it preserves recorded scientific provenance. The backup/restore utility in scripts/backup_mh100_data.py remains a separate OFFLINE disaster-recovery tool including the SQLite database and ALL experiments. The ZIP is a per-experiment *evidence export*, not a full database backup.
+
+**Known limitations:** archive file sets can be large; there is no storage quota management, compression benchmark or institutional retention policy yet. Never export a run before stopping; instrument-to-computer clocks and raw signal calibration remain unverified until physical commissioning.
