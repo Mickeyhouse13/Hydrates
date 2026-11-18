@@ -1,0 +1,12 @@
+feature_id,nominal_mm,measurement_1_mm,measurement_2_mm,measurement_3_mm,gauge,resolution_mm,material,printer_model,nozzle_mm,layer_height_mm,date,photograph_or_record,notes
+length,80.0,,,,,,,,,,,,
+width,32.0,,,,,,,,,,,,
+thickness,4.0,,,,,,,,,,,,
+hole_1,1.6,,,,,,,,,,,,
+hole_2,2.0,,,,,,,,,,,,
+hole_3,2.4,,,,,,,,,,,,
+hole_4,3.0,,,,,,,,,,,,
+hole_5,4.0,,,,,,,,,,,,
+slot_1,0.8,,,,,,,,,,,,
+slot_2,1.2,,,,,,,,,,,,
+slot_3,1.6,,,,,,,,,,,,
