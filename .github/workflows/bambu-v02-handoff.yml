@@ -24,7 +24,7 @@ jobs:
       - name: Install independent geometry libraries
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-cad.txt
+          python -m pip install -r requirements-bambu-handoff.txt
           python -m pip install -e .
       - name: Rebuild generic 3MF and STL print-preparation plates
         run: python scripts/build_bambu_handoff.py
