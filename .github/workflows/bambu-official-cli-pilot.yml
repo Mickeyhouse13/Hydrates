@@ -33,6 +33,7 @@ jobs:
       - name: Test actual vendor Bambu CLI import without machine approval
         shell: bash
         run: |
+          set +e
           set -uo pipefail
           cd "$RUNNER_TEMP/bambu-extract"
           BINARY="./squashfs-root/AppRun"
