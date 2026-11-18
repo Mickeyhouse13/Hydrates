@@ -20,12 +20,12 @@ export function SampleDisplay({ sample, channel, label, precision = 2 }: Props) 
   const lbl = label || channel?.label || sample?.channel || '?';
   const unit = channel?.unit || '';
 
-  if (!sample || sample.quality === 'missing' || sample.value === null) {
+  if (!sample || sample.quality === 'missing' || sample.quality === 'unsupported' || sample.value === null) {
     return (
       <Stack gap={0}>
         <Text size="xs" c="dimmed">{lbl}</Text>
         <Text size="lg" fw={700} c="dimmed">— {unit}</Text>
-        <Badge size="xs" color="gray">missing</Badge>
+        <Badge size="xs" color="gray">{sample?.quality === 'unsupported' ? 'unsupported' : 'missing'}</Badge>
       </Stack>
     );
   }

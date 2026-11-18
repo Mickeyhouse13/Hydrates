@@ -22,8 +22,8 @@ export function LiveImaging({ mode }: Props) {
   const runAnalysis = async () => {
     setAnalyzing(true);
     try {
-      const r = await post<AnalysisResult>('/api/video/analyze', {});
-      setAnalysis(r);
+      const r = await post<{ analysis: AnalysisResult }>('/api/video/analyze');
+      setAnalysis(r.analysis);
     } catch {
       setAnalysis(null);
     }

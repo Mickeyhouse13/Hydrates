@@ -41,9 +41,9 @@ export function TimeChart({ frames, series, height = 260, title, window: win = 3
       height,
       title: title ?? undefined,
       cursor: { show: true },
-      scales: { x: { time: true } },
+      scales: { x: { time: false } },
       axes: [
-        { stroke: '#888', grid: { stroke: '#3333' } },
+        { stroke: '#888', grid: { stroke: '#3333' }, label: 'Elapsed time (s)' },
         { stroke: '#888', grid: { stroke: '#3333' }, size: 60 },
       ],
       series: [

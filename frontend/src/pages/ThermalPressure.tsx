@@ -7,12 +7,12 @@ import { SampleDisplay } from '../components/SampleDisplay';
 import type { TelemetryFrame } from '../types';
 
 const TEMP_SERIES: Series[] = [
-  { label: 'T rail', unit: '°C', color: '#e03131', channel: 'T_rail_C' },
-  { label: 'T ambient', unit: '°C', color: '#868e96', channel: 'T_ambient_C' },
+  { label: 'T rail', unit: '°C', color: '#e03131', channel: 't_rail_c' },
+  { label: 'T hot side', unit: '°C', color: '#868e96', channel: 't_hot_c' },
 ];
 const PRESSURE_SERIES: Series[] = [
   { label: 'P upstream', unit: 'bar', color: '#f08c00', channel: 'p_up_bar' },
-  { label: 'dP', unit: 'mbar', color: '#ae3ec9', channel: 'dP_mbar' },
+  { label: 'dP', unit: 'mbar', color: '#ae3ec9', channel: 'dp_mbar' },
 ];
 
 interface Props {
@@ -30,7 +30,7 @@ export function ThermalPressure({ frames }: Props) {
         <Text size="sm" fw={600}>Safety: Monitoring only</Text>
         <Text size="xs">
           This dashboard does not control temperature or pressure.
-          The TEC controller (TE Tech TC-720) and back-pressure regulator
+          The TEC controller (model/protocol pending onsite check) and back-pressure regulator
           operate independently. Pressure limits and assembly qualification
           are unresolved — treat displayed pressures as reference only.
           Hardware interlocks are independent of this web application.
@@ -40,10 +40,10 @@ export function ThermalPressure({ frames }: Props) {
       {/* Key values */}
       <Grid>
         {[
-          { ch: 'T_rail_C', label: 'T rail' },
-          { ch: 'T_ambient_C', label: 'T ambient' },
+          { ch: 't_rail_c', label: 'T rail' },
+          { ch: 't_hot_c', label: 'T ambient' },
           { ch: 'p_up_bar', label: 'P upstream' },
-          { ch: 'dP_mbar', label: 'dP' },
+          { ch: 'dp_mbar', label: 'dP' },
         ].map(({ ch, label }) => {
           const sample = latest?.values[ch] ?? null;
           return (
@@ -73,8 +73,9 @@ export function ThermalPressure({ frames }: Props) {
         <Text size="xs" c="dimmed">
           p_up_bar is reported as absolute pressure (gauge + atmospheric).
           The pressure reference convention is set in the channel definitions.
-          dP_mbar is differential pressure across the capillary, measured
-          by an independent differential pressure transducer.
+          dp_mbar is an estimate computed from two absolute pressure transducers;
+          its uncertainty is too large to resolve early plugging. No independent
+          high-resolution differential-pressure sensor has been verified.
         </Text>
       </Card>
     </Stack>

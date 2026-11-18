@@ -8,12 +8,12 @@ import { useEffect, useState } from 'react';
 import { get } from '../utils/api';
 
 const TEMP_SERIES: Series[] = [
-  { label: 'T rail', unit: '°C', color: '#e03131', channel: 'T_rail_C' },
-  { label: 'T eq', unit: '°C', color: '#1c7ed6', channel: 'T_eq_C' },
+  { label: 'T rail', unit: '°C', color: '#e03131', channel: 't_rail_c' },
+  { label: 'T eq', unit: '°C', color: '#1c7ed6', channel: 't_eq_c' },
 ];
 const PRESSURE_SERIES: Series[] = [
   { label: 'P upstream', unit: 'bar', color: '#f08c00', channel: 'p_up_bar' },
-  { label: 'dP', unit: 'mbar', color: '#ae3ec9', channel: 'dP_mbar' },
+  { label: 'dP', unit: 'mbar', color: '#ae3ec9', channel: 'dp_mbar' },
 ];
 
 interface Props {
@@ -22,11 +22,11 @@ interface Props {
 }
 
 export function Overview({ frames }: Props) {
-  const [instruments, setInstruments] = useState<Record<string, InstrumentStatus>>({});
+  const [instruments, setInstruments] = useState<InstrumentStatus[]>([]);
   const latest = frames.length > 0 ? frames[frames.length - 1] : null;
 
   useEffect(() => {
-    get<Record<string, InstrumentStatus>>('/api/instruments').then(setInstruments).catch(() => {});
+    get<{ mode: string; instruments: InstrumentStatus[] }>('/api/instruments').then((r) => setInstruments(r.instruments)).catch(() => {});
   }, []);
 
   return (
@@ -35,7 +35,7 @@ export function Overview({ frames }: Props) {
 
       {/* Key values */}
       <Grid>
-        {['T_rail_C', 'p_up_bar', 'dP_mbar', 'q_g_uL_min', 'q_l_uL_min'].map((ch) => {
+        {['t_rail_c', 'p_up_bar', 'dp_mbar', 'q_ch4_sccm', 'q_h2o_ul_min'].map((ch) => {
           const sample = latest?.values[ch] ?? null;
           return (
             <Grid.Col key={ch} span={{ base: 6, sm: 4, md: 2 }}>
@@ -66,17 +66,17 @@ export function Overview({ frames }: Props) {
       <Card withBorder p="sm">
         <Title order={5} mb="xs">Instruments</Title>
         <Group gap="sm" wrap="wrap">
-          {Object.entries(instruments).map(([name, st]) => (
+          {instruments.map((st) => (
             <Badge
-              key={name}
-              color={st.state === 'ok' ? 'green' : st.state === 'degraded' ? 'yellow' : 'red'}
+              key={st.id}
+              color={st.state === 'connected' ? 'green' : ['simulated', 'replay'].includes(st.state) ? 'blue' : 'red'}
               variant="light"
               size="lg"
             >
-              {name}: {st.state}
+              {st.name}: {st.state}
             </Badge>
           ))}
-          {Object.keys(instruments).length === 0 && (
+          {instruments.length === 0 && (
             <Text size="sm" c="dimmed">Loading instrument status…</Text>
           )}
         </Group>

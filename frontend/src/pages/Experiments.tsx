@@ -18,8 +18,8 @@ export function Experiments() {
 
   const fetchExperiments = useCallback(async () => {
     try {
-      const list = await get<Experiment[]>('/api/experiments');
-      setExperiments(list);
+      const result = await get<{ experiments: Experiment[] }>('/api/experiments');
+      setExperiments(result.experiments);
     } catch { /* ignore */ }
   }, []);
 
@@ -30,7 +30,7 @@ export function Experiments() {
   const create = async () => {
     setCreating(true);
     try {
-      await post('/api/experiments', { name, operator: operator || undefined, notes: notes || undefined });
+      await post('/api/experiments', { title: name, operator: operator || undefined, notes: notes || undefined });
       setName('');
       setOperator('');
       setNotes('');
@@ -91,7 +91,7 @@ export function Experiments() {
                 </Table.Td>
                 <Table.Td>
                   <Badge
-                    color={exp.status === 'running' ? 'green' : exp.status === 'stopped' ? 'gray' : 'blue'}
+                    color={exp.status === 'recording' || exp.status === 'running' ? 'green' : exp.status === 'stopped' ? 'gray' : 'blue'}
                     size="sm"
                   >
                     {exp.status}
@@ -110,14 +110,14 @@ export function Experiments() {
                         <IconPlayerPlay size={16} />
                       </ActionIcon>
                     )}
-                    {exp.status === 'running' && (
+                    {(exp.status === 'recording' || exp.status === 'running') && (
                       <ActionIcon color="orange" variant="light" onClick={() => stop(exp.id)} title="Stop recording">
                         <IconPlayerStop size={16} />
                       </ActionIcon>
                     )}
                     <ActionIcon
                       component="a"
-                      href={`/api/experiments/${exp.id}/export?format=json`}
+                      href={`/api/experiments/${exp.id}/export/json`}
                       variant="light"
                       title="Export JSON"
                     >

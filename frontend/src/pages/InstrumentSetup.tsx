@@ -3,27 +3,18 @@ import { useEffect, useState } from 'react';
 import { Stack, Title, Card, Table, Badge, Text, Code, Alert } from '@mantine/core';
 import { IconInfoCircle } from '@tabler/icons-react';
 import { get } from '../utils/api';
-import type { InstrumentStatus } from '../types';
-
-interface ChannelDef {
-  name: string;
-  unit: string;
-  description: string;
-  range_min?: number;
-  range_max?: number;
-  pressure_reference?: string;
-}
+import type { InstrumentStatus, ChannelDef } from '../types';
 
 interface Props {
   mode: string;
 }
 
 export function InstrumentSetup({ mode }: Props) {
-  const [instruments, setInstruments] = useState<Record<string, InstrumentStatus>>({});
+  const [instruments, setInstruments] = useState<InstrumentStatus[]>([]);
   const [channels, setChannels] = useState<Record<string, ChannelDef>>({});
 
   useEffect(() => {
-    get<Record<string, InstrumentStatus>>('/api/instruments').then(setInstruments).catch(() => {});
+    get<{ mode: string; instruments: InstrumentStatus[] }>('/api/instruments').then((r) => setInstruments(r.instruments)).catch(() => {});
     get<Record<string, ChannelDef>>('/api/channels').then(setChannels).catch(() => {});
   }, []);
 
@@ -62,12 +53,12 @@ export function InstrumentSetup({ mode }: Props) {
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {Object.entries(instruments).map(([name, st]) => (
-              <Table.Tr key={name}>
-                <Table.Td><Text fw={500} size="sm">{name}</Text></Table.Td>
+            {instruments.map((st) => (
+              <Table.Tr key={st.id}>
+                <Table.Td><Text fw={500} size="sm">{st.name}</Text></Table.Td>
                 <Table.Td>
                   <Badge
-                    color={st.state === 'ok' ? 'green' : st.state === 'degraded' ? 'yellow' : 'red'}
+                    color={st.state === 'connected' ? 'green' : ['simulated', 'replay'].includes(st.state) ? 'blue' : 'red'}
                     variant="light"
                   >
                     {st.state}
@@ -75,9 +66,7 @@ export function InstrumentSetup({ mode }: Props) {
                 </Table.Td>
                 <Table.Td>
                   <Text size="xs">{st.detail ?? '—'}</Text>
-                  {st.protocol && (
-                    <Text size="xs" c="dimmed">Protocol: {st.protocol}</Text>
-                  )}
+                  
                 </Table.Td>
               </Table.Tr>
             ))}
@@ -137,8 +126,8 @@ export function InstrumentSetup({ mode }: Props) {
           <Text size="xs">• HORIBA LabRAM HR Evolution — LabSpec 6 software, 532 nm laser (observed), Synapse BiDD detector (observed)</Text>
           <Text size="xs">• Integration: file-based export watcher (primary); automation licence unknown</Text>
           <Text size="xs" fw={600}>Thermal Control</Text>
-          <Text size="xs">• TE Technology HP-127-1.4-1.5-74 TEC — 65 W rated (oversized for MH-100 load)</Text>
-          <Text size="xs">• TE Technology MP-2444 thermistor + RS485 PID controller — COM9, addr 99 (observed; model/protocol unverified)</Text>
+          <Text size="xs">• Tark Thermal Solutions CP14-127-06-L1-W4.5 TEC is the reported replacement candidate; as-built mounting and rating require verification</Text>
+          <Text size="xs">• TE Technology controller — TC-720 USB or TC-24-25 RS-485 candidate; exact nameplate and COM port unverified</Text>
           <Text size="xs" fw={600}>Imaging</Text>
           <Text size="xs">• Microscope CCD camera (existing Raman system) — model, sensor, and interface UNKNOWN</Text>
           <Text size="xs">• ICI 9640P thermal camera — availability unverified</Text>
@@ -154,8 +143,8 @@ export function InstrumentSetup({ mode }: Props) {
           apparatus used as-is.
         </Text>
         <Stack gap="xs">
-          <Text size="xs">• Fused-silica capillary reactor (Molex TSU100375, 100 µm ID, 375 µm OD) — replaces the original silicon-Pyrex chip</Text>
-          <Text size="xs">• PEEK-supported cooling cartridge with kinematic mounting and enlarged optical window</Text>
+          <Text size="xs">• Fused-silica capillary reactor (Molex TSU100375, 100 µm ID, 363 ± 10 µm finished coated OD) — replaces the original silicon-Pyrex chip</Text>
+          <Text size="xs">• T2 PEEK cartridge (Rev A) and V0.2 single-TEC mockup are distinct design baselines requiring reconciliation</Text>
           <Text size="xs">• Inlet transition (micro tee or custom manifold) — combining CH₄/H₂O streams before capillary</Text>
           <Text size="xs">• Cooling assembly reuses existing TE Technology hardware in MH-100 cartridge geometry</Text>
         </Stack>

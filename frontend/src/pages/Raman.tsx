@@ -14,16 +14,16 @@ export function Raman() {
 
   const fetchSpectrum = async () => {
     try {
-      const s = await get<RamanSpectrum>('/api/raman/latest');
-      setSpectrum(s);
+      const s = await get<{ spectrum: RamanSpectrum | null }>('/api/raman/latest');
+      setSpectrum(s.spectrum);
     } catch { /* ignore */ }
   };
 
   const classify = async () => {
     setClassifying(true);
     try {
-      const r = await post<RamanClassification>('/api/raman/classify', {});
-      setResult(r);
+      const r = await post<{ classification: RamanClassification }>('/api/raman/classify');
+      setResult(r.classification);
     } catch { /* ignore */ }
     setClassifying(false);
   };

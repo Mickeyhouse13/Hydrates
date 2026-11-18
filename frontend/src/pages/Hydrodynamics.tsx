@@ -6,27 +6,27 @@ import type { Series } from '../components/TimeChart';
 import { get } from '../utils/api';
 import type { TelemetryFrame } from '../types';
 
-const FLOW_SERIES: Series[] = [
-  { label: 'Gas flow', unit: 'µL/min', color: '#f08c00', channel: 'q_g_uL_min' },
-  { label: 'Liquid flow', unit: 'µL/min', color: '#1c7ed6', channel: 'q_l_uL_min' },
+const GAS_SERIES: Series[] = [
+  { label: 'Methane flow', unit: 'sccm', color: '#f08c00', channel: 'q_ch4_sccm' },
+];
+const WATER_SERIES: Series[] = [
+  { label: 'Water flow', unit: 'µL/min', color: '#1c7ed6', channel: 'q_h2o_ul_min' },
 ];
 const DP_SERIES: Series[] = [
-  { label: 'dP', unit: 'mbar', color: '#ae3ec9', channel: 'dP_mbar' },
+  { label: 'Estimated dP', unit: 'mbar', color: '#ae3ec9', channel: 'dp_mbar' },
 ];
 
 interface HydroResult {
-  slug_vel_mm_s: number;
-  void_fraction: number;
-  flow_regime: string;
-  kind: string;
-  limitations?: string[];
+  u_mm_s?: number;
+  beta?: number;
+  regime: string;
+  model: boolean;
+  basis?: string;
 }
-
 interface RestrictionResult {
-  indicator: number;
-  dp_ratio: number;
-  kind: string;
-  limitations?: string[];
+  dp_ratio_vs_model: number;
+  level: string;
+  note?: string;
 }
 
 interface Props {
@@ -41,15 +41,15 @@ export function Hydrodynamics({ frames }: Props) {
 
   const fetchHydro = async () => {
     try {
-      const r = await get<HydroResult>(`/api/analysis/hydro?q_g_ul_min=${qg}&q_l_ul_min=${ql}`);
-      setHydro(r);
+      const r = await get<{ hydro: HydroResult }>(`/api/analysis/hydro?q_g_ul_min=${qg}&q_l_ul_min=${ql}`);
+      setHydro(r.hydro);
     } catch { /* ignore */ }
   };
 
   const fetchRestriction = async () => {
     try {
-      const r = await get<RestrictionResult>('/api/analysis/restriction');
-      setRestriction(r);
+      const r = await get<{ restriction?: RestrictionResult }>('/api/analysis/restriction');
+      setRestriction(r.restriction ?? null);
     } catch { /* ignore */ }
   };
 
@@ -66,15 +66,19 @@ export function Hydrodynamics({ frames }: Props) {
       <Grid>
         <Grid.Col span={{ base: 12, md: 6 }}>
           <Card withBorder p="sm">
-            <TimeChart frames={frames} series={FLOW_SERIES} title="Flow Rates" />
+            <TimeChart frames={frames} series={GAS_SERIES} title="Methane (sccm)" />
           </Card>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
           <Card withBorder p="sm">
-            <TimeChart frames={frames} series={DP_SERIES} title="Differential Pressure" />
+            <TimeChart frames={frames} series={WATER_SERIES} title="Water (µL/min)" />
           </Card>
         </Grid.Col>
       </Grid>
+
+      <Card withBorder p="sm">
+        <TimeChart frames={frames} series={DP_SERIES} title="Estimated differential pressure (mbar) — absolute sensor subtraction, not a plugging detector" />
+      </Card>
 
       {/* Taylor flow analysis */}
       <Grid>
@@ -88,13 +92,11 @@ export function Hydrodynamics({ frames }: Props) {
             </Group>
             {hydro && (
               <Stack gap="xs">
-                <Text size="sm">Slug velocity: {hydro.slug_vel_mm_s.toFixed(2)} mm/s</Text>
-                <Text size="sm">Void fraction: {hydro.void_fraction.toFixed(3)}</Text>
-                <Text size="sm">Flow regime: <Badge size="sm">{hydro.flow_regime}</Badge></Text>
-                <Text size="xs" c="dimmed">Kind: {hydro.kind}</Text>
-                {hydro.limitations && hydro.limitations.length > 0 && (
-                  <Code block>{hydro.limitations.join('\n')}</Code>
-                )}
+                <Text size="sm">Model flow velocity: {hydro.u_mm_s?.toFixed(2) ?? "—"} mm/s</Text>
+                <Text size="sm">Model gas fraction: {hydro.beta?.toFixed(3) ?? "—"}</Text>
+                <Text size="sm">Flow regime: <Badge size="sm">{hydro.regime}</Badge></Text>
+                <Text size="xs" c="dimmed">Model only; not experimentally validated</Text>
+                {hydro.basis && <Code block>{hydro.basis}</Code>}
               </Stack>
             )}
           </Card>
@@ -110,16 +112,14 @@ export function Hydrodynamics({ frames }: Props) {
                   <Text size="sm">Indicator:</Text>
                   <Badge
                     size="lg"
-                    color={restriction.indicator < 0.5 ? 'green' : restriction.indicator < 0.8 ? 'yellow' : 'red'}
+                    color="gray"
                   >
-                    {restriction.indicator.toFixed(2)}
+                    {restriction.level}
                   </Badge>
                 </Group>
-                <Text size="sm">dP ratio: {restriction.dp_ratio.toFixed(3)}</Text>
-                <Text size="xs" c="dimmed">Kind: {restriction.kind}</Text>
-                {restriction.limitations && restriction.limitations.length > 0 && (
-                  <Code block>{restriction.limitations.join('\n')}</Code>
-                )}
+                <Text size="sm">dP ratio: {Number.isFinite(restriction.dp_ratio_vs_model) ? restriction.dp_ratio_vs_model.toFixed(3) : "not available"}</Text>
+                <Text size="xs" c="dimmed">Unvalidated estimate. Never use for pressure or shutoff decisions.</Text>
+                {restriction.note && <Code block>{restriction.note}</Code>}
               </Stack>
             )}
 

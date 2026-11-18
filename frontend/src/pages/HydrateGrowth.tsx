@@ -8,20 +8,20 @@ import { get } from '../utils/api';
 import type { TelemetryFrame, Sample } from '../types';
 
 const SUB_SERIES: Series[] = [
-  { label: 'T rail', unit: '°C', color: '#e03131', channel: 'T_rail_C' },
-  { label: 'T eq (calc)', unit: '°C', color: '#1c7ed6', channel: 'T_eq_C' },
+  { label: 'T rail', unit: '°C', color: '#e03131', channel: 't_rail_c' },
+  { label: 'T eq (calc)', unit: '°C', color: '#1c7ed6', channel: 't_eq_c' },
 ];
 
 interface EqResult {
-  T_eq_C: number;
+  t_eq_c: number;
   p_bar: number;
   kind: string;
   limitations?: string[];
 }
 
 interface FluidResult {
-  T_fluid_C: number;
-  sigma: number;
+  t_fluid_c: number;
+  sigma_k: number;
   kind: string;
 }
 
@@ -44,7 +44,7 @@ export function HydrateGrowth({ frames }: Props) {
 
   const fetchFluid = async () => {
     if (!latest) return;
-    const tRail = latest.values['T_rail_C']?.value;
+    const tRail = latest.values['t_rail_c']?.value;
     if (tRail == null) return;
     try {
       const r = await get<FluidResult>(`/api/analysis/fluid_temperature?t_rail_c=${tRail}`);
@@ -60,18 +60,19 @@ export function HydrateGrowth({ frames }: Props) {
     fetchFluid();
   }, [latest?.t_s]);
 
-  const tRailSample = latest?.values['T_rail_C'] ?? null;
+  const tRailSample = latest?.values['t_rail_c'] ?? null;
   const tRail = tRailSample?.value ?? null;
-  const subcooling = eq && tRail != null ? eq.T_eq_C - tRail : null;
+  const fluidTemp = fluid?.t_fluid_c ?? null;
+  const subcooling = eq?.t_eq_c != null && fluidTemp != null ? eq.t_eq_c - fluidTemp : null;
 
   // Build a synthetic sample for equilibrium display
   const eqSample: Sample | null = eq ? {
-    t_s: latest?.t_s ?? 0, channel: 'T_eq_C', value: eq.T_eq_C,
-    kind: eq.kind as any, quality: 'ok', source: 'equilibrium_calc',
+    t_s: latest?.t_s ?? 0, channel: 't_eq_c', value: eq.t_eq_c,
+    kind: "estimated", quality: 'ok', source: 'equilibrium_calc',
   } : null;
 
   const fluidSample: Sample | null = fluid ? {
-    t_s: latest?.t_s ?? 0, channel: 'T_fluid_C', value: fluid.T_fluid_C,
+    t_s: latest?.t_s ?? 0, channel: 't_fluid_est_c', value: fluid.t_fluid_c,
     kind: 'estimated', quality: 'ok', source: 'fluid_estimate',
   } : null;
 
@@ -91,7 +92,7 @@ export function HydrateGrowth({ frames }: Props) {
           <Card withBorder p="sm" ta="center">
             <Text size="xs" c="dimmed">Subcooling</Text>
             <Text size="xl" fw={700} c={subcooling != null && subcooling > 0 ? 'cyan' : 'gray'}>
-              {subcooling != null ? `${subcooling.toFixed(1)} °C` : '—'}
+              {subcooling != null ? `${subcooling.toFixed(1)} K` : '—'}
             </Text>
           </Card>
         </Grid.Col>
@@ -116,11 +117,9 @@ export function HydrateGrowth({ frames }: Props) {
             </Group>
             {eq && (
               <Stack gap="xs">
-                <Text size="sm">T_eq = {eq.T_eq_C.toFixed(2)} °C at {eq.p_bar} bar</Text>
-                <Text size="xs" c="dimmed">Kind: {eq.kind}</Text>
-                {eq.limitations && eq.limitations.length > 0 && (
-                  <Code block>{eq.limitations.join('\n')}</Code>
-                )}
+                <Text size="sm">T_eq = {eq.t_eq_c?.toFixed(2) ?? "unavailable"} °C at {eq.p_bar} bar</Text>
+                <Text size="xs" c="dimmed">Kind: calculated estimate (not measured equilibrium)</Text>
+                
               </Stack>
             )}
           </Card>
@@ -130,16 +129,16 @@ export function HydrateGrowth({ frames }: Props) {
           <Card withBorder p="sm">
             <Title order={5} mb="xs">Growth State</Title>
             <Text size="sm">
-              Hydrate formation requires subcooling (T_rail &lt; T_eq).
+              Hydrate formation may be favored when the estimated fluid temperature is below modeled equilibrium.
               The subcooling drives the thermodynamic force for
               nucleation and growth. Induction time depends on
               subcooling magnitude, gas composition, and capillary geometry.
             </Text>
             {subcooling != null && (
               <Badge mt="sm" size="lg" color={subcooling > 2 ? 'cyan' : subcooling > 0 ? 'blue' : 'gray'}>
-                {subcooling > 2 ? 'Strong subcooling — hydrate likely' :
-                 subcooling > 0 ? 'Mild subcooling' :
-                 'Above equilibrium — no hydrate expected'}
+                {subcooling > 2 ? 'Calculated subcooling > 2 K — nucleation not guaranteed' :
+                 subcooling > 0 ? 'Calculated positive subcooling' :
+                 'Calculated nonpositive subcooling'}
               </Badge>
             )}
           </Card>
