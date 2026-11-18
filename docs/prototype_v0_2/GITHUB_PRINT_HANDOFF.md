@@ -31,7 +31,7 @@
 Run from the repository root with the CAD dependencies installed:
 
 ```bash
-python -m pip install -r requirements-cad.txt
+python -m pip install -r requirements-bambu-handoff.txt
 python scripts/build_bambu_handoff.py
 ```
 
