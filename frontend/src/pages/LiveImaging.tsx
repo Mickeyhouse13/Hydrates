@@ -1,6 +1,6 @@
 /** Live Imaging page — video stream + frame analysis. */
 import { useState } from 'react';
-import { Stack, Title, Grid, Card, Button, Text, Code } from '@mantine/core';
+import { Stack, Title, Grid, Card, Button, Text } from '@mantine/core';
 import { VideoStream } from '../components/VideoStream';
 import { post } from '../utils/api';
 
