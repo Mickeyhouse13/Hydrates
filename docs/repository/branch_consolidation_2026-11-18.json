@@ -1,0 +1,130 @@
+{
+  "purpose": "Consolidate MH-100 development to the default main branch; preserve historical diagnostic refs as annotated tags before deleting obsolete branches.",
+  "created_date_utc": "2026-11-18",
+  "source_review_head": "d6b76982c5da8fcb032659da606ed96e435b79d7",
+  "default_branch": "main",
+  "expected_branch_count": 21,
+  "expected_cleanup_count": 20,
+  "branches": [
+    {
+      "branch": "bisect-real",
+      "sha": "3f61401b7d7a441f1dfe151b22e6ed0ca6ac120e",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/bisect-real"
+    },
+    {
+      "branch": "fix/v02-print-mockup-20261118",
+      "sha": "0c5aab432772d5ad7b48f50f9ce699bc73d1be89",
+      "classification": "ALREADY_MERGED",
+      "archival_tag": null
+    },
+    {
+      "branch": "prep/mh100-v02-bambu-github-handoff",
+      "sha": "793dac2c084ca46fe3dc25c16a5c32bd3a2e70f5",
+      "classification": "ALREADY_MERGED",
+      "archival_tag": null
+    },
+    {
+      "branch": "probe-35db779",
+      "sha": "f4901f3fbac21905a4e03eb65b78df51d3c10841",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-35db779"
+    },
+    {
+      "branch": "probe-541a7b2",
+      "sha": "fd79a0bdc3d9e2cf50b3a613c339bedebcdbf9bb",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-541a7b2"
+    },
+    {
+      "branch": "probe-1755bb2",
+      "sha": "069456f1030ecfbd61cfc9983dc113db98f86ccf",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-1755bb2"
+    },
+    {
+      "branch": "probe-a2afd72-minimal",
+      "sha": "fe885aac0fd886f2d6a2df5ac2968a9b899454a4",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-a2afd72-minimal"
+    },
+    {
+      "branch": "probe-b911f47",
+      "sha": "9daa9d3344def0b3d9bd86b80949a6222d9679cf",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-b911f47"
+    },
+    {
+      "branch": "probe-c916c64",
+      "sha": "59041271b800e8100224208dc9b9d631556f2df0",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-c916c64"
+    },
+    {
+      "branch": "probe-from-main",
+      "sha": "7031aba2d9943991f146104cdba03195c426f598",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-from-main"
+    },
+    {
+      "branch": "probe-full-new",
+      "sha": "e5b2a73f1d4e2bf8624fd0a27e5c7146f6705148",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-full-new"
+    },
+    {
+      "branch": "probe-half2",
+      "sha": "3c99d75ff7cd75b832a8f2765a7a970f0e65edd8",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-half2"
+    },
+    {
+      "branch": "probe-modify-190",
+      "sha": "471bf2284e4b88da0bde951d42e508c69452d80d",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-modify-190"
+    },
+    {
+      "branch": "probe-modify-few",
+      "sha": "21274d57b7e2e14009ba49b4b4a6512214eb4d08",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-modify-few"
+    },
+    {
+      "branch": "probe-size-500",
+      "sha": "bf8edd6c501f584e7d1d9a27133b6363f90ed0bb",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-size-500"
+    },
+    {
+      "branch": "probe-size-2000",
+      "sha": "3c71538020ea4accdab83b10ce794d10779ef92f",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-size-2000"
+    },
+    {
+      "branch": "probe-size-5000",
+      "sha": "0d4d5a0587ec32acd53dd3f34d442e517daf5c38",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/probe-size-5000"
+    },
+    {
+      "branch": "push-diagnostic-probe-2",
+      "sha": "c9445a596d44782379341aec61d7ad619d39032a",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/push-diagnostic-probe-2"
+    },
+    {
+      "branch": "push-diagnostic-reupload-known-commit",
+      "sha": "a2afd7274a6d47005c525c6bfd6c2d1eeaaf984d",
+      "classification": "DIAGNOSTIC",
+      "archival_tag": "archive/diagnostic-2026-11-18/push-diagnostic-reupload-known-commit"
+    },
+    {
+      "branch": "review/tubing-humidity-reconcile",
+      "sha": "d6b76982c5da8fcb032659da606ed96e435b79d7",
+      "classification": "MERGED_ENGINEERING",
+      "archival_tag": null
+    }
+  ]
+}
