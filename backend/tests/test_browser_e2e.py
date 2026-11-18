@@ -14,6 +14,8 @@ DUMMY_KEY = "mh100-ci-simulation-only"
 
 @pytest.mark.browser
 def test_real_browser_login_websocket_recording_export_and_spa_routes(tmp_path):
+    if not os.environ.get('MH100_BROWSER_ARTIFACT'):
+        pytest.skip('Browser E2E executes only in dedicated Chromium workflow, never regular backend tests')
     from playwright.sync_api import sync_playwright
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
