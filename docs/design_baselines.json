@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "project": "MH-100 continuous-flow methane-hydrate microreactor",
+  "baseline_rule": "V0.2 print package is distinct from Rev A concept. Neither is approved for functional fabrication or pressure operation.",
+  "v0_2_nonfunctional_print_mockup": {
+    "source": "outputs/prototype_v0_2/BAMBU_HANDOFF/MANIFEST_V0.2.json",
+    "config": {
+      "path": "A",
+      "window_variant": "extended_50mm",
+      "objective": "50x",
+      "tec_module": "single",
+      "interposer": true
+    },
+    "universal_stl_parts": 16,
+    "single_tec_reference": "internal HP127_single reference name; actual Tark CP14-127-06-L1-W4.5 is candidate, not verified as-built",
+    "physical_print_released": false,
+    "optical_50x_validated": false,
+    "pressure_qualified": false
+  },
+  "rev_a_engineering_concept": {
+    "source": "src/mh100/cad/parameters.py and docs/MH100_component_schedule.md",
+    "thermal_topology": "T2 PEEK-cartridge comparative configuration",
+    "primary_objective": "10x MPlanN",
+    "provisional_objective": "50x",
+    "release_status": "DESIGN_UNFROZEN",
+    "current_component_model_status": {
+      "fully_modeled": 0,
+      "parametric_awaiting_validation": 15,
+      "placeholder_envelope": 20,
+      "not_yet_modeled": 14
+    }
+  },
+  "software": {
+    "frontend": "React/Vite/TypeScript; GitHub Actions production build, unit tests and lint gate",
+    "backend": "FastAPI; mode-labelled SIMULATION/REPLAY/LIVE",
+    "acquisition": "read-only; optional LabVIEW CSV, LabSpec Raman TXT/image exports, TE two protocol candidates; hardware not verified",
+    "recording": "telemetry CSV plus source/quality/time JSONL and metadata; no hardware clock sync",
+    "hardware_commands_permitted": false
+  },
+  "external_authorizations": {
+    "fabrication": "NOT_GRANTED",
+    "methane_pressure": "NOT_GRANTED"
+  }
+}

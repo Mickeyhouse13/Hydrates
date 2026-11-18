@@ -1,4 +1,7 @@
 # Hydrates
+
+> **Current source of truth (2026-11-18):** [Design baseline and actual software integration status](docs/design_baseline_and_integration.md). The V0.2 single-TEC, 50x print mockup and the Rev A T2/10x engineering concept are different configurations. Real microscope, thermal, pressure and glass qualifications are NOT granted; the web app is read-only and hardware adapters remain unverified in the lab.
+
 Parametric 3D design, engineering calculations, and simulation of a continuous-flow methane-hydrate microreactor featuring UV-transparent fused-silica capillaries, temperature-controlled cooling, extended optical observation, and in situ Raman spectroscopy.
 
 
