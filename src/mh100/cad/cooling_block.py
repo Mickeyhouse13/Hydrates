@@ -147,7 +147,7 @@ def build(p):
     lat = lat.cut(box(-ix / 2 - 1, ix / 2 + 1, -p.groove_width / 2, p.groove_width / 2, p.z_groove_bottom, p.z_rail_top + 1))
     # sensor wiring pockets (diameter 2.4 mm) from the rail side to the outer -Y face
     for x in sensor_x:      # open-top slots (T2: the PT100 sensors lift out with the cartridge; the 4-wire cable flexes or disconnects at the terminal block)
-        lat = lat.cut(box(x - 1.5, x + 1.5, -iy / 2 - 1, -p.rail_width / 2 + 0.1, zs - 1.5, p.z_rail_top + 1))
+        lat = lat.cut(box(x - 1.5, x + 1.5, -iy / 2 - 1, -p.rail_width / 2 + 0.1, zs - 1.5 - p.pt100_v0_exit_drop_mm, p.z_rail_top + 1))
     for c in penetrations.insulation_channels(p) + cartridge.insulation_cuts(p):    # hot-side strap/coolant channels, TEC lead holes, carrier footprints
         lat = lat.cut(c)
     parts.append(Part("insulation_lateral", lat, "insulation", "thermal", provisional=True,
