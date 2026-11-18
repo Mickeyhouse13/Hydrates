@@ -83,24 +83,14 @@ jobs:
             sha256sum "$OUT/$name.json" >> "$OUT/example-config-hashes.txt"
           done
           python -c "import json,sys; [json.load(open(sys.argv[1]+'/'+n+'.json')) for n in ('machine','process','filament')]; print('All 3 vendor example configs parse as JSON')" "$OUT"
-          mkdir -p "$RUNNER_TEMP/bambu-cli-temp-output"
-          timeout 210 xvfb-run -a "$BINARY" \
-            --arrange 1 --orient 0 --load-settings "$OUT/machine.json;$OUT/process.json" \
-            --load-filaments "$OUT/filament.json" --slice 0 --debug 2 \
-            --export-3mf "$RUNNER_TEMP/bambu-cli-temp-output/coupon.3mf" \
-            "$SRC/CALIBRATION_COUPON/MH100_FDM_Fit_Coupon.stl" \
-            > "$OUT/coupon_actual_cli_slice.log" 2>&1
-          result=$?
-          echo "coupon_slice_exit_code=$result" >> "$OUT/context.txt"
-          tail -n 90 "$OUT/coupon_actual_cli_slice.log" || true
-          python -c "import pathlib,sys,zipfile; p=pathlib.Path(sys.argv[1]); print('Actual vendor exported file exists:',p.exists()); print('File size:',p.stat().st_size if p.exists() else 0); print('3MF entries:',[x for x in zipfile.ZipFile(p).namelist() if 'gcode' in x.lower()][:15] if p.exists() and zipfile.is_zipfile(p) else [])" \
-            "$RUNNER_TEMP/bambu-cli-temp-output/coupon.3mf" > "$OUT/coupon_slice_file_check.txt"
-          cat "$OUT/coupon_slice_file_check.txt"
-          echo "Do not release G-code or claim any printer or physical acceptance"
-          if [ "$result" -ne 0 ]; then
-            echo "Vendor CLI slice did not complete. This is NOT a print release; inspect logs."; exit 1
-          fi
-          echo "VENDOR CLI COUPON SLICE COMMAND COMPLETED; specific printer and layer fidelity NOT TESTED"
+          python "$GITHUB_WORKSPACE/scripts/validate_bambu_vendor_cli.py" \
+            --binary "$BINARY" --output "$OUT" \
+            --machine "$OUT/machine.json" --process "$OUT/process.json" \
+            --filament "$OUT/filament.json"
+          verify_result=$?
+          echo "bambu_native_17_file_cli_result=$verify_result" >> "$OUT/context.txt"
+          echo "17/17 verification is CLI-only; no NYU printer/GUI/measurement approval."
+          exit "$verify_result"
       - name: Upload evidence and diagnostics regardless of success (NO G-code)
         if: always()
         uses: actions/upload-artifact@v4

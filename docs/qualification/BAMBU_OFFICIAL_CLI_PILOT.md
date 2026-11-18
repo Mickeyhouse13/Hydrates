@@ -21,3 +21,26 @@ is not a PASS claim and does not assert the pilot will work before CI executes.
 Workflow: .github/workflows/bambu-official-cli-pilot.yml
 
 **All physical printing and methane safety approvals remain ungranted.**
+
+
+## Expanded independent run
+
+The pilot was extended to all 16 universal V0.2 part STLs and the calibration
+coupon. The new script independently checks each STL hash against the committed
+handoff manifest and checks for an actual Bambu Studio exported sliced 3MF
+with nonempty embedded G-code and XY extrusion moves. Each output is discarded
+after inspection; the artifact contains only reproducible CSV/JSON diagnostics
+and the sample vendor profile hashes.
+
+This is REAL Bambu Studio CLI slicing, but the machine/process/filament JSON
+files are example configs linked from Bambu Lab's official CLI wiki, not
+selected or verified NYU printer parameters. Even 17/17 CLI PASS would NOT
+establish every small feature, support requirement or dimensional tolerance.
+Actual Bambu Studio GUI layer preview on the NYU printer and physical coupon
+measurements must still be performed. An attempted CLI launch with missing
+dependencies was a software-host failure and is not an STL finding.
+
+Script: scripts/validate_bambu_vendor_cli.py
+
+Final verdict is read from the workflow artifacts, not inferred from this
+documentation; this text never substitutes for measured evidence.
