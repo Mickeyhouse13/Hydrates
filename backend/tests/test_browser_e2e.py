@@ -87,9 +87,36 @@ def test_real_browser_login_websocket_recording_export_and_spa_routes(tmp_path):
         assert page.request.get(BASE+"/api/experiments/"+eid+"/export/csv").ok
         assert page.request.get(BASE+"/api/experiments/"+eid+"/export/samples").ok
 
+        # The browser must be able to revoke its session, not merely close a tab.
+        page.get_by_role("button", name="Sign out").click()
+        page.get_by_label("Monitoring access key").wait_for(timeout=15000)
+        assert page.request.get(BASE+"/api/status").status == 401
+
         image = os.environ.get("MH100_BROWSER_ARTIFACT")
         if image:
             path = Path(image)
             path.parent.mkdir(parents=True,exist_ok=True)
             page.screenshot(path=str(path),full_page=True)
+        browser.close()
+
+
+@pytest.mark.browser
+def test_mobile_navigation_without_horizontal_scrolling():
+    """A 390px lab phone viewport must reach the navigation and data pages."""
+    if not os.environ.get("MH100_BROWSER_ARTIFACT"):
+        pytest.skip("Dedicated browser CI only")
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width":390,"height":844}, locale="en-US")
+        page.goto(BASE, wait_until="domcontentloaded")
+        page.get_by_label("Monitoring access key").fill(DUMMY_KEY)
+        page.get_by_role("button",name="Unlock dashboard").click()
+        page.get_by_text("SIMULATION — Generated signals, no hardware").wait_for(timeout=30000)
+        page.get_by_role("button",name="Open navigation").click()
+        page.get_by_text("Instrument Setup",exact=True).click()
+        page.get_by_role("heading",name="Instrument Setup").wait_for(timeout=15000)
+        assert page.evaluate(
+            "() => document.documentElement.scrollWidth <= window.innerWidth + 2"
+        ), "Mobile app forces horizontal page scrolling"
         browser.close()
