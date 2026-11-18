@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install isolated test runner
+        run: python -m pip install pytest==8.4.2
       - name: Fail-closed evidence consistency verification
         run: |
           python scripts/qualification_evidence_gate.py --output "${RUNNER_TEMP}/mh100-qualification-evidence.json"

@@ -27,7 +27,7 @@ def check_evidence(items,root):
             errors.append("Evidence path must be within docs/qualification/evidence/")
             continue
         path=(root/name).resolve()
-        if not path.is_relative_to(root.resolve()) or not path.is_file():
+        if not path.is_relative_to((root/"docs/qualification/evidence").resolve()) or not path.is_file():
             errors.append("Evidence not found: "+name)
             continue
         if not isinstance(digest,str) or len(digest)!=64 or any(c not in "0123456789abcdef" for c in digest):
@@ -75,6 +75,11 @@ def evaluate(doc,root=ROOT):
             errors.extend(name+": "+e for e in check_evidence(a.get("evidence",[]),root))
             if not a.get("evidence") or not a.get("signed_by") or not a.get("signed_date"):
                 errors.append(name+": actual signed external authorization required")
+            else:
+                try:
+                    date.fromisoformat(a["signed_date"])
+                except (TypeError,ValueError):
+                    errors.append(name+": invalid authorization date")
             needed=V0 if name=="v0_fit_check_printing" else V0+V1+PB
             if any(records.get(g,{}).get("status")!="REVIEWED_PASS" for g in needed):
                 errors.append(name+": claimed authorization before prerequisites pass")
