@@ -51,6 +51,9 @@ PORT = int(os.environ.get("MH100_PORT", "8100"))
 # Unset by default: LiveRaman then stays "disconnected" exactly as before, same as the other LIVE adapters,
 # until someone actually points it at a real export folder.
 LIVE_RAMAN_WATCH_DIR = os.environ.get("MH100_LIVE_RAMAN_WATCH_DIR") or None
+# Optional LabVIEW CSV export: requires a real, operator-verified file source and
+# stable canonical telemetry channel names. When absent the DAQ stays unsupported.
+LIVE_DAQ_CSV_PATH = os.environ.get("MH100_LIVE_DAQ_CSV_PATH") or None
 # Serial port the TE Technology controller's virtual COM port shows up on. Defaults to the repo's own
 # prior observation (COM9, docs/tec_integration_decision.md item 4) but is overridable since that
 # assignment can change across reboots/machines.
@@ -88,13 +91,13 @@ def _make_bus() -> TelemetryBus:
         camera = ReplayCamera(rs)
         raman = ReplayRaman(rs)
     elif MODE == Mode.LIVE:
-        from .adapters.live import (LiveCamera, LiveCompositeSensors, LiveRaman, LiveSerialSensors,
-                                     LiveTETemperatureController)
+        from .adapters.live import (LiveCamera, LiveCompositeSensors, LiveLabviewCsvBridge,
+                                     LiveRaman, LiveSerialSensors, LiveTETemperatureController)
         # LiveSerialSensors listed first so the TE controller's real t_rail_c/t_rail_setpoint_c values
         # take priority over its still-stubbed versions of the same two channels (see
         # LiveCompositeSensors' docstring); LiveSerialSensors alone still owns the DAQ-only channels
         # (pressure/flow), which stay honestly missing until a real DAQ is selected.
-        sensors = LiveCompositeSensors((LiveSerialSensors(),
+        sensors = LiveCompositeSensors((LiveLabviewCsvBridge(LIVE_DAQ_CSV_PATH) if LIVE_DAQ_CSV_PATH else LiveSerialSensors(),
                                         LiveTETemperatureController(port=LIVE_TE_CONTROLLER_PORT,
                                                                      protocol_family=LIVE_TE_CONTROLLER_PROTOCOL_FAMILY)))
         camera = LiveCamera()

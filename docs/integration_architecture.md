@@ -248,3 +248,10 @@ MH-100 gets pressure data **through the LabVIEW integration path** (§2 above), 
 | SIMULATION | Synthetic spectra | Synthetic T/P/flow | Synthetic pump status | Synthetic TEC status |
 | REPLAY | Replay from saved .txt/.spc | Replay from saved CSV | Replay from saved log | Replay from saved log |
 | LIVE | Watch LabSpec export folder | Read LabVIEW export file | RS-232 serial queries | USB or RS-485 ASCII/checksum packet reads (family set by operator; see Sec.4), NOT Modbus |
+
+
+## Read-only LabVIEW CSV bridge implementation (added 2026-11-18)
+
+An opt-in file adapter (`LiveLabviewCsvBridge`, `backend/mh100_app/adapters/live.py`) reads a LabVIEW CSV export at `MH100_LIVE_DAQ_CSV_PATH`. The CSV must have an `t_s` column and one or more **canonical** MH-100 channel columns, e.g. `t_rail_c,p_up_bar,p_down_bar,q_h2o_ul_min`. The adapter reads only; it never accesses the DAQ session or sends commands to NI hardware, the pumps, or any controller. The existing LabVIEW software remains the primary data-acquisition owner. Missing/nonfinite values remain missing, and a file older than 5 s is tagged stale. The embedded `t_s` is validated but is not yet synchronized to camera/Raman acquisition clocks; a separate real-instrument clock-alignment experiment is still required.
+
+The adapter has synthetic CSV unit tests; these are not evidence that the installed LabVIEW VI exports the required headers or that the NI modules are correctly configured. Until a real observed export is inspected, the integration matrix remains **PARTIAL/UNVERIFIED**. Without `MH100_LIVE_DAQ_CSV_PATH`, the DAQ adapter stays explicitly disconnected and does not substitute simulated values in LIVE mode.

@@ -27,8 +27,12 @@ been run against actual hardware, but neither is a blind stub either:
 from __future__ import annotations
 
 from pathlib import Path
+import csv
+import math
+import time
+from collections import deque
 
-from ..models import InstrumentStatus, Kind, RamanSpectrum, Sample
+from ..models import InstrumentStatus, Kind, Quality, RamanSpectrum, Sample
 from . import tc720_protocol as _tc720
 from . import te_rs485_protocol as _rs485
 from .base import CameraAdapter, RamanAdapter, SensorAdapter, missing_sample
@@ -62,6 +66,100 @@ class LiveSerialSensors(LiveStatusMixin, SensorAdapter):
     async def read(self, t):
         return {c: missing_sample(t, c, self.id) for c in self.channels}
 
+
+
+
+class LiveLabviewCsvBridge(LiveSerialSensors):
+    """Read-only, opt-in LabVIEW CSV export bridge; no DAQ, pump or valve commands.
+
+    The export MUST use the canonical MH-100 channel IDs in its header and
+    include a t_s column. This is a contract implementation against files,
+    not evidence the installed NI/LabVIEW system exports them. Each sample
+    retains MEASURED kind only when the operator points this at a real source.
+    Tests use a synthetic file fixture, never hardware.
+    """
+    id = "live-labview-csv"
+    name = "LabVIEW CSV read-only bridge (real source unvalidated)"
+    protocol = "poll LabVIEW file; canonical MH-100 channel column names; no hardware commands"
+    channels = LiveSerialSensors.channels + ("t_hot_c", "t_coolant_in_c", "enclosure_dewpoint_c")
+
+    def __init__(self, path: str | Path, stale_file_after_s: float = 5.0):
+        super().__init__()
+        self.path = Path(path)
+        self.stale_file_after_s = stale_file_after_s
+        self._header: list[str] = []
+
+    async def connect(self):
+        try:
+            with self.path.open("r", encoding="utf-8-sig", newline="") as f:
+                columns = next(csv.reader(f), [])
+            self._header = columns
+            self._connected = ("t_s" in columns and
+                               any(ch in columns for ch in self.channels) and
+                               len(columns) == len(set(columns)))
+        except (OSError, csv.Error):
+            self._connected = False
+
+    def status(self, now_s, stale_after_s=5.0):
+        st = super().status(now_s, stale_after_s)
+        return InstrumentStatus(**{**st.model_dump(), "detail": (
+            f"Read-only CSV bridge at {self.path.name}; the existence of a file does "
+            "NOT verify NI acquisition, sensor calibration, provenance or hardware safety. "
+            "Values older than the configured file-freshness limit are STALE. "
+            f"Configured format columns: {','.join(self._header)}.")})
+
+    async def read(self, t):
+        if not self._connected:
+            await self.connect()
+        out = {ch: missing_sample(t, ch, self.id) for ch in self.channels}
+        if not self._connected:
+            return out
+        try:
+            if self.path.stat().st_size > 100 * 1024 * 1024:
+                # Avoid unbounded sequential scans on uncontrolled acquisition files.
+                return out
+            age_s = max(0.0, time.time() - self.path.stat().st_mtime)
+            # Tail a bounded amount of data; tolerate an in-progress partial last line.
+            with self.path.open("r", encoding="utf-8-sig", newline="") as stream:
+                header = next(csv.reader(stream), [])
+                if header != self._header:
+                    self._connected = False
+                    return out
+                tail = deque(stream, maxlen=5)
+            candidate = None
+            for line in reversed(tail):
+                parsed = next(csv.reader([line]), [])
+                if len(parsed) != len(self._header):
+                    continue
+                row = dict(zip(self._header, parsed))
+                try:
+                    source_t = float(row["t_s"])
+                    if not math.isfinite(source_t) or source_t < 0:
+                        continue
+                except (TypeError, ValueError, KeyError):
+                    continue
+                candidate = row
+                break
+            if candidate is None:
+                return out
+            quality = Quality.STALE if age_s > self.stale_file_after_s else Quality.OK
+            for channel in self.channels:
+                raw = candidate.get(channel)
+                if raw is None or not raw.strip():
+                    continue
+                try:
+                    value = float(raw)
+                    if not math.isfinite(value):
+                        continue
+                except (TypeError, ValueError):
+                    continue
+                out[channel] = Sample(t_s=t, channel=channel, value=value,
+                                      kind=Kind.MEASURED, quality=quality, source=self.id)
+            if quality == Quality.OK:
+                self.last_update_s = t
+        except (OSError, csv.Error):
+            self._connected = False
+        return out
 
 class LiveTETemperatureController(SensorAdapter):
     """TE Technology temperature controller, observed on COM9, address 99 (software observation;
