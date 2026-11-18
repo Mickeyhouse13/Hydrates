@@ -32,7 +32,7 @@ import cadquery as cq
 
 from . import assembly as A
 from . import v0_classification as C
-from .common import Part, cyl_x
+from .common import Part, cyl_x, box
 from .parameters import Params
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -177,8 +177,33 @@ def v0_parts(path="B", window_variant="baseline_30mm", objective="10x", tec_modu
         kw["visible_length"] = reconciled_visible_length(window_length, objective)
     if interposer:
         kw["path_a_interposer_thickness"] = 3.0   # the submitted concept's own SPREADER_THICKNESS
+        # This is a V0 nonpressurized fit-check option, not a functional Rev A
+        # pressure/dry-gas gland design. Keep the actual PT100 rail pockets fixed.
+        kw["pt100_v0_exit_drop_mm"] = 3.0
     p = Params.for_objective(objective, **kw)
     parts = [x for x in A.build_parts(p) if x.name not in ("capillary_silica", "capillary_coating")]
+    if interposer and window_variant == "extended_50mm":
+        # V0-ONLY alternative to an integrated 0.646-mm cap above the cover
+        # pocket, which failed independent FDM minimum-wall verification.
+        # Removing the lip produces a robust OPEN-TOP, NONRETENTIVE inspection
+        # ring: it keeps the original outer envelope and capillary datum but
+        # CANNOT retain/pressure-seal an optical cover. V1 requires a separately
+        # engineered glass-retaining mechanism; never present this as that design.
+        for i, item in enumerate(parts):
+            if item.name == "retaining_frame":
+                cx = p.window_length / 2 + p.cover_margin
+                cy = p.frame_opening_width / 2 + p.cover_margin
+                open_pocket = box(-cx - 0.1, cx + 0.1, -cy - 0.1, cy + 0.1,
+                                  p.z_cover_top - 0.02, p.z_frame_top + 0.2)
+                parts[i] = Part("retaining_frame", item.wp.cut(open_pocket),
+                                item.material, item.role, transparent=item.transparent,
+                                provisional=True,
+                                notes="V0 OPEN-TOP INSPECTION RING ONLY. No cover retention, "
+                                      "gasket, preload or pressure function; original Rev A "
+                                      "retaining-frame geometry remains unresolved for V1.")
+                break
+        else:
+            raise RuntimeError("V0 open-top inspection frame: retaining_frame not found")
     parts.append(capillary_dummy_rod(p))
     missing, _extra = C.audit_coverage([x.name for x in parts if x.name != "capillary_dummy_rod"])
     assert not missing, f"v0_classification.TABLE is missing: {missing} -- classify before exporting a V0 package"
