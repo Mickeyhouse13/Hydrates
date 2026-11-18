@@ -54,9 +54,13 @@ def test_real_browser_login_websocket_recording_export_and_spa_routes(tmp_path):
         page.goto(BASE+"/experiments", wait_until="domcontentloaded")
         page.get_by_role("button",name="New Experiment").wait_for(timeout=15000)
         page.get_by_role("button",name="New Experiment").click()
+        dialog = page.get_by_role("dialog")
+        dialog.wait_for(state="visible", timeout=15000)
         title = "CI browser dry run"
-        page.get_by_label("Name",exact=True).fill(title)
-        page.get_by_role("button",name="Create",exact=True).click()
+        # Mantine's "required" label exposes an asterisk, so exact "Name"
+        # is not a stable accessibility selector. Select inside the confirmed modal.
+        dialog.locator("input").first.fill(title)
+        dialog.get_by_role("button", name="Create", exact=True).click()
         page.get_by_text(title).wait_for(timeout=15000)
         page.locator('[title="Start recording"]').first.click()
         page.locator('[title="Stop recording"]').first.wait_for(timeout=15000)
