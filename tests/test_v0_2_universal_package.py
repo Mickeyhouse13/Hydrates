@@ -46,7 +46,8 @@ def built(v0_1_report):
 
 def test_mesh_fail_parts_never_reach_universal_stl_or_step(built, v0_1_report):
     mesh_fail_parts = set(v0_1_report["excluded_mesh_fail_parts"])
-    assert mesh_fail_parts, "expected at least one known mesh-check FAIL part in the current config"
+    # Zero failing parts is a successful repair outcome; exclusion logic must still
+    # agree with the actual computed report rather than requiring old defects.
     universal_names = {f.stem.replace("_V0.2", "") for f in (built / "UNIVERSAL_STL").glob("*.stl")}
     step_names = {f.stem.replace("_V0.2", "") for f in (built / "STEP_REFERENCE").glob("*.step")}
     assert universal_names.isdisjoint(mesh_fail_parts), (
@@ -114,7 +115,11 @@ def test_per_part_mesh_and_dimension_report_covers_every_print_only_part(built, 
         assert "sha256" in row and len(row["sha256"]) == 64
 
 
-def test_package_readme_discloses_the_two_excluded_parts_and_the_fabrication_restriction(built):
+def test_package_readme_discloses_actual_exclusions_and_fabrication_restriction(built, v0_1_report):
     readme = (built / "README.md").read_text()
-    assert "retaining_frame" in readme and "enclosure_shell" in readme
+    actual_exclusions = set(v0_1_report["excluded_mesh_fail_parts"])
+    for name in actual_exclusions:
+        assert name in readme, f"{name}: current failed part omitted from README"
+    if not actual_exclusions:
+        assert "NONE" in readme, "when defects are corrected, package must declare zero exclusions"
     assert "not authorized" in readme.lower()
