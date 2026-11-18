@@ -334,7 +334,7 @@ def assembly_manual_markdown(path="B", window_variant="baseline_30mm", objective
         "isolated and depressurized; no pressure tubing is installed in this V0 mockup.",
         "",
         "1. Remove the enclosure lid, then lift the NONRETENTIVE retaining frame and any surrogate cover.",
-        "2. Release at least one geometry-only post or end fitting surrogate BEFORE lifting the rail. "
+        "2. Release at least one end fitting surrogate (or a geometry-only post) BEFORE lifting the rail. "
         "Never lift a future real silica capillary with both ends fixed.",
         ("3. Lift the T2 PEEK-supported rail/cartridge from the three kinematic seats (cone/vee/flat). "
          "No load is applied." if topo == "T2" else
