@@ -226,7 +226,7 @@ def main():
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     (DEST / "README_START_HERE.md").write_text(
         "# MH-100 V0.2 GitHub Bambu Studio preparation\n\n"
-        "Source: review/tubing-humidity-reconcile. Built against source commit " + head + ".\n"
+        "Source: main. Built against source commit " + head + ".\n"
         "Original geometry is copied byte-for-byte from outputs/prototype_v0_2. "
         "All 58 original source hashes are verified before packing.\n\n"
         "This is a GEOMETRY-ONLY, NONPRESSURIZED FIT-CHECK. The generic 3MF files "

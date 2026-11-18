@@ -1,12 +1,12 @@
-name: MH-100 V0.2 Bambu Studio handoff
+name: MH-100 V0.2 Bambu handoff validation (no print approval)
 
 on:
-  pull_request:
-    branches: [review/tubing-humidity-reconcile]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   prepare-bambu-handoff:
@@ -15,7 +15,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.head_ref || github.ref_name }}
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
@@ -55,21 +54,6 @@ jobs:
           assert z.testzip() is None
           print("Verified GitHub-native handoff; actual slicer remains NOT TESTED")
           PY
-      - name: Commit complete handoff to GitHub review PR branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          TARGET_BRANCH: ${{ github.head_ref }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f outputs/prototype_v0_2/BAMBU_HANDOFF \
-            outputs/prototype_v0_2/MH100_V02_Bambu_Studio_Handoff.zip
-          if ! git diff --cached --quiet; then
-            git commit -m "Commit reproducible V0.2 Bambu preparation files (NOT SLICED or print approved)"
-            git push origin "HEAD:refs/heads/${TARGET_BRANCH}"
-            # Remove the accidentally created literal-name ref from the first CI run.
-            git push origin --delete 'refs/heads/${TARGET_BRANCH}' || true
-          fi
       - name: Preserve reviewed handoff artifact
         if: always()
         uses: actions/upload-artifact@v4

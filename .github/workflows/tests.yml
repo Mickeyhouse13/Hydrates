@@ -9,7 +9,7 @@ name: Tests
 
 on:
   push:
-    branches: ["main", "review/**"]
+    branches: ["main"]
   pull_request:
 
 jobs:
