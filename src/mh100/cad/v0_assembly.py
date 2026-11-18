@@ -330,8 +330,9 @@ def assembly_manual_markdown(path="B", window_variant="baseline_30mm", objective
         "",
         "## 2. Removable capillary cartridge -- installation and removal",
         "",
-        "Removal must preserve the capillary bend-radius constraint and keep the pressure fittings "
-        "isolated and depressurized; no pressure tubing is installed in this V0 mockup.",
+        "Removal must preserve the capillary bend-radius constraint (see "
+        "docs/capillary_routing.md for the geometric routing envelope) and keep any pressure "
+        "fittings isolated and depressurized; no pressure tubing is installed in this V0 mockup.",
         "",
         "1. Remove the enclosure lid, then lift the NONRETENTIVE retaining frame and any surrogate cover.",
         "2. Release at least one end fitting surrogate (or a geometry-only post) BEFORE lifting the rail. "
