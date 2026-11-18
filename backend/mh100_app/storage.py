@@ -14,6 +14,7 @@ Layout (under a configurable base dir, default ./mh100_data):
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import pathlib
 import sqlite3
@@ -185,6 +186,67 @@ class Storage:
             w.writerow(["x_cm1", "y"])
             for xi, yi in zip(x, y):
                 w.writerow([xi, yi])
+
+
+    def save_raman_evidence(self, eid: str, spectrum: dict, capture: dict) -> dict:
+        """Record ONE operator-requested, READ-ONLY spectrum snapshot with provenance."""
+        d = self._exp_dir(eid) / "raman"
+        d.mkdir(parents=True, exist_ok=True)
+        stem = f"{capture['t_s']:.3f}_{uuid.uuid4().hex[:10]}"
+        csv_path = d / (stem + ".csv")
+        meta_path = d / (stem + ".json")
+        with csv_path.open("x", newline="", encoding="utf-8") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(["wavenumber_cm1", "intensity"])
+            writer.writerows(zip(spectrum["x_cm1"], spectrum["y"]))
+        metadata = {**capture, "source": spectrum.get("source"),
+                    "kind": spectrum.get("kind"),
+                    "source_file_mtime_unix_s": spectrum.get("source_file_mtime_unix_s"),
+                    "timestamp_source": spectrum.get("timestamp_source"),
+                    "n_points": len(spectrum["x_cm1"]),
+                    "data_file": csv_path.relative_to(self._exp_dir(eid)).as_posix()}
+        meta_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+        return {"file": metadata["data_file"],
+                "metadata": meta_path.relative_to(self._exp_dir(eid)).as_posix(),
+                "source": metadata["source"], "kind": metadata["kind"],
+                "t_s": capture["t_s"]}
+
+    def save_image_evidence(self, eid: str, image, frame_meta: dict, capture: dict) -> dict:
+        """Store the grayscale frame as PNG without claiming physical pixel calibration."""
+        import numpy as np
+        from PIL import Image
+        arr = np.asarray(image)
+        if arr.ndim != 2 or arr.dtype != np.uint8 or arr.size == 0:
+            raise ValueError("Camera frame must be a nonempty uint8 grayscale image")
+        d = self._exp_dir(eid) / "images"
+        d.mkdir(parents=True, exist_ok=True)
+        stem = f"{capture['t_s']:.3f}_{uuid.uuid4().hex[:10]}"
+        image_path = d / (stem + ".png")
+        meta_path = d / (stem + ".json")
+        Image.fromarray(arr).save(image_path, format="PNG")
+        metadata = {**capture, "image_file": image_path.relative_to(self._exp_dir(eid)).as_posix(),
+                    "frame_metadata": frame_meta,
+                    "pixel_scale_calibrated": frame_meta.get("um_per_px") is not None and
+                                              frame_meta.get("um_per_px_sigma") is not None}
+        meta_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+        return {"file": metadata["image_file"],
+                "metadata": meta_path.relative_to(self._exp_dir(eid)).as_posix(),
+                "source": frame_meta.get("source"), "kind": frame_meta.get("kind"),
+                "t_s": capture["t_s"]}
+
+    def evidence_file_index(self, eid: str) -> list[dict]:
+        """List evidence paths/hashes; never return bytes in this listing."""
+        exp = self.get_experiment(eid)
+        if exp is None:
+            raise ValueError("Experiment does not exist")
+        root = self._exp_dir(eid)
+        out = []
+        for path in sorted(root.rglob("*")):
+            if path.is_file():
+                data = path.read_bytes()
+                out.append({"path": path.relative_to(root).as_posix(),
+                            "size_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+        return out
 
     def append_event(self, eid: str, ev: dict):
         self.db.execute("INSERT INTO events (experiment_id,t_s,label,detail,channel) VALUES (?,?,?,?,?)",

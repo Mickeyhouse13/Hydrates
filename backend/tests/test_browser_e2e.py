@@ -65,6 +65,10 @@ def test_real_browser_login_websocket_recording_export_and_spa_routes(tmp_path):
         page.locator('[title="Start recording"]').first.click()
         page.locator('[title="Stop recording"]').first.wait_for(timeout=15000)
         page.wait_for_timeout(1000)
+        page.locator('[title="Save microscope snapshot"]').first.click()
+        page.get_by_text("Saved image snapshot:", exact=False).wait_for(timeout=15000)
+        page.locator('[title="Save Raman snapshot"]').first.click()
+        page.get_by_text("Saved raman snapshot:", exact=False).wait_for(timeout=15000)
         page.locator('[title="Stop recording"]').first.click()
         page.locator('[title="Start recording"]').first.wait_for(state="detached",timeout=15000)
 
@@ -86,6 +90,12 @@ def test_real_browser_login_websocket_recording_export_and_spa_routes(tmp_path):
         assert isinstance(first.get("sampled_wall_unix_s"),(int,float))
         assert page.request.get(BASE+"/api/experiments/"+eid+"/export/csv").ok
         assert page.request.get(BASE+"/api/experiments/"+eid+"/export/samples").ok
+        file_manifest = page.request.get(BASE+"/api/experiments/"+eid+"/files")
+        assert file_manifest.ok
+        evidence_paths = [f["path"] for f in file_manifest.json()["files"]]
+        assert any(p.startswith("images/") and p.endswith(".png") for p in evidence_paths)
+        assert any(p.startswith("raman/") and p.endswith(".csv") for p in evidence_paths)
+        assert any(p.startswith("raman/") and p.endswith(".json") for p in evidence_paths)
 
         # The browser must be able to revoke its session, not merely close a tab.
         page.get_by_role("button", name="Sign out").click()

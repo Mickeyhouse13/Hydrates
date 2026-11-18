@@ -4,7 +4,7 @@ import {
   Stack, Title, Card, Button, TextInput, Textarea,
   Table, Badge, Group, Text, ActionIcon, Modal,
 } from '@mantine/core';
-import { IconTrash, IconDownload, IconPlayerPlay, IconPlayerStop } from '@tabler/icons-react';
+import { IconTrash, IconDownload, IconPlayerPlay, IconPlayerStop, IconCamera, IconWaveSine } from '@tabler/icons-react';
 import { get, post, del } from '../utils/api';
 import type { Experiment } from '../types';
 
@@ -15,6 +15,8 @@ export function Experiments() {
   const [notes, setNotes] = useState('');
   const [creating, setCreating] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+  const [captureMessage, setCaptureMessage] = useState('');
+  const [captureError, setCaptureError] = useState(false);
 
   const fetchExperiments = useCallback(async () => {
     try {
@@ -56,12 +58,31 @@ export function Experiments() {
     fetchExperiments();
   };
 
+  const capture = async (eid: string, type: 'raman' | 'image') => {
+    setCaptureMessage('');
+    try {
+      const result = await post<{ evidence: { file: string } }>(
+        `/api/experiments/${eid}/capture/${type}`,
+      );
+      setCaptureError(false);
+      setCaptureMessage(`Saved ${type} snapshot: ${result.evidence.file} (operator-requested, not hardware-synchronized)`);
+    } catch {
+      setCaptureError(true);
+      setCaptureMessage(`Could not save ${type} snapshot. Verify the source connection and recording status.`);
+    }
+  };
+
   return (
     <Stack gap="md">
       <Group justify="space-between">
         <Title order={3}>Experiments</Title>
         <Button onClick={() => setShowCreate(true)}>New Experiment</Button>
       </Group>
+      {captureMessage && (
+        <Text size="sm" c={captureError ? 'red' : 'green'} role="status">
+          {captureMessage}
+        </Text>
+      )}
 
       <Modal opened={showCreate} onClose={() => setShowCreate(false)} title="Create Experiment">
         <Stack gap="sm">
@@ -109,6 +130,16 @@ export function Experiments() {
                       <ActionIcon color="green" variant="light" onClick={() => start(exp.id)} title="Start recording">
                         <IconPlayerPlay size={16} />
                       </ActionIcon>
+                    )}
+                    {(exp.status === 'recording' || exp.status === 'running') && (
+                      <>
+                        <ActionIcon color="blue" variant="light" onClick={() => capture(exp.id, 'image')} title="Save microscope snapshot">
+                          <IconCamera size={16} />
+                        </ActionIcon>
+                        <ActionIcon color="grape" variant="light" onClick={() => capture(exp.id, 'raman')} title="Save Raman snapshot">
+                          <IconWaveSine size={16} />
+                        </ActionIcon>
+                      </>
                     )}
                     {(exp.status === 'recording' || exp.status === 'running') && (
                       <ActionIcon color="orange" variant="light" onClick={() => stop(exp.id)} title="Stop recording">

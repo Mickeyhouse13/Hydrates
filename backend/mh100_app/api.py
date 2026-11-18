@@ -376,6 +376,78 @@ async def add_event(eid: str, label: str, detail: str = "", channel: str | None 
     return {"event": ev}
 
 
+
+def _require_active_evidence_run(eid: str):
+    exp = store().get_experiment(eid)
+    if exp is None:
+        return JSONResponse({"error": "experiment not found"}, 404)
+    if not bus().recording or bus().experiment_id != eid:
+        return JSONResponse({"error": "only the currently recording experiment may capture evidence"}, 409)
+    return None
+
+
+@router.post("/api/experiments/{eid}/capture/raman")
+async def capture_raman_evidence(eid: str):
+    blocked = _require_active_evidence_run(eid)
+    if blocked is not None:
+        return blocked
+    adapter = bus().raman
+    if adapter is None or not adapter.connected:
+        return JSONResponse({"error": "Raman source not connected"}, 503)
+    timestamp = time.monotonic() - bus().t0
+    spec = await adapter.spectrum(timestamp)
+    if spec is None:
+        return JSONResponse({"error": "no current Raman spectrum available"}, 503)
+    capture = {"t_s": timestamp, "capture_wall_unix_s": time.time(),
+               "clock_basis": "host_monotonic_poll_not_instrument_trigger",
+               "mode": bus().mode.value,
+               "experiment_id": eid, "requested_by": "operator_explicit_click"}
+    try:
+        result = store().save_raman_evidence(eid, spec.model_dump(mode="json"), capture)
+    except (OSError, ValueError):
+        logger.exception("Raman evidence save failed for %s", eid)
+        bus().record_event("raman_evidence_save_failed", "Unable to persist Raman snapshot")
+        return JSONResponse({"error": "Raman snapshot not saved; inspect disk/storage"}, 503)
+    bus().record_event("raman_evidence_saved", result["file"])
+    return {"evidence": result, "mode": bus().mode.value}
+
+
+@router.post("/api/experiments/{eid}/capture/image")
+async def capture_image_evidence(eid: str):
+    blocked = _require_active_evidence_run(eid)
+    if blocked is not None:
+        return blocked
+    adapter = bus().camera
+    if adapter is None or not adapter.connected:
+        return JSONResponse({"error": "microscope image source not connected"}, 503)
+    timestamp = time.monotonic() - bus().t0
+    result = await adapter.frame(timestamp)
+    if result is None:
+        return JSONResponse({"error": "no current microscope frame available"}, 503)
+    image, frame_metadata = result
+    capture = {"t_s": timestamp, "capture_wall_unix_s": time.time(),
+               "clock_basis": "host_monotonic_poll_not_camera_exposure_trigger",
+               "mode": bus().mode.value, "experiment_id": eid,
+               "requested_by": "operator_explicit_click"}
+    try:
+        saved = store().save_image_evidence(eid, image, frame_metadata, capture)
+    except (OSError, ValueError):
+        logger.exception("Camera evidence save failed for %s", eid)
+        bus().record_event("image_evidence_save_failed", "Unable to persist microscope snapshot")
+        return JSONResponse({"error": "microscope snapshot not saved; inspect disk/storage"}, 503)
+    bus().record_event("image_evidence_saved", saved["file"])
+    return {"evidence": saved, "mode": bus().mode.value}
+
+
+@router.get("/api/experiments/{eid}/files")
+async def experiment_evidence_files(eid: str):
+    try:
+        files = store().evidence_file_index(eid)
+    except ValueError:
+        return JSONResponse({"error": "experiment not found"}, 404)
+    return {"files": files, "mode": bus().mode.value}
+
+
 @router.get("/api/experiments/{eid}/export/json")
 async def export_json(eid: str):
     return store().export_json(eid)
