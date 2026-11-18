@@ -25,7 +25,7 @@ jobs:
           python-version: "3.12"
           cache: "pip"
       - name: Install mh100 (+ cad, dev extras)
-        run: pip install -e ".[cad,dev]"
+        run: pip install -e ".[cad,dev]" "trimesh==5.2.1" "rtree==1.4.1"
       - name: CAD stale-geometry gate
         run: |
           python -c "

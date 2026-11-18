@@ -19,11 +19,11 @@
     },
     {
       "part_name": "enclosure_shell",
-      "n_triangles": 3754,
+      "n_triangles": 3736,
       "watertight": true,
       "n_connected_components": 1,
       "max_dimension_discrepancy_vs_cad_mm": 5.149841335594374e-07,
-      "sha256": "d62bf0b7354334fff029f4a4e71d120a0154be77556917558f0eaeece3881eae"
+      "sha256": "02e6d395dd531b6b4439b0eb7e52df5dd240534fad8d0709f28b47aa5a686b58"
     },
     {
       "part_name": "end_bracket_inlet",
@@ -99,11 +99,11 @@
     },
     {
       "part_name": "retaining_frame",
-      "n_triangles": 80,
+      "n_triangles": 64,
       "watertight": true,
       "n_connected_components": 1,
       "max_dimension_discrepancy_vs_cad_mm": 1.4342367737896211e-08,
-      "sha256": "c045f1272ba9bd467e9fdb53a01789573c79a5cb8602e18a06886b39b87db49b"
+      "sha256": "8d64f1dfaeb3163dba70bcc86a98806d2fb4e5218c8c3c6618bd3b00c6475aa6"
     },
     {
       "part_name": "tec_envelope_HP127_single",

@@ -190,6 +190,7 @@ def build(out=V0_2_OUT):
     all_print_only_parts = [x for x in parts if C.print_category(x.name) == C.PRINT_ONLY]
     approved_parts = [x for x in all_print_only_parts if x.name not in mesh_fail_parts]
     commit = git_commit()
+    excluded_note = (", ".join(sorted(mesh_fail_parts)) if mesh_fail_parts else "NONE")
 
     # --- UNIVERSAL_STL/ + STEP_REFERENCE/: re-package the already-verified V0.1 files, not a re-export ---
     universal_dir = out / "UNIVERSAL_STL"
@@ -219,10 +220,9 @@ def build(out=V0_2_OUT):
         "`outputs/prototype_v0_1/PRINT_ONLY/stl/` (see `docs/V0.2_independent_audit_report.md`) -- "
         "this folder re-packages them under the owner-requested universal-deliverable layout; it does "
         "not re-export or alter the geometry.\n\n"
-        "`retaining_frame` and `enclosure_shell` are deliberately NOT included here -- both remain "
-        "mesh-check FAIL (thin-wall) and are not approved for print; see "
-        "`V0_mechanical_print_PASS_FAIL.json` and `docs/path_a_interposer_review.md` Sec.6 for why "
-        "each is left to an owner decision rather than a blind CAD change.\n",
+        f"Excluded from this regeneration because of actual mesh-check failures: {excluded_note}. "
+        "If NONE, all PRINT_ONLY parts have valid meshes, but slicer verification remains open. "
+        "See V0_mechanical_print_PASS_FAIL.json.\n",
         encoding="utf-8")
     (step_dir / "README.md").write_text(
         "# STEP_REFERENCE\n\nAuthoritative exact geometry (not tessellated) matching each file in "
@@ -257,10 +257,21 @@ def build(out=V0_2_OUT):
     for filename, slicer_name in other_slicer_files:
         (other_dir / filename).write_text(prep_note.format(name=slicer_name), encoding="utf-8")
 
+    # Copies of separate fit-check dummies. These are NEVER silently promoted
+    # to the universal PRINT_ONLY set: they retain MACHINE engineering class.
+    from_dummy = V0_1_OUT / "FIT_CHECK_DUMMIES"
+    to_dummy = out / "FIT_CHECK_DUMMIES"
+    if from_dummy.exists():
+        shutil.copytree(from_dummy, to_dummy)
+
     # --- manifest with file hashes + source commit ---
     files_sha256 = {}
     for f in universal_files + step_files:
         files_sha256[str(f.relative_to(out))] = _sha256(f)
+    if to_dummy.exists():
+        for f in sorted(to_dummy.rglob("*")):
+            if f.is_file() and f.suffix.lower() in (".stl", ".step"):
+                files_sha256[str(f.relative_to(out))] = _sha256(f)
     manifest = {
         "generated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "git_commit_at_generation": commit,
@@ -268,6 +279,7 @@ def build(out=V0_2_OUT):
         "config": CONFIG,
         "n_universal_stl_files": len(universal_files),
         "n_step_reference_files": len(step_files),
+        "n_fit_dummy_candidates": readiness.get("gates", {}).get("fit_dummy_mesh_checks", {}).get("n_candidate_machine_dummies", 0),
         "files_sha256": files_sha256,
         "excluded_from_universal_stl": sorted(mesh_fail_parts),
         "exclusion_reason": "mesh-check FAIL (thin wall below 0.8mm print threshold); not approved "
@@ -305,13 +317,12 @@ def build(out=V0_2_OUT):
         "- `per_part_mesh_and_dimension_report.json` -- independent (trimesh-based) mesh-integrity "
         "and dimensional re-check per part.\n"
         "- `cross_slicer_compatibility_matrix.{csv,md}` -- honest NOT TESTED matrix.\n"
+        "- `FIT_CHECK_DUMMIES/` -- separate MACHINE-category nonfunctional print substitutes; never actual thermal, pressure, optical or preload hardware.\n"
         "- `ASSEMBLY_INSTRUCTIONS/` -- current assembly manual and fit-check form.\n"
         "- `V0_mechanical_print_PASS_FAIL.json`, `V1_functional_fabrication_PASS_FAIL.json` -- "
         "separate PASS/FAIL reports, as required.\n\n"
-        "**`retaining_frame` and `enclosure_shell` are not in UNIVERSAL_STL/.** Both remain mesh-check "
-        "FAIL. Neither is a blind CAD-change candidate -- see "
-        "`docs/path_a_interposer_review.md` Sec.6 and `docs/V0.2_independent_audit_report.md` Part 3 "
-        "for the fully-documented reasons and the owner-decision options for each. "
+        f"Current mesh-check exclusions: {excluded_note}. See the current generated V0 mechanical gate "
+        "report rather than the old Phase-1 audit for current revision status. "
         "**Pressure-system fabrication is not authorized by this package.**\n",
         encoding="utf-8")
 

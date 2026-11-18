@@ -32,7 +32,8 @@ def test_approved_plus_excluded_accounts_for_every_print_only_part(report):
 def test_no_mesh_check_failing_part_is_ever_placed_on_a_plate(report):
     failing_names = {r["part_name"] for r in report["mesh_check_detail"] if not r["pass"]}
     placed_names = set(report["plate_layout_detail"]["placements"])
-    assert failing_names, "sanity check on the fixture itself: this config is expected to have a known thin-wall failure"
+    # After a successful printability repair this set is correctly EMPTY; do not
+    # make the tests assert that a known defect must remain forever.
     assert failing_names & placed_names == set(), (
         f"mesh_checks-failing part(s) {failing_names & placed_names} were placed on a print plate -- "
         "V0.2 item 8 requires the plates to contain only approved printable parts"

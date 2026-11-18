@@ -70,7 +70,7 @@ CONFIG = dict(path="A", window_variant="extended_50mm", objective="50x", tec_mod
 # because that was the bug: a field a future reader could check instead of the two real ones, silently
 # reintroducing the same entanglement.
 V0_MECHANICAL_GATES = ("mesh_checks", "window_reconciliation", "enclosure_margin", "geometry_interference",
-                       "classification_safety", "printer_specific_validation", "print_plate_layout")
+                       "classification_safety", "fit_dummy_mesh_checks", "printer_specific_validation", "print_plate_layout")
 V1_FUNCTIONAL_GATES = ("interposer_fabrication_readiness",)
 
 # V0.2 item 6 fix, 2026-11-17 (owner instruction): "Require actual printer model, nozzle/resin process,
@@ -318,6 +318,10 @@ def print_readiness_report(out=OUT, printer_profile=None) -> dict:
     manual_path, form_path = _write_assembly_views(out)
     viewer_html, glb_path = _write_renderings(out)
     mesh_results = M.check_print_only_parts(**CONFIG, stl_dir=out / C.PRINT_ONLY / "stl", printer_profile=printer_profile)
+    # Separate machine-classified, geometry-only substitutes for the FULL V0
+    # physical stack. Never put these in PRINT_ONLY or the ordinary plates.
+    from . import v0_2_fit_check as FC
+    fit_dummy_report = FC.export_dummies(parts, out / "FIT_CHECK_DUMMIES", printer_profile)
 
     # V0.2 item 8 (owner instruction: "a corrected V0.2 package containing ONLY approved printable
     # parts"): a PRINT_ONLY-classified part that fails its own mesh_checks (a known thin-wall/mesh
@@ -364,6 +368,19 @@ def print_readiness_report(out=OUT, printer_profile=None) -> dict:
                       "no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- "
                       "print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction.",
         },
+        "fit_dummy_mesh_checks": {
+            "pass": (fit_dummy_report["n_candidate_machine_dummies"] > 0
+                     and not fit_dummy_report["mesh_failing_names"]
+                     and fit_dummy_report["plate_layout_pass"]),
+            "n_candidate_machine_dummies": fit_dummy_report["n_candidate_machine_dummies"],
+            "n_mesh_pass": fit_dummy_report["n_mesh_pass"],
+            "mesh_failing_names": fit_dummy_report["mesh_failing_names"],
+            "plate_layout_pass": fit_dummy_report["plate_layout_pass"],
+            "detail": "MACHINE-class parts have separate nonfunctional mockups; "
+                      "these are NOT thermal/contact/load-bearing components. "
+                      "This gate fails if any intended printable dummy has an unchecked "
+                      "or failing mesh or cannot be laid out without collision.",
+        },
         "printer_specific_validation": _printer_validation_check(printer_profile),
         "print_plate_layout": _print_plate_layout_check(plate_layout_json, plate_volume_is_placeholder, excluded_mesh_fail_parts),
     }
@@ -384,10 +401,14 @@ def print_readiness_report(out=OUT, printer_profile=None) -> dict:
         "outputs": {"category_tree": str(out), "print_manifest": str(manifest_csv),
                     "assembly_manual": str(manual_path), "fit_check_form": str(form_path),
                     "viewer": str(viewer_html), "glb": str(glb_path),
-                    "print_plates": [f["stl"] for f in plate_files]},
+                    "print_plates": [f["stl"] for f in plate_files],
+                    "fit_check_dummies": str(out / "FIT_CHECK_DUMMIES"),
+                    "fit_check_dummy_plates": [x["stl"] for x in fit_dummy_report["plate_files"]]},
         "mesh_check_detail": mesh_results,
         "plate_layout_detail": plate_layout_json,
         "plate_files": plate_files,
+        "fit_dummy_report": {k: v for k, v in fit_dummy_report.items() if k != "mesh_results"},
+        "fit_dummy_mesh_detail": fit_dummy_report["mesh_results"],
     }
     (out / "print_readiness_report.json").write_text(json.dumps(report, indent=2, default=str))
     (out / "print_readiness_report.md").write_text(_report_markdown(report))
@@ -444,6 +465,10 @@ def _package_readme(report: dict) -> str:
         "(`v0_mechanical_print_pass`, `v1_interposer_fabrication_pass`) so an intentionally-unqualified "
         "functional component can never silently invalidate an otherwise safe nonfunctional dummy, or vice "
         "versa.",
+        "",
+        "7. **Complete mechanical fit-check dummy set** -- MACHINE-class geometry-only substitutes "
+        "in `FIT_CHECK_DUMMIES/`. They remain REFERENCE_ONLY in the engineering BOM and "
+        "are on separate explicitly labeled plates ONLY when their mesh checks pass.",
         "",
         "## Do not",
         "",
