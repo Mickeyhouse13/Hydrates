@@ -19,7 +19,7 @@ jobs:
       - name: Install Linux headless-display support
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb libfuse2t64 unzip libgstreamer-plugins-base1.0-0 libgstreamer1.0-0
+          sudo apt-get install -y --no-install-recommends xvfb libfuse2t64 unzip libgstreamer-plugins-base1.0-0 libgstreamer1.0-0 libwebkit2gtk-4.1-0
       - name: Download and SHA-256 verify official Bambu Studio 2.9.1 Ubuntu 24 AppImage
         run: |
           mkdir -p "$RUNNER_TEMP/mh100-bambu" "$RUNNER_TEMP/bambu-extract"
