@@ -31,9 +31,12 @@ interface Props {
 
 export function HydrateGrowth({ frames }: Props) {
   const [eq, setEq] = useState<EqResult | null>(null);
+  const [eqLive, setEqLive] = useState<EqResult | null>(null);
   const [fluid, setFluid] = useState<FluidResult | null>(null);
   const [pressure, setPressure] = useState<number>(80);
   const latest = frames.length > 0 ? frames[frames.length - 1] : null;
+  const pUp = latest?.values["p_up_bar"]?.value ?? null;
+  const livePressureBin = pUp != null ? Math.round(pUp * 2) / 2 : null;
 
   const fetchEq = async () => {
     try {
@@ -56,17 +59,31 @@ export function HydrateGrowth({ frames }: Props) {
     fetchEq();
   }, []);
 
+  // A standalone calculator pressure is NOT the pressure of the current experiment.
+  // Derive on-screen subcooling only from measured p_up + the modeled fluid estimate.
+  useEffect(() => {
+    let cancelled = false;
+    if (livePressureBin == null || livePressureBin <= 0) {
+      setEqLive(null);
+      return;
+    }
+    get<EqResult>(`/api/analysis/equilibrium?p_bar=${livePressureBin}`)
+      .then((model) => { if (!cancelled) setEqLive(model); })
+      .catch(() => { if (!cancelled) setEqLive(null); });
+    return () => { cancelled = true; };
+  }, [livePressureBin]);
+
   useEffect(() => {
     fetchFluid();
   }, [latest?.t_s]);
 
   const tRailSample = latest?.values['t_rail_c'] ?? null;
   const fluidTemp = fluid?.t_fluid_c ?? null;
-  const subcooling = eq?.t_eq_c != null && fluidTemp != null ? eq.t_eq_c - fluidTemp : null;
+  const subcooling = eqLive?.t_eq_c != null && fluidTemp != null ? eqLive.t_eq_c - fluidTemp : null;
 
   // Build a synthetic sample for equilibrium display
-  const eqSample: Sample | null = eq ? {
-    t_s: latest?.t_s ?? 0, channel: 't_eq_c', value: eq.t_eq_c,
+  const eqSample: Sample | null = eqLive && eqLive.t_eq_c != null ? {
+    t_s: latest?.t_s ?? 0, channel: 't_eq_c', value: eqLive.t_eq_c,
     kind: "estimated", quality: 'ok', source: 'equilibrium_calc',
   } : null;
 
@@ -89,7 +106,7 @@ export function HydrateGrowth({ frames }: Props) {
         </Grid.Col>
         <Grid.Col span={{ base: 6, sm: 3 }}>
           <Card withBorder p="sm" ta="center">
-            <Text size="xs" c="dimmed">Subcooling</Text>
+            <Text size="xs" c="dimmed">Modeled subcooling at current upstream pressure</Text>
             <Text size="xl" fw={700} c={subcooling != null && subcooling > 0 ? 'cyan' : 'gray'}>
               {subcooling != null ? `${subcooling.toFixed(1)} K` : '—'}
             </Text>
@@ -128,7 +145,7 @@ export function HydrateGrowth({ frames }: Props) {
           <Card withBorder p="sm">
             <Title order={5} mb="xs">Growth State</Title>
             <Text size="sm">
-              Hydrate formation may be favored when the estimated fluid temperature is below modeled equilibrium.
+              These are model predictions, not evidence of measured hydrate formation. Hydrate formation may be favored when the estimated fluid temperature is below modeled equilibrium.
               The subcooling drives the thermodynamic force for
               nucleation and growth. Induction time depends on
               subcooling magnitude, gas composition, and capillary geometry.
