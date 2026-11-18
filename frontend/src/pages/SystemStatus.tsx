@@ -96,17 +96,16 @@ export function SystemStatus() {
                 ring-buffer telemetry store, sqlite experiment metadata.
               </Text>
               <Text size="xs">
-                <strong>LabVIEW / NI DAQ Bridge:</strong> Reads T/P/flow from the existing
-                LabVIEW programme (cDAQ-9171) via shared file export. Read-only — does not
-                send commands to the DAQ.
+                <strong>LabVIEW / NI DAQ Bridge:</strong> Optional read-only CSV adapter is implemented;
+                real cDAQ modules, LabVIEW export columns, timestamps and instrument calibration remain unverified.
               </Text>
               <Text size="xs">
-                <strong>Raman (LabSpec 6):</strong> File-based integration — watches the
-                LabSpec export directory for new .txt/.spc spectra. No automation API.
+                <strong>Raman (LabSpec 6):</strong> Parser handles .txt exports using a configured watch folder.
+                Actual LabSpec export has not been verified; .spc and automation are unsupported.
               </Text>
               <Text size="xs">
-                <strong>Pumps (ISCO 65DM):</strong> RS-232 serial read-only queries for
-                pressure, flow, and volume. Setpoints remain on the pump front panel.
+                <strong>Pumps (ISCO 65DM):</strong> Read-only status via manufacturer protocol is planned,
+                but pump serial adapter, COM ports and telemetry integration are not yet implemented.
               </Text>
               <Text size="xs">
                 <strong>Frontend:</strong> React + TypeScript + Vite, Mantine UI,

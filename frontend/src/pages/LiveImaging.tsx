@@ -9,6 +9,21 @@ interface Props {
 }
 
 interface AnalysisResult {
+  ok: boolean;
+  reason?: string;
+  optical_detection_t_s?: number | null;
+  front?: {
+    velocity?: { v_um_s: number; sigma_total_um_s?: number };
+    coverage_fraction?: number;
+  } | null;
+  inference?: { hydrate_present: string; kind: string };
+}
+
+interface Props {
+  mode: string;
+}
+
+interface AnalysisResult {
   bubble_count?: number;
   slug_lengths_um?: number[];
   kind: string;
@@ -49,15 +64,22 @@ export function LiveImaging({ mode }: Props) {
             </Button>
             {analysis && (
               <Stack gap="xs">
-                <Text size="sm">Bubbles detected: {analysis.bubble_count ?? '—'}</Text>
-                {analysis.slug_lengths_um && (
-                  <Text size="sm">
-                    Slug lengths: {analysis.slug_lengths_um.map(v => v.toFixed(0)).join(', ')} µm
-                  </Text>
-                )}
-                <Text size="xs" c="dimmed">Kind: {analysis.kind}</Text>
-                {analysis.limitations && analysis.limitations.length > 0 && (
-                  <Code block>{analysis.limitations.join('\n')}</Code>
+                {!analysis.ok ? (
+                  <Text size="sm" c="orange">{analysis.reason ?? 'Analysis incomplete'}</Text>
+                ) : (
+                  <>
+                    <Text size="sm">Optical detection time: {analysis.optical_detection_t_s != null ? `${analysis.optical_detection_t_s.toFixed(2)} s` : 'Not detected'}</Text>
+                    {analysis.front?.velocity && (
+                      <Text size="sm">Front velocity: {analysis.front.velocity.v_um_s.toFixed(2)} µm/s
+                        {analysis.front.velocity.sigma_total_um_s != null
+                          ? ` ± ${analysis.front.velocity.sigma_total_um_s.toFixed(2)} µm/s` : ''}
+                      </Text>
+                    )}
+                    {analysis.front?.coverage_fraction != null &&
+                      <Text size="sm">Optical coverage: {(analysis.front.coverage_fraction * 100).toFixed(1)}%</Text>}
+                    {analysis.inference && <Text size="xs" c="dimmed">{analysis.inference.hydrate_present}</Text>}
+                    <Text size="xs" c="orange">Optical detection is not chemical confirmation. Confirm hydrate structure by Raman.</Text>
+                  </>
                 )}
               </Stack>
             )}
@@ -76,7 +98,7 @@ export function LiveImaging({ mode }: Props) {
               In SIMULATION mode, frames are synthetically generated.
               In REPLAY mode, frames are played from a recorded dataset.
               In LIVE mode, frames come from the connected camera
-              (PixeLink PL-D755MU or compatible).
+              (model/interface not yet verified).
               Resolution calibration must be verified before making
               dimensional measurements.
             </Text>

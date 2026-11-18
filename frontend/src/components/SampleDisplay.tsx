@@ -1,6 +1,7 @@
 /** Displays a single sensor value with provenance colour coding. */
 import { Badge, Group, Stack, Text, Tooltip } from '@mantine/core';
 import type { ChannelDef, Sample } from '../types';
+import { CHANNEL_UNITS } from '../constants/channels';
 
 const KIND_COLOR: Record<string, string> = {
   measured: 'green',
@@ -18,7 +19,7 @@ interface Props {
 
 export function SampleDisplay({ sample, channel, label, precision = 2 }: Props) {
   const lbl = label || channel?.label || sample?.channel || '?';
-  const unit = channel?.unit || '';
+  const unit = channel?.unit || (sample ? CHANNEL_UNITS[sample.channel] : '') || '';
 
   if (!sample || sample.quality === 'missing' || sample.quality === 'unsupported' || sample.value === null) {
     return (

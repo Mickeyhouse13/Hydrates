@@ -21,6 +21,7 @@ from .channels import CHANNELS
 from .models import ExperimentCreate, Mode
 from .physics import (
     analyze_frames,
+    calibration,
     classify_raman,
     fluid_estimate_c,
     hydro_summary,
@@ -203,8 +204,15 @@ async def video_analyze(
     if not frames:
         return JSONResponse({"error": "no frames collected"}, 400)
     roi = (roi_y0, roi_y1 if roi_y1 > 0 else frames[0].shape[0], roi_x0, roi_x1 if roi_x1 > 0 else frames[0].shape[1])
-    um_per_px = cam.um_per_px or 0.86
-    result = analyze_frames(frames, t_arr, roi, {"um_per_px": um_per_px, "um_per_px_sigma": 0.02}, baseline_n)
+    if cam.um_per_px is None:
+        return JSONResponse({"error": "camera pixel calibration not verified; cannot perform dimensional analysis"}, 422)
+    um_per_px = cam.um_per_px
+    sigma = cam.um_per_px_sigma
+    if sigma is None:
+        return JSONResponse({"error": "camera pixel calibration uncertainty not documented"}, 422)
+    result = analyze_frames(frames, t_arr, roi,
+                            calibration(um_per_px=um_per_px, sigma=sigma, method="adapter calibration"),
+                            baseline_n)
     return {"analysis": result, "mode": bus().mode.value}
 
 
@@ -285,9 +293,11 @@ async def fluid_temp(t_rail_c: float):
 @router.get("/api/analysis/calibration")
 async def cal():
     cam = bus().camera
-    um = cam.um_per_px if cam and cam.um_per_px else 0.86
-    sigma = getattr(cam, "um_per_px_sigma", 0.02)
-    return {"um_per_px": um, "um_per_px_sigma": sigma, "method": "adapter-reported", "mode": bus().mode.value}
+    um = cam.um_per_px if cam else None
+    sigma = getattr(cam, "um_per_px_sigma", None)
+    return {"um_per_px": um, "um_per_px_sigma": sigma,
+            "method": "adapter-reported" if um is not None and sigma is not None else "UNVERIFIED",
+            "mode": bus().mode.value}
 
 
 # ---------------------------------------------------------------------------
