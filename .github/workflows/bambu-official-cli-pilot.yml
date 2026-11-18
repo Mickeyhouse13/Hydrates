@@ -52,6 +52,12 @@ jobs:
           base_result=$?
           echo "base_info_exit_code=$base_result" >> "$OUTPUT/context.txt"
           echo "NOTE: --info IMPORT is NOT --slice. No correct printer/nozzle/material/GUI verified." >> "$OUTPUT/context.txt"
+          echo "Diagnostic exit codes: help=$help_result coupon=$coupon_result base=$base_result"
+          ls -l "./squashfs-root/AppRun" || true
+          for f in cli_help.log coupon_info.log base_info.log; do
+            echo "===== $f ====="
+            tail -n 50 "$OUTPUT/$f" || true
+          done
           if [ "$help_result" -ne 0 ] || [ "$coupon_result" -ne 0 ] || [ "$base_result" -ne 0 ]; then
             echo "ERROR: Official Bambu CLI import pilot failed; examine uploaded logs"; exit 1
           fi
