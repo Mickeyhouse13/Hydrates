@@ -23,7 +23,7 @@ import pathlib
 
 from fastapi import FastAPI, Body, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+from .spa import SPAStaticFiles
 from fastapi.responses import JSONResponse
 
 from . import __version__
@@ -181,7 +181,7 @@ app.include_router(kinetics_router)
 # Serve frontend build if present
 _frontend = pathlib.Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
 if _frontend.exists():
-    app.mount("/", StaticFiles(directory=str(_frontend), html=True), name="frontend")
+    app.mount("/", SPAStaticFiles(directory=str(_frontend), html=True), name="frontend")
 
 
 @app.on_event("startup")
