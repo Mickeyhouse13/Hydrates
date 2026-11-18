@@ -256,13 +256,19 @@ def _printer_validation_check(profile) -> dict:
     }
 
 
-def _print_plate_layout_check(layout: dict, is_placeholder_volume: bool) -> dict:
+def _print_plate_layout_check(layout: dict, is_placeholder_volume: bool, excluded_mesh_fail_parts: list) -> dict:
     """V0.2 item 1 gate: is there a REAL, non-overlapping, bed-fitting print-plate arrangement -- not
     just the old `v0_print.export_v0()` compound-in-assembly-coordinates mesh? `layout` is
     v0_1_plate_layout.build_layout()'s return (minus `_plate_solids`, stripped before this report).
     PASS here means the geometry is genuinely arranged and verified non-overlapping; it does NOT mean a
     real slicer has confirmed it -- that is `printer_specific_validation`'s
-    slicer_preview_confirmed/slicer_preview_reference, a separate, still-required confirmation."""
+    slicer_preview_confirmed/slicer_preview_reference, a separate, still-required confirmation.
+
+    `excluded_mesh_fail_parts` (V0.2 item 8, owner instruction: "a corrected V0.2 package containing
+    ONLY approved printable parts"): the plates are built from PRINT_ONLY parts that also PASS
+    mesh_checks only -- a part with a known thin-wall/mesh defect (see `mesh_checks` gate) is never
+    placed on a plate, however geometrically well it would pack, so this gate's own PASS can never be
+    read as clearance to print a part this release has already flagged as defective."""
     detail = (f"{layout['n_plates']} plate(s), {len(layout['placements'])} parts placed, "
               f"{layout['n_overlap_fails']} overlap failure(s) (exact OCC boolean check, not a bbox "
               f"approximation), {len(layout['too_tall'])} part(s) too tall for the build volume after "
@@ -271,7 +277,13 @@ def _print_plate_layout_check(layout: dict, is_placeholder_volume: bool) -> dict
               "This confirms the arrangement is GEOMETRICALLY genuine (every part actually placed at "
               "Z=0 with real part-to-part and bed-edge clearance, verified non-overlapping) -- it does "
               "NOT by itself mean a real slicer has reviewed it; that is printer_specific_validation's "
-              "slicer_preview_confirmed, a separate requirement.")
+              "slicer_preview_confirmed, a separate requirement. "
+              + (f"Excluded from these plates pending a mesh-check fix (see `mesh_checks` gate): "
+                 f"{', '.join(excluded_mesh_fail_parts)}. These parts' individual STLs still exist under "
+                 f"PRINT_ONLY/ for engineering review, but are deliberately NOT on any plate in "
+                 f"print_plates/ until their thin-wall defect is corrected."
+                 if excluded_mesh_fail_parts else
+                 "No PRINT_ONLY part is currently excluded from these plates on mesh-check grounds."))
     return {
         "pass": layout["pass"],
         "n_plates": layout["n_plates"],
@@ -279,6 +291,7 @@ def _print_plate_layout_check(layout: dict, is_placeholder_volume: bool) -> dict
         "too_tall": layout["too_tall"],
         "build_volume_mm": layout["build_volume_mm"],
         "is_placeholder_volume": is_placeholder_volume,
+        "excluded_mesh_fail_parts": list(excluded_mesh_fail_parts),
         "detail": detail,
     }
 
@@ -306,11 +319,21 @@ def print_readiness_report(out=OUT, printer_profile=None) -> dict:
     viewer_html, glb_path = _write_renderings(out)
     mesh_results = M.check_print_only_parts(**CONFIG, stl_dir=out / C.PRINT_ONLY / "stl", printer_profile=printer_profile)
 
+    # V0.2 item 8 (owner instruction: "a corrected V0.2 package containing ONLY approved printable
+    # parts"): a PRINT_ONLY-classified part that fails its own mesh_checks (a known thin-wall/mesh
+    # defect) is "approved printable" classification-wise but NOT approved to actually print -- it must
+    # never reach a print plate just because it happens to pack. mesh_pass_by_name defaults missing/
+    # not-found parts to False (fail-closed), never True, so a part this report couldn't even check is
+    # treated the same as a part that failed the check, not silently waved through.
+    mesh_pass_by_name = {r["part_name"]: bool(r.get("pass", False)) for r in mesh_results}
+    approved_for_plate = [x for x in print_only_parts if mesh_pass_by_name.get(x.name, False)]
+    excluded_mesh_fail_parts = sorted(x.name for x in print_only_parts if not mesh_pass_by_name.get(x.name, False))
+
     # V0.2 item 1: the REAL print-plate arrangement -- same build-volume source as printer_specific_validation
     # (item 6), never a third, invented value. Exported now so plate_files are available for the report's
-    # "outputs" section below.
+    # "outputs" section below. Built from approved_for_plate ONLY (item 8 above), not every print_only_parts.
     plate_build_volume, plate_volume_is_placeholder = PL.resolve_build_volume(printer_profile)
-    plate_layout = PL.build_layout(print_only_parts, plate_build_volume)
+    plate_layout = PL.build_layout(approved_for_plate, plate_build_volume)
     identity_tag = V.config_tag(CONFIG["path"], CONFIG["window_variant"], CONFIG["tec_module"], CONFIG["interposer"])
     plate_files = PL.export_plates(plate_layout, out, identity_tag)
     plate_layout_json = {k: v for k, v in plate_layout.items() if k != "_plate_solids"}
@@ -342,7 +365,7 @@ def print_readiness_report(out=OUT, printer_profile=None) -> dict:
                       "print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction.",
         },
         "printer_specific_validation": _printer_validation_check(printer_profile),
-        "print_plate_layout": _print_plate_layout_check(plate_layout_json, plate_volume_is_placeholder),
+        "print_plate_layout": _print_plate_layout_check(plate_layout_json, plate_volume_is_placeholder, excluded_mesh_fail_parts),
     }
     v0_mechanical_print_pass = all(gates[name]["pass"] for name in V0_MECHANICAL_GATES)
     v1_interposer_fabrication_pass = all(gates[name]["pass"] for name in V1_FUNCTIONAL_GATES)
@@ -356,6 +379,8 @@ def print_readiness_report(out=OUT, printer_profile=None) -> dict:
         "v0_mechanical_gates": list(V0_MECHANICAL_GATES), "v1_functional_gates": list(V1_FUNCTIONAL_GATES),
         "gates": gates,
         "n_parts": len(parts), "n_print_only": len(print_only_parts),
+        "n_approved_for_plate": len(approved_for_plate),   # V0.2 item 8: only mesh_checks-passing PRINT_ONLY parts
+        "excluded_mesh_fail_parts": excluded_mesh_fail_parts,
         "outputs": {"category_tree": str(out), "print_manifest": str(manifest_csv),
                     "assembly_manual": str(manual_path), "fit_check_form": str(form_path),
                     "viewer": str(viewer_html), "glb": str(glb_path),
@@ -366,7 +391,73 @@ def print_readiness_report(out=OUT, printer_profile=None) -> dict:
     }
     (out / "print_readiness_report.json").write_text(json.dumps(report, indent=2, default=str))
     (out / "print_readiness_report.md").write_text(_report_markdown(report))
+    (out / "README.md").write_text(_package_readme(report))
     return report
+
+
+def _package_readme(report: dict) -> str:
+    """V0.2 item 8 (owner instruction): "Produce a corrected V0.2 package containing only approved
+    printable parts, individual STL files, genuinely arranged print plates, mesh checks, assembly
+    instructions, and an auditable PASS/FAIL report." This file is the package's own index, generated
+    fresh every run (never hand-maintained, so it cannot drift from what the pipeline actually produced)
+    -- it points at each of those six things and states plainly, every time, that the package is NOT yet
+    cleared to print."""
+    g = report["gates"]
+    v0_verdict = "PASS" if report["v0_mechanical_print_pass"] else "FAIL"
+    excluded = report["excluded_mesh_fail_parts"]
+    excluded_line = (f"{len(excluded)} part(s) currently excluded pending a mesh-check fix: "
+                      f"{', '.join(excluded)} (kept as individual STLs under `PRINT_ONLY/` for "
+                      "review, but absent from every plate below)." if excluded else
+                      "No part is currently excluded on mesh-check grounds.")
+    return "\n".join([
+        "# MH-100 V0.2 print package",
+        "",
+        V.format_config_identity_line(report["config_identity"]),
+        "",
+        f"**V0 mechanical-print readiness: {v0_verdict}.** See `print_readiness_report.md` for the full, "
+        "gate-by-gate, auditable PASS/FAIL report this summary is generated from -- that file, not this "
+        "one, is the authoritative record. "
+        + ("**Do not send anything in this package to fabrication: at least one gate below still reads "
+           "FAIL.**" if v0_verdict == "FAIL" else
+           "Every V0 mechanical-print gate reads PASS, but `printer_specific_validation` must still be "
+           "confirmed against the owner's own real printer before fabrication -- see that gate."),
+        "",
+        "## What this package contains",
+        "",
+        f"1. **Only approved printable parts on the print plates** -- {report['n_approved_for_plate']}/"
+        f"{report['n_print_only']} PRINT_ONLY parts are both classified printable AND pass their own "
+        f"`mesh_checks` result. {excluded_line}",
+        f"2. **Individual STL files** -- one per part, under `PRINT_ONLY/stl/`, `REFERENCE_ONLY/stl/`, and "
+        "`BLOCKED_DO_NOT_PRINT/stl/` (classification-separated; only `PRINT_ONLY/` parts are ever "
+        "candidates for fabrication).",
+        f"3. **Genuinely arranged print plates** -- `print_plates/plate_NN_<tag>.{{stl,step}}` "
+        f"({g['print_plate_layout']['n_plates']} plate(s)): every approved part reoriented, separated with "
+        "real clearance, and verified non-overlapping with an exact OCC boolean check, not a bounding-box "
+        "approximation. See the `print_plate_layout` gate.",
+        "4. **Mesh checks** -- `mesh_check_detail` in `print_readiness_report.json`: watertightness, scale "
+        "sanity, and thin-wall checks for every PRINT_ONLY part, with the exact measured value behind each "
+        "pass or failure. See the `mesh_checks` gate.",
+        "5. **Assembly instructions** -- `assembly/assembly_manual.md` (step-by-step build) and "
+        "`assembly/fit_check_form.md` (dimensional sign-off form to fill in after printing).",
+        "6. **An auditable PASS/FAIL report** -- `print_readiness_report.{json,md}`: every gate computed "
+        "and shown with its own detail, not just asserted; two independent verdicts "
+        "(`v0_mechanical_print_pass`, `v1_interposer_fabrication_pass`) so an intentionally-unqualified "
+        "functional component can never silently invalidate an otherwise safe nonfunctional dummy, or vice "
+        "versa.",
+        "",
+        "## Do not",
+        "",
+        "- Do not treat this README as the authoritative report -- `print_readiness_report.md` is; this "
+        "file is only an index.",
+        "- Do not send `print_plates/*.stl` to a printer until `printer_specific_validation` PASSes with "
+        "the owner's own real printer profile, even once every other gate reads PASS.",
+        "- Do not print any part listed as excluded above, from its individual STL or otherwise, until its "
+        "mesh_checks failure is fixed and this package is regenerated.",
+        "- Do not fabricate the Path A interposer (`cold_spreader`) as a functional part from this "
+        "package -- `v1_interposer_fabrication_pass` is FAIL by construction; it is a geometry-only "
+        "concept.",
+        "",
+    ]) + "\n"
 
 
 def _report_markdown(report: dict) -> str:
@@ -456,11 +547,18 @@ def _report_markdown(report: dict) -> str:
         f"JSON report. See `outputs/prototype_v0_1/print_plates/` for the plate files this produced."
     ) if not plate_gate["pass"] else (
         f"- `print_plate_layout` PASS: {plate_gate['n_plates']} genuinely arranged plate(s) "
-        f"(`outputs/prototype_v0_1/print_plates/plate_NN_<tag>.{{stl,step}}`) -- every PRINT_ONLY part "
-        f"actually reoriented and translated onto Z=0 with real part-to-part/bed-edge clearance, verified "
+        f"(`outputs/prototype_v0_1/print_plates/plate_NN_<tag>.{{stl,step}}`) -- every APPROVED PRINT_ONLY "
+        "part (PRINT_ONLY classification AND a passing `mesh_checks` result -- V0.2 item 8) actually "
+        "reoriented and translated onto Z=0 with real part-to-part/bed-edge clearance, verified "
         f"with an exact OCC boolean check (0 overlaps), against the "
         f"{'PLACEHOLDER' if plate_gate['is_placeholder_volume'] else 'owner-confirmed real'} build volume "
-        f"{plate_gate['build_volume_mm']} mm. This replaces the old "
+        f"{plate_gate['build_volume_mm']} mm. "
+        + (f"**Excluded from these plates pending a mesh-check fix:** {', '.join(plate_gate['excluded_mesh_fail_parts'])} "
+           "-- their individual STLs still exist under `PRINT_ONLY/` for review, but are deliberately absent "
+           "from every plate above until their thin-wall defect (see `mesh_checks` gate) is corrected. "
+           if plate_gate.get("excluded_mesh_fail_parts") else
+           "No PRINT_ONLY part is currently excluded from these plates on mesh-check grounds. ")
+        + "This replaces the old "
         "`MH100_V0_1_print_only_parts_ASSEMBLY_COORDINATES_NOT_A_PRINT_PLATE.stl` (kept only as a "
         "reference mesh, renamed so it can't be mistaken for an arrangement) as the actual file to hand a "
         "slicer. PASS here is a GEOMETRY guarantee only -- it does not mean a real slicer has reviewed "
@@ -485,7 +583,14 @@ def _report_markdown(report: dict) -> str:
           "slicer or a printer -- its name says why; use `print_plates/plate_NN_<tag>.stl` instead "
           "(V0.2 item 1), and even those still need `printer_specific_validation`'s real slicer preview "
           "before fabrication.",
-          ]
+          ] + ([
+          "- Do not print the individual "
+          + ", ".join(f"`PRINT_ONLY/stl/{name}.stl`" for name in plate_gate["excluded_mesh_fail_parts"])
+          + " file(s) either -- they are kept on disk only for engineering review of the mesh_checks "
+          "failure that excluded them from every print plate (V0.2 item 8); they are not approved printable "
+          "parts despite their PRINT_ONLY classification, and remain so until their thin-wall defect is fixed "
+          "and mesh_checks re-run clean.",
+          ] if plate_gate.get("excluded_mesh_fail_parts") else [])
     return "\n".join(L) + "\n"
 
 

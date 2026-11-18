@@ -17,7 +17,7 @@
     "tec_module_description": "the real Tark Thermal Solutions CP14-127-06-L1-W4.5 single TEC (MFG P/N 56760-505, owner-supplied manufacturer datasheet) -- \"HP127_single\" is only this repo's internal identifier for it, kept for backward compatibility; it does NOT mean the earlier, incorrect TE Technology HP-127-1.4-1.5-74 assumption.",
     "interposer": true,
     "config_tag": "pathA_T1_extended_50mm_tec-single_interposer",
-    "git_commit_at_generation": "72d07969021fed244cdf29479534a3196caf744a",
+    "git_commit_at_generation": "816938e64ec1984652219d8b8c6c5b79f1da39f8",
     "tree_dirty_at_generation": true
   },
   "v0_mechanical_print_pass": false,
@@ -104,11 +104,20 @@
         250.0
       ],
       "is_placeholder_volume": true,
-      "detail": "2 plate(s), 16 parts placed, 0 overlap failure(s) (exact OCC boolean check, not a bbox approximation), 0 part(s) too tall for the build volume after reorientation. Build volume used: [220.0, 220.0, 250.0] mm (PLACEHOLDER -- see printer_specific_validation above). This confirms the arrangement is GEOMETRICALLY genuine (every part actually placed at Z=0 with real part-to-part and bed-edge clearance, verified non-overlapping) -- it does NOT by itself mean a real slicer has reviewed it; that is printer_specific_validation's slicer_preview_confirmed, a separate requirement."
+      "excluded_mesh_fail_parts": [
+        "enclosure_shell",
+        "retaining_frame"
+      ],
+      "detail": "2 plate(s), 14 parts placed, 0 overlap failure(s) (exact OCC boolean check, not a bbox approximation), 0 part(s) too tall for the build volume after reorientation. Build volume used: [220.0, 220.0, 250.0] mm (PLACEHOLDER -- see printer_specific_validation above). This confirms the arrangement is GEOMETRICALLY genuine (every part actually placed at Z=0 with real part-to-part and bed-edge clearance, verified non-overlapping) -- it does NOT by itself mean a real slicer has reviewed it; that is printer_specific_validation's slicer_preview_confirmed, a separate requirement. Excluded from these plates pending a mesh-check fix (see `mesh_checks` gate): enclosure_shell, retaining_frame. These parts' individual STLs still exist under PRINT_ONLY/ for engineering review, but are deliberately NOT on any plate in print_plates/ until their thin-wall defect is corrected."
     }
   },
   "n_parts": 57,
   "n_print_only": 16,
+  "n_approved_for_plate": 14,
+  "excluded_mesh_fail_parts": [
+    "enclosure_shell",
+    "retaining_frame"
+  ],
   "outputs": {
     "category_tree": "/home/claude/hydrates/outputs/prototype_v0_1",
     "print_manifest": "/home/claude/hydrates/outputs/prototype_v0_1/print_manifest.csv",
@@ -1072,21 +1081,10 @@
         ],
         "height_mm": 8.001
       },
-      "enclosure_shell": {
+      "enclosure_lid": {
         "plate_index": 0,
         "x_mm": 10.0,
         "y_mm": 89.0,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          116.0,
-          70.004
-        ],
-        "height_mm": 23.71
-      },
-      "enclosure_lid": {
-        "plate_index": 1,
-        "x_mm": 10.0,
-        "y_mm": 10.0,
         "orientation": "as-modelled (Z already the thinnest axis)",
         "footprint_mm": [
           116.0,
@@ -1095,9 +1093,9 @@
         "height_mm": 1.5
       },
       "end_bracket_outlet": {
-        "plate_index": 1,
+        "plate_index": 0,
         "x_mm": 10.0,
-        "y_mm": 85.0,
+        "y_mm": 164.0,
         "orientation": "rotated 90deg about X (Y-extent -> Z)",
         "footprint_mm": [
           85.0,
@@ -1106,9 +1104,9 @@
         "height_mm": 20.0
       },
       "tec_envelope_HP127_single": {
-        "plate_index": 1,
+        "plate_index": 0,
         "x_mm": 100.0,
-        "y_mm": 85.0,
+        "y_mm": 164.0,
         "orientation": "as-modelled (Z already the thinnest axis)",
         "footprint_mm": [
           40.0,
@@ -1116,21 +1114,10 @@
         ],
         "height_mm": 3.81
       },
-      "retaining_frame": {
-        "plate_index": 1,
-        "x_mm": 145.0,
-        "y_mm": 85.0,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          60.0,
-          24.0
-        ],
-        "height_mm": 1.4
-      },
       "end_bracket_inlet": {
-        "plate_index": 1,
-        "x_mm": 10.0,
-        "y_mm": 130.0,
+        "plate_index": 0,
+        "x_mm": 145.0,
+        "y_mm": 164.0,
         "orientation": "rotated 90deg about X (Y-extent -> Z)",
         "footprint_mm": [
           45.0,
@@ -1140,8 +1127,8 @@
       },
       "lid_port_insert_50x": {
         "plate_index": 1,
-        "x_mm": 60.0,
-        "y_mm": 130.0,
+        "x_mm": 10.0,
+        "y_mm": 10.0,
         "orientation": "as-modelled (Z already the thinnest axis)",
         "footprint_mm": [
           58.821,
@@ -1151,8 +1138,8 @@
       },
       "pt100_terminal_block": {
         "plate_index": 1,
-        "x_mm": 123.821,
-        "y_mm": 130.0,
+        "x_mm": 73.821,
+        "y_mm": 10.0,
         "orientation": "rotated 90deg about X (Y-extent -> Z)",
         "footprint_mm": [
           52.0,
@@ -1162,8 +1149,8 @@
       },
       "tec_terminal_block": {
         "plate_index": 1,
-        "x_mm": 180.821,
-        "y_mm": 130.0,
+        "x_mm": 130.821,
+        "y_mm": 10.0,
         "orientation": "rotated 90deg about X (Y-extent -> Z)",
         "footprint_mm": [
           11.0,
@@ -1173,8 +1160,8 @@
       },
       "purge_inlet": {
         "plate_index": 1,
-        "x_mm": 196.821,
-        "y_mm": 130.0,
+        "x_mm": 146.821,
+        "y_mm": 10.0,
         "orientation": "as-modelled (Z already the thinnest axis)",
         "footprint_mm": [
           4.001,
@@ -1184,8 +1171,8 @@
       },
       "purge_outlet": {
         "plate_index": 1,
-        "x_mm": 205.823,
-        "y_mm": 130.0,
+        "x_mm": 155.823,
+        "y_mm": 10.0,
         "orientation": "as-modelled (Z already the thinnest axis)",
         "footprint_mm": [
           4.001,
@@ -1195,8 +1182,8 @@
       },
       "methane_feed_stub": {
         "plate_index": 1,
-        "x_mm": 10.0,
-        "y_mm": 159.823,
+        "x_mm": 164.824,
+        "y_mm": 10.0,
         "orientation": "as-modelled (Z already the thinnest axis)",
         "footprint_mm": [
           1.588,
@@ -1206,8 +1193,8 @@
       },
       "water_feed_stub": {
         "plate_index": 1,
-        "x_mm": 16.588,
-        "y_mm": 159.823,
+        "x_mm": 171.412,
+        "y_mm": 10.0,
         "orientation": "as-modelled (Z already the thinnest axis)",
         "footprint_mm": [
           1.588,
@@ -1217,8 +1204,8 @@
       },
       "pressure_tap_stub": {
         "plate_index": 1,
-        "x_mm": 23.176,
-        "y_mm": 159.823,
+        "x_mm": 178.0,
+        "y_mm": 10.0,
         "orientation": "as-modelled (Z already the thinnest axis)",
         "footprint_mm": [
           1.588,
@@ -1228,8 +1215,8 @@
       },
       "outlet_stub_to_bpr": {
         "plate_index": 1,
-        "x_mm": 29.764,
-        "y_mm": 159.823,
+        "x_mm": 184.588,
+        "y_mm": 10.0,
         "orientation": "as-modelled (Z already the thinnest axis)",
         "footprint_mm": [
           18.0,
@@ -1241,14 +1228,12 @@
     "plate_parts": {
       "0": [
         "base",
-        "enclosure_shell"
-      ],
-      "1": [
         "enclosure_lid",
         "end_bracket_outlet",
         "tec_envelope_HP127_single",
-        "retaining_frame",
-        "end_bracket_inlet",
+        "end_bracket_inlet"
+      ],
+      "1": [
         "lid_port_insert_50x",
         "pt100_terminal_block",
         "tec_terminal_block",
@@ -1264,337 +1249,61 @@
     "interference": [
       {
         "plate_index": 0,
-        "pair": "base vs enclosure_shell",
+        "pair": "base vs enclosure_lid",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
-        "plate_index": 1,
+        "plate_index": 0,
+        "pair": "base vs end_bracket_outlet",
+        "intersection_volume_mm3": 0.0,
+        "pass": true
+      },
+      {
+        "plate_index": 0,
+        "pair": "base vs tec_envelope_HP127_single",
+        "intersection_volume_mm3": 0.0,
+        "pass": true
+      },
+      {
+        "plate_index": 0,
+        "pair": "base vs end_bracket_inlet",
+        "intersection_volume_mm3": 0.0,
+        "pass": true
+      },
+      {
+        "plate_index": 0,
         "pair": "enclosure_lid vs end_bracket_outlet",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
-        "plate_index": 1,
+        "plate_index": 0,
         "pair": "enclosure_lid vs tec_envelope_HP127_single",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs retaining_frame",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
+        "plate_index": 0,
         "pair": "enclosure_lid vs end_bracket_inlet",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs lid_port_insert_50x",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs pt100_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
+        "plate_index": 0,
         "pair": "end_bracket_outlet vs tec_envelope_HP127_single",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs retaining_frame",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
+        "plate_index": 0,
         "pair": "end_bracket_outlet vs end_bracket_inlet",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs lid_port_insert_50x",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs pt100_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs retaining_frame",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
+        "plate_index": 0,
         "pair": "tec_envelope_HP127_single vs end_bracket_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs lid_port_insert_50x",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs pt100_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs end_bracket_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs lid_port_insert_50x",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs pt100_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs lid_port_insert_50x",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs pt100_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs outlet_stub_to_bpr",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1825,7 +1534,10 @@
       "step": "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_01_pathA_T1_extended_50mm_tec-single_interposer.step",
       "part_names": [
         "base",
-        "enclosure_shell"
+        "enclosure_lid",
+        "end_bracket_outlet",
+        "tec_envelope_HP127_single",
+        "end_bracket_inlet"
       ]
     },
     {
@@ -1833,11 +1545,6 @@
       "stl": "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_02_pathA_T1_extended_50mm_tec-single_interposer.stl",
       "step": "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_02_pathA_T1_extended_50mm_tec-single_interposer.step",
       "part_names": [
-        "enclosure_lid",
-        "end_bracket_outlet",
-        "tec_envelope_HP127_single",
-        "retaining_frame",
-        "end_bracket_inlet",
         "lid_port_insert_50x",
         "pt100_terminal_block",
         "tec_terminal_block",

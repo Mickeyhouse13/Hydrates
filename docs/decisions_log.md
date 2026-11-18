@@ -445,3 +445,53 @@ Full `src/` test suite re-run after every change in this entry: 979 passed, 8 sk
 item 7; 994 passed, 8 skipped, 0 failed after item 1's 15 new tests were added (no regressions, no test
 weakened or removed to obtain a PASS). Chosen configuration updated to `window_variant="extended_50mm"`
 (from `extended_48mm`); everything else unchanged from the V0.1 entry above.
+
+**Item 8 — the corrected V0.2 package**: the owner's own wording lists six things the package must
+contain: "only approved printable parts, individual STL files, genuinely arranged print plates, mesh
+checks, assembly instructions, and an auditable PASS/FAIL report." Five of the six already existed from
+items 1-7 (individual STLs, print plates, mesh checks, assembly manual/fit-check form, the gate-by-gate
+report); auditing against the first clause found a real, previously-unaddressed gap: item 1's plates
+were built from every PRINT_ONLY-*classified* part, which is NOT the same thing as every PRINT_ONLY part
+that is actually *approved* to print -- `retaining_frame` and `enclosure_shell` are PRINT_ONLY by
+classification but FAIL their own `mesh_checks` (item 2's documented thin-wall/PT100-gland findings), so
+they were still landing on the arranged plates purely because they happened to pack, which is exactly the
+risk the owner's lead instruction ("Do not send the combined print-plate STL to fabrication yet") warns
+against.
+
+Fixed in `v0_1_release.print_readiness_report()`: before building the plate layout, PRINT_ONLY parts are
+now split into `approved_for_plate` (PRINT_ONLY classification AND a passing `mesh_checks` result) and
+`excluded_mesh_fail_parts` (everything else), fail-closed -- a part missing from `mesh_results` entirely
+(e.g. its STL wasn't found) is treated as excluded, never silently waved through as approved. Only
+`approved_for_plate` is passed to `v0_1_plate_layout.build_layout()`, so the actual plate files in
+`print_plates/` now contain 14/16 parts, not 16/16; `retaining_frame` and `enclosure_shell`'s individual
+STLs are still kept under `PRINT_ONLY/stl/` for engineering review, but are deliberately absent from
+every plate. The `print_plate_layout` gate's detail, the markdown's "What this means" and "Do not"
+sections, and the JSON report (`n_approved_for_plate`, `excluded_mesh_fail_parts` fields) all say this
+explicitly, so a reader of any one of the three artifacts gets the same honest picture.
+
+Also added `outputs/prototype_v0_1/README.md`, generated fresh on every run (never hand-maintained, so it
+cannot drift from what the pipeline actually produced) as the package's own index: it names each of the
+six required contents, points at the file that satisfies it, and repeats the top-line "do not fabricate
+until every gate reads PASS" warning in its own words rather than assuming a reader will find
+`print_readiness_report.md` first.
+
+Verified with 7 new dedicated tests (`tests/test_v0_1_release.py`, module-scoped fixture so the ~15s
+`print_readiness_report()` rebuild runs once for the whole file, not once per assertion): the report
+builds end to end; `n_approved_for_plate + len(excluded_mesh_fail_parts) == n_print_only` exactly; no
+mesh-check-failing part ever appears in the plate layout's placements (checked against the real,
+current mesh-check failures, not a synthetic case -- this test would have caught the original gap
+directly); `excluded_mesh_fail_parts` matches the mesh-check failures exactly, neither more nor fewer;
+the excluded parts' individual STLs still exist on disk for review; the README is written and names
+every excluded part and the FAIL state; and the exported plate STL/STEP files' own part lists, taken
+together, equal the approved set exactly -- no approved part silently dropped, no excluded part silently
+smuggled in via the file-export step. `v0_mechanical_print_pass` and `v1_interposer_fabrication_pass`
+remain False, unchanged and for the same reasons as before (this item changes which parts reach a plate,
+not any gate's own pass/fail logic).
+
+Full `src/` test suite: 1001 passed, 8 skipped, 0 failed (994 passed, 8 skipped from item 1 + 7 new tests;
+no regressions, no test weakened or removed to obtain a PASS). This closes all 8 items of the owner's
+V0.2 critique: items 1-4 and 6-8 implemented and verified this review cycle, item 5 (separate V0/V1
+gates) completed at the very start of it. The package in `outputs/prototype_v0_1/` is NOT cleared to
+print -- `v0_mechanical_print_pass` is FAIL (two genuine mesh-wall findings from item 2, and
+`printer_specific_validation` is honestly FAIL pending the owner's real printer profile, item 6) -- and
+every artifact in the package says so, not just this log entry.
