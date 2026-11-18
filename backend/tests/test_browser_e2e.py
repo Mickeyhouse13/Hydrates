@@ -19,7 +19,7 @@ def test_real_browser_login_websocket_recording_export_and_spa_routes(tmp_path):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
-        page = browser.new_page(viewport={"width": 1280, "height": 820})
+        page = browser.new_page(viewport={"width": 1280, "height": 820}, locale="en-US")
         errors = []
         page.on("pageerror", lambda err: errors.append("PAGE ERROR: " + str(err)))
         page.on("console", lambda msg: errors.append("CONSOLE: " + msg.text) if msg.type == "error" else None)
