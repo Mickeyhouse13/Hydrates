@@ -6,6 +6,7 @@ import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 
 import { Layout } from './components/Layout';
+import { AuthGate } from './components/AuthGate';
 import { useTelemetry } from './hooks/useTelemetry';
 import { get } from './utils/api';
 import type { Mode } from './types';
@@ -43,6 +44,7 @@ export default function App() {
   return (
     <MantineProvider theme={theme} defaultColorScheme="light">
       <Notifications position="top-right" />
+      <AuthGate>
       <BrowserRouter>
         <Routes>
           <Route element={<Layout mode={mode} connected={connected} />}>
@@ -61,6 +63,7 @@ export default function App() {
           </Route>
         </Routes>
       </BrowserRouter>
+      </AuthGate>
     </MantineProvider>
   );
 }

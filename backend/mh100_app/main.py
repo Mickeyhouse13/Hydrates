@@ -21,9 +21,10 @@ import logging
 import os
 import pathlib
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Body, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 
 from . import __version__
 from .api import configure, router
@@ -31,6 +32,7 @@ from .models import Mode
 from .kinetics_api import router as kinetics_router
 from .protocol_api import configure as configure_protocols
 from .protocol_api import router as protocol_router
+from . import security
 from .security import api_key_middleware, configured_api_key
 from .storage import Storage
 from .telemetry import TelemetryBus
@@ -133,6 +135,36 @@ if configured_api_key() is None:
     logger.warning("MH100_API_KEY is not set -- the API has NO access control. Fine for a single, "
                     "isolated lab bench; set MH100_API_KEY before exposing this app to any network "
                     "wider than this one machine (see mh100_app/security.py).")
+
+
+@app.get("/api/auth/status")
+async def auth_status(request: Request):
+    return {"required": configured_api_key() is not None,
+            "authenticated": security.is_authorized(request.headers, request.query_params)}
+
+
+@app.post("/api/auth/login")
+async def auth_login(request: Request, body: dict = Body(...)):
+    provided_key = body.get("api_key")
+    required = configured_api_key()
+    if required is not None:
+        if not isinstance(provided_key, str) or not security.hmac.compare_digest(provided_key, required):
+            return JSONResponse({"error": "invalid lab monitoring access key"}, status_code=401)
+    response = JSONResponse({"authenticated": True, "required": required is not None})
+    if required is not None:
+        response.set_cookie(
+            key=security.SESSION_COOKIE_NAME, value=security.mint_session(),
+            httponly=True, secure=request.url.scheme == "https",
+            samesite="strict", path="/", max_age=security.SESSION_TTL_SECONDS)
+    return response
+
+
+@app.post("/api/auth/logout")
+async def auth_logout():
+    response = JSONResponse({"authenticated": False})
+    response.delete_cookie(security.SESSION_COOKIE_NAME, path="/", samesite="strict")
+    return response
+
 
 app.include_router(router)
 app.include_router(protocol_router)

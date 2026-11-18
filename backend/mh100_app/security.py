@@ -18,6 +18,13 @@ the only configuration a reader sees.
 from __future__ import annotations
 
 import os
+import base64
+import binascii
+import hashlib
+import hmac
+import secrets
+import time
+from http.cookies import SimpleCookie
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -28,13 +35,52 @@ API_KEY_ENV_VAR = "MH100_API_KEY"
 # operator can see how to authenticate) and the SPA's own static assets (the dashboard has to be able to
 # load before it can send the key on its API calls). The API routes themselves (/api/*, /ws/*) are never
 # in this list.
-_UNPROTECTED_PATH_PREFIXES = ("/docs", "/openapi.json", "/redoc")
+_UNPROTECTED_PATH_PREFIXES = ("/docs", "/openapi.json", "/redoc", "/api/auth/")
+SESSION_COOKIE_NAME = "mh100_session"
+SESSION_TTL_SECONDS = 12 * 60 * 60
 
 
 def configured_api_key() -> str | None:
     """The operator-configured shared key, or None if access control is off (the default)."""
     return os.environ.get(API_KEY_ENV_VAR) or None
 
+
+
+
+def mint_session() -> str:
+    """Signed 12-hour browser cookie; raw API key never enters browser URLs or storage."""
+    secret = configured_api_key()
+    if secret is None:
+        raise RuntimeError("No shared API key configured")
+    payload = f"{int(time.time())}.{secrets.token_urlsafe(18)}"
+    signature = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+    return base64.urlsafe_b64encode(f"{payload}.{signature}".encode()).decode()
+
+
+def valid_session(token: str | None) -> bool:
+    secret = configured_api_key()
+    if not secret or not token or len(token) > 1024:
+        return False
+    try:
+        raw = base64.urlsafe_b64decode(token.encode()).decode()
+        issued, nonce, signature = raw.split(".")
+        age = time.time() - int(issued)
+        if not 0 <= age <= SESSION_TTL_SECONDS or not nonce or len(signature) != 64:
+            return False
+        expected = hmac.new(secret.encode(), f"{issued}.{nonce}".encode(), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(signature, expected)
+    except (ValueError, UnicodeDecodeError, TypeError, binascii.Error):
+        return False
+
+
+def cookie_session(headers) -> str | None:
+    try:
+        jar = SimpleCookie()
+        jar.load(headers.get("cookie", ""))
+        item = jar.get(SESSION_COOKIE_NAME)
+        return item.value if item is not None else None
+    except Exception:
+        return None
 
 def request_key(headers, query_params) -> str | None:
     """Pull the caller-supplied key from either an `X-API-Key` header (ordinary HTTP requests) or an
@@ -49,7 +95,10 @@ def is_authorized(headers, query_params) -> bool:
     can't drift apart, and kept separate from the FastAPI-specific middleware so it's testable with a
     plain pair of header/query-param mappings."""
     required = configured_api_key()
-    return required is None or request_key(headers, query_params) == required
+    if required is None:
+        return True
+    key = request_key(headers, query_params)
+    return (isinstance(key, str) and hmac.compare_digest(key, required)) or valid_session(cookie_session(headers))
 
 
 async def api_key_middleware(request: Request, call_next):
