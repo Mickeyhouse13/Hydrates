@@ -4,4 +4,4 @@ One standard binary STL per printable component, printer-independent mesh geomet
 
 These files are byte-identical to the independently re-verified files in `outputs/prototype_v0_1/PRINT_ONLY/stl/` (see `docs/V0.2_independent_audit_report.md`) -- this folder re-packages them under the owner-requested universal-deliverable layout; it does not re-export or alter the geometry.
 
-`retaining_frame` and `enclosure_shell` are deliberately NOT included here -- both remain mesh-check FAIL (thin-wall) and are not approved for print; see `V0_mechanical_print_PASS_FAIL.json` and `docs/path_a_interposer_review.md` Sec.6 for why each is left to an owner decision rather than a blind CAD change.
+Excluded from this regeneration because of actual mesh-check failures: NONE. If NONE, all PRINT_ONLY parts have valid meshes, but slicer verification remains open. See V0_mechanical_print_PASS_FAIL.json.

@@ -8,6 +8,7 @@ To close this out: open each file in `UNIVERSAL_STL/` in the actual target slice
 |---|---|---|
 | Bambu Studio | base_V0.2.stl | NOT TESTED |
 | Bambu Studio | enclosure_lid_V0.2.stl | NOT TESTED |
+| Bambu Studio | enclosure_shell_V0.2.stl | NOT TESTED |
 | Bambu Studio | end_bracket_inlet_V0.2.stl | NOT TESTED |
 | Bambu Studio | end_bracket_outlet_V0.2.stl | NOT TESTED |
 | Bambu Studio | lid_port_insert_50x_V0.2.stl | NOT TESTED |
@@ -17,11 +18,13 @@ To close this out: open each file in `UNIVERSAL_STL/` in the actual target slice
 | Bambu Studio | pt100_terminal_block_V0.2.stl | NOT TESTED |
 | Bambu Studio | purge_inlet_V0.2.stl | NOT TESTED |
 | Bambu Studio | purge_outlet_V0.2.stl | NOT TESTED |
+| Bambu Studio | retaining_frame_V0.2.stl | NOT TESTED |
 | Bambu Studio | tec_envelope_HP127_single_V0.2.stl | NOT TESTED |
 | Bambu Studio | tec_terminal_block_V0.2.stl | NOT TESTED |
 | Bambu Studio | water_feed_stub_V0.2.stl | NOT TESTED |
 | OrcaSlicer | base_V0.2.stl | NOT TESTED |
 | OrcaSlicer | enclosure_lid_V0.2.stl | NOT TESTED |
+| OrcaSlicer | enclosure_shell_V0.2.stl | NOT TESTED |
 | OrcaSlicer | end_bracket_inlet_V0.2.stl | NOT TESTED |
 | OrcaSlicer | end_bracket_outlet_V0.2.stl | NOT TESTED |
 | OrcaSlicer | lid_port_insert_50x_V0.2.stl | NOT TESTED |
@@ -31,11 +34,13 @@ To close this out: open each file in `UNIVERSAL_STL/` in the actual target slice
 | OrcaSlicer | pt100_terminal_block_V0.2.stl | NOT TESTED |
 | OrcaSlicer | purge_inlet_V0.2.stl | NOT TESTED |
 | OrcaSlicer | purge_outlet_V0.2.stl | NOT TESTED |
+| OrcaSlicer | retaining_frame_V0.2.stl | NOT TESTED |
 | OrcaSlicer | tec_envelope_HP127_single_V0.2.stl | NOT TESTED |
 | OrcaSlicer | tec_terminal_block_V0.2.stl | NOT TESTED |
 | OrcaSlicer | water_feed_stub_V0.2.stl | NOT TESTED |
 | PrusaSlicer | base_V0.2.stl | NOT TESTED |
 | PrusaSlicer | enclosure_lid_V0.2.stl | NOT TESTED |
+| PrusaSlicer | enclosure_shell_V0.2.stl | NOT TESTED |
 | PrusaSlicer | end_bracket_inlet_V0.2.stl | NOT TESTED |
 | PrusaSlicer | end_bracket_outlet_V0.2.stl | NOT TESTED |
 | PrusaSlicer | lid_port_insert_50x_V0.2.stl | NOT TESTED |
@@ -45,11 +50,13 @@ To close this out: open each file in `UNIVERSAL_STL/` in the actual target slice
 | PrusaSlicer | pt100_terminal_block_V0.2.stl | NOT TESTED |
 | PrusaSlicer | purge_inlet_V0.2.stl | NOT TESTED |
 | PrusaSlicer | purge_outlet_V0.2.stl | NOT TESTED |
+| PrusaSlicer | retaining_frame_V0.2.stl | NOT TESTED |
 | PrusaSlicer | tec_envelope_HP127_single_V0.2.stl | NOT TESTED |
 | PrusaSlicer | tec_terminal_block_V0.2.stl | NOT TESTED |
 | PrusaSlicer | water_feed_stub_V0.2.stl | NOT TESTED |
 | Ultimaker Cura | base_V0.2.stl | NOT TESTED |
 | Ultimaker Cura | enclosure_lid_V0.2.stl | NOT TESTED |
+| Ultimaker Cura | enclosure_shell_V0.2.stl | NOT TESTED |
 | Ultimaker Cura | end_bracket_inlet_V0.2.stl | NOT TESTED |
 | Ultimaker Cura | end_bracket_outlet_V0.2.stl | NOT TESTED |
 | Ultimaker Cura | lid_port_insert_50x_V0.2.stl | NOT TESTED |
@@ -59,11 +66,13 @@ To close this out: open each file in `UNIVERSAL_STL/` in the actual target slice
 | Ultimaker Cura | pt100_terminal_block_V0.2.stl | NOT TESTED |
 | Ultimaker Cura | purge_inlet_V0.2.stl | NOT TESTED |
 | Ultimaker Cura | purge_outlet_V0.2.stl | NOT TESTED |
+| Ultimaker Cura | retaining_frame_V0.2.stl | NOT TESTED |
 | Ultimaker Cura | tec_envelope_HP127_single_V0.2.stl | NOT TESTED |
 | Ultimaker Cura | tec_terminal_block_V0.2.stl | NOT TESTED |
 | Ultimaker Cura | water_feed_stub_V0.2.stl | NOT TESTED |
 | Generic resin slicer (e.g. Chitubox/Lychee) | base_V0.2.stl | NOT TESTED |
 | Generic resin slicer (e.g. Chitubox/Lychee) | enclosure_lid_V0.2.stl | NOT TESTED |
+| Generic resin slicer (e.g. Chitubox/Lychee) | enclosure_shell_V0.2.stl | NOT TESTED |
 | Generic resin slicer (e.g. Chitubox/Lychee) | end_bracket_inlet_V0.2.stl | NOT TESTED |
 | Generic resin slicer (e.g. Chitubox/Lychee) | end_bracket_outlet_V0.2.stl | NOT TESTED |
 | Generic resin slicer (e.g. Chitubox/Lychee) | lid_port_insert_50x_V0.2.stl | NOT TESTED |
@@ -73,6 +82,7 @@ To close this out: open each file in `UNIVERSAL_STL/` in the actual target slice
 | Generic resin slicer (e.g. Chitubox/Lychee) | pt100_terminal_block_V0.2.stl | NOT TESTED |
 | Generic resin slicer (e.g. Chitubox/Lychee) | purge_inlet_V0.2.stl | NOT TESTED |
 | Generic resin slicer (e.g. Chitubox/Lychee) | purge_outlet_V0.2.stl | NOT TESTED |
+| Generic resin slicer (e.g. Chitubox/Lychee) | retaining_frame_V0.2.stl | NOT TESTED |
 | Generic resin slicer (e.g. Chitubox/Lychee) | tec_envelope_HP127_single_V0.2.stl | NOT TESTED |
 | Generic resin slicer (e.g. Chitubox/Lychee) | tec_terminal_block_V0.2.stl | NOT TESTED |
 | Generic resin slicer (e.g. Chitubox/Lychee) | water_feed_stub_V0.2.stl | NOT TESTED |

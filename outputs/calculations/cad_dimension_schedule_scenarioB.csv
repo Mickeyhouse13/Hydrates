@@ -35,7 +35,7 @@ capillary_post_inlet,structure,peek,4.0,6.0,18.96,454.738,True,grooved catch sup
 end_bracket_inlet,structure,aluminium,45.0,20.0,22.01,3840.582,True,L-bracket against the base end face; fasteners omitted
 capillary_post_outlet,structure,peek,4.0,6.0,18.96,454.738,True,grooved catch support; capillary free span between posts and rail is unanalysed
 end_bracket_outlet,structure,aluminium,85.0,20.0,22.01,6240.582,True,L-bracket against the base end face; fasteners omitted
-enclosure_shell,enclosure,enclosure_polymer,116.0,66.002,20.9,13899.768,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
+enclosure_shell,enclosure,enclosure_polymer,116.0,66.004,20.9,14761.332,True,walls only; floor is the base; open-top end notches pass the capillary and allow vertical removal; seal across the notch NOT designed (purge leak path)
 enclosure_lid,enclosure,enclosure_polymer,116.0,66.0,1.5,10644.0,True,serviceable lid FRAME with a standard objective port (lid_port); fasteners and gasket omitted; kept below the objective front-lens plane
 lid_port_insert_10x,enclosure,enclosure_polymer,39.8,13.8,1.5,418.67,True,"swappable port insert for the 10x objective (aperture from its cone); the PRIMARY 10x MPlanN (published WD 10.6 mm; envelope PLACEHOLDER) variant; retention, port seal and window bond NOT designed"
 enclosure_window,optical,optical_glass,31.951,10.2,0.5,162.949,True,second glass in the optical path: total glass cover + window must stay <= 1.2 mm collar range
@@ -54,7 +54,7 @@ pt100_cable_inlet,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) thr
 pt100_cable_mid,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed
 pt100_cable_outlet,sensor,tubing,1.6,33.0,1.6,66.35,True,PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed
 pt100_terminal_block,sensor,peek,52.0,8.0,8.0,3328.0,True,external terminal envelope; connector not selected
-lid_gasket,enclosure,insulation,115.2,65.2,0.8,332.16,True,"flush O-ring/gasket loop in the shell rim groove (compression, material and leak rate NOT designed); interrupted at the capillary notches, where the split plugs seal"
+lid_gasket,enclosure,insulation,113.2,63.2,0.8,324.48,True,"flush O-ring/gasket loop in the shell rim groove (compression, material and leak rate NOT designed); interrupted at the capillary notches, where the split plugs seal"
 notch_seal_lower_inlet,enclosure,insulation,2.0,3.9,2.0,15.347,True,"silicone/foam half plug with a capillary half-groove, seated in the shell notch; leaves the cartridge liftable"
 notch_seal_upper_inlet,enclosure,insulation,2.0,3.9,1.89,14.491,True,upper half plug carried by the lid; removed with the lid
 notch_seal_lower_outlet,enclosure,insulation,2.0,3.9,2.0,15.347,True,"silicone/foam half plug with a capillary half-groove, seated in the shell notch; leaves the cartridge liftable"
