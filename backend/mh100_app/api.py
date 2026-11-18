@@ -45,6 +45,7 @@ _storage: Storage | None = None
 def configure(bus: "TelemetryBus", storage: "Storage"):
     global _bus, _storage
     _bus, _storage = bus, storage
+    bus.record_sink = storage.append_telemetry
 
 
 def bus() -> "TelemetryBus":
@@ -314,12 +315,21 @@ async def get_experiment(eid: str):
 
 @router.delete("/api/experiments/{eid}")
 async def delete_experiment(eid: str):
+    if bus().recording and bus().experiment_id == eid:
+        return JSONResponse({"error": "stop active recording before deleting"}, 409)
     store().delete_experiment(eid)
     return {"deleted": eid}
 
 
 @router.post("/api/experiments/{eid}/start")
 async def start_experiment(eid: str):
+    exp = store().get_experiment(eid)
+    if exp is None:
+        return JSONResponse({"error": "experiment not found"}, 404)
+    if bus().recording:
+        return JSONResponse({"error": "an experiment is already recording"}, 409)
+    if exp.status != "created":
+        return JSONResponse({"error": "experiment can only start from created status"}, 409)
     t = time.monotonic() - bus().t0
     store().update_experiment(eid, status="running", started_t_s=t)
     bus().experiment_id = eid
@@ -329,10 +339,14 @@ async def start_experiment(eid: str):
 
 @router.post("/api/experiments/{eid}/stop")
 async def stop_experiment(eid: str):
+    if store().get_experiment(eid) is None:
+        return JSONResponse({"error": "experiment not found"}, 404)
+    if not bus().recording or bus().experiment_id != eid:
+        return JSONResponse({"error": "specified experiment is not recording"}, 409)
     t = time.monotonic() - bus().t0
-    store().update_experiment(eid, status="stopped", stopped_t_s=t)
-    bus().experiment_id = None
     bus().recording = False
+    bus().experiment_id = None
+    store().update_experiment(eid, status="stopped", stopped_t_s=t)
     return {"stopped": eid, "t_s": t}
 
 
@@ -346,6 +360,15 @@ async def add_event(eid: str, label: str, detail: str = "", channel: str | None 
 @router.get("/api/experiments/{eid}/export/json")
 async def export_json(eid: str):
     return store().export_json(eid)
+
+
+@router.get("/api/experiments/{eid}/export/samples")
+async def export_samples(eid: str):
+    file = store()._exp_dir(eid) / "telemetry_samples.jsonl"
+    if not file.exists():
+        return JSONResponse({"error": "no provenance record"}, 404)
+    return StreamingResponse(open(file, "rb"), media_type="application/x-ndjson",
+                             headers={"Content-Disposition": f"attachment; filename={eid}_telemetry_samples.jsonl"})
 
 
 @router.get("/api/experiments/{eid}/export/csv")

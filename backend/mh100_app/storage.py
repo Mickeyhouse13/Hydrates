@@ -163,6 +163,19 @@ class Storage:
                 s = vals[ch]
                 row.append(s.get("value") if isinstance(s, dict) else "")
             w.writerow(row)
+        # Lossless per-sample provenance alongside the analysis-friendly wide CSV.
+        # Never silently convert replayed/simulated measurements into LIVE data.
+        with open(d / "telemetry_samples.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(frame, separators=(",", ":"), allow_nan=False) + "\n")
+        meta_path = d / "telemetry.json"
+        if not meta_path.exists():
+            kinds = {sample.get("kind") for sample in vals.values() if isinstance(sample, dict)}
+            replay_kind = "simulated" if kinds == {"simulated"} else "measured"
+            meta_path.write_text(json.dumps({
+                "mode": frame.get("mode"), "kind": replay_kind,
+                "provenance": "See telemetry_samples.jsonl for every sample's kind, quality, source and timestamp",
+                "format_version": 1
+            }, indent=2) + "\n", encoding="utf-8")
 
     def save_raman(self, eid: str, t_s: float, x: list, y: list):
         d = self._exp_dir(eid) / "raman"
@@ -204,6 +217,12 @@ class Storage:
         events_path = d / "events.jsonl"
         if events_path.exists():
             result["events"] = [json.loads(l) for l in events_path.read_text().splitlines() if l.strip()]
+        metadata_path = d / "telemetry.json"
+        if metadata_path.exists():
+            result["telemetry_metadata"] = json.loads(metadata_path.read_text())
+        provenance_path = d / "telemetry_samples.jsonl"
+        if provenance_path.exists():
+            result["telemetry_samples"] = [json.loads(l) for l in provenance_path.read_text().splitlines() if l.strip()]
         return result
 
     # -- helpers ------------------------------------------------------------

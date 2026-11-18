@@ -79,6 +79,8 @@ class TelemetryBus:
         self._running = False
         self.experiment_id: str | None = None
         self.recording = False
+        # Assigned by api.configure(); never persist frames outside an explicit recording.
+        self.record_sink = None
         self.t0: float = 0.0
 
     # -- lifecycle ----------------------------------------------------------
@@ -130,6 +132,13 @@ class TelemetryBus:
             )
             fd = frame.model_dump(mode="json")
             self.ring.append(fd)
+            if self.recording and self.experiment_id and self.record_sink is not None:
+                try:
+                    self.record_sink(self.experiment_id, fd)
+                except Exception:
+                    # Disk/storage failures cannot be hidden behind a fabricated successful sample.
+                    self.record_event('recording_write_failed', 'Storage write failed; inspect backend logs')
+                    logger.exception('Experiment %s recording write failed', self.experiment_id)
             await self._broadcast(fd)
             await asyncio.sleep(self.sample_interval_s)
 
