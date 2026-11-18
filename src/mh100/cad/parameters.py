@@ -153,6 +153,11 @@ class Params:
     # (src/mh100/validation/dry_feedthrough_sealing.py's SEALS dict) rather than tube/wire clearance alone.
     # PW-01/IN-03/EN-01/EN-02/IN-04 -- see that module's docstring for the live-finding audit this answers.
     pw01_mount_hole_d: float = 6.0              # MISUMI CRMPT-M6-2540 slim cable gland (TEC power leads, bundled)
+    # Optional V0 nonpressure fit-check routing: lowers the external gland without
+    # moving the three actual PT100 sensing pockets on the copper rail. The default
+    # stays zero so authoritative Rev A and all existing production comparisons
+    # are unchanged. V0 only; validate actual cable bend/strain-relief in the lab.
+    pt100_v0_exit_drop_mm: float = 0.0
     pt100_mount_hole_d: float = 6.0             # MISUMI CRMPT-M6-2540 slim cable gland (IN-03, x3 inlet/mid/outlet)
     purge_mount_hole_d: float = 13.0            # SMC KQ2E04-00 bulkhead union (EN-01/EN-02, same fitting family as TH-01/TH-02)
     humidity_probe_mount_hole_d: float = 8.0    # Essentra standard open grommet (IN-04) -- already matches the probe's own drawn envelope diameter
