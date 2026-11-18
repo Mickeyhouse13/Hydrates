@@ -56,6 +56,16 @@ jobs:
           else
             git diff --cached --stat | tail -n 40
             git commit -m "Regenerate hash-tracked V0.2 single-TEC dummy instructions (NO physical approval)"
+            # GitHub main may advance while a CAD export runs. Rebase generated
+            # candidates ONLY if authoritative inputs are unchanged; otherwise
+            # fail, never force-push a stale design or overwrite new source.
+            generated_parent="$(git rev-parse HEAD^)"
+            git fetch origin main
+            if ! git diff --quiet "$generated_parent" origin/main -- src/mh100/cad/v0_assembly.py src/mh100/cad/v0_1_release.py src/mh100/cad/v0_print.py src/mh100/cad/parameters.py; then
+              echo "::error::Authoritative CAD generator changed while exporting; regenerate on the latest main."
+              exit 1
+            fi
+            git rebase origin/main
             git push origin HEAD:main
           fi
       - name: Preserve candidate for independent examination even if push denied
