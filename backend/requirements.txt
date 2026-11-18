@@ -8,7 +8,10 @@
 #   pip install -e . && pip install -r backend/requirements.txt
 # from the repo root.
 fastapi==0.163.1
-uvicorn==0.54.0
+# The plain uvicorn wheel lacks WebSocket transports; Chromium end-to-end detected
+# that /ws/telemetry was returned as HTTP 404 with no upgrade handler. Install
+# standard extras so supported WebSocket/HTTP2 transports are available.
+uvicorn[standard]==0.54.0
 pydantic==2.13.5
 numpy==2.5.3
 pandas==3.0.5

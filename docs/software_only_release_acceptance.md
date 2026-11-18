@@ -36,3 +36,8 @@
 ## Explicitly NOT certified
 
 The current digital work does not qualify glass retention, TEC compression/cooling, physical printer fit, capillary seals, pressure tubing, safety relief, gas detection, assembly MAWP, methane service, institutional EHS or actual experimental measurements. All these remain separate ungranted gates. See docs/qualification/EVIDENCE_REGISTER.json and issues #4–#10.
+
+
+### Uvicorn WebSocket runtime prerequisite
+
+The standalone uvicorn package does not necessarily install a WebSocket transport. The browser CI uncovered this when HTTP login worked but ws://127.0.0.1:8100/ws/telemetry returned 404. backend/requirements.txt now pins uvicorn[standard]==0.54.0 to install a supported WebSocket implementation. A separate browser E2E assertion requires an actual connected WebSocket; there is no bypass or simulated WebSocket fallback.
