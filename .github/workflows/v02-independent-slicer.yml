@@ -18,7 +18,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends prusa-slicer xvfb
-          prusa-slicer --version
+          prusa-slicer --help > /tmp/mh100-prusaslicer-help.txt
+          sed -n "1,3p" /tmp/mh100-prusaslicer-help.txt
       - name: Slice 16 universal STL meshes plus coupon with GENERIC assumptions
         run: |
           mkdir -p "$RUNNER_TEMP/mh100-prusaslicer"

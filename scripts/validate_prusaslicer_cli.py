@@ -33,9 +33,10 @@ def run(output: Path, slicer: str) -> bool:
     output.mkdir(parents=True, exist_ok=True)
     if not shutil.which(slicer):
         raise RuntimeError("Missing independent slicer: " + slicer)
-    version_run = subprocess.run([slicer, "--version"], text=True, capture_output=True,
+    version_run = subprocess.run([slicer, "--help"], text=True, capture_output=True,
                                  timeout=30, check=False)
-    version = (version_run.stdout + version_run.stderr).strip()[:500]
+    version = (version_run.stdout + version_run.stderr).strip().splitlines()[0][:500]
+    assert "PrusaSlicer" in version, f"Unexpected slicer response: {version}"
     manifest = json.loads((PKG / "HANDOFF_MANIFEST.json").read_text())
     assert manifest["universal_stl_count"] == 16
     assert manifest["real_bambu_slicer_checked"] is False
