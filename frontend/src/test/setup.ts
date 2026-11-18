@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 
 // Provide a minimal CSS.supports for Mantine
 if (typeof CSS === 'undefined') {

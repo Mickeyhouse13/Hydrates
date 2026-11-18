@@ -83,7 +83,7 @@ export function InstrumentSetup({ mode }: Props) {
               <Table.Th>Channel</Table.Th>
               <Table.Th>Unit</Table.Th>
               <Table.Th>Description</Table.Th>
-              <Table.Th>Range</Table.Th>
+              <Table.Th>Type / uncertainty</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -93,9 +93,7 @@ export function InstrumentSetup({ mode }: Props) {
                 <Table.Td>{ch.unit}{ch.pressure_reference ? ` (${ch.pressure_reference})` : ''}</Table.Td>
                 <Table.Td><Text size="sm">{ch.description}</Text></Table.Td>
                 <Table.Td>
-                  {ch.range_min != null && ch.range_max != null
-                    ? `${ch.range_min} – ${ch.range_max}`
-                    : '—'}
+                  {ch.kind}{ch.uncertainty_note ? ` — ${ch.uncertainty_note}` : ''}
                 </Table.Td>
               </Table.Tr>
             ))}

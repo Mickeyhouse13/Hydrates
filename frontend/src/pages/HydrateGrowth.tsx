@@ -1,6 +1,6 @@
 /** Hydrate Growth page — equilibrium, induction, subcooling. */
 import { useEffect, useState } from 'react';
-import { Stack, Title, Grid, Card, Text, Group, Badge, Code, NumberInput, Button } from '@mantine/core';
+import { Stack, Title, Grid, Card, Text, Group, Badge, NumberInput, Button } from '@mantine/core';
 import { TimeChart } from '../components/TimeChart';
 import type { Series } from '../components/TimeChart';
 import { SampleDisplay } from '../components/SampleDisplay';
@@ -61,7 +61,6 @@ export function HydrateGrowth({ frames }: Props) {
   }, [latest?.t_s]);
 
   const tRailSample = latest?.values['t_rail_c'] ?? null;
-  const tRail = tRailSample?.value ?? null;
   const fluidTemp = fluid?.t_fluid_c ?? null;
   const subcooling = eq?.t_eq_c != null && fluidTemp != null ? eq.t_eq_c - fluidTemp : null;
 
