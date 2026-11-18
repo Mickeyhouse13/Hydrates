@@ -39,6 +39,7 @@ import shutil
 import cadquery as cq
 
 from . import v0_1_mesh_checks as M
+from . import v0_1_plate_layout as PL
 from . import v0_1_viz as VZ
 from . import v0_assembly as VA
 from . import v0_classification as C
@@ -69,7 +70,7 @@ CONFIG = dict(path="A", window_variant="extended_50mm", objective="50x", tec_mod
 # because that was the bug: a field a future reader could check instead of the two real ones, silently
 # reintroducing the same entanglement.
 V0_MECHANICAL_GATES = ("mesh_checks", "window_reconciliation", "enclosure_margin", "geometry_interference",
-                       "classification_safety", "printer_specific_validation")
+                       "classification_safety", "printer_specific_validation", "print_plate_layout")
 V1_FUNCTIONAL_GATES = ("interposer_fabrication_readiness",)
 
 # V0.2 item 6 fix, 2026-11-17 (owner instruction): "Require actual printer model, nozzle/resin process,
@@ -110,8 +111,19 @@ def _rebuild_category_tree(out=OUT):
         if category == C.PRINT_ONLY:
             print_only_parts.append(part)
 
+    # V0.2 item 1 fix, 2026-11-17 (owner instruction): this is NOT a print-plate arrangement -- every part
+    # sits at its ASSEMBLY position (massively overlapping every other part in the combined mesh), the
+    # exact thing item 1 flagged ("v0_1_release.py creates a compound of parts in assembly coordinates").
+    # Kept, unchanged in content, ONLY as a full-print-set reference mesh -- renamed so its filename can
+    # no longer be mistaken for something a slicer could use, matching the same loud-filename convention
+    # v0_print.export_v0() already uses for its own analogous reference mesh
+    # (MH100_V0_all_parts_REFERENCE_ONLY_NOT_A_PRINT_PLATE_<tag>.stl). The REAL, genuinely arranged
+    # print-plate STL/STEP files are written separately, below, by v0_1_plate_layout.export_plates() into
+    # print_plates/ -- those are what item 1 actually asked for, and the only files that should ever go
+    # anywhere near a slicer.
     plate = cq.Compound.makeCompound([x.wp.val() for x in print_only_parts])
-    cq.exporters.export(cq.Workplane("XY").add(plate), str(out / C.PRINT_ONLY / "MH100_V0_1_print_plate.stl"),
+    cq.exporters.export(cq.Workplane("XY").add(plate),
+                         str(out / C.PRINT_ONLY / "MH100_V0_1_print_only_parts_ASSEMBLY_COORDINATES_NOT_A_PRINT_PLATE.stl"),
                          tolerance=0.02, angularTolerance=0.15)
 
     from .assembly import assemble
@@ -244,6 +256,33 @@ def _printer_validation_check(profile) -> dict:
     }
 
 
+def _print_plate_layout_check(layout: dict, is_placeholder_volume: bool) -> dict:
+    """V0.2 item 1 gate: is there a REAL, non-overlapping, bed-fitting print-plate arrangement -- not
+    just the old `v0_print.export_v0()` compound-in-assembly-coordinates mesh? `layout` is
+    v0_1_plate_layout.build_layout()'s return (minus `_plate_solids`, stripped before this report).
+    PASS here means the geometry is genuinely arranged and verified non-overlapping; it does NOT mean a
+    real slicer has confirmed it -- that is `printer_specific_validation`'s
+    slicer_preview_confirmed/slicer_preview_reference, a separate, still-required confirmation."""
+    detail = (f"{layout['n_plates']} plate(s), {len(layout['placements'])} parts placed, "
+              f"{layout['n_overlap_fails']} overlap failure(s) (exact OCC boolean check, not a bbox "
+              f"approximation), {len(layout['too_tall'])} part(s) too tall for the build volume after "
+              f"reorientation. Build volume used: {layout['build_volume_mm']} mm "
+              f"({'PLACEHOLDER -- see printer_specific_validation above' if is_placeholder_volume else 'owner-confirmed real printer'}). "
+              "This confirms the arrangement is GEOMETRICALLY genuine (every part actually placed at "
+              "Z=0 with real part-to-part and bed-edge clearance, verified non-overlapping) -- it does "
+              "NOT by itself mean a real slicer has reviewed it; that is printer_specific_validation's "
+              "slicer_preview_confirmed, a separate requirement.")
+    return {
+        "pass": layout["pass"],
+        "n_plates": layout["n_plates"],
+        "n_overlap_fails": layout["n_overlap_fails"],
+        "too_tall": layout["too_tall"],
+        "build_volume_mm": layout["build_volume_mm"],
+        "is_placeholder_volume": is_placeholder_volume,
+        "detail": detail,
+    }
+
+
 def print_readiness_report(out=OUT, printer_profile=None) -> dict:
     """The explicit PASS/FAIL print-readiness report (item 9 + the deliverable's own requirement). Every
     gate below is computed here, not asserted -- see each check's own 'detail'.
@@ -266,6 +305,15 @@ def print_readiness_report(out=OUT, printer_profile=None) -> dict:
     manual_path, form_path = _write_assembly_views(out)
     viewer_html, glb_path = _write_renderings(out)
     mesh_results = M.check_print_only_parts(**CONFIG, stl_dir=out / C.PRINT_ONLY / "stl", printer_profile=printer_profile)
+
+    # V0.2 item 1: the REAL print-plate arrangement -- same build-volume source as printer_specific_validation
+    # (item 6), never a third, invented value. Exported now so plate_files are available for the report's
+    # "outputs" section below.
+    plate_build_volume, plate_volume_is_placeholder = PL.resolve_build_volume(printer_profile)
+    plate_layout = PL.build_layout(print_only_parts, plate_build_volume)
+    identity_tag = V.config_tag(CONFIG["path"], CONFIG["window_variant"], CONFIG["tec_module"], CONFIG["interposer"])
+    plate_files = PL.export_plates(plate_layout, out, identity_tag)
+    plate_layout_json = {k: v for k, v in plate_layout.items() if k != "_plate_solids"}
 
     gates = {
         "mesh_checks": {"pass": all(r["pass"] for r in mesh_results),
@@ -294,6 +342,7 @@ def print_readiness_report(out=OUT, printer_profile=None) -> dict:
                       "print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction.",
         },
         "printer_specific_validation": _printer_validation_check(printer_profile),
+        "print_plate_layout": _print_plate_layout_check(plate_layout_json, plate_volume_is_placeholder),
     }
     v0_mechanical_print_pass = all(gates[name]["pass"] for name in V0_MECHANICAL_GATES)
     v1_interposer_fabrication_pass = all(gates[name]["pass"] for name in V1_FUNCTIONAL_GATES)
@@ -309,8 +358,11 @@ def print_readiness_report(out=OUT, printer_profile=None) -> dict:
         "n_parts": len(parts), "n_print_only": len(print_only_parts),
         "outputs": {"category_tree": str(out), "print_manifest": str(manifest_csv),
                     "assembly_manual": str(manual_path), "fit_check_form": str(form_path),
-                    "viewer": str(viewer_html), "glb": str(glb_path)},
+                    "viewer": str(viewer_html), "glb": str(glb_path),
+                    "print_plates": [f["stl"] for f in plate_files]},
         "mesh_check_detail": mesh_results,
+        "plate_layout_detail": plate_layout_json,
+        "plate_files": plate_files,
     }
     (out / "print_readiness_report.json").write_text(json.dumps(report, indent=2, default=str))
     (out / "print_readiness_report.md").write_text(_report_markdown(report))
@@ -396,6 +448,25 @@ def _report_markdown(report: dict) -> str:
         f"{printer_gate.get('build_volume_mm', '')} mm, material {printer_gate.get('material', '')}, with "
         f"a real slicer preview on file ({printer_gate.get('slicer_preview_reference', '')})."
     )
+    plate_gate = g["print_plate_layout"]
+    plate_line = (
+        f"- `print_plate_layout` FAIL: the real print-plate arrangement (V0.2 item 1) has "
+        f"{plate_gate['n_overlap_fails']} genuine overlap failure(s) and/or {len(plate_gate['too_tall'])} "
+        f"part(s) too tall for the build volume after reorientation -- see `plate_layout_detail` in the "
+        f"JSON report. See `outputs/prototype_v0_1/print_plates/` for the plate files this produced."
+    ) if not plate_gate["pass"] else (
+        f"- `print_plate_layout` PASS: {plate_gate['n_plates']} genuinely arranged plate(s) "
+        f"(`outputs/prototype_v0_1/print_plates/plate_NN_<tag>.{{stl,step}}`) -- every PRINT_ONLY part "
+        f"actually reoriented and translated onto Z=0 with real part-to-part/bed-edge clearance, verified "
+        f"with an exact OCC boolean check (0 overlaps), against the "
+        f"{'PLACEHOLDER' if plate_gate['is_placeholder_volume'] else 'owner-confirmed real'} build volume "
+        f"{plate_gate['build_volume_mm']} mm. This replaces the old "
+        "`MH100_V0_1_print_only_parts_ASSEMBLY_COORDINATES_NOT_A_PRINT_PLATE.stl` (kept only as a "
+        "reference mesh, renamed so it can't be mistaken for an arrangement) as the actual file to hand a "
+        "slicer. PASS here is a GEOMETRY guarantee only -- it does not mean a real slicer has reviewed "
+        "these specific files; that is still `printer_specific_validation`'s own "
+        "slicer_preview_confirmed."
+    )
     L += ["", "## What this means",  "",
           mesh_line,
           win_line,
@@ -403,12 +474,17 @@ def _report_markdown(report: dict) -> str:
           "- `interposer_fabrication_readiness` is FAIL by construction and always will be from this release "
           "alone: the interposer is explicitly geometry-only, per the owner's own instruction.",
           printer_line,
+          plate_line,
           "", "## Do not", "",
           "- Do not fabricate `cold_spreader` as a functional thermal-contact part from this release.",
           "- Do not install any BLOCKED_DO_NOT_PRINT part's printed envelope as, or in place of, the functional part.",
           "- Do not change or release the high-pressure reactor design from this module -- it is untouched.",
           "- Do not treat the PLACEHOLDER build_plate_fit sub-check inside `mesh_checks` as printer-specific "
           "validation -- see `printer_specific_validation` above, which is the real gate (V0.2 item 6).",
+          "- Do not send `MH100_V0_1_print_only_parts_ASSEMBLY_COORDINATES_NOT_A_PRINT_PLATE.stl` to a "
+          "slicer or a printer -- its name says why; use `print_plates/plate_NN_<tag>.stl` instead "
+          "(V0.2 item 1), and even those still need `printer_specific_validation`'s real slicer preview "
+          "before fabrication.",
           ]
     return "\n".join(L) + "\n"
 

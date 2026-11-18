@@ -316,7 +316,7 @@ other V0 configuration's existing exports.
 ## V0.2 corrections (2026-11-17, review branch, in progress)
 
 Owner's independent review of commit `c9bc5b7` found an additional problem the V0.1 release report above
-did not capture, and gave an 8-item correction list. Work so far (items 2–7 of 8; items 1, 8
+did not capture, and gave an 8-item correction list. Work so far (items 1–7 of 8; item 8
 pending):
 
 **Item 2 — thin-wall fixes**: `enclosure_shell`'s reported defect (O-ring groove centred in a 2.0 mm wall,
@@ -390,6 +390,58 @@ report's `config_identity` field and header line, the assembly manual and fit-ch
 interactive viewer's config note, and — per-row, not just once per file, so a row survives being
 extracted or filtered later — every row of `print_manifest.csv`.
 
-Full `src/` test suite re-run after every change in this entry: 979 passed, 8 skipped, 0 failed, each time.
-Chosen configuration updated to `window_variant="extended_50mm"` (from `extended_48mm`); everything else
-unchanged from the V0.1 entry above.
+**Item 1 — real print-plate layout**: `v0_1_release.py`'s `_rebuild_category_tree()` built only a compound
+of parts in their original assembly coordinates (overlapping in 3D space exactly as assembled, not a
+print plate) and exported it as `MH100_V0_1_print_plate.stl` — a misleading name for a mesh that is not
+printable as-is and was never checked for bed fit or part-to-part overlap. (`v0_print.py`'s separate
+`export_v0()`/`MH100_V0_all_parts_REFERENCE_ONLY_...stl` pipeline already carried an honest "reference
+only" name for the same kind of non-arranged mesh and was correctly left untouched — it is unrelated,
+pre-existing, test-covered legacy output, not the file the owner's review names.)
+
+A new module, `v0_1_plate_layout.py`, now does the real arrangement: for each PRINT_ONLY part it picks
+the printing orientation whose bbox-smallest axis lands on Z (a flat part keeps its as-modelled
+orientation; a part with no clearly-best axis gets the one that minimises build height), places every
+part's footprint via a deterministic largest-first shelf/row packer enforcing a 5 mm part-to-part margin
+and a 10 mm bed-edge margin, spills onto additional plates when a bed can't fit everything at once, and
+then re-verifies every pair of placed solids with the exact OCC boolean intersection check already used
+elsewhere in this pipeline (`wp_a.intersect(wp_b)`, real geometry, not a bounding-box approximation) —
+so a non-convex part whose bboxes clear but whose real shape doesn't is still caught. The build volume is
+resolved through the SAME path as item 6's `PrinterProfile`/placeholder
+(`v0_1_plate_layout.resolve_build_volume()`): a real owner-supplied profile if one is present and
+complete, the existing placeholder otherwise — never a third, invented value, per the owner's instruction
+not to replace the placeholder with an invented specification, which applies to this new feature too.
+
+Wired in as a new `print_plate_layout` gate (added to `V0_MECHANICAL_GATES`, so it now also gates
+`v0_mechanical_print_pass`): FAILs on any overlap or any part too tall for the build volume in every
+orientation tried, and its markdown rendering is explicit that a PASS here means "genuinely arranged and
+verified non-overlapping," NOT "confirmed in a real slicer" — that remains a separate, still-required
+confirmation (item 6's `printer_specific_validation.slicer_preview_confirmed`/`slicer_preview_reference`),
+so the two concerns stay cleanly separated rather than one gate silently standing in for the other. Each
+plate is exported to `outputs/prototype_v0_1/print_plates/plate_NN_<config_tag>.{stl,step}` at the same
+`tolerance=0.02/angularTolerance=0.15` convention used elsewhere in this pipeline. On the real current
+configuration (16 PRINT_ONLY parts, placeholder build volume, no owner printer profile yet supplied):
+2 plates, 0 overlap failures, 0 too-tall parts.
+
+The old, misleadingly-named `MH100_V0_1_print_plate.stl` is renamed (not deleted outright, since other
+downstream consumers may still expect *a* full-assembly reference mesh at that output stage) to
+`MH100_V0_1_print_only_parts_ASSEMBLY_COORDINATES_NOT_A_PRINT_PLATE.stl` — the same "loud filename"
+honesty convention `v0_print.py` already uses for its own reference-only mesh — and its stale,
+old-named copy removed from git's index. Nothing about the compound-building code itself changed; only
+its name and documented purpose (an assembly-coordinates reference mesh, never a print plate) did.
+
+Verified with dedicated unit tests (new `tests/test_v0_1_plate_layout.py`, 15 cases, not just manual
+inspection): build-volume resolution (placeholder vs. real-complete vs. real-but-incomplete profile),
+reorientation picking the smallest extent as the new Z for all three axis cases, exact placement at the
+bed origin, the 5 mm part margin actually enforced between adjacent placements, forced multi-plate
+spillover when a bed genuinely can't fit two parts together under any arrangement, a `ValueError` for a
+single part too large for the bed in any orientation, a too-tall-in-every-orientation part correctly
+failing against a shallow build volume, a direct sanity check that the OCC intersection check itself
+fires a nonzero, correctly-sized volume on a deliberately forced full overlap (so the checking mechanism
+is confirmed live, not just assumed), real STL/STEP files written per plate covering every input part
+exactly once, and an integration check against the real, current V0.2 PRINT_ONLY part set confirming
+zero overlaps end to end.
+
+Full `src/` test suite re-run after every change in this entry: 979 passed, 8 skipped, 0 failed through
+item 7; 994 passed, 8 skipped, 0 failed after item 1's 15 new tests were added (no regressions, no test
+weakened or removed to obtain a PASS). Chosen configuration updated to `window_variant="extended_50mm"`
+(from `extended_48mm`); everything else unchanged from the V0.1 entry above.
