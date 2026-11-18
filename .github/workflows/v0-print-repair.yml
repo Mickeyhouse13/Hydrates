@@ -28,6 +28,7 @@ jobs:
         shell: bash
         run: |
           if python -m mh100.cad.v0_1_release; then
+            python -c 'from mh100.cad.v0_2_universal_package import build; build()'
             python - <<'PY'
           import json
           from pathlib import Path
@@ -59,4 +60,5 @@ jobs:
             outputs/prototype_v0_1/PRINT_ONLY/stl/
             outputs/prototype_v0_1/FIT_CHECK_DUMMIES/
             outputs/prototype_v0_1/print_plates/
+            outputs/prototype_v0_2/
           retention-days: 7
