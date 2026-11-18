@@ -18,7 +18,7 @@ def test_selected_path_a_single_tec_mockup_references_one_correct_dummy():
     assert "ONE single-TEC footprint dummy" in form
     assert "drop-fit each of 3 dummies" not in form
     assert "Kinematic adjuster ball diameter" not in form
-    assert "ONE \`tec_envelope_HP127_single\`" in manual
+    assert "ONE `tec_envelope_HP127_single`" in manual
     assert "There are NO T2 carrier or kinematic seats" in manual
     assert "225 N/module" not in manual
 

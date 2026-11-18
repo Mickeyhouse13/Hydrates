@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "src/mh100/cad/v0_assembly.py"
+      - "tests/test_v0_assembly_config_contract.py"
       - "scripts/verify_v0_2_assembly_sync.py"
       - ".github/workflows/v02-controlled-regenerate.yml"
   workflow_dispatch:
