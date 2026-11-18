@@ -52,3 +52,8 @@ The project cannot claim a permitted methane operating pressure, pressure-test a
 File all original raw physical, manufacturer and signed documents under docs/qualification/evidence/<GATE_ID>/. For every evidence file, calculate SHA-256 and add a {path,sha256} entry to the gate in EVIDENCE_REGISTER.json. A responsible human sets EVIDENCE_SUBMITTED, then REVIEWED_PASS only after assessing real hardware and evidence. Keep signed institutional authorization distinct under external_authorizations.methane_pressurized_operation. The script scripts/qualification_evidence_gate.py checks hashes, status consistency and prerequisites; CI success means only that the register is internally consistent.
 
 **Expected current status: all gates OPEN, external authorizations NOT_GRANTED.** Do not use an arbitrary JSON PASS as proof that the reactor has actually been built or approved.
+
+
+## Unresolved V0.2 generated assembly-form mismatch
+
+Independent audit: the selected V0.2 configuration has a single TEC module envelope (internal identifier HP127_single), but the generated fit-check form currently says to drop-fit "each of 3 dummies". That instruction belongs to a different multi-TEC design and is not valid evidence of fit for this single-TEC V0.2. The source is src/mh100/cad/v0_assembly.py. Before physical release, correct the parametric report generator, regenerate all affected authoritative committed outputs and hashes, and rerun stale-CAD/mesh/assembly tests. Until then, flag that row as NOT VALIDATED for this selected configuration; do not use it as a three-module acceptance criterion. GitHub Issue #4 records the discrepancy.
