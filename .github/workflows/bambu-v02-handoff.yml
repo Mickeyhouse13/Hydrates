@@ -66,7 +66,9 @@ jobs:
             outputs/prototype_v0_2/MH100_V02_Bambu_Studio_Handoff.zip
           if ! git diff --cached --quiet; then
             git commit -m "Commit reproducible V0.2 Bambu preparation files (NOT SLICED or print approved)"
-            git push origin "HEAD:refs/heads/\${TARGET_BRANCH}"
+            git push origin "HEAD:refs/heads/${TARGET_BRANCH}"
+            # Remove the accidentally created literal-name ref from the first CI run.
+            git push origin --delete 'refs/heads/${TARGET_BRANCH}' || true
           fi
       - name: Preserve reviewed handoff artifact
         if: always()
