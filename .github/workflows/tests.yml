@@ -40,6 +40,8 @@ jobs:
               sys.exit(1)
           print('CAD outputs current as of manifest commit', r.get('manifest_commit'))
           "
+      - name: V0.2 source-to-generated manual/ZIP/hash gate (NO print approval)
+        run: python scripts/verify_v0_2_assembly_sync.py
       - name: pytest (src/)
         run: python -m pytest -q
 
