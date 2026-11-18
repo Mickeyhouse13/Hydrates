@@ -1,0 +1,3 @@
+# Reproducible environment for GitHub-native MH-100 Bambu unsliced 3MF/STL preparation
+-r requirements-cad.txt
+networkx==3.4.2  # required by trimesh Scene.to_networkx() used in export_3MF
