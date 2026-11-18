@@ -54,6 +54,8 @@ class TelemetryFrame(BaseModel):
     values: dict[str, Sample]
     experiment_id: str | None = None
     recording: bool = False
+    sampled_wall_unix_s: float | None = None
+    clock_basis: str = "host_monotonic_elapsed_since_bus_start"
 
 
 class InstrumentStatus(BaseModel):
@@ -101,6 +103,8 @@ class RamanSpectrum(BaseModel):
     kind: Kind
     source: str = ""
     acquisition_s: float | None = None
+    source_file_mtime_unix_s: float | None = None
+    timestamp_source: str = "adapter_supplied_unverified"
 
 
 class RamanResult(BaseModel):

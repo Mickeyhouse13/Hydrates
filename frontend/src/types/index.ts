@@ -20,6 +20,8 @@ export interface TelemetryFrame {
   values: Record<string, Sample>;
   experiment_id: string | null;
   recording: boolean;
+  sampled_wall_unix_s?: number | null;
+  clock_basis?: string;
 }
 
 export interface InstrumentStatus {
@@ -61,6 +63,8 @@ export interface RamanSpectrum {
   y: number[];
   kind: Kind;
   source: string;
+  source_file_mtime_unix_s?: number | null;
+  timestamp_source?: string;
 }
 
 export interface RamanClassification {

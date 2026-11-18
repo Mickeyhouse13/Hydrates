@@ -129,6 +129,7 @@ class TelemetryBus:
                 values=samples,
                 experiment_id=self.experiment_id,
                 recording=self.recording,
+                sampled_wall_unix_s=time.time(),
             )
             fd = frame.model_dump(mode="json")
             self.ring.append(fd)

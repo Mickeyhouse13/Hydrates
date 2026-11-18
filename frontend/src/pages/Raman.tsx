@@ -90,6 +90,9 @@ export function Raman() {
               <Group mt="xs" gap="xs">
                 <Badge size="xs" color="gray">Kind: {spectrum.kind}</Badge>
                 <Text size="xs" c="dimmed">{spectrum.x_cm1.length} points</Text>
+                {spectrum.timestamp_source && (
+                  <Text size="xs" c="orange">Clock: {spectrum.timestamp_source}</Text>
+                )}
               </Group>
             )}
           </Card>

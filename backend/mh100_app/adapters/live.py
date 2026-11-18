@@ -385,10 +385,13 @@ class LiveRaman(RamanAdapter):
     id, name = "live-raman", "Raman (LabSpec export watch folder, LIVE, parser implemented but unvalidated against real hardware)"
     protocol = "file export from LabSpec 6 (.txt, tab-separated wavenumber/intensity, docs/integration_architecture.md Sec.1); .spc not implemented"
 
-    def __init__(self, watch_dir: str | Path | None = None, pattern: str = "*.txt"):
+    def __init__(self, watch_dir: str | Path | None = None, pattern: str = "*.txt",
+                 max_file_age_s: float = 120.0):
         super().__init__()
         self.watch_dir = Path(watch_dir) if watch_dir else None
         self.pattern = pattern
+        self.max_file_age_s = max_file_age_s
+        self._last_file_mtime: float | None = None
 
     async def connect(self):
         self._connected = self.watch_dir is not None and self.watch_dir.is_dir()
@@ -424,6 +427,8 @@ class LiveRaman(RamanAdapter):
                 xi, yi = float(parts[0]), float(parts[1])
             except ValueError:
                 continue
+            if not (math.isfinite(xi) and math.isfinite(yi)):
+                continue
             x.append(xi)
             y.append(yi)
         return x, y
@@ -432,11 +437,22 @@ class LiveRaman(RamanAdapter):
         p = self._latest_file()
         if p is None:
             return None
-        x, y = self._parse_txt(p)
-        if not x:
+        try:
+            mtime = p.stat().st_mtime
+            if not 0 <= time.time() - mtime <= self.max_file_age_s:
+                return None
+            x, y = self._parse_txt(p)
+        except (OSError, ValueError):
             return None
-        self.last_update_s = t
-        return RamanSpectrum(t_s=p.stat().st_mtime, x_cm1=x, y=y, kind=Kind.MEASURED, source=self.id)
+        if len(x) < 2:
+            return None
+        if mtime != self._last_file_mtime:
+            self.last_update_s = t
+            self._last_file_mtime = mtime
+        # t_s is relative host observation time, not Unix file mtime or laser exposure time.
+        return RamanSpectrum(t_s=t, x_cm1=x, y=y, kind=Kind.MEASURED,
+                             source=self.id, source_file_mtime_unix_s=mtime,
+                             timestamp_source="host_poll_relative_and_file_mtime_not_hardware_trigger")
 
 
 class LiveCompositeSensors(SensorAdapter):
