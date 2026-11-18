@@ -2,6 +2,18 @@
 Parametric 3D design, engineering calculations, and simulation of a continuous-flow methane-hydrate microreactor featuring UV-transparent fused-silica capillaries, temperature-controlled cooling, extended optical observation, and in situ Raman spectroscopy.
 
 
+## V0.2 Bambu Studio print preparation (NONFUNCTIONAL ONLY)
+
+The current 3D-print handoff is version-controlled in
+[outputs/prototype_v0_2/BAMBU_HANDOFF](outputs/prototype_v0_2/BAMBU_HANDOFF),
+with a complete [GitHub ZIP](outputs/prototype_v0_2/MH100_V02_Bambu_Studio_Handoff.zip).
+It is generated reproducibly using [scripts/build_bambu_handoff.py](scripts/build_bambu_handoff.py)
+and the [Bambu CI workflow](.github/workflows/bambu-v02-handoff.yml).
+[Release gates and print-run instructions](docs/prototype_v0_2/GITHUB_PRINT_HANDOFF.md)
+are authoritative: generic unsliced 3MF geometry is NOT a verified Bambu slice, the
+printer-specific V0 release is PENDING, and no pressure, methane, TEC preload,
+functional cooling, or optical glass retention is authorized.
+
 ## MH-100 Rev A at a glance
 
 ![MH-100 Rev A complete reactor (CAD render)](outputs/renderings/fig01_assembly_isometric.png)
