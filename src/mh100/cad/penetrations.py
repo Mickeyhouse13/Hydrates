@@ -6,7 +6,7 @@ rail (cold) -> TEC -> heat block (hot) -> strap -> external sink; the TEC leads 
 """
 from __future__ import annotations
 
-from .common import Part, box, cyl_y
+from .common import Part, box, cyl_y, cyl_z
 
 
 def _zmid(p):
@@ -58,7 +58,7 @@ def shell_cuts(p):
     cuts.append(cyl_y(ey / 2 - wr - 1, ey / 2 + 1, x_bundle, zm, p.pw01_mount_hole_d))
     zs = 0.5 * (p.z_rail_top + p.z_rail_bottom)
     for x in (-p.cooled_length / 2 + 3.0, 0.0, p.cooled_length / 2 - 3.0):     # IN-03, x3 (inlet/mid/outlet)
-        cuts.append(cyl_y(-ey / 2 - 1, -ey / 2 + wr + 1, x, zs, p.pt100_mount_hole_d))
+        cuts.append(cyl_y(-ey / 2 - 1, -ey / 2 + wr + 1, x, zs - p.pt100_v0_exit_drop_mm, p.pt100_mount_hole_d))
     # EN-01/EN-02 (dry-N2 purge supply/exhaust) and IN-04 (humidity/dew-point probe): same x and z as the
     # tubing/probe Parts already drawn in enclosure.py (purge_inlet/purge_outlet) and sensors.py
     # (humidity_dewpoint_probe) -- these positions are real and fixed, just never had a matching shell cut.
@@ -115,7 +115,17 @@ def build(p):
     y_far = -(p.base[1] / 2 + 8.0)
     xs = (-p.cooled_length / 2 + 3.0, 0.0, p.cooled_length / 2 - 3.0)
     for i, x in enumerate(xs):
-        parts.append(Part(f"pt100_cable_{('inlet', 'mid', 'outlet')[i]}", cyl_y(y_far, -p.rail_width / 2 - 4.0, x, zs, p.pt100_wire_d), "tubing", "sensor", provisional=True,
+        if p.pt100_v0_exit_drop_mm > 0:
+            # V0 nonfunctional cable routing only. Actual PT100 position is unchanged.
+            # No real-wire bend radius, gland seal or strain relief is qualified.
+            z_exit = zs - p.pt100_v0_exit_drop_mm
+            y_turn = -ey / 2 + p.enclosure_rim_wall + 2.0
+            mock_cable = (cyl_y(y_far, y_turn, x, z_exit, p.pt100_wire_d)
+                          .union(cyl_z(z_exit, zs, x, y_turn, p.pt100_wire_d))
+                          .union(cyl_y(y_turn, -p.rail_width / 2 - 4.0, x, zs, p.pt100_wire_d)))
+        else:
+            mock_cable = cyl_y(y_far, -p.rail_width / 2 - 4.0, x, zs, p.pt100_wire_d)
+        parts.append(Part(f"pt100_cable_{('inlet', 'mid', 'outlet')[i]}", mock_cable, "tubing", "sensor", provisional=True,
                           notes="PT100 cable (4-wire) through the insulation pocket and a shell hole; manganin leads recommended; hole seal NOT designed"))
     parts.append(Part("pt100_terminal_block", box(min(xs) - 4, max(xs) + 4, y_far - 8, y_far, zs - 4, zs + 4), "peek", "sensor", provisional=True,
                       notes="external terminal envelope; connector not selected"))
