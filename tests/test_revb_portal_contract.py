@@ -47,3 +47,20 @@ def test_viewer_keeps_fallback_until_glb_success_and_uses_vendored_assets():
     assert 'r.domElement.style.display="none"' in viewer
     assert 'r.domElement.style.display="block"' in viewer
     assert 'Static preview remains visible' in viewer
+
+
+def test_unified_monitoring_is_visible_and_explicitly_simulation_only():
+    portal = (ROOT / "engineering-portal" / "index.html").read_text()
+    script = (ROOT / "engineering-portal" / "monitoring.js").read_text()
+    assert 'data-tab="monitor"' in portal
+    assert '<section id="monitor"' in portal
+    assert 'id="monitor-demo"' in portal
+    assert './monitoring.js' in portal and './monitoring.css' in portal
+    for view in ('telemetry', 'raman', 'imaging', 'experiments', 'instruments'):
+        assert f'data-monitor-panel="{view}"' in portal
+        assert f'data-monitor-view="{view}"' in portal
+    assert 'SIMULATION / NOT CONNECTED TO LABORATORY INSTRUMENTS' in portal
+    assert "origin: 'SIMULATION'" in script
+    assert "mh100_SIMULATED_browser_demo.csv" in script
+    for forbidden in ('wss://', '/api/control', '/api/actuate', 'setPressure', 'setHeater'):
+        assert forbidden not in portal + script
