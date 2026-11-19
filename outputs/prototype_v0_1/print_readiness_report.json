@@ -17,7 +17,7 @@
     "tec_module_description": "the real Tark Thermal Solutions CP14-127-06-L1-W4.5 single TEC (MFG P/N 56760-505, owner-supplied manufacturer datasheet) -- \"HP127_single\" is only this repo's internal identifier for it, kept for backward compatibility; it does NOT mean the earlier, incorrect TE Technology HP-127-1.4-1.5-74 assumption.",
     "interposer": true,
     "config_tag": "pathA_T1_extended_50mm_tec-single_interposer",
-    "git_commit_at_generation": "df62193064aa3f0ac42325aa5d4cb2c05c13dab4",
+    "git_commit_at_generation": "013f16977c139171d2d0ddd4d76dda004a196654",
     "tree_dirty_at_generation": true
   },
   "v0_mechanical_print_pass": false,
@@ -83,7 +83,7 @@
     "classification_safety": {
       "pass": true,
       "n_blocked_do_not_print": 9,
-      "n_reference_only": 32,
+      "n_reference_only": 33,
       "n_print_only": 16,
       "detail": "every part classified (v0_classification.audit_coverage asserts this in v0_parts()); no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction."
     },
@@ -114,30 +114,30 @@
       "detail": "2 plate(s), 16 parts placed, 0 overlap failure(s) (exact OCC boolean check, not a bbox approximation), 0 part(s) too tall for the build volume after reorientation. Build volume used: [220.0, 220.0, 250.0] mm (PLACEHOLDER -- see printer_specific_validation above). This confirms the arrangement is GEOMETRICALLY genuine (every part actually placed at Z=0 with real part-to-part and bed-edge clearance, verified non-overlapping) -- it does NOT by itself mean a real slicer has reviewed it; that is printer_specific_validation's slicer_preview_confirmed, a separate requirement. No PRINT_ONLY part is currently excluded from these plates on mesh-check grounds."
     }
   },
-  "n_parts": 57,
+  "n_parts": 58,
   "n_print_only": 16,
   "n_approved_for_plate": 16,
   "excluded_mesh_fail_parts": [],
   "outputs": {
-    "category_tree": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1",
-    "print_manifest": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/print_manifest.csv",
-    "assembly_manual": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/assembly/assembly_manual.md",
-    "fit_check_form": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/assembly/fit_check_form.md",
-    "viewer": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/renderings/viewer_pathA_T1_extended_50mm_tec-single_interposer.html",
-    "glb": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/renderings/MH100_V0_1_assembly_pathA_T1_extended_50mm_tec-single_interposer.glb",
+    "category_tree": "/home/claude/hydrates/outputs/prototype_v0_1",
+    "print_manifest": "/home/claude/hydrates/outputs/prototype_v0_1/print_manifest.csv",
+    "assembly_manual": "/home/claude/hydrates/outputs/prototype_v0_1/assembly/assembly_manual.md",
+    "fit_check_form": "/home/claude/hydrates/outputs/prototype_v0_1/assembly/fit_check_form.md",
+    "viewer": "/home/claude/hydrates/outputs/prototype_v0_1/renderings/viewer_pathA_T1_extended_50mm_tec-single_interposer.html",
+    "glb": "/home/claude/hydrates/outputs/prototype_v0_1/renderings/MH100_V0_1_assembly_pathA_T1_extended_50mm_tec-single_interposer.glb",
     "print_plates": [
-      "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/print_plates/plate_01_pathA_T1_extended_50mm_tec-single_interposer.stl",
-      "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/print_plates/plate_02_pathA_T1_extended_50mm_tec-single_interposer.stl"
+      "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_01_pathA_T1_extended_50mm_tec-single_interposer.stl",
+      "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_02_pathA_T1_extended_50mm_tec-single_interposer.stl"
     ],
-    "fit_check_dummies": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES",
+    "fit_check_dummies": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES",
     "fit_check_dummy_plates": [
-      "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.stl"
+      "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.stl"
     ]
   },
   "mesh_check_detail": [
     {
       "part_name": "base",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/base.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/base.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -195,7 +195,7 @@
     },
     {
       "part_name": "tec_envelope_HP127_single",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/tec_envelope_HP127_single.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/tec_envelope_HP127_single.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -253,7 +253,7 @@
     },
     {
       "part_name": "methane_feed_stub",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/methane_feed_stub.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/methane_feed_stub.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -311,7 +311,7 @@
     },
     {
       "part_name": "water_feed_stub",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/water_feed_stub.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/water_feed_stub.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -321,13 +321,13 @@
         "scale_sanity": {
           "pass": true,
           "mesh_bbox_mm": [
-            1.587493896484375,
             18.0,
+            1.587499976158142,
             1.5870065689086914
           ],
           "cad_bbox_mm": [
-            1.5875000000000057,
             18.0,
+            1.5875,
             1.5875
           ],
           "max_relative_error": 0.0003108227346825228,
@@ -335,8 +335,8 @@
         },
         "wall_thickness_sampled": {
           "pass": true,
-          "min_mm": 1.586896031604416,
-          "median_mm": 1.5869068388305894,
+          "min_mm": 1.586906530652102,
+          "median_mm": 1.586906572655727,
           "n_valid_samples": 4000,
           "n_requested": 4000,
           "threshold_mm": 0.8,
@@ -345,15 +345,15 @@
         "overhang_heuristic": {
           "pass": true,
           "needs_support_likely": true,
-          "worst_overhang_from_vertical_deg": 88.57504941206464,
+          "worst_overhang_from_vertical_deg": 88.57142640119733,
           "threshold_deg": 45.0,
           "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
         },
         "build_plate_fit": {
           "pass": true,
           "part_bbox_mm": [
-            1.587493896484375,
             18.0,
+            1.587499976158142,
             1.5870065689086914
           ],
           "printer_volume_mm": [
@@ -369,7 +369,7 @@
     },
     {
       "part_name": "pressure_tap_stub",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/pressure_tap_stub.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/pressure_tap_stub.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -427,7 +427,7 @@
     },
     {
       "part_name": "outlet_stub_to_bpr",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/outlet_stub_to_bpr.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/outlet_stub_to_bpr.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -485,7 +485,7 @@
     },
     {
       "part_name": "retaining_frame",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/retaining_frame.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/retaining_frame.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -543,7 +543,7 @@
     },
     {
       "part_name": "end_bracket_inlet",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/end_bracket_inlet.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/end_bracket_inlet.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -601,7 +601,7 @@
     },
     {
       "part_name": "end_bracket_outlet",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/end_bracket_outlet.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/end_bracket_outlet.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -659,7 +659,7 @@
     },
     {
       "part_name": "enclosure_shell",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/enclosure_shell.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/enclosure_shell.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -717,7 +717,7 @@
     },
     {
       "part_name": "enclosure_lid",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/enclosure_lid.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/enclosure_lid.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -775,7 +775,7 @@
     },
     {
       "part_name": "lid_port_insert_50x",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/lid_port_insert_50x.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/lid_port_insert_50x.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -833,7 +833,7 @@
     },
     {
       "part_name": "purge_inlet",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/purge_inlet.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/purge_inlet.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -891,7 +891,7 @@
     },
     {
       "part_name": "purge_outlet",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/purge_outlet.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/purge_outlet.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -949,7 +949,7 @@
     },
     {
       "part_name": "tec_terminal_block",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/tec_terminal_block.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/tec_terminal_block.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -1007,7 +1007,7 @@
     },
     {
       "part_name": "pt100_terminal_block",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/pt100_terminal_block.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/pt100_terminal_block.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -1217,7 +1217,7 @@
         ],
         "height_mm": 1.588
       },
-      "water_feed_stub": {
+      "pressure_tap_stub": {
         "plate_index": 1,
         "x_mm": 16.588,
         "y_mm": 159.823,
@@ -1228,20 +1228,20 @@
         ],
         "height_mm": 1.588
       },
-      "pressure_tap_stub": {
+      "water_feed_stub": {
         "plate_index": 1,
         "x_mm": 23.176,
         "y_mm": 159.823,
         "orientation": "as-modelled (Z already the thinnest axis)",
         "footprint_mm": [
-          1.588,
-          18.0
+          18.0,
+          1.588
         ],
         "height_mm": 1.588
       },
       "outlet_stub_to_bpr": {
         "plate_index": 1,
-        "x_mm": 29.764,
+        "x_mm": 46.176,
         "y_mm": 159.823,
         "orientation": "as-modelled (Z already the thinnest axis)",
         "footprint_mm": [
@@ -1268,8 +1268,8 @@
         "purge_inlet",
         "purge_outlet",
         "methane_feed_stub",
-        "water_feed_stub",
         "pressure_tap_stub",
+        "water_feed_stub",
         "outlet_stub_to_bpr"
       ]
     },
@@ -1343,13 +1343,13 @@
       },
       {
         "plate_index": 1,
-        "pair": "enclosure_lid vs water_feed_stub",
+        "pair": "enclosure_lid vs pressure_tap_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
-        "pair": "enclosure_lid vs pressure_tap_stub",
+        "pair": "enclosure_lid vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1415,13 +1415,13 @@
       },
       {
         "plate_index": 1,
-        "pair": "end_bracket_outlet vs water_feed_stub",
+        "pair": "end_bracket_outlet vs pressure_tap_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
-        "pair": "end_bracket_outlet vs pressure_tap_stub",
+        "pair": "end_bracket_outlet vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1481,13 +1481,13 @@
       },
       {
         "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs water_feed_stub",
+        "pair": "tec_envelope_HP127_single vs pressure_tap_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs pressure_tap_stub",
+        "pair": "tec_envelope_HP127_single vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1541,13 +1541,13 @@
       },
       {
         "plate_index": 1,
-        "pair": "retaining_frame vs water_feed_stub",
+        "pair": "retaining_frame vs pressure_tap_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
-        "pair": "retaining_frame vs pressure_tap_stub",
+        "pair": "retaining_frame vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1595,13 +1595,13 @@
       },
       {
         "plate_index": 1,
-        "pair": "end_bracket_inlet vs water_feed_stub",
+        "pair": "end_bracket_inlet vs pressure_tap_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
-        "pair": "end_bracket_inlet vs pressure_tap_stub",
+        "pair": "end_bracket_inlet vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1643,13 +1643,13 @@
       },
       {
         "plate_index": 1,
-        "pair": "lid_port_insert_50x vs water_feed_stub",
+        "pair": "lid_port_insert_50x vs pressure_tap_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
-        "pair": "lid_port_insert_50x vs pressure_tap_stub",
+        "pair": "lid_port_insert_50x vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1685,13 +1685,13 @@
       },
       {
         "plate_index": 1,
-        "pair": "pt100_terminal_block vs water_feed_stub",
+        "pair": "pt100_terminal_block vs pressure_tap_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
-        "pair": "pt100_terminal_block vs pressure_tap_stub",
+        "pair": "pt100_terminal_block vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1721,13 +1721,13 @@
       },
       {
         "plate_index": 1,
-        "pair": "tec_terminal_block vs water_feed_stub",
+        "pair": "tec_terminal_block vs pressure_tap_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
-        "pair": "tec_terminal_block vs pressure_tap_stub",
+        "pair": "tec_terminal_block vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1751,13 +1751,13 @@
       },
       {
         "plate_index": 1,
-        "pair": "purge_inlet vs water_feed_stub",
+        "pair": "purge_inlet vs pressure_tap_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
-        "pair": "purge_inlet vs pressure_tap_stub",
+        "pair": "purge_inlet vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1775,13 +1775,13 @@
       },
       {
         "plate_index": 1,
-        "pair": "purge_outlet vs water_feed_stub",
+        "pair": "purge_outlet vs pressure_tap_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
-        "pair": "purge_outlet vs pressure_tap_stub",
+        "pair": "purge_outlet vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1793,13 +1793,13 @@
       },
       {
         "plate_index": 1,
-        "pair": "methane_feed_stub vs water_feed_stub",
+        "pair": "methane_feed_stub vs pressure_tap_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
-        "pair": "methane_feed_stub vs pressure_tap_stub",
+        "pair": "methane_feed_stub vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
@@ -1811,19 +1811,19 @@
       },
       {
         "plate_index": 1,
-        "pair": "water_feed_stub vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "water_feed_stub vs outlet_stub_to_bpr",
+        "pair": "pressure_tap_stub vs water_feed_stub",
         "intersection_volume_mm3": 0.0,
         "pass": true
       },
       {
         "plate_index": 1,
         "pair": "pressure_tap_stub vs outlet_stub_to_bpr",
+        "intersection_volume_mm3": 0.0,
+        "pass": true
+      },
+      {
+        "plate_index": 1,
+        "pair": "water_feed_stub vs outlet_stub_to_bpr",
         "intersection_volume_mm3": 0.0,
         "pass": true
       }
@@ -1834,8 +1834,8 @@
   "plate_files": [
     {
       "plate_index": 0,
-      "stl": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/print_plates/plate_01_pathA_T1_extended_50mm_tec-single_interposer.stl",
-      "step": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/print_plates/plate_01_pathA_T1_extended_50mm_tec-single_interposer.step",
+      "stl": "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_01_pathA_T1_extended_50mm_tec-single_interposer.stl",
+      "step": "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_01_pathA_T1_extended_50mm_tec-single_interposer.step",
       "part_names": [
         "base",
         "enclosure_shell"
@@ -1843,8 +1843,8 @@
     },
     {
       "plate_index": 1,
-      "stl": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/print_plates/plate_02_pathA_T1_extended_50mm_tec-single_interposer.stl",
-      "step": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/print_plates/plate_02_pathA_T1_extended_50mm_tec-single_interposer.step",
+      "stl": "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_02_pathA_T1_extended_50mm_tec-single_interposer.stl",
+      "step": "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_02_pathA_T1_extended_50mm_tec-single_interposer.step",
       "part_names": [
         "enclosure_lid",
         "end_bracket_outlet",
@@ -1857,8 +1857,8 @@
         "purge_inlet",
         "purge_outlet",
         "methane_feed_stub",
-        "water_feed_stub",
         "pressure_tap_stub",
+        "water_feed_stub",
         "outlet_stub_to_bpr"
       ]
     }
@@ -1875,8 +1875,8 @@
     "plate_files": [
       {
         "plate_index": 0,
-        "stl": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.stl",
-        "step": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.step",
+        "stl": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.stl",
+        "step": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.step",
         "part_names": [
           "cold_spreader",
           "heat_rejection_block",
@@ -1897,7 +1897,7 @@
   "fit_dummy_mesh_detail": [
     {
       "part_name": "cold_rail",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/cold_rail_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/cold_rail_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -1955,7 +1955,7 @@
     },
     {
       "part_name": "cold_spreader",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/cold_spreader_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/cold_spreader_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -2013,7 +2013,7 @@
     },
     {
       "part_name": "heat_rejection_block",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/heat_rejection_block_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/heat_rejection_block_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -2071,7 +2071,7 @@
     },
     {
       "part_name": "isolation_spacer_1",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_1_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_1_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -2129,7 +2129,7 @@
     },
     {
       "part_name": "isolation_spacer_2",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_2_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_2_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -2187,7 +2187,7 @@
     },
     {
       "part_name": "isolation_spacer_3",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_3_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_3_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -2245,7 +2245,7 @@
     },
     {
       "part_name": "isolation_spacer_4",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_4_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_4_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -2303,7 +2303,7 @@
     },
     {
       "part_name": "warm_downstream_block",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/warm_downstream_block_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/warm_downstream_block_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -2361,7 +2361,7 @@
     },
     {
       "part_name": "capillary_post_inlet",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/capillary_post_inlet_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/capillary_post_inlet_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -2419,7 +2419,7 @@
     },
     {
       "part_name": "capillary_post_outlet",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/capillary_post_outlet_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/capillary_post_outlet_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -2477,7 +2477,7 @@
     },
     {
       "part_name": "hot_side_strap",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/hot_side_strap_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/hot_side_strap_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -2535,7 +2535,7 @@
     },
     {
       "part_name": "external_sink_block",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/external_sink_block_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/external_sink_block_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,

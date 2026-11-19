@@ -55,7 +55,7 @@
       "watertight": true,
       "n_connected_components": 1,
       "max_dimension_discrepancy_vs_cad_mm": 0.0004934310913085049,
-      "sha256": "27510c7f994c4fe8a1cc780a15559771ed5487705fb31d72e6746c81ae81afde"
+      "sha256": "a8f2fb3532c5df02a8044af3eb9641df1dda7bec00c5a8356d0297f2264d2c3f"
     },
     {
       "part_name": "outlet_stub_to_bpr",
@@ -127,7 +127,7 @@
       "watertight": true,
       "n_connected_components": 1,
       "max_dimension_discrepancy_vs_cad_mm": 0.0004934310913085049,
-      "sha256": "0144481c2707fa36bb11dd428f4633c8674724887a8641dc1c1aebcad282a99b"
+      "sha256": "617b929c6f0f58668f1c6dcd3a1edf549b88648beffcb4f1749e018becc71ed5"
     }
   ]
 }

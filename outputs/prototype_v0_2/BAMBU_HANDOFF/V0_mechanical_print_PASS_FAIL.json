@@ -1,6 +1,6 @@
 {
   "report": "V0 mechanical-print PASS/FAIL (printability only -- no functional or scientific claim)",
-  "git_commit": "df62193064aa3f0ac42325aa5d4cb2c05c13dab4",
+  "git_commit": "013f16977c139171d2d0ddd4d76dda004a196654",
   "config": {
     "path": "A",
     "window_variant": "extended_50mm",
@@ -53,7 +53,7 @@
     "classification_safety": {
       "pass": true,
       "n_blocked_do_not_print": 9,
-      "n_reference_only": 32,
+      "n_reference_only": 33,
       "n_print_only": 16,
       "detail": "every part classified (v0_classification.audit_coverage asserts this in v0_parts()); no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction."
     },
