@@ -156,3 +156,53 @@ class TestCotsConnectionIsIllustrative:
         cots = parts["cots_connection_transition"]
         assert cots.provisional is True
         assert "ILLUSTRATIVE" in cots.notes and "not pressure-qualified" in cots.notes.lower()
+
+
+class TestThermalStage:
+    def test_hot_side_heat_rejection_is_computed_explicitly(self):
+        from mh100.calculations import revb_thermal as rt
+        r = rt.stage_thermal()
+        hot = r["hot_side_heat_rejection"]
+        assert hot["feasible"] is True
+        assert hot["Qh_W"] > 0
+        # Qh must exceed Qc (hot side also carries the electrical power) and have a sink verdict
+        assert hot["Qh_W"] > hot["Qc_W"]
+        assert hot["required_sink_resistance_K_per_W"] > 0
+        assert hot["verdict"]
+
+    def test_glass_wall_is_the_dominant_new_resistance(self):
+        from mh100.calculations import revb_thermal as rt
+        # a thicker/narrower-bore wall raises resistance
+        r_thin = rt.glass_wall_resistance(od_mm=2.05, id_mm=1.85, wrap_frac=0.33)
+        r_thick = rt.glass_wall_resistance(od_mm=2.05, id_mm=1.65, wrap_frac=0.33)
+        assert r_thick > r_thin > 0
+
+    def test_tec_point_feasible_and_verified_vs_assumed_separated(self):
+        from mh100.calculations import revb_thermal as rt
+        r = rt.stage_thermal()
+        assert r["tec_operating_point"]["feasible"] is True
+        assert r["tec_operating_point"]["I_over_Imax"] <= 1.0
+        iv = r["inputs_assumed_vs_verified"]
+        assert "VERIFIED" in iv and "ASSUMED" in iv
+
+
+class TestStageGeometry:
+    def test_stage_builds_all_valid_solids(self):
+        from mh100.cad.revb_stage import build_stage
+        parts = build_stage()
+        assert len(parts) == 22
+        for x in parts:
+            assert x.volume > 0
+
+    def test_stage_has_the_hot_side_rejection_path_and_glass_tube(self):
+        from mh100.cad.revb_stage import build_stage
+        names = {x.name for x in build_stage()}
+        assert {"glass_capillary", "cold_rail", "tec_module", "hot_spreader", "heat_sink"} <= names
+        assert "tee_junction" in names and "cots_connection_transition" in names
+
+    def test_stage_od_is_parametric(self):
+        from mh100.cad.revb_stage import build_stage
+        p19 = {x.name: x for x in build_stage(od_mm=1.9)}
+        p22 = {x.name: x for x in build_stage(od_mm=2.2)}
+        # a bigger tube means a bigger capillary solid
+        assert p22["glass_capillary"].volume > p19["glass_capillary"].volume
