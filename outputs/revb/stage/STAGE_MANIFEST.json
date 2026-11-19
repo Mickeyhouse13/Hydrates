@@ -5,8 +5,8 @@
     1.9,
     2.2
   ],
-  "generated_utc": "2026-11-19T03:29:12.895185+00:00",
-  "source_sha256": "0d0035dde1902e3625e9e4f6a73d114c77c6417e243bb5be76672fbf8a7a5170",
+  "generated_utc": "2026-11-19T04:27:25.127993+00:00",
+  "source_sha256": "9032a6154ff670775bfc36393ab9240c45ff1cacbb0a39681db332bdf46bb06c",
   "sources": [
     "src/mh100/cad/revb_stage.py",
     "src/mh100/cad/revb_capillary.py",
@@ -167,15 +167,15 @@
       "role": "fluidic",
       "provisional": true,
       "volume_mm3": 1729.4331,
-      "notes": "IDEX P-712 vendor-dimensioned envelope (verified ports; exterior a labeled envelope, not certified CAD); pressure BLOCKED"
+      "notes": "Existing lab IDEX P-712 catalog-interface surrogate (verified nominal ports; exterior dimensions ASSUMED, not certified CAD); pressure BLOCKED"
     },
     {
       "name": "cots_connection_transition",
       "material": "tubing",
       "role": "reference",
       "provisional": true,
-      "volume_mm3": 7.9173,
-      "notes": "ILLUSTRATIVE commercial off-the-shelf tubing/fitting transition (P-712 -> capillary); visualization only, not pressure-qualified"
+      "volume_mm3": 5.3489,
+      "notes": "UNCONNECTED 1/16-inch P-712 outlet reference tube, not a fitting: 1.0 mm OPEN AXIAL GAP before KIMBLE glass; 0.50 mm diagrammatic inner bore not actual tubing specification; ILLUSTRATIVE only, not pressure-qualified. A verified commercial glass transition must be designed and selected separately."
     },
     {
       "name": "methane_feed_stub",
