@@ -10,6 +10,7 @@
 |---|---|---|
 | Rev B stage geometry | `src/mh100/cad/revb_stage.py` | Initial parametric OCC design; overlap/fit regression added, not physically validated |
 | Stage thermal calculation | `src/mh100/calculations/revb_thermal.py` | Analytical, sensitivity/boundary assumptions; cooling calculation only |
+| Heating requirement screen | `src/mh100/calculations/revb_heating.py` | Newly implemented parameterized energy/loss estimate; no heater/controls/safety hardware designed |
 | Capillary fluidics | `src/mh100/calculations/revb_fluidics.py` | Liquid-only reference at K1 bounds; gas-liquid not qualified |
 | Stage report | `docs/revb/thermal_stage_report.md` | Model numbers, not instrument results |
 | Connection assessment | `docs/revb/glass_peek_connection_assessment.md` | Vendor fittings not selected, seal unverified |
