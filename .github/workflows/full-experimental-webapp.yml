@@ -30,6 +30,8 @@ jobs:
         run: npm ci
       - name: Typecheck and compile complete experimental portal
         working-directory: frontend
+        env:
+          VITE_MH100_STATIC_PREVIEW: "true"
         run: npm run build
       - name: Frontend unit and route tests
         working-directory: frontend
