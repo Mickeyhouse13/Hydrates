@@ -109,7 +109,7 @@ class IdexP712:
     pressure_rating_psi: float = 1000.0
     pressure_rating_bar: float = 69.0
     included_fittings: str = "(3) XP-235 flangeless nuts"
-    source_url: str = "https://www.idex-hs.com/store/product-detail/.../p-712"
+    source_url: str = "https://chromtech.com/p-712-tee-assembly-14-28-116in-peek-020-thru-h"
 
     @property
     def methane_pressure_qualified_for_system(self) -> bool:
