@@ -21,6 +21,8 @@ def test_revb_portal_and_full_page_3d_viewer(tmp_path):
     playwright = pytest.importorskip("playwright.sync_api")
     assets = {
         "engineering-portal/index.html": "index.html",
+        "engineering-portal/monitoring.css": "monitoring.css",
+        "engineering-portal/monitoring.js": "monitoring.js",
         "engineering-portal/revb_viewer.html": "revb_viewer.html",
         "outputs/revb/stage/revb_stage.glb": "revb_stage.glb",
         "outputs/revb/revb_stage_assembled.png": "revb_stage_assembled.png",
@@ -51,6 +53,25 @@ def test_revb_portal_and_full_page_3d_viewer(tmp_path):
             browser = pw.chromium.launch(headless=True, args=["--use-gl=angle", "--use-angle=swiftshader"])
             page = browser.new_page(viewport={"width": 1200, "height": 900})
             page.goto(url + "/index.html", wait_until="domcontentloaded")
+            # A single site contains the read-only engineering pages and an honest
+            # browser-generated SIMULATION monitor, with no live instrument feed.
+            page.locator('button[data-tab="monitor"]').click()
+            assert page.locator("#monitor").is_visible()
+            assert page.get_by_text("SIMULATION / NOT CONNECTED TO LABORATORY INSTRUMENTS").is_visible()
+            page.locator("#monitor-start").click()
+            page.wait_for_function(
+                "() => Number(document.querySelector('#monitor-samples')?.textContent || 0) >= 1",
+                timeout=5000,
+            )
+            assert page.locator("#monitor-temp").inner_text() != "—"
+            with page.expect_download() as dl:
+                page.locator("#monitor-export").click()
+            assert "SIMULATED" in dl.value.suggested_filename
+            page.locator('[data-monitor-view="raman"]').click()
+            assert page.locator("#monitor-raman-spectrum").is_visible()
+            page.locator('[data-monitor-view="imaging"]').click()
+            assert page.get_by_text("No microscope video feed").is_visible()
+            page.locator("#monitor-reset").click()
             page.locator('button[data-tab="assembly"]').click()
             assert page.locator("#assembly").is_visible()
             assert page.locator('img[src="./revb_stage_assembled.png"]').is_visible()
