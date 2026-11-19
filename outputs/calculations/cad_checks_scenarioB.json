@@ -2,7 +2,7 @@
   "scenario": "B",
   "objective": "10x",
   "thermal_topology": "T2",
-  "n_parts": 61,
+  "n_parts": 62,
   "interference": [],
   "cone_vignetting": {},
   "barrel_collisions": {},

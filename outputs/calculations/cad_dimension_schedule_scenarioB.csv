@@ -22,9 +22,10 @@ capillary_silica,fluidic,fused_silica,200.0,0.363,0.363,19.127,False,"scenario B
 capillary_coating,fluidic,teflon_af,200.0,0.393,0.393,3.563,False,Teflon AF 15 um/side nominal; exact grade unknown
 fitting_inlet,fluidic,peek,16.0,12.0,10.0,1916.821,True,simplified end fitting; bore from larger-OD bound + 0.1 mm; seal/ferrule NOT designed
 fitting_outlet,fluidic,peek,16.0,12.0,10.0,1916.821,True,simplified end fitting; bore from larger-OD bound + 0.1 mm; seal/ferrule NOT designed
-tee_junction,fluidic,stainless,10.0,10.0,10.0,998.013,True,low-dead-volume T placeholder (IDEX MicroTee candidates NOT confirmed compatible with this OD)
-methane_feed_stub,reference,tubing,1.588,18.0,1.588,35.628,True,reference stub to MFC/regulator
-water_feed_stub,reference,tubing,1.588,18.0,1.588,35.628,True,reference stub to metering pump
+tee_junction,fluidic,peek,30.002,19.002,8.0,1729.433,True,"IDEX P-712 PEEK Tee — vendor-dimensioned envelope (verified ports: 1/4-28 flat-bottom, 1/16in OD tubing, 0.50 mm through-hole, 2.9 uL swept, 1000 psi / 69 bar CATALOG). Exterior is a labeled envelope, NOT a manufacturer-certified CAD (ECR §9). The catalog rating does NOT qualify the assembled methane system — pressure qualification BLOCKED (ECR §13)."
+methane_feed_stub,reference,tubing,1.588,18.0,1.588,35.628,True,reference stub to MFC/regulator into the P-712 +Y branch port
+water_feed_stub,reference,tubing,18.0,1.588,1.588,35.628,True,reference stub to metering pump into the P-712 -X run port
+cots_connection_transition,reference,tubing,4.0,1.588,1.588,7.917,True,"ILLUSTRATIVE commercial off-the-shelf tubing/fitting transition (P-712 outlet -> capillary); visualization only — connector hardware will be PURCHASED, not designed; not procurement-ready, not pressure-qualified (ECR Rev B §3, §13)"
 pressure_tap,fluidic,stainless,10.0,10.0,10.0,998.013,True,differential-pressure tap location (transducer omitted)
 pressure_tap_stub,reference,tubing,1.588,18.0,1.588,35.628,True,reference line to downstream transducer
 warm_downstream_block,thermal,aluminium,30.0,12.0,8.0,2874.039,True,temperature-controlled section to avoid plugging outside the observation zone; heater omitted
