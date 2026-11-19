@@ -5,16 +5,28 @@ import { get, post } from '../utils/api';
 
 interface AuthStatus { required: boolean; authenticated: boolean }
 
+// ONLY the explicitly built static cloud preview can display offline UI without
+// a backend. Local LIVE/REPLAY/SIMULATION deployments preserve API authentication.
+const STATIC_PREVIEW = import.meta.env.VITE_MH100_STATIC_PREVIEW === 'true';
+
 export function AuthGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus | null>(null);
   const [accessKey, setAccessKey] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [offlinePreview, setOfflinePreview] = useState(false);
 
   useEffect(() => {
     get<AuthStatus>('/api/auth/status')
       .then(setStatus)
-      .catch(() => setError('Cannot reach monitoring API. Confirm the backend is running.'));
+      .catch(() => {
+        if (STATIC_PREVIEW) {
+          setOfflinePreview(true);
+          setStatus({ required: false, authenticated: false });
+        } else {
+          setError('Cannot reach monitoring API. Confirm the backend is running.');
+        }
+      });
   }, []);
 
   const signIn = async () => {
@@ -53,5 +65,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </Stack>
     );
   }
-  return <>{children}</>;
+  return <>
+    {offlinePreview && <Alert color="orange" role="status" title="Cloud preview — experimental backend offline">
+      All original experimental pages are available to review, but laboratory measurements,
+      run recording, instrument telemetry, and equipment commands are unavailable.
+      The authorized local FastAPI service and institutional network integration are not connected.
+    </Alert>}
+    {children}
+  </>;
 }
