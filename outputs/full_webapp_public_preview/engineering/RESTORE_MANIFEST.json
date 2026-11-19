@@ -1,0 +1,38 @@
+{
+  "kind": "MH100_FULL_PORTAL_RESTORED",
+  "cloud_mode": "OFFLINE_UNTIL_SECURE_LAB_BACKEND",
+  "files": [
+    {
+      "file": "engineering/index.html",
+      "sha256": "7c782786b8dd0c4f25b00f17ac464ff941f5556b4a40ea345c828442dd4588f9"
+    },
+    {
+      "file": "engineering/revb_viewer.html",
+      "sha256": "88dfdd9c5802c07e8561ee5dd733f1a661f7802c2f6f592a469d7adee3c573af"
+    },
+    {
+      "file": "engineering/monitoring.js",
+      "sha256": "fb56a4ead85adf48d8b8972e9955ed6b8a29535573e037cd3f7bbd159948bb49"
+    },
+    {
+      "file": "engineering/monitoring.css",
+      "sha256": "89a84f9c0c5c7dcac41e484c361ad398b6bf3f55926ff923ac6b2354775e7c74"
+    },
+    {
+      "file": "engineering/revb_stage.glb",
+      "sha256": "cbf3ee121150fa2f7606e1008ac34e00e49bf375a8ebcead9b30db6cc619588f"
+    },
+    {
+      "file": "engineering/revb_stage_assembled.png",
+      "sha256": "114dbd6bad690dde87cb325cb5bb563fdd255fe4b236d13b1a11ad1c90e8ffa1"
+    },
+    {
+      "file": "engineering/revb_stage_exploded.png",
+      "sha256": "9b52e0bfa8cfac7d85441a9f41dd94fccc62080e7830909aae3b1b44901fc731"
+    },
+    {
+      "file": "engineering/revb_inlet_p712.png",
+      "sha256": "d1363dd5f68bcf119bf469125e2ecd7e8b9edfddaa6b8a1c6af36b02425e4e2b"
+    }
+  ]
+}
