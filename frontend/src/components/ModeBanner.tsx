@@ -21,8 +21,8 @@ export function ModeBanner({ mode, connected }: { mode: Mode; connected: boolean
       px="md"
       py={4}
       style={{
-        background: `var(--mantine-color-${COLORS[mode]}-1)`,
-        borderBottom: `2px solid var(--mantine-color-${COLORS[mode]}-5)`,
+        background: `var(--mantine-color-${connected ? COLORS[mode] : "red"}-1)`,
+        borderBottom: `2px solid var(--mantine-color-${connected ? COLORS[mode] : "red"}-5)`,
       }}
     >
       <Group gap="xs">
@@ -30,7 +30,7 @@ export function ModeBanner({ mode, connected }: { mode: Mode; connected: boolean
           {mode}
         </Badge>
         <Text size="xs" c="dimmed">
-          {LABELS[mode]}
+          {connected ? LABELS[mode] : "No telemetry backend connected — experiment recording and protocols require the authorized lab service"}
         </Text>
       </Group>
       <Badge
