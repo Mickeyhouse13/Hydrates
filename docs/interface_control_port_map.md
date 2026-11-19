@@ -18,9 +18,9 @@ The enclosure faces are assigned by service type so that incompatible services d
 
 | ID | Function | CAD part(s) | Exit | centroid (mm) | Line/cable | Domain | Boundary | Status / open item |
 |---|---|---|---|---|---|---|---|---|
-| FL-01 | Methane feed inlet | methane_feed_stub | -X | (-107,14,0) | CH4-IN | process | wetted | pre-mix gas feed; architecture UNRECONCILED (two-ISCO vs MFC, see inlet_transition.md / fluidic_schematic.md); fitting NOT qualified |
-| FL-02 | DI-water feed inlet | water_feed_stub | -X | (-107,-14,0) | H2O-IN | process | wetted | ISCO water pump feed per fluidic_schematic.md (proposal); fitting NOT qualified |
-| FL-03 | Mixing junction | tee_junction | -X | (-107,-0,0) | MIX | process | wetted | tee envelope; dead-volume per startup_dead_volume.md; union/tee NOT qualified |
+| FL-01 | Methane feed inlet | methane_feed_stub | -X | (-121,24,0) | CH4-IN | process | wetted | pre-mix gas feed; architecture UNRECONCILED (two-ISCO vs MFC, see inlet_transition.md / fluidic_schematic.md); fitting NOT qualified |
+| FL-02 | DI-water feed inlet | water_feed_stub | -X | (-145,0,-0) | H2O-IN | process | wetted | ISCO water pump feed per fluidic_schematic.md (proposal); fitting NOT qualified |
+| FL-03 | Mixing junction | tee_junction | -X | (-121,3,0) | MIX | process | wetted | tee envelope; dead-volume per startup_dead_volume.md; union/tee NOT qualified |
 | FL-04 | Capillary inlet seal | fitting_inlet | -X | (-94,0,-0) | CAP-IN | process | wetted | capillary-to-manifold seal; ferrule/seal NOT designed (capillary.py); NOT qualified |
 | FL-05 | Capillary outlet seal | fitting_outlet | +X | (94,0,-0) | CAP-OUT | process | wetted | capillary-to-manifold seal; ferrule/seal NOT designed; NOT qualified |
 | FL-06 | Downstream pressure tap | pressure_tap, pressure_tap_stub | +X | (107,-0,0) | PT-D | process | wetted | tap into the outlet line; fitting NOT qualified |

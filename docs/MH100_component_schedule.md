@@ -8,7 +8,7 @@ No group is classed FULLY MODELED: every dimension is provisional or a placehold
 |---|---|
 | FULLY MODELED | 0 |
 | PARAMETRIC - awaiting validation | 15 |
-| PLACEHOLDER envelope | 20 |
+| PLACEHOLDER envelope | 21 |
 | NOT YET MODELED | 14 |
 
 ## Modelled groups
@@ -42,14 +42,15 @@ No group is classed FULLY MODELED: every dimension is provisional or a placehold
 | 25 | Fitting blocks (x2) | fitting_inlet, fitting_outlet | PLACEHOLDER envelope | capillary-to-line connections | ferrule/seal design undetermined (Molex OD and sealing guidance outstanding) |
 | 26 | Methane/water tee junction | tee_junction | PLACEHOLDER envelope | gas-liquid mixing: sets the flow regime | internal geometry undesigned; dead volume is part of the reactor |
 | 27 | Methane and water feed stubs (x2) | methane_feed_stub, water_feed_stub | PLACEHOLDER envelope | supply lines to the tee | 1/16 in tubing reference envelopes |
-| 28 | Outlet pressure tap block and stub | pressure_tap, pressure_tap_stub | PLACEHOLDER envelope | downstream pressure sensing | differential-pressure provision not modelled |
-| 29 | Pressure transducers (x2: up/downstream) | pressure_transducer_upstream, pressure_transducer_downstream | PLACEHOLDER envelope | inlet/outlet pressure (WIKA A-10 is the historical reference) | installed model/range unknown |
-| 30 | Warm downstream block | warm_downstream_block | PLACEHOLDER envelope | keeps the line above hydrate stability before the BPR | heating/control not designed |
-| 31 | Outlet stub to BPR | outlet_stub_to_bpr | PLACEHOLDER envelope | line to the back-pressure regulator | BPR itself is outside the CAD |
-| 32 | Coolant lines (x2) | coolant_line_supply, coolant_line_return | PLACEHOLDER envelope | liquid loop to the hot-side plate | hose, fittings and penetration seals undesigned |
-| 33 | External coolant manifold | external_coolant_manifold | PLACEHOLDER envelope | quick-connect / manifold envelope | pump and chiller not selected |
-| 34 | TEC power leads (x2) and terminal block | tec_lead_1, tec_lead_2, tec_terminal_block | PLACEHOLDER envelope | module power | gauge/connector undecided until the module is chosen |
-| 35 | Objective envelope (10x MPlanN, placeholder) | objective_10x_envelope | PLACEHOLDER envelope | collision envelope of the primary Raman objective | MPlanN outline drawing unavailable: assumed 31 mm cylinder |
+| 28 | COTS connection transition (illustrative) | cots_connection_transition | PLACEHOLDER envelope | shows how the purchased commercial tubing/fitting bridges the P-712 tee to the capillary | ILLUSTRATIVE only (ECR Rev B s3): a purchased COTS item, not designed or dimensioned here |
+| 29 | Outlet pressure tap block and stub | pressure_tap, pressure_tap_stub | PLACEHOLDER envelope | downstream pressure sensing | differential-pressure provision not modelled |
+| 30 | Pressure transducers (x2: up/downstream) | pressure_transducer_upstream, pressure_transducer_downstream | PLACEHOLDER envelope | inlet/outlet pressure (WIKA A-10 is the historical reference) | installed model/range unknown |
+| 31 | Warm downstream block | warm_downstream_block | PLACEHOLDER envelope | keeps the line above hydrate stability before the BPR | heating/control not designed |
+| 32 | Outlet stub to BPR | outlet_stub_to_bpr | PLACEHOLDER envelope | line to the back-pressure regulator | BPR itself is outside the CAD |
+| 33 | Coolant lines (x2) | coolant_line_supply, coolant_line_return | PLACEHOLDER envelope | liquid loop to the hot-side plate | hose, fittings and penetration seals undesigned |
+| 34 | External coolant manifold | external_coolant_manifold | PLACEHOLDER envelope | quick-connect / manifold envelope | pump and chiller not selected |
+| 35 | TEC power leads (x2) and terminal block | tec_lead_1, tec_lead_2, tec_terminal_block | PLACEHOLDER envelope | module power | gauge/connector undecided until the module is chosen |
+| 36 | Objective envelope (10x MPlanN, placeholder) | objective_10x_envelope | PLACEHOLDER envelope | collision envelope of the primary Raman objective | MPlanN outline drawing unavailable: assumed 31 mm cylinder |
 
 ## Not yet modelled (gaps in the Rev A design)
 
