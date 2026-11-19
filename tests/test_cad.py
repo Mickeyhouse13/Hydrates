@@ -27,7 +27,7 @@ def part(parts, name):
 @pytest.mark.parametrize("s", ["A", "B"])
 def test_all_parts_are_valid_solids(built, s):
     p, parts = built[s]
-    assert len(parts) == 61       # T2 default: 56 (T1) - 4 spacers - 4 fasteners - strap/sink + 2 springs-> 4 springs, 2 coolant lines, manifold, 2 carriers, 3 adjusters, lid insert;
+    assert len(parts) == 62       # T2 default: 56 (T1) - 4 spacers - 4 fasteners - strap/sink + 2 springs-> 4 springs, 2 coolant lines, manifold, 2 carriers, 3 adjusters, lid insert;
                                    # CP50141x3 (2026-11-16): 1 generic tec_envelope -> 3 discrete tec_module_{1,2,3} = +2
     for x in parts:
         assert x.wp.val().isValid(), x.name
@@ -264,7 +264,7 @@ FULL = Params(imaging_config="full")
 def test_default_has_only_the_stepped_objective_envelope(built):
     p, parts = built["A"]
     assert {x.name for x in parts if x.role == "imaging"} == {"objective_50x_envelope"}
-    assert len(A.build_parts(Params(imaging_config="none"))) == 60   # 58 + 2 (CP50141x3 discrete modules, see test_all_parts_are_valid_solids)
+    assert len(A.build_parts(Params(imaging_config="none"))) == 61   # 58 + 2 (CP50141x3 discrete modules, see test_all_parts_are_valid_solids)
 
 
 def test_objective_envelope_is_stepped_from_the_drawing(built):

@@ -105,3 +105,54 @@ class TestFluidicsMatchesECRHandCalc:
         assert d["total_uL"] is None   # cannot state total until the adapter is confirmed (ECR §5,§7H)
         d2 = rf.dead_volume(adapter_uL=1.1)
         assert d2["total_uL"] == pytest.approx(4.0)
+
+
+class TestSelectedManufacturerGeometry:
+    def test_selected_is_manufacturer_k1_with_2p05_midpoint(self):
+        from mh100.cad.revb_capillary import (
+            CAD_REFERENCE_OD_MM, SELECTED_SCENARIO, selected_glass_platform,
+        )
+        assert SELECTED_SCENARIO == "K1"
+        assert CAD_REFERENCE_OD_MM == 2.05      # DWK manufacturer OD midpoint
+        p = selected_glass_platform()
+        assert p.od_range_mm == (1.9, 2.2)      # manufacturer, supersedes the 1.4 mm estimate
+
+
+class TestCustomStageSizing:
+    def test_cap500_removed_and_od_range_swept(self):
+        from mh100.cad import revb_cartridge as rc
+        from mh100.cad.revb_capillary import selected_glass_platform
+        s = rc.custom_stage_sizing(selected_glass_platform())
+        assert "REMOVED" in s["cap500_constraint"]
+        assert set(s["od_tolerance_sweep"]) == {"od_min", "od_mid", "od_max"}
+        assert s["od_tolerance_sweep"]["od_mid"]["od_mm"] == 2.05
+
+    def test_retained_optical_requirements_hold_across_range(self):
+        # objective working distance / FOV are retained even without CAP500 (ECR §1)
+        from mh100.cad import revb_cartridge as rc
+        from mh100.cad.revb_capillary import selected_glass_platform
+        s = rc.custom_stage_sizing(selected_glass_platform())
+        assert s["retained_requirements"]["objective_front_lens_clearance_ok_across_range"] is True
+        assert s["retained_requirements"]["observation_window_spans_od_across_range"] is True
+
+    def test_custom_stage_needs_a_bigger_groove_than_silica(self):
+        from mh100.cad import revb_cartridge as rc
+        from mh100.cad.revb_capillary import selected_glass_platform
+        s = rc.custom_stage_sizing(selected_glass_platform())
+        assert s["custom_stage_implications"]["groove_width_growth_vs_silica_mm"] > 1.0
+
+
+class TestCotsConnectionIsIllustrative:
+    def test_cots_transition_is_purchase_not_fabricated(self):
+        from mh100.cad import v0_classification as C
+        cls, why, *_ = C.TABLE["cots_connection_transition"]
+        assert cls == C.PURCHASE                       # COTS, never fabricated here
+        assert C.print_category("cots_connection_transition") != C.PRINT_ONLY  # not printed
+
+    def test_cots_transition_part_is_present_and_flagged(self):
+        from mh100.cad.parameters import Params
+        from mh100.cad import capillary
+        parts = {x.name: x for x in capillary.build(Params())}
+        cots = parts["cots_connection_transition"]
+        assert cots.provisional is True
+        assert "ILLUSTRATIVE" in cots.notes and "not pressure-qualified" in cots.notes.lower()

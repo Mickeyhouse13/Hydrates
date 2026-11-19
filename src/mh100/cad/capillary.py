@@ -52,8 +52,9 @@ def build(p):
     # inlet T-junction: IDEX P-712 vendor-dimensioned envelope (ECR Rev B §4). Its +X outlet port
     # faces the inlet fitting / capillary; water enters the -X run port, methane the +Y branch port.
     t_x1 = -(p.fitting_x_inner + bx)
-    tee, reach = idex_p712_tee(t_x1 - 15.0)            # outlet-port face lands at t_x1
-    cx = t_x1 - 15.0
+    cots_gap = 4.0                                     # short COTS tubing transition between P-712 and capillary
+    cx = t_x1 - 15.0 - cots_gap
+    tee, reach = idex_p712_tee(cx)                     # outlet-port face lands at t_x1 - cots_gap
     parts.append(Part("tee_junction", tee, "peek", "fluidic", provisional=True,
                       notes="IDEX P-712 PEEK Tee — vendor-dimensioned envelope (verified ports: 1/4-28 flat-bottom, "
                             "1/16in OD tubing, 0.50 mm through-hole, 2.9 uL swept, 1000 psi / 69 bar CATALOG). Exterior "
@@ -63,6 +64,14 @@ def build(p):
                       provisional=True, notes="reference stub to MFC/regulator into the P-712 +Y branch port"))
     parts.append(Part("water_feed_stub", cyl_x(cx - reach - p.tube_stub, cx - reach, 0, 0, p.tube_od), "tubing", "reference",
                       provisional=True, notes="reference stub to metering pump into the P-712 -X run port"))
+    # ILLUSTRATIVE commercial-off-the-shelf connection between the P-712 outlet and the capillary
+    # (ECR Rev B §3): a simple commercial tubing/fitting transition, visualization ONLY. NOT designed
+    # connector hardware, NOT a bespoke seal, NOT procurement-ready, NOT pressure-qualified (§3, §13).
+    cots = cyl_x(cx + reach, t_x1, 0, 0, p.tube_od)
+    parts.append(Part("cots_connection_transition", cots, "tubing", "reference", provisional=True,
+                      notes="ILLUSTRATIVE commercial off-the-shelf tubing/fitting transition (P-712 outlet -> capillary); "
+                            "visualization only — connector hardware will be PURCHASED, not designed; not procurement-ready, "
+                            "not pressure-qualified (ECR Rev B §3, §13)"))
     # outlet: pressure-tap block, warm downstream block, outlet stub to BPR
     o_x0 = p.fitting_x_inner + bx
     ptap = box(o_x0, o_x0 + 10, -5, 5, -5, 5).cut(cyl_x(o_x0 - 1, o_x0 + 11, 0, 0, bore))

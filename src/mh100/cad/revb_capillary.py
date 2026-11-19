@@ -76,6 +76,18 @@ K2 = KimbleScenario(
 )
 SCENARIOS: Dict[str, KimbleScenario] = {"K1": K1, "K2": K2}
 
+# SELECTED per ECR correction: use the DWK manufacturer spec (K1). CAP500 is removed as a constraint,
+# so the larger OD is acceptable for the custom stage. The 1.4 mm OD estimate is superseded. The CAD
+# reference midpoint is the K1 OD midpoint; K2 and the full 1.9–2.2 mm range are retained for
+# tolerance-sensitivity studies, and the design stays parametric until receiving inspection.
+SELECTED_SCENARIO = "K1"
+CAD_REFERENCE_OD_MM = round(0.5 * (K1.od_min_mm + K1.od_max_mm), 2)  # 2.05 mm
+
+
+def selected_glass_platform() -> "CapillaryPlatform":
+    """The selected KIMBLE glass configuration (manufacturer K1, 2.05 mm OD reference midpoint)."""
+    return CapillaryPlatform(config=KIMBLE_GLASS, scenario=SELECTED_SCENARIO)
+
 
 @dataclasses.dataclass(frozen=True)
 class IdexP712:

@@ -68,6 +68,8 @@ TABLE = {
                       "purchased/qualified fitting once a real design exists", True, "N/A (envelope print only)"),
     "pressure_tap": (BLOCKED, "downstream pressure-sensing tap on the pressure boundary; differential-pressure provision not modelled",
                       "purchased/qualified fitting", True, "N/A (envelope print only)"),
+    "cots_connection_transition": (PURCHASE, "illustrative commercial off-the-shelf tubing/fitting transition (P-712 -> capillary); COTS placeholder, visualization only, never fabricated here",
+                      "purchased commercial fitting/tubing once selected; not procurement-ready or pressure-qualified until verified", False, "commercial tubing/fitting (COTS)"),
 
     # ---- TEC preload / clamp-bridge load path: BLOCKED, explicit instruction #10 ----------------------
     "cold_plate_spring_1": (BLOCKED, "sized wrong for the 675 N/3-module preload and the clamp-bridge load path is undesigned (Figure 9); a printed spring has no real spring rate anyway",

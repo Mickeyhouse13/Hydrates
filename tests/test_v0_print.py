@@ -154,4 +154,4 @@ def test_printability_report_and_bom_render_without_error():
     text = R.printability_report()
     assert "BLOCKED" in text and "675 N" in text
     rows = R.bom_rows()
-    assert len(rows) == 60   # Path B / T2: 61 live parts, capillary_silica+coating collapsed into 1 dummy rod
+    assert len(rows) == 61   # Path B / T2: 62 live parts (+cots_connection_transition), capillary_silica+coating collapsed into 1 dummy rod
