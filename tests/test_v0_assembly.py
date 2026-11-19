@@ -18,8 +18,11 @@ def test_assembly_sequence_covers_every_printed_part_for_this_config(path, wv):
     # physically installed. The only parts genuinely absent from the V0 build are the undesigned TEC
     # preload springs (no fake print, no install -- Part A) and the bare signal/power cables (V0 has no
     # functional electronics at all).
+    # cots_connection_transition is an ILLUSTRATIVE purchased COTS tubing/fitting placeholder (ECR Rev B
+    # §3), not a printed/installed V0 part -- like the purchased cables, it has no V0 build step.
     NEVER_IN_V0_BUILD = {"cold_plate_spring_1", "cold_plate_spring_2", "cold_plate_spring_3", "cold_plate_spring_4",
-                        "tec_lead_1", "tec_lead_2", "pt100_cable_inlet", "pt100_cable_mid", "pt100_cable_outlet"}
+                        "tec_lead_1", "tec_lead_2", "pt100_cable_inlet", "pt100_cable_mid", "pt100_cable_outlet",
+                        "cots_connection_transition"}
     p, parts = V.v0_parts(path, wv)
     seq = A.assembly_sequence_rows(path, wv)
     seq_names = {r["part_name"] for r in seq}

@@ -38,6 +38,7 @@ GROUPS = [
     ("fittings", "Fitting blocks (x2)", ["fitting_inlet", "fitting_outlet"], PLACE, "capillary-to-line connections", "ferrule/seal design undetermined (Molex OD and sealing guidance outstanding)"),
     ("tee", "Methane/water tee junction", ["tee_junction"], PLACE, "gas-liquid mixing: sets the flow regime", "internal geometry undesigned; dead volume is part of the reactor"),
     ("feeds", "Methane and water feed stubs (x2)", ["methane_feed_stub", "water_feed_stub"], PLACE, "supply lines to the tee", "1/16 in tubing reference envelopes"),
+    ("cots", "COTS connection transition (illustrative)", ["cots_connection_transition"], PLACE, "shows how the purchased commercial tubing/fitting bridges the P-712 tee to the capillary", "ILLUSTRATIVE only (ECR Rev B s3): a purchased COTS item, not designed or dimensioned here"),
     ("tap", "Outlet pressure tap block and stub", ["pressure_tap", "pressure_tap_stub"], PLACE, "downstream pressure sensing", "differential-pressure provision not modelled"),
     ("transducers", "Pressure transducers (x2: up/downstream)", ["pressure_transducer_upstream", "pressure_transducer_downstream"], PLACE, "inlet/outlet pressure (WIKA A-10 is the historical reference)", "installed model/range unknown"),
     ("warmblock", "Warm downstream block", ["warm_downstream_block"], PLACE, "keeps the line above hydrate stability before the BPR", "heating/control not designed"),
@@ -129,7 +130,7 @@ SUBSYSTEM = {
     "springs": "thermal", "coldplate": "thermal", "tec": "thermal", "rail": "thermal", "insulation": "thermal",
     "coolant": "thermal", "manifold": "thermal",
     "tecleads": "electrical", "pt100": "electrical", "pt100cab": "electrical",
-    "capillary": "fluidic", "coating": "fluidic", "fittings": "fluidic", "tee": "fluidic", "feeds": "fluidic",
+    "capillary": "fluidic", "coating": "fluidic", "fittings": "fluidic", "tee": "fluidic", "feeds": "fluidic", "cots": "fluidic",
     "tap": "fluidic", "transducers": "fluidic", "warmblock": "fluidic", "outlet": "fluidic",
     "cover": "optical", "frame": "optical", "insert": "optical", "window": "optical", "objective": "optical",
 }

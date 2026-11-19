@@ -10,8 +10,8 @@
   "plate_files": [
     {
       "plate_index": 0,
-      "stl": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.stl",
-      "step": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.step",
+      "stl": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.stl",
+      "step": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.step",
       "part_names": [
         "cold_spreader",
         "heat_rejection_block",
@@ -31,7 +31,7 @@
   "mesh_results": [
     {
       "part_name": "cold_rail",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/cold_rail_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/cold_rail_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -89,7 +89,7 @@
     },
     {
       "part_name": "cold_spreader",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/cold_spreader_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/cold_spreader_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -147,7 +147,7 @@
     },
     {
       "part_name": "heat_rejection_block",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/heat_rejection_block_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/heat_rejection_block_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -205,7 +205,7 @@
     },
     {
       "part_name": "isolation_spacer_1",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_1_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_1_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -263,7 +263,7 @@
     },
     {
       "part_name": "isolation_spacer_2",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_2_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_2_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -321,7 +321,7 @@
     },
     {
       "part_name": "isolation_spacer_3",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_3_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_3_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -379,7 +379,7 @@
     },
     {
       "part_name": "isolation_spacer_4",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_4_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_4_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -437,7 +437,7 @@
     },
     {
       "part_name": "warm_downstream_block",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/warm_downstream_block_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/warm_downstream_block_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -495,7 +495,7 @@
     },
     {
       "part_name": "capillary_post_inlet",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/capillary_post_inlet_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/capillary_post_inlet_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -553,7 +553,7 @@
     },
     {
       "part_name": "capillary_post_outlet",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/capillary_post_outlet_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/capillary_post_outlet_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -611,7 +611,7 @@
     },
     {
       "part_name": "hot_side_strap",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/hot_side_strap_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/hot_side_strap_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,
@@ -669,7 +669,7 @@
     },
     {
       "part_name": "external_sink_block",
-      "stl_path": "/home/runner/work/Hydrates/Hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/external_sink_block_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/external_sink_block_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
         "watertight": {
           "pass": true,

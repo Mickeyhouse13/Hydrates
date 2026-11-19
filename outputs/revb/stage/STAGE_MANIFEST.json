@@ -1,0 +1,198 @@
+{
+  "config": "Rev B custom KIMBLE glass thermal stage",
+  "od_mm_reference": 2.05,
+  "od_mm_sensitivity": [
+    1.9,
+    2.2
+  ],
+  "generated_utc": "2026-11-19T03:29:12.895185+00:00",
+  "source_sha256": "0d0035dde1902e3625e9e4f6a73d114c77c6417e243bb5be76672fbf8a7a5170",
+  "sources": [
+    "src/mh100/cad/revb_stage.py",
+    "src/mh100/cad/revb_capillary.py",
+    "src/mh100/cad/capillary.py",
+    "src/mh100/cad/common.py",
+    "src/mh100/viz/meshes.py",
+    "src/mh100/viz/glb.py"
+  ],
+  "n_parts": 22,
+  "parts": [
+    {
+      "name": "glass_capillary",
+      "material": "borosilicate",
+      "role": "fluidic",
+      "provisional": false,
+      "volume_mm3": 116.2389,
+      "notes": "KIMBLE 34500-99 borosilicate, OD 2.05 mm ref (1.9-2.2), ID 1.65, wall 0.20; PUBLISHED-UNVERIFIED until receiving inspection"
+    },
+    {
+      "name": "glass_cartridge",
+      "material": "peek",
+      "role": "structure",
+      "provisional": true,
+      "volume_mm3": 3195.8176,
+      "notes": "replaceable cartridge above copper rail z=-0.6 mm; groove 2.25 mm for glass tube (nominal radial clearance 0.1 mm; fit and retention UNVERIFIED)"
+    },
+    {
+      "name": "cold_rail",
+      "material": "copper",
+      "role": "thermal",
+      "provisional": false,
+      "volume_mm3": 6153.1111,
+      "notes": "copper cold rail, grooved to the glass OD"
+    },
+    {
+      "name": "cold_spreader",
+      "material": "copper",
+      "role": "thermal",
+      "provisional": true,
+      "volume_mm3": 3200.0,
+      "notes": "spreads the 12 mm rail to the 40 mm TEC cold face (geometry-only; clamp/preload NOT designed)"
+    },
+    {
+      "name": "tec_module",
+      "material": "tec",
+      "role": "thermal",
+      "provisional": true,
+      "volume_mm3": 6096.0,
+      "notes": "Tark CP14-127-06-L1-W4.5 envelope (40x40x3.81, datasheet-sourced); preload/clamp NOT designed, BLOCKED for load"
+    },
+    {
+      "name": "hot_spreader",
+      "material": "copper",
+      "role": "thermal",
+      "provisional": false,
+      "volume_mm3": 3872.0,
+      "notes": "hot-side copper spreader carrying Qh from the TEC to the heat sink"
+    },
+    {
+      "name": "heat_sink",
+      "material": "aluminium",
+      "role": "thermal",
+      "provisional": false,
+      "volume_mm3": 13939.2,
+      "notes": "finned heat sink (hot-side rejection). Required sink R<=~1.4 K/W for Qh~2.2 W -> forced-air; see revb_thermal"
+    },
+    {
+      "name": "insulation",
+      "material": "insulation",
+      "role": "thermal",
+      "provisional": true,
+      "volume_mm3": 7813.75,
+      "notes": "closed-cell insulation shell (geometry-only; foam not equivalent to a solid print) with a top optical aperture"
+    },
+    {
+      "name": "stage_base",
+      "material": "aluminium",
+      "role": "structure",
+      "provisional": false,
+      "volume_mm3": 15666.56,
+      "notes": "stage base plate / mounting"
+    },
+    {
+      "name": "frame_post_mm",
+      "material": "aluminium",
+      "role": "structure",
+      "provisional": false,
+      "volume_mm3": 621.36,
+      "notes": "structural corner post"
+    },
+    {
+      "name": "frame_post_mp",
+      "material": "aluminium",
+      "role": "structure",
+      "provisional": false,
+      "volume_mm3": 621.36,
+      "notes": "structural corner post"
+    },
+    {
+      "name": "frame_post_pm",
+      "material": "aluminium",
+      "role": "structure",
+      "provisional": false,
+      "volume_mm3": 621.36,
+      "notes": "structural corner post"
+    },
+    {
+      "name": "frame_post_pp",
+      "material": "aluminium",
+      "role": "structure",
+      "provisional": false,
+      "volume_mm3": 621.36,
+      "notes": "structural corner post"
+    },
+    {
+      "name": "cover",
+      "material": "peek",
+      "role": "enclosure",
+      "provisional": true,
+      "volume_mm3": 4544.0,
+      "notes": "stage cover with observation aperture; condensation purge to be added"
+    },
+    {
+      "name": "observation_window",
+      "material": "optical_glass",
+      "role": "optical",
+      "provisional": false,
+      "volume_mm3": 160.0,
+      "notes": "optical window over the observation region (purchased optical glass)"
+    },
+    {
+      "name": "pt100_1",
+      "material": "sensor",
+      "role": "sensor",
+      "provisional": false,
+      "volume_mm3": 8.0,
+      "notes": "PT100 element envelope (purchased)"
+    },
+    {
+      "name": "pt100_2",
+      "material": "sensor",
+      "role": "sensor",
+      "provisional": false,
+      "volume_mm3": 8.0,
+      "notes": "PT100 element envelope (purchased)"
+    },
+    {
+      "name": "pt100_3",
+      "material": "sensor",
+      "role": "sensor",
+      "provisional": false,
+      "volume_mm3": 8.0,
+      "notes": "PT100 element envelope (purchased)"
+    },
+    {
+      "name": "tee_junction",
+      "material": "peek",
+      "role": "fluidic",
+      "provisional": true,
+      "volume_mm3": 1729.4331,
+      "notes": "IDEX P-712 vendor-dimensioned envelope (verified ports; exterior a labeled envelope, not certified CAD); pressure BLOCKED"
+    },
+    {
+      "name": "cots_connection_transition",
+      "material": "tubing",
+      "role": "reference",
+      "provisional": true,
+      "volume_mm3": 7.9173,
+      "notes": "ILLUSTRATIVE commercial off-the-shelf tubing/fitting transition (P-712 -> capillary); visualization only, not pressure-qualified"
+    },
+    {
+      "name": "methane_feed_stub",
+      "material": "tubing",
+      "role": "reference",
+      "provisional": true,
+      "volume_mm3": 35.6279,
+      "notes": "reference stub to MFC/regulator (nonhazardous fluid for initial testing) into the +Y branch"
+    },
+    {
+      "name": "water_feed_stub",
+      "material": "tubing",
+      "role": "reference",
+      "provisional": true,
+      "volume_mm3": 35.6279,
+      "notes": "reference stub to metering pump into the -X run port"
+    }
+  ],
+  "status": "CAD source regenerated; NOT fabrication/pressure approval; COTS connector illustrative"
+}
