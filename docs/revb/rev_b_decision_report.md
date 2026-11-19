@@ -37,7 +37,7 @@ independently verified. Initial nonpressurized testing uses **nonhazardous fluid
 | PT100s, transducers, TEC, pumps, MFC | **Real commercial components** (purchased; dummies are envelopes only) |
 | `cots_connection_transition` | **Illustrative placeholder** — a purchased fitting will replace it; not designed, not procurement-ready |
 | P-712 exterior body/nuts in CAD | **Illustrative envelope** — verified ports, approximate exterior (not a certified CAD) |
-| Glass cartridge / thermal-stage geometry | Parametric sizing done; full geometry is the next CAD increment |
+| Glass cartridge / thermal-stage geometry | Initial custom-stage OCC model now exists in `src/mh100/cad/revb_stage.py`; **not yet verified for solid interferences, preload, heating operation, or physical fabrication** |
 
 ## 3. Confirmed vs assumed dimensions
 
@@ -60,13 +60,12 @@ independently verified. Initial nonpressurized testing uses **nonhazardous fluid
 2. Measured glass tube OD/ID/wall from a received lot (receiving inspection) to lock the cartridge.
 3. Pressure-boundary engineering + institutional authorization for any future methane-rated build
    (BLOCKED; nonhazardous nonpressurized testing first).
-4. Custom thermal-stage heating/cooling element selection and the glass-wall thermal-contact model
-   (glass wall ~0.20 mm borosilicate, k ≈ 1.1 W/m·K — different from the thin coated silica).
+4. Custom thermal-stage physical design: initial TEC/cooling calculation and stage geometry exist, but a real heat sink/fan selection, TEC clamp/preload, active heating-mode design, condensation control, and measured glass-wall contact remain unverified.
 
 ## 5. Done in software this increment vs next
 
 - **Done:** manufacturer geometry selected (K1, 2.05 mm), parametric platform + fluidics +
   custom-stage sizing with OD tolerance sweep, P-712 vendor-dimensioned envelope with 3-port wiring,
   illustrative COTS connection, updated renders + GLB, this report. Tests green.
-- **Next:** the full custom thermal-stage / glass-cartridge OCC geometry (heating/cooling, isolation,
-  sensing, supports), the fluidic schematic + BOM regeneration, and the web engineering portal.
+- **Subsequently implemented on this branch:** initial custom-stage / glass-cartridge OCC geometry in `src/mh100/cad/revb_stage.py`, cold-side and hot-side models in `src/mh100/calculations/revb_thermal.py`, and `docs/revb/thermal_stage_report.md`. These are proposed engineering models, **not a tested or approved mechanical assembly**.
+- **Next:** independent CAD interference and gap tests (especially overlap of PEEK cartridge and copper cold rail), actual TEC clamp/preload and heatsink/airflow selection, heating-mode behavior, optical/condensation/retention integration, regeneration of the fluidic schematic + BOM, and deployment of the unified engineering portal. Distinguish tests executed from tests reported previously.
