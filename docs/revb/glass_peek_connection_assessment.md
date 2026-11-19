@@ -28,6 +28,12 @@ Owner-provided P-712 catalog: https://chromtech.com/p-712-tee-assembly-14-28-116
 
 A sleeve intended for the 1/16-inch tee port cannot enlarge that port to fit a 1.9–2.2 mm glass tube. The connection needs a short 1/16-inch OD PEEK/stainless compatible tube *plus a separate independently specified glass-receiving fitting*, or another professionally engineered solution; no alternative tee is selected here.
 
+## Identified commercial research candidate — NOT SELECTED
+
+**VICI Jour JR-0680, low-pressure PEEK reducing union, 1/16-inch to nominal 2 mm OD tubing, 0.75 mm bore**. This is a commercially listed imperial-to-metric connection that could simplify the *geometric* problem while retaining the lab P-712. Manufacturer page: https://www.vicijour.com/products/low-pressure-peek-reducing-union ; catalog/retailer item evidence: https://uvison.com/chromatography-supplies/vici-jour/vici-jour-low-pressure-fittings/vici-jour-low-pressure-unions-reducing-unions/vici-jour-peek-reducing-union-imperial-to-metric-1-16-to-2-mm-0-75-mm-bore-jr-0680 .
+
+**Do not install or order it as the glass seal on current evidence.** VICI describes this family for **polymeric tubing**, uses ETFE ferrules, and quotes a nominal 2 mm mating OD (not a verified acceptance of **1.9–2.2 mm OD fragile borosilicate**). Its ≤48 bar catalog limit depends on tubing and does not rate the assembled KIMBLE glass or make it methane-safe. Manufacturer must explicitly approve the *actual glass material*, OD range, end handling, sealing method and required leak/retention acceptance; otherwise reject the candidate and keep the connection unresolved. The current stage's open-gap CAD intentionally remains unchanged.
+
 ## Digital CAD implementation
 
 `src/mh100/cad/revb_stage.py` models the lab tee as a catalog-port surrogate. The component currently named `cots_connection_transition` represents ONLY a short, hollow **1/16-inch OD outlet reference tubing stub**, deliberately ending **1.0 mm before** the KIMBLE glass inlet. The gap is **open and not sealed**. Its illustrative 0.50 mm ID follows the tee bore only as drawing convention; it is NOT an approved tubing ID, ordered part, seal or operating connection.
