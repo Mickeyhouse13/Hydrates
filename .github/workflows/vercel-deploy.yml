@@ -1,16 +1,10 @@
-name: Vercel deploy minimal test
+name: Vercel deploy minimal test no secrets
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
   deploy:
     runs-on: ubuntu-24.04
-    if: ${{ secrets.VERCEL_TOKEN != '' }}
     steps:
       - run: echo hello
