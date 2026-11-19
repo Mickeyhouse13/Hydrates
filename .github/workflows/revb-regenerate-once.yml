@@ -1,19 +1,19 @@
 name: Rev B one-time regenerate CAD outputs
 on:
-  push:
-    branches: [rev-b-kimble-idex-integration]
+  pull_request:
     paths:
       - .github/workflows/revb-regenerate-once.yml
 permissions:
   contents: write
 jobs:
   regenerate:
-    if: github.ref == 'refs/heads/rev-b-kimble-idex-integration'
+    if: github.head_ref == 'rev-b-kimble-idex-integration'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: rev-b-kimble-idex-integration
           fetch-depth: 0
           persist-credentials: true
       - uses: actions/setup-python@v5
