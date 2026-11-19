@@ -10,8 +10,10 @@ import numpy as np
 from mh100.calculations import (
     equilibrium as eq,
     hydrodynamics as hd,
+    induction_statistics as ind,
     interfacial_tension as ift,
     mass_transfer as mt,
+    nucleation_hazard as nuc,
     solubility as sol,
 )
 from mh100.design import study as st
@@ -115,6 +117,57 @@ def mass_transfer_summary(d_um: float, p_bar: float, t_c: float,
         out["u_liq_mm_s"] = float(u_liq_mm_s)
         out["dissolution_length_95pct_mm"] = float(mt.dissolution_length_m(dp["kLa_1_s"], u_liq_mm_s * 1e-3) * 1e3)
     return out
+
+
+def nucleation_summary(p_bar: float, subcooling_k: float) -> dict:
+    """CNT nucleation driving force at (P, subcooling): supersaturation, ΔG*, r*, and rate J.
+
+    EXPERIMENTALLY UNVALIDATED throughout — σ_sl and J0 are ASSUMED, so the absolute rate J is
+    uncertain by many orders of magnitude. Surfaced as a driving-force indicator, never a prediction.
+    """
+    basis = "CNT (Kashchiev-Firoozabadi, spherical nucleus); EXPERIMENTALLY UNVALIDATED"
+    caveats = ["σ_sl ASSUMED (literature 0.010–0.040 J/m²)",
+               "J0 ASSUMED (literature 10²⁵–10³⁵ m⁻³·s⁻¹) — absolute J uncertain by many orders of magnitude"]
+    try:
+        T_eq_K = eq.primary_model().t_eq(p_bar * 1e5)
+    except Exception as e:
+        return {"available": False, "reason": f"equilibrium model error: {e}"}
+    if subcooling_k <= 0:
+        return {"available": True, "model": True, "p_bar": float(p_bar), "subcooling_k": float(subcooling_k),
+                "t_eq_c": float(T_eq_K - 273.15), "supersaturation": 0.0, "nucleation_rate_m3_s": 0.0,
+                "note": "subcooling ≤ 0: outside the hydrate stability region — no driving force",
+                "basis": basis, "caveats": caveats}
+    try:
+        T_K = T_eq_K - subcooling_k
+        sigma = nuc.supersaturation_from_subcooling(subcooling_k, T_eq_K)
+        dG = nuc.critical_barrier_J(sigma, T_K)
+        r = nuc.critical_radius_m(sigma, T_K)
+        J = nuc.nucleation_rate(sigma, T_K)
+    except Exception as e:
+        return {"available": False, "reason": f"nucleation model error: {e}"}
+    return {"available": True, "model": True, "p_bar": float(p_bar), "subcooling_k": float(subcooling_k),
+            "t_eq_c": float(T_eq_K - 273.15), "t_c": float(T_K - 273.15),
+            "supersaturation": float(sigma), "critical_barrier_J": float(dG),
+            "critical_radius_nm": float(r * 1e9), "nucleation_rate_m3_s": float(J),
+            "basis": basis, "caveats": caveats}
+
+
+def induction_planning_summary(mean_induction_s: float, t_c_multiple: float = 1.0, eps: float = 0.2) -> dict:
+    """Experiment-design statistics: how many runs to estimate the mean induction time to ±eps precision.
+
+    This is SOUND statistics (exponential/Weibull CI campaign sizing), not a physics prediction.
+    """
+    if mean_induction_s <= 0 or not 0.0 < eps < 1.0:
+        return {"available": False, "reason": "mean_induction_s must be > 0 and eps in (0,1)"}
+    try:
+        c = ind.campaign(mean_induction_s, t_c_multiple, eps)
+    except Exception as e:
+        return {"available": False, "reason": f"induction-planning error: {e}"}
+    return {"available": True, "mean_induction_s": float(mean_induction_s), "t_c_multiple": float(t_c_multiple),
+            "rel_halfwidth_eps": float(eps), "runs_needed": int(c["runs"]), "events_needed": int(c["events_needed"]),
+            "p_event_per_run": float(c["p_event"]), "expected_run_s": float(c["expected_run_s"]),
+            "campaign_s": float(c["campaign_s"]),
+            "basis": "exponential/Weibull induction-time statistics for campaign sizing (design statistic, not a physics prediction)"}
 
 
 # ---- imaging ----

@@ -34,6 +34,17 @@ interface SolubilityResult {
   reason?: string;
 }
 
+interface NucleationResult {
+  available: boolean;
+  supersaturation?: number;
+  critical_radius_nm?: number;
+  nucleation_rate_m3_s?: number;
+  subcooling_k?: number;
+  note?: string;
+  basis?: string;
+  reason?: string;
+}
+
 interface Props {
   frames: TelemetryFrame[];
 }
@@ -43,6 +54,8 @@ export function HydrateGrowth({ frames }: Props) {
   const [eqLive, setEqLive] = useState<EqResult | null>(null);
   const [fluid, setFluid] = useState<FluidResult | null>(null);
   const [sol, setSol] = useState<SolubilityResult | null>(null);
+  const [nucl, setNucl] = useState<NucleationResult | null>(null);
+  const [subcoolK, setSubcoolK] = useState<number>(2);
   const [pressure, setPressure] = useState<number>(80);
   const latest = frames.length > 0 ? frames[frames.length - 1] : null;
   const pUp = latest?.values["p_up_bar"]?.value ?? null;
@@ -56,6 +69,10 @@ export function HydrateGrowth({ frames }: Props) {
     try {
       const s = await get<SolubilityResult>(`/api/analysis/solubility?p_bar=${pressure}`);
       setSol(s);
+    } catch { /* ignore */ }
+    try {
+      const n = await get<NucleationResult>(`/api/analysis/nucleation?p_bar=${pressure}&subcooling_k=${subcoolK}`);
+      setNucl(n);
     } catch { /* ignore */ }
   };
 
@@ -142,7 +159,8 @@ export function HydrateGrowth({ frames }: Props) {
           <Card withBorder p="sm">
             <Title order={5} mb="sm">Equilibrium Calculator</Title>
             <Group mb="sm">
-              <NumberInput label="Pressure (bar)" value={pressure} onChange={(v) => setPressure(Number(v))} w={140} size="xs" />
+              <NumberInput label="Pressure (bar)" value={pressure} onChange={(v) => setPressure(Number(v))} w={120} size="xs" />
+              <NumberInput label="Subcooling (K)" value={subcoolK} onChange={(v) => setSubcoolK(Number(v))} w={120} size="xs" />
               <Button onClick={fetchEq} mt={22} size="xs">Calculate</Button>
             </Group>
             {eq && (
@@ -161,6 +179,16 @@ export function HydrateGrowth({ frames }: Props) {
                   )}
                 </Group>
                 <Text size="xs" c="dimmed">Model (Böttger 2016 fit), not measured</Text>
+              </Stack>
+            )}
+            {nucl && nucl.available && nucl.supersaturation != null && (
+              <Stack gap={2} mt="xs">
+                <Text size="sm">
+                  Nucleation driving force: σ = {nucl.supersaturation.toFixed(3)}
+                  {nucl.critical_radius_nm != null && nucl.supersaturation > 0
+                    ? `, r* = ${nucl.critical_radius_nm.toFixed(1)} nm` : ''}
+                </Text>
+                <Text size="xs" c="dimmed">CNT model — absolute rate UNVALIDATED (σ_sl, J0 assumed)</Text>
               </Stack>
             )}
           </Card>

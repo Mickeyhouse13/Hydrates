@@ -25,7 +25,9 @@ from .physics import (
     classify_raman,
     fluid_estimate_c,
     hydro_summary,
+    induction_planning_summary,
     mass_transfer_summary,
+    nucleation_summary,
     plugging_prediction,
     restriction_indicator,
     solubility_summary,
@@ -307,6 +309,18 @@ async def mass_transfer(
 ):
     """Film-theory liquid-side mass transfer (kL, a, kLa, dissolution length). EXPERIMENTALLY UNVALIDATED."""
     return mass_transfer_summary(d_um, p_bar, t_c, gas_holdup=gas_holdup, u_liq_mm_s=u_liq_mm_s)
+
+
+@router.get("/api/analysis/nucleation")
+async def nucleation(p_bar: float = 50.0, subcooling_k: float = 2.0):
+    """CNT nucleation driving force (supersaturation, ΔG*, r*, rate J). EXPERIMENTALLY UNVALIDATED (ASSUMED σ_sl, J0)."""
+    return nucleation_summary(p_bar, subcooling_k)
+
+
+@router.get("/api/analysis/induction_planning")
+async def induction_planning(mean_induction_s: float = 600.0, t_c_multiple: float = 1.0, eps: float = 0.2):
+    """Runs needed to estimate mean induction time to ±eps (sound exponential/Weibull campaign statistics)."""
+    return induction_planning_summary(mean_induction_s, t_c_multiple, eps)
 
 
 @router.get("/api/analysis/fluid_temperature")
