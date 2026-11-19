@@ -31,7 +31,7 @@ for (const [src, dest] of required) {
   manifest.assets[dest] = {sha256:createHash('sha256').update(readFileSync(from)).digest('hex'),bytes:statSync(from).size};
 }
 cpSync(sourceVendor, join(output,'vendor/three'), {recursive:true});
-for (const f of ['three.module.js','GLTFLoader.js','OrbitControls.js','BufferGeometryUtils.js']) {
+for (const f of ['three.module.js','addons/loaders/GLTFLoader.js','addons/controls/OrbitControls.js','addons/utils/BufferGeometryUtils.js']) {
   const p = join(output,'vendor/three', f);
   if (!existsSync(p) || statSync(p).size < (f === 'three.module.js' ? 100000 : 1000)) {
     throw new Error('Missing/incomplete vendored Three.js dependency: ' + p);
