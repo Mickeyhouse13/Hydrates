@@ -1,0 +1,82 @@
+name: Rev B controlled CAD export (digital preview; no pressure/fabrication authorization)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/mh100/cad/revb_stage.py"
+      - "src/mh100/cad/revb_capillary.py"
+      - "src/mh100/cad/capillary.py"
+      - "src/mh100/cad/common.py"
+      - "scripts/regenerate_revb_stage.py"
+      - "tests/test_revb_stage_clearance.py"
+      - ".github/workflows/revb-controlled-export.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mh100-revb-controlled-export-main
+  cancel-in-progress: false
+
+jobs:
+  cad-regenerate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Checkout single main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install CAD test environment
+        run: |
+          python -m pip install -e ".[cad,dev]" "trimesh==5.2.1" "rtree==1.4.1"
+      - name: Regenerate original OCC solids and GLB/STEP/STL/manifest
+        run: |
+          python scripts/regenerate_revb_stage.py
+      - name: Check generated source hash, assembly clearances and safety labels
+        run: |
+          python -m pytest -q tests/test_revb_stage_clearance.py tests/test_revb_export_current.py
+      - name: Preserve CAD outputs even if repository push is denied
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mh100-revb-preview-not-pressure-qualified
+          path: |
+            outputs/revb/stage/STAGE_MANIFEST.json
+            outputs/revb/stage/revb_stage.glb
+            outputs/revb/stage/step/
+            outputs/revb/stage/stl/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Commit traceable STEP/STL/GLB outputs to main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A outputs/revb/stage
+          if git diff --cached --quiet; then
+            echo "Rev B CAD exports already match source."
+            exit 0
+          fi
+          source_parent="$(git rev-parse HEAD)"
+          git commit -m "Regenerate Rev B P-712/KIMBLE preview exports (NO operation approval)"
+          git fetch origin main
+          # Do not rebase generated outputs onto a changed authoritative generator.
+          if ! git diff --quiet "$source_parent" origin/main -- \
+              src/mh100/cad/revb_stage.py src/mh100/cad/revb_capillary.py \
+              src/mh100/cad/capillary.py src/mh100/cad/common.py \
+              scripts/regenerate_revb_stage.py; then
+            echo "::error::Authoritative CAD source changed during export. Rerun latest main."
+            exit 1
+          fi
+          git rebase origin/main
+          git push origin HEAD:main
