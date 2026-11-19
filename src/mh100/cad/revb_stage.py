@@ -97,8 +97,24 @@ def build_stage(platform: CapillaryPlatform | None = None, od_mm: float | None =
     tee, reach = idex_p712_tee(cx)
     parts.append(Part("tee_junction", tee, "peek", "fluidic", provisional=True,
                       notes="Existing lab IDEX P-712 catalog-interface surrogate (verified nominal ports; exterior dimensions ASSUMED, not certified CAD); pressure BLOCKED"))
-    parts.append(Part("cots_connection_transition", cyl_x(cx + reach, -halfL, 0, 0, 1.5875), "tubing", "reference",
-                      provisional=True, notes="ILLUSTRATIVE commercial off-the-shelf tubing/fitting transition (P-712 -> capillary); visualization only, not pressure-qualified"))
+    # Catalog-based P-712 tubing OD is 1/16 in (1.5875 mm). No manufacturer-supported
+    # seal exists yet between that port and the larger KIMBLE 1.9-2.2 mm OD glass.
+    # Show the reference tubing STOPPING before the glass, leaving an EXPLICIT OPEN GAP.
+    # The bore below is diagrammatic (matching the tee flow hole), NOT a sourced
+    # tubing ID or a proposed sealing specification. Never export this as a connector.
+    unconnected_gap_mm = 1.0
+    reference_stub_id_mm = 0.50
+    parts.append(Part(
+        "cots_connection_transition",
+        tube_x(cx + reach, -halfL - unconnected_gap_mm, 0, 0,
+               1.5875, reference_stub_id_mm),
+        "tubing", "reference", provisional=True,
+        notes=("UNCONNECTED 1/16-inch P-712 outlet reference tube, not a fitting: "
+               f"{unconnected_gap_mm:.1f} mm OPEN AXIAL GAP before KIMBLE glass; "
+               "0.50 mm diagrammatic inner bore not actual tubing specification; "
+               "ILLUSTRATIVE only, not pressure-qualified. A verified commercial "
+               "glass transition must be designed and selected separately.")
+    ))
     from .common import cyl_y
     parts.append(Part("methane_feed_stub", cyl_y(reach, reach + 18, cx, 0, 1.5875), "tubing", "reference",
                       provisional=True, notes="reference stub to MFC/regulator (nonhazardous fluid for initial testing) into the +Y branch"))
