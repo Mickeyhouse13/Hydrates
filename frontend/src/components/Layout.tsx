@@ -24,6 +24,7 @@ import {
   IconListCheck,
   IconArrowsLeftRight,
   IconMathFunction,
+  IconCube,
 } from '@tabler/icons-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Mode } from '../types';
@@ -111,6 +112,14 @@ export function Layout({ mode, connected }: Props) {
 
       <AppShell.Navbar p="xs">
         <ScrollArea>
+          <NavLink
+            component="a"
+            href="https://mh100-reactor-viewer.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            label="Engineering & CAD (web)"
+            leftSection={<IconCube size={18} />}
+          />
           {NAV.map((n) => (
             <NavLink
               key={n.to}
