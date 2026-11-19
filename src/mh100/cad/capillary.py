@@ -9,7 +9,7 @@ from .revb_capillary import P712
 
 
 def idex_p712_tee(cx, spec=P712, reach=15.0, boss_od=6.35, nut_od=8.0, body=7.0):
-    """Vendor-dimensioned IDEX P-712 PEEK Tee as a labeled dimensional ENVELOPE (ECR Rev B §4).
+    """Existing lab IDEX P-712 PEEK Tee as a labeled geometric ENVELOPE (ECR Rev B §4).
 
     Verified port features are modelled exactly (0.50 mm through-hole, 1/16 in = 1.5875 mm tubing
     counterbores, three 1/4-28 ports). The EXTERIOR body/nut sizes are a reasonable labeled envelope
@@ -49,7 +49,7 @@ def build(p):
         blk = box(x0, x1, -by / 2, by / 2, z_blk0, z_blk0 + bz).cut(cyl_x(x0 - 1, x1 + 1, 0, 0, bore))
         parts.append(Part(f"fitting_{tag}", blk, "peek", "fluidic", provisional=True,
                           notes="simplified end fitting; bore from larger-OD bound + 0.1 mm; seal/ferrule NOT designed"))
-    # inlet T-junction: IDEX P-712 vendor-dimensioned envelope (ECR Rev B §4). Its +X outlet port
+    # inlet T-junction: lab IDEX P-712 catalog-interface surrogate (ECR Rev B §4). Its +X outlet port
     # faces the inlet fitting / capillary; water enters the -X run port, methane the +Y branch port.
     t_x1 = -(p.fitting_x_inner + bx)
     cots_gap = 4.0                                     # short COTS tubing transition between P-712 and capillary
