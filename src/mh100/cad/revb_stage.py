@@ -8,7 +8,7 @@ components, all parametric on the glass OD:
   glass capillary · replaceable PEEK cartridge (grooved) · copper cold rail · cold spreader ·
   TEC module · HOT-SIDE spreader + finned heat sink (the rejection path, ECR priority) ·
   insulation shell · structural frame · cover + observation window · PT100 sensor envelopes ·
-  IDEX P-712 inlet + illustrative COTS connection.
+  existing laboratory IDEX P-712 inlet surrogate + illustrative COTS connection.
 
 Coordinate frame (repo convention): X along the capillary (flow -X -> +X), Y across, Z up, z = 0 at
 the capillary centreline. Nothing here is a measurement; dimensions are PUBLISHED-UNVERIFIED (glass)
@@ -91,12 +91,12 @@ def build_stage(platform: CapillaryPlatform | None = None, od_mm: float | None =
         parts.append(Part(f"pt100_{i}", box(xc - 1, xc + 1, 6, 8, -4, -2), "sensor", "sensor",
                           notes="PT100 element envelope (purchased)"))
 
-    # --- inlet: IDEX P-712 + illustrative COTS connection + feed stubs ---
+    # --- inlet: existing lab IDEX P-712 (catalog interface, assumed exterior) + illustrative COTS connection ---
     cots_gap = 4.0
     cx = -halfL - 15.0 - cots_gap
     tee, reach = idex_p712_tee(cx)
     parts.append(Part("tee_junction", tee, "peek", "fluidic", provisional=True,
-                      notes="IDEX P-712 vendor-dimensioned envelope (verified ports; exterior a labeled envelope, not certified CAD); pressure BLOCKED"))
+                      notes="Existing lab IDEX P-712 catalog-interface surrogate (verified nominal ports; exterior dimensions ASSUMED, not certified CAD); pressure BLOCKED"))
     parts.append(Part("cots_connection_transition", cyl_x(cx + reach, -halfL, 0, 0, 1.5875), "tubing", "reference",
                       provisional=True, notes="ILLUSTRATIVE commercial off-the-shelf tubing/fitting transition (P-712 -> capillary); visualization only, not pressure-qualified"))
     from .common import cyl_y
