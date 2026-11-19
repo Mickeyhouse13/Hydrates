@@ -1,6 +1,6 @@
 {
   "report": "V0 mechanical-print PASS/FAIL (printability only -- no functional or scientific claim)",
-  "git_commit": "013f16977c139171d2d0ddd4d76dda004a196654",
+  "git_commit": "b51e94b81a8ff29ac2cb48602c5bb9b781b6f581",
   "config": {
     "path": "A",
     "window_variant": "extended_50mm",

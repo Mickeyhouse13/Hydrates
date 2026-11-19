@@ -17,7 +17,7 @@
     "tec_module_description": "the real Tark Thermal Solutions CP14-127-06-L1-W4.5 single TEC (MFG P/N 56760-505, owner-supplied manufacturer datasheet) -- \"HP127_single\" is only this repo's internal identifier for it, kept for backward compatibility; it does NOT mean the earlier, incorrect TE Technology HP-127-1.4-1.5-74 assumption.",
     "interposer": true,
     "config_tag": "pathA_T1_extended_50mm_tec-single_interposer",
-    "git_commit_at_generation": "013f16977c139171d2d0ddd4d76dda004a196654",
+    "git_commit_at_generation": "b51e94b81a8ff29ac2cb48602c5bb9b781b6f581",
     "tree_dirty_at_generation": true
   },
   "v0_mechanical_print_pass": false,
