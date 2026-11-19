@@ -2,7 +2,7 @@
   "version": 2,
   "framework": null,
   "installCommand": "npm --prefix frontend ci",
-  "buildCommand": "npm --prefix frontend run build && node scripts/build_full_webapp.mjs",
+  "buildCommand": "VITE_MH100_STATIC_PREVIEW=true npm --prefix frontend run build && node scripts/build_full_webapp.mjs",
   "outputDirectory": "frontend/dist",
   "rewrites": [
     {
