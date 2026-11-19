@@ -37,7 +37,7 @@ jobs:
   deploy:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    if: ${{ vars.VERCEL_DEPLOY_ENABLED == 'true' || secrets.VERCEL_TOKEN != '' }}
+    if: ${{ secrets.VERCEL_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
