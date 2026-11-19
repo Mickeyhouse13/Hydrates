@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   restore-full-webapp:
@@ -54,3 +54,28 @@ jobs:
           path: frontend/dist/
           retention-days: 21
           if-no-files-found: error
+
+      - name: Commit the reviewable browser bundle to main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p outputs/full_webapp_public_preview
+          rsync -a --delete frontend/dist/ outputs/full_webapp_public_preview/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A outputs/full_webapp_public_preview/
+          if git diff --cached --quiet; then
+            echo "Full portal generated assets unchanged."
+            exit 0
+          fi
+          original_source="$(git rev-parse HEAD)"
+          git commit -m "Build original MH-100 experiment portal and engineering viewer (offline cloud preview)"
+          git fetch origin main
+          # Fail rather than push a bundle if app/build inputs advanced during CI.
+          if ! git diff --quiet "$original_source" origin/main -- frontend/ engineering-portal/ scripts/build_full_webapp.mjs vercel.json; then
+            echo "::error::Source inputs advanced during browser bundle build. Rerun on current main."
+            exit 1
+          fi
+          git rebase origin/main
+          git push origin HEAD:main
