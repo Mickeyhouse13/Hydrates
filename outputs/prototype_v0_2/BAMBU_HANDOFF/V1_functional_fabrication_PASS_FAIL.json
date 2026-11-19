@@ -1,0 +1,19 @@
+{
+  "report": "V1 functional-fabrication PASS/FAIL (load-bearing/thermal/sealed-function claims)",
+  "git_commit": "9a472f01d8ce970e8428d67979b801c6616aa1ad",
+  "config": {
+    "path": "A",
+    "window_variant": "extended_50mm",
+    "objective": "50x",
+    "tec_module": "single",
+    "interposer": true
+  },
+  "pass": false,
+  "gates": {
+    "interposer_fabrication_readiness": {
+      "pass": false,
+      "detail": "docs/path_a_interposer_review.md Sec.5: no FEA, no thermal-contact verification, no fastener specification, no clamp-bridge/preload design. PROVISIONAL, geometry-only by the owner's own instruction -- this gate exists to make sure no future automated run of this module can silently start reporting PASS here without a real engineering change, not to be satisfied by this release."
+    }
+  },
+  "release_rule_applied": "This gate exists to make sure no automated run can silently start reporting PASS without a real engineering change (FEA, thermal-contact verification, fastener/clamp design) -- it is not satisfied by this release, by instruction, and pressure-system fabrication is not authorized by this package regardless of this gate's value."
+}
