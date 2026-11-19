@@ -13,6 +13,7 @@ MATERIALS = {  # name: (rgb, alpha)
     "insulation": ((0.93, 0.90, 0.55), 0.85),
     "tec": ((0.20, 0.22, 0.30), 1.0),
     "fused_silica": ((0.55, 0.80, 1.00), 0.35),
+    "borosilicate": ((0.68, 0.88, 0.94), 0.38),
     "teflon_af": ((0.95, 0.95, 0.95), 0.45),
     "optical_glass": ((0.60, 0.92, 1.00), 0.30),
     "enclosure_polymer": ((0.70, 0.85, 0.75), 0.25),
