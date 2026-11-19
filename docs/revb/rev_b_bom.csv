@@ -14,3 +14,4 @@ RB-012,Stage cover,PEEK,CUSTOM,1,CUSTOM_DESIGN,DESIGN_ONLY,REV_B_OCC,NOT_FIT_TES
 RB-013,Observation window,Optical glass,TBD,1,PURCHASED_COTS,NOT_SELECTED,ILLUSTRATIVE_ONLY,NOT_OPTICALLY_VALIDATED,"Dimensions/coating/retention and Raman transmission unresolved"
 RB-014,Temperature sensors,PT100,TBD,3,PURCHASED_COTS,NOT_SELECTED,ENVELOPE_ONLY,NOT_CALIBRATED,"Actual sensor forms and readout interfaces unresolved"
 RB-015,Heating actuator,Unselected,TBD,1,NOT_DESIGNED,NOT_SELECTED,NOT_MODELED,NOT_VALIDATED,"Heating mode not established by existing TEC cooling calculation"
+RB-016,Optional commercial 1-16in to 2mm reducing union (unqualified glass candidate),VICI Jour,JR-0680,1,CANDIDATE_ONLY,NOT_SELECTED,MANUFACTURER_NOMINAL_TUBING_SIZE,BLOCKED_FOR_GLASS,"1/16in to 2mm tubing PEEK union 0.75mm bore; manufacturer describes polymeric tubing; DOES NOT confirm fragile KIMBLE OD 1.9-2.2mm sealing or methane rating; verify before ordering"
