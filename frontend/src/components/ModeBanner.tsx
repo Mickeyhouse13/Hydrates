@@ -26,8 +26,8 @@ export function ModeBanner({ mode, connected }: { mode: Mode; connected: boolean
       }}
     >
       <Group gap="xs">
-        <Badge color={COLORS[mode]} variant="filled" size="sm">
-          {mode}
+        <Badge color={connected ? COLORS[mode] : "red"} variant="filled" size="sm">
+          {connected ? mode : "OFFLINE"}
         </Badge>
         <Text size="xs" c="dimmed">
           {connected ? LABELS[mode] : "No telemetry backend connected — experiment recording and protocols require the authorized lab service"}
