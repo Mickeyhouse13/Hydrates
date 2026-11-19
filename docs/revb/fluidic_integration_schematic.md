@@ -5,13 +5,18 @@
 ## P&ID-like functional flow (not a construction or pressure drawing)
 
 ```
- Nonhazardous test gas (initial testing) -> [flow source] --                                                     [IDEX P-712] -- [COTS transition*] -- [KIMBLE glass 100 mm]
- Water -------------------------------> [metering] --/                            | custom heated/cooled stage |
-                                                                                        |
-                                                     -> [unqualified outlet transition*] -> [nonpressurized waste]
+ Nonhazardous test gas (initial testing) --> [flow source] --┐
+                                                            v
+ Water --------------------------------> [metering] ------> [EXISTING LAB IDEX P-712]
+                                                            |
+                                                            v
+                                             [1/16-inch OD REFERENCE STUB] -- 1 mm OPEN GAP -- [KIMBLE 100 mm GLASS]
+                                                                                              [custom thermal stage]
+                                                                                                       |
+                                                                  [outlet connection NOT SPECIFIED] --> [nonpressurized waste]
 ```
 
-* COTS envelope is **illustrative**. Part numbers, pressure ratings and glass-sealing method are not selected or verified. Use nonhazardous nonpressurized fluids for preliminary testing only.
+* The **1 mm open gap is intentionally unconnected**. No COTS glass-to-1/16-inch seal has been selected. The IDEX P-712 is the existing laboratory tee, not an item to repurchase. A vendor-listed VICI Jour JR-0680 1/16-inch-to-2-mm reducing union is **research only**: manufacturer describes polymeric tubing, so compatibility with variable-OD fragile borosilicate glass is not confirmed. No continuous flow, hydraulic sealing or pressure operation is claimed by this drawing. Use only institutionally permitted nonhazardous/unpressurized dry-fit studies until an actual compatible fitting is selected.
 
 The methane and pressurized-outlet components in the original concept are research *future states*, not connected operating instructions.
 
