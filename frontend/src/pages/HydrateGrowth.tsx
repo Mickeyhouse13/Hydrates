@@ -25,6 +25,15 @@ interface FluidResult {
   kind: string;
 }
 
+interface SolubilityResult {
+  available: boolean;
+  c_star_mol_m3?: number;
+  extrapolated?: boolean;
+  basis?: string;
+  p_bar?: number;
+  reason?: string;
+}
+
 interface Props {
   frames: TelemetryFrame[];
 }
@@ -33,6 +42,7 @@ export function HydrateGrowth({ frames }: Props) {
   const [eq, setEq] = useState<EqResult | null>(null);
   const [eqLive, setEqLive] = useState<EqResult | null>(null);
   const [fluid, setFluid] = useState<FluidResult | null>(null);
+  const [sol, setSol] = useState<SolubilityResult | null>(null);
   const [pressure, setPressure] = useState<number>(80);
   const latest = frames.length > 0 ? frames[frames.length - 1] : null;
   const pUp = latest?.values["p_up_bar"]?.value ?? null;
@@ -42,6 +52,10 @@ export function HydrateGrowth({ frames }: Props) {
     try {
       const r = await get<EqResult>(`/api/analysis/equilibrium?p_bar=${pressure}`);
       setEq(r);
+    } catch { /* ignore */ }
+    try {
+      const s = await get<SolubilityResult>(`/api/analysis/solubility?p_bar=${pressure}`);
+      setSol(s);
     } catch { /* ignore */ }
   };
 
@@ -135,7 +149,18 @@ export function HydrateGrowth({ frames }: Props) {
               <Stack gap="xs">
                 <Text size="sm">T_eq = {eq.t_eq_c?.toFixed(2) ?? "unavailable"} °C at {eq.p_bar} bar</Text>
                 <Text size="xs" c="dimmed">Kind: calculated estimate (not measured equilibrium)</Text>
-                
+
+              </Stack>
+            )}
+            {sol && sol.available && sol.c_star_mol_m3 != null && (
+              <Stack gap={2} mt="xs">
+                <Group gap="xs">
+                  <Text size="sm">Dissolved CH₄ saturation C* = {sol.c_star_mol_m3.toFixed(1)} mol/m³</Text>
+                  {sol.extrapolated && (
+                    <Badge size="xs" color="yellow" variant="light">extrapolated</Badge>
+                  )}
+                </Group>
+                <Text size="xs" c="dimmed">Model (Böttger 2016 fit), not measured</Text>
               </Stack>
             )}
           </Card>

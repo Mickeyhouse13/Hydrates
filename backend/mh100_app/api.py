@@ -25,8 +25,10 @@ from .physics import (
     classify_raman,
     fluid_estimate_c,
     hydro_summary,
+    mass_transfer_summary,
     plugging_prediction,
     restriction_indicator,
+    solubility_summary,
     t_eq_c,
 )
 
@@ -290,6 +292,21 @@ async def restriction():
 @router.get("/api/analysis/plugging")
 async def plugging():
     return plugging_prediction()
+
+
+@router.get("/api/analysis/solubility")
+async def solubility(p_bar: float = 50.0, t_c: float = 4.4):
+    """Equilibrium dissolved-CH₄ concentration C*(P,T). MODEL (Böttger 2016 fit), carries extrapolation flag."""
+    return solubility_summary(p_bar, t_c)
+
+
+@router.get("/api/analysis/mass_transfer")
+async def mass_transfer(
+    d_um: float = 100.0, p_bar: float = 50.0, t_c: float = 4.4,
+    gas_holdup: float = 0.155, u_liq_mm_s: float = 2.0,
+):
+    """Film-theory liquid-side mass transfer (kL, a, kLa, dissolution length). EXPERIMENTALLY UNVALIDATED."""
+    return mass_transfer_summary(d_um, p_bar, t_c, gas_holdup=gas_holdup, u_liq_mm_s=u_liq_mm_s)
 
 
 @router.get("/api/analysis/fluid_temperature")

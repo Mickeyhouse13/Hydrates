@@ -7,7 +7,13 @@ import math
 
 import numpy as np
 
-from mh100.calculations import equilibrium as eq, hydrodynamics as hd, interfacial_tension as ift
+from mh100.calculations import (
+    equilibrium as eq,
+    hydrodynamics as hd,
+    interfacial_tension as ift,
+    mass_transfer as mt,
+    solubility as sol,
+)
 from mh100.design import study as st
 from mh100.imaging import analysis as ia, raman as rm, sync as sy
 from mh100.imaging.metadata import Calibration, FrameMeta
@@ -62,6 +68,53 @@ def restriction_indicator(dp_mbar: float, dp_model_mbar: float) -> dict:
 def plugging_prediction() -> dict:
     return {"available": False,
             "reason": "model-derived plugging-time predictions are withheld until a plugging model is experimentally validated (unresolved register)"}
+
+
+def solubility_summary(p_bar: float, t_c: float, rho_w: float = 1000.0) -> dict:
+    """Equilibrium dissolved-CH₄ concentration C*(P,T) (MODEL: Krichevsky-Kasarnovsky fit to Böttger 2016).
+
+    Not a measurement. Carries the model's own extrapolation flag (278 K is below the fitted range).
+    """
+    p_pa, t_k = p_bar * 1e5, t_c + 273.15
+    try:
+        c = sol.concentration_mol_m3(p_pa, t_k, rho_w)
+        m = sol.molality(p_pa, t_k)
+        x = sol.mole_fraction(p_pa, t_k)
+        extrap = sol.is_extrapolated(t_k)
+    except Exception as e:  # keep the dashboard robust; never fabricate a number
+        return {"available": False, "reason": f"solubility model error: {e}"}
+    basis = "Krichevsky-Kasarnovsky fit to Böttger 2016 solubility data; MODEL, not measured here"
+    if extrap:
+        basis += " — EXTRAPOLATED below the fitted data range at this temperature"
+    return {"available": True, "model": True,
+            "c_star_mol_m3": float(c), "molality_mol_kg": float(m), "mole_fraction": float(x),
+            "p_bar": float(p_bar), "t_c": float(t_c), "extrapolated": bool(extrap), "basis": basis}
+
+
+def mass_transfer_summary(d_um: float, p_bar: float, t_c: float,
+                          gas_holdup: float = 0.155, u_liq_mm_s: float | None = None) -> dict:
+    """Liquid-side mass-transfer screening: film-theory kL, specific area a, kLa, and (optionally) the
+    95%-saturation dissolution length. EXPERIMENTALLY UNVALIDATED (film theory; kLa is order-of-magnitude).
+    """
+    d_m = d_um * 1e-6
+    try:
+        dp = mt.design_point_kla(d_m=d_m, gas_holdup=gas_holdup)
+        c_star = mt.c_star(p_bar * 1e5, t_c + 273.15)
+        c_star_extrap = mt.c_star_extrapolated(t_c + 273.15)
+    except Exception as e:
+        return {"available": False, "reason": f"mass-transfer model error: {e}"}
+    out = {"available": True, "model": True,
+           "kL_m_s": float(dp["kL_m_s"]), "a_1_m": float(dp["a_1_m"]), "kLa_1_s": float(dp["kLa_1_s"]),
+           "film_delta_m": float(dp["delta_m"]), "gas_holdup": float(dp["gas_holdup"]), "Ca": float(dp["Ca"]),
+           "c_star_mol_m3": float(c_star), "c_star_extrapolated": bool(c_star_extrap),
+           "p_bar": float(p_bar), "t_c": float(t_c),
+           "status_kL": dp["status_kL"], "status_a": dp["status_a"],
+           "basis": "film theory kL=D/δ (Bretherton film) + geometric a=4ε_g/d; EXPERIMENTALLY UNVALIDATED, "
+                    "order-of-magnitude kLa — confirm against measured kLa or a published microfluidic correlation"}
+    if u_liq_mm_s is not None and dp["kLa_1_s"] > 0:
+        out["u_liq_mm_s"] = float(u_liq_mm_s)
+        out["dissolution_length_95pct_mm"] = float(mt.dissolution_length_m(dp["kLa_1_s"], u_liq_mm_s * 1e-3) * 1e3)
+    return out
 
 
 # ---- imaging ----
