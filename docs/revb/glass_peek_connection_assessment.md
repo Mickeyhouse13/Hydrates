@@ -1,70 +1,45 @@
-# MH-100 Rev B — glass-to-PEEK connection assessment (ECR §5)
+# MH-100 Rev B — existing IDEX P-712 to KIMBLE glass connection
 
-Status: **assessment only.** No connection below is marked procurement-ready: per ECR §5 that
-requires a real manufacturer, part number, and documented dimensional compatibility, confirmed
-against **measured** tube dimensions (`kimble_receiving_inspection.md`). This document frames the
-problem and the candidate categories; specific-part selection + verification is the next procurement
-action. For the first nonpressurized prototype, **unsupported permanent adhesive joints are avoided**
-(ECR §5). No glass pressure seal is invented (ECR §5, §13).
+**Status (2026-11-18):** manufacturer-dimensioned INTERFACE SCREEN only. There is NO selected or verified glass-sealing fitting. All connection drawings remain nonpressurized design concepts; do not fabricate or operate an unqualified pressure boundary.
 
-## 1. The dimensional problem
+## Fixed owner decisions
 
-The P-712 Tee mates **1/16 in (1.5875 mm) OD tubing** at each 1/4-28 flat-bottom port via a
-flangeless ferrule (XP-235). The KIMBLE glass OD depends on the unresolved scenario:
+- The mixing tee is the **existing laboratory IDEX/Upchurch P-712** (not a new purchase and not a custom 3D-printed tee). Owner supplied its product photograph and catalog details.
+- The selected Rev B glass is **KIMBLE 34500-99**, manufacturer K1 basis: 100 mm length, 1.5–1.8 mm **ID**, nominal 0.20 mm wall, calculated 1.9–2.2 mm **OD**. Catalog/distributor descriptions differ: refer to `revb_capillary.py` for the preserved K2 scenario; do not silently treat a different catalog basis as actual measured glass.
+- Manufacturer/catalog interface for P-712: 1/4-28 flat-bottom ports, 1/16 inch = **1.5875 mm OD** tubing, **0.50 mm through-hole**, swept volume 2.9 µL. The maximum 69 bar / 1000 psi is a **tee component** catalog claim, NOT the assembled glass system's allowed operating pressure.
+- The photo and product listing do **not** supply certified external tee-body dimensions. The 3D tee uses the official nominal ports but a clearly marked **ASSUMED exterior envelope**.
 
-| Scenario | Glass OD (mm) | vs P-712 1/16″ port (1.5875 mm) | Direct fit? |
-|---|---|---|---|
-| K2 low  | 1.5 | 0.09 mm under | marginal — a 1/16″ ferrule may grip with a gap; needs test |
-| K2 high | 1.8 | 0.21 mm over | **no** — larger than the 1/16″ bore |
-| K1 low  | 1.9 | 0.31 mm over | **no** |
-| K1 high | 2.2 | 0.61 mm over | **no** |
+Manufacturer source for glass: https://www.dwk.com/kimble-melting-point-capillary-tube-open-at-both-ends-020-mm-wall-34500-99
 
-So in every scenario except the very low end of K2, the glass OD **exceeds** the P-712's native
-1/16″ tubing bore. The P-712 ports must not be re-drilled or re-threaded (ECR §5), so the glass
-cannot be forced into the 1/16″ port — an adapter or a different Tee is required.
+Owner-provided P-712 catalog: https://chromtech.com/p-712-tee-assembly-14-28-116in-peek-020-thru-h
 
-## 2. Candidate solution categories (each must be verified before procurement)
+## Manufacturer-dimensioned compatibility screen
 
-Prioritize keeping the P-712 (ECR §5), then fall back to an alternative Tee only if it cannot
-accommodate the measured tube.
+| Quantity | Nominal / range |
+|---|---|
+| P-712 compatible tubing OD | 1.5875 mm |
+| KIMBLE K1 outside diameter | 1.9–2.2 mm |
+| Difference: glass OD − tee tubing OD | **+0.3125 to +0.6125 mm** |
+| KIMBLE bore ID | 1.5–1.8 mm |
+| Direct insertion of glass in P-712 1/16-in port | **NOT COMPATIBLE** |
+| Type and rating of an intermediate glass connector | **UNKNOWN / NOT SELECTED** |
+| Volume of complete tee-to-glass transition | **UNKNOWN** |
+| Catalog tee volume alone | **2.9 µL** |
 
-1. **1/8″ Tee path (for K1 / K2-high, ~1.8–2.2 mm glass).** IDEX P-713 is the same assembly family
-   for **1/8 in (3.175 mm)** OD tubing. A 1/8″ flangeless ferrule plus a sleeve sized to the measured
-   glass OD could seat a ~2 mm tube. Trade-off: the P-713 through-hole is 1.25 mm and swept volume
-   17.5 µL (vs the P-712's 0.50 mm / 2.9 µL) — more dead volume. *Candidate — verify sleeve part and
-   bore against measured OD.*
-2. **Sleeve/adapter into the 1/16″ or 1/8″ ferrule.** A PEEK/FEP sleeve whose OD matches the fitting
-   and whose ID matches the measured glass OD. *Candidate — needs a real part with a documented ID ≈
-   measured glass OD and an OD matching the chosen ferrule.*
-3. **Reduction union / low-dead-volume union** between a short 1/16″ transition tube and the glass.
-   *Candidate — adds a joint and dead volume; quantify before adopting.*
-4. **Short intermediate tubing transition:** a 1/16″ PEEK/PTFE tube from the P-712 to a separate
-   glass-receiving fitting. *Candidate — simplest to source but adds dead volume and a second seal.*
-5. **Alternative commercial Tee geometry** sized for the measured glass OD, only if the P-712/P-713
-   family cannot seat it. *Candidate.*
+A sleeve intended for the 1/16-inch tee port cannot enlarge that port to fit a 1.9–2.2 mm glass tube. The connection needs a short 1/16-inch OD PEEK/stainless compatible tube *plus a separate independently specified glass-receiving fitting*, or another professionally engineered solution; no alternative tee is selected here.
 
-## 3. Comparison criteria (ECR §5) — to be filled once candidates are real parts
+## Digital CAD implementation
 
-| Candidate | Dim. compat. | Availability | Dead vol. | Assembly | Cost | Optical clr. | Thermal | Seal integ. | Serviceability |
-|---|---|---|---|---|---|---|---|---|---|
-| 1/8″ P-713 + sleeve | pending measured OD | — | 17.5 µL + sleeve | — | — | — | — | nonpressurized only | — |
-| Sleeve into 1/16″ | pending | — | low | — | — | — | — | nonpressurized only | — |
-| Reduction union | pending | — | union-dependent | — | — | — | — | nonpressurized only | — |
-| Intermediate tube | pending | — | tube + 2 seals | — | — | — | — | nonpressurized only | — |
-| Alt. Tee | pending | — | — | — | — | — | — | — | — |
+`src/mh100/cad/revb_stage.py` models the lab tee as a catalog-port surrogate. The component currently named `cots_connection_transition` represents ONLY a short, hollow **1/16-inch OD outlet reference tubing stub**, deliberately ending **1.0 mm before** the KIMBLE glass inlet. The gap is **open and not sealed**. Its illustrative 0.50 mm ID follows the tee bore only as drawing convention; it is NOT an approved tubing ID, ordered part, seal or operating connection.
 
-## 4. Hard constraints
+`tests/test_revb_stage_clearance.py` checks the 1.0 mm gap and no volumetric overlap at both manufacturer-range glass OD endpoints and midpoint. Passing a CAD check means geometry is internally consistent, not leak-tight. STEP/STL/GLB preview artifacts are generated from source by `scripts/regenerate_revb_stage.py`.
 
-- Do **not** re-drill or re-thread the P-712 ports (ECR §5).
-- Do **not** invent a pressure-capable glass seal (ECR §5, §13). Every seal here is for nonpressurized
-  flow visualization only.
-- Do **not** mark any adapter procurement-ready without a real manufacturer, part number, and
-  dimensional compatibility documented against measured tube dimensions.
-- For the first prototype, avoid unsupported permanent adhesive joints (ECR §5).
+## Commercial fitting verification required for V1 nonpressurized functional assembly
 
-## 5. Next action
+A future COTS selection must provide **manufacturer, exact model, dimensioned drawing, compatible glass OD range, insertion/retention details, corresponding 1/16-inch tube connection, joining method, material compatibility, disassembly instructions and recorded nonpressurized bench fit**. Do not assume arbitrary ferrule compression on thin melting-point glass is safe. OD measured in the actual received lot becomes a final acceptance check rather than a blocker to preliminary parametric design.
 
-After receiving inspection resolves the OD, select one candidate, obtain the real part number and
-its dimensioned drawing, confirm ID ≈ measured glass OD and OD ≈ ferrule bore, fill the comparison
-table, and only then mark it procurement-ready. Any methane-rated version is a separate
-pressure-boundary engineering effort with institutional approval (ECR §13).
+For methane service the KIMBLE melting-point tube itself is not assigned a working-pressure rating and the full capillary/fitting/tee/valve/relief path remains **BLOCKED** pending a separately rated design and written NYU authorization. Never infer service pressure from the P-712 69 bar catalog maximum.
+
+## Frozen choice
+
+**Keep P-712.** Do not substitute a P-713, drill/modify the lab tee, print a pressure-bearing adapter, or portray the temporary 1.0 mm CAD gap as a seal. An alternate tee would require an explicit new owner engineering change request.
