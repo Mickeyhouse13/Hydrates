@@ -1,0 +1,54 @@
+name: MH-100 Full Experimental Portal Restore
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "engineering-portal/**"
+      - "scripts/build_full_webapp.mjs"
+      - "vercel.json"
+      - ".github/workflows/full-experimental-webapp.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore-full-webapp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install exact original React app dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Typecheck and compile complete experimental portal
+        working-directory: frontend
+        run: npm run build
+      - name: Frontend unit and route tests
+        working-directory: frontend
+        run: |
+          npx vitest run
+          npm run lint
+      - name: Assemble single domain with the preserved 3D engineering viewer
+        run: node scripts/build_full_webapp.mjs
+      - name: Check the two exact publication roots and evidence assets
+        run: |
+          test -s frontend/dist/index.html
+          test -s frontend/dist/engineering/index.html
+          test -s frontend/dist/engineering/revb_stage.glb
+          test -s frontend/dist/engineering/RESTORE_MANIFEST.json
+          test -s frontend/dist/engineering/monitoring.js
+      - name: Publish review-only website package (NO LIVE telemetry or pressure permission)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mh100-full-portal-with-cad-offline-cloud-preview
+          path: frontend/dist/
+          retention-days: 21
+          if-no-files-found: error
