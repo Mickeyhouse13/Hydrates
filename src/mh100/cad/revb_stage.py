@@ -31,7 +31,7 @@ def build_stage(platform: CapillaryPlatform | None = None, od_mm: float | None =
     parts: list[Part] = []
 
     # --- glass capillary (transparent) ---
-    parts.append(Part("glass_capillary", tube_x(-halfL, halfL, 0, 0, od_mm, id_mm), "fused_silica", "fluidic",
+    parts.append(Part("glass_capillary", tube_x(-halfL, halfL, 0, 0, od_mm, id_mm), "borosilicate", "fluidic",
                       transparent=True, notes=f"KIMBLE 34500-99 borosilicate, OD {od_mm:.2f} mm ref (1.9-2.2), ID {id_mm:.2f}, "
                                               "wall 0.20; PUBLISHED-UNVERIFIED until receiving inspection"))
 
