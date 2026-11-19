@@ -38,8 +38,8 @@ const NAV = [
   { to: '/hydrodynamics', label: 'Hydrodynamics', icon: IconDroplet },
   { to: '/hydrate', label: 'Hydrate Growth', icon: IconFlask },
   { to: '/thermal', label: 'Thermal & Pressure', icon: IconTemperature },
-  { to: '/experiments', label: 'Experiments', icon: IconChartLine },
-  { to: '/protocols', label: 'Protocol Explorer', icon: IconListCheck },
+  { to: '/experiments', label: 'Experimental Portal', icon: IconChartLine },
+  { to: '/protocols', label: 'Protocols & Run Control', icon: IconListCheck },
   { to: '/comparison', label: 'Method Comparison', icon: IconArrowsLeftRight },
   { to: '/kinetics', label: 'Kinetics & Figure Studio', icon: IconMathFunction },
   { to: '/setup', label: 'Instrument Setup', icon: IconSettings },
@@ -114,10 +114,8 @@ export function Layout({ mode, connected }: Props) {
         <ScrollArea>
           <NavLink
             component="a"
-            href="https://mh100-reactor-viewer.vercel.app"
-            target="_blank"
-            rel="noopener noreferrer"
-            label="Engineering & CAD (web)"
+            href="/engineering/"
+            label="Engineering & 3D CAD"
             leftSection={<IconCube size={18} />}
           />
           {NAV.map((n) => (
