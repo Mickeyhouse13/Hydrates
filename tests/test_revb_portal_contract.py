@@ -14,7 +14,8 @@ def test_revb_portal_has_engineering_pages():
 def test_revb_viewer_uses_local_asset_and_provisional_warnings():
     viewer = (ROOT / "engineering-portal" / "revb_viewer.html").read_text()
     assert "./revb_stage.glb" in viewer
-    assert "CAD snapshot regenerated" in viewer\n    assert "NOT qualified" in viewer
+    assert "CAD snapshot regenerated" in viewer
+    assert "NOT qualified" in viewer
     assert "pressure" in viewer.lower()
     assert (ROOT / "outputs" / "revb" / "stage" / "revb_stage.glb").is_file()
 
