@@ -1,0 +1,36 @@
+# MH-100 engineering portal deployment
+
+This is a **read-only engineering design review**, not the local laboratory monitoring application and not a methane/pressure approval.
+
+## Static deployment contract
+
+Deploy these files **together** at the deployment root (same origin):
+
+| Web path | Repository source |
+|---|---|
+| `/index.html` | `engineering-portal/index.html` |
+| `/revb_viewer.html` | `engineering-portal/revb_viewer.html` |
+| `/revb_stage.glb` | `outputs/revb/stage/revb_stage.glb` |
+| `/revb_stage_assembled.png` | `outputs/revb/revb_stage_assembled.png` |
+| `/revb_stage_exploded.png` | `outputs/revb/revb_stage_exploded.png` |
+| `/revb_inlet_p712.png` | `outputs/revb/revb_inlet_p712.png` |
+| `/vendor/three/*` | `src/mh100/viz/vendor/three/*`, including MIT LICENSE |
+
+Vendored Three.js files must include the **full** `three.module.js` (~1.27 MB text), `OrbitControls.js`, `GLTFLoader.js`, and `BufferGeometryUtils.js`. A zero-byte core asset produces a blank or broken 3D viewer.
+
+Prefer a full-page link to `/revb_viewer.html`; **do not iframe another protected Vercel deployment**. Such a frame can show a browser blocked-page icon even when the model itself is valid. Keep authentication configured at the Vercel project; do not expose control APIs to the public review site.
+
+The 3D page shows a static CAD preview until WebGL and the GLB both load successfully. If the browser blocks graphics, the static preview remains visible.
+
+Do not change the KIMBLE geometry or physical validation gates to fix a browser presentation bug. Current design baseline is K1, computed OD 1.9–2.2 mm, 2.05 mm reference midpoint; commercial connecting hardware remains illustrative only.
+
+## Verification before release
+
+1. Check deployment has every asset above and none is empty.
+2. Test Overview, Assembly, BOM, Calculations, Validation and Documentation navigation.
+3. Test `/revb_viewer.html` directly in the project owner's signed-in browser.
+4. Confirm a visible fallback when WebGL/GLB is unavailable; confirm no cross-origin iframe.
+5. Confirm liquid-only residence time math stays labeled as a reference, not a two-phase result.
+6. Confirm no methane/pressure authorization or hardware control APIs are exposed.
+
+The application is **not** the same as the authenticated local React/FastAPI laboratory-monitoring system. Physical fitting, glass integrity, thermal clamp/heating, Raman and microscope fit, printed coupons, and institutional authorization require independent laboratory tests.
