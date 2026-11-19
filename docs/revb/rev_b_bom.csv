@@ -1,7 +1,7 @@
 item_id,component,manufacturer_or_material,part_number,quantity,classification,procurement_state,geometry_source,qualification_status,notes
 RB-001,KIMBLE glass capillary,DWK Life Sciences,34500-99,1,PURCHASED_COTS,SELECTED,Manufacturer-K1-plus-assumed-midpoint,NONPRESSURIZED_ONLY,"100 mm; ID 1.5-1.8 mm; wall 0.20 mm nominal; OD 1.9-2.2 mm derived; exact tube measured OD unknown"
-RB-002,PEEK mixing tee,IDEX Health & Science,P-712,1,PURCHASED_COTS,SELECTED,CATALOG_PORTS_EXTERIOR_ENVELOPE,ASSEMBLY_UNQUALIFIED,"1/16-in tubing ports; 0.50 mm thru bore; PEEK; nominal swept 2.9 uL"
-RB-003,COTS tee-to-glass connection,Not selected,NOT_SELECTED,1,REFERENCE_ONLY,NOT_SELECTED,ILLUSTRATIVE_ONLY,BLOCKED,"Not a manufacturer-verified glass compression seal; exclude from purchase list"
+RB-002,PEEK mixing tee (existing lab stock),IDEX Health & Science,P-712,1,OWNER_SUPPLIED_COTS,AVAILABLE_IN_LAB_OWNER_REPORTED,CATALOG_PORTS_EXTERIOR_ASSUMED,ASSEMBLY_UNQUALIFIED,"Owner-supplied product ID; do NOT repurchase; 1/16-in nominal tubing ports; 0.50 mm thru bore; 2.9 uL tee volume; 69 bar catalog tee rating does NOT rate glass connections"
+RB-003,COTS tee-to-glass connection,Not selected,NOT_SELECTED,1,REFERENCE_ONLY,NOT_SELECTED,OPEN_UNCONNECTED_GAP_MODEL,BLOCKED,"CAD now intentionally shows 1.0 mm open axial gap: not a real connector or seal; identify an actual commercial 1/16in-to-glass transition; exclude from purchase list"
 RB-004,Glass cartridge,PEEK,CUSTOM,1,CUSTOM_DESIGN,DESIGN_ONLY,REV_B_OCC,NOT_FIT_TESTED,"Grooved replaceable cartridge; verify retention and thermal contact"
 RB-005,Copper cold rail,Copper,CUSTOM,1,CUSTOM_DESIGN,DESIGN_ONLY,REV_B_OCC,NOT_FIT_TESTED,"Re-evaluate glass thermal path and cartridge-rail contact"
 RB-006,Cold spreader,Copper,CUSTOM,1,CUSTOM_DESIGN,DESIGN_ONLY,REV_B_OCC,NO_PRELOAD_VERIFICATION,"12 mm rail to 40 mm TEC interface"
