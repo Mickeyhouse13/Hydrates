@@ -36,9 +36,12 @@ def build_stage(platform: CapillaryPlatform | None = None, od_mm: float | None =
                                               "wall 0.20; PUBLISHED-UNVERIFIED until receiving inspection"))
 
     # --- replaceable PEEK cartridge with a groove cradling the tube ---
-    cart = box(-52, 52, -8, 8, -6, R + 0.5).cut(cyl_x(-53, 53, 0, 0, od_mm + 0.2))
+    # Seat the cartridge on TOP of the rail (rail top z=-0.6 mm). The former
+    # z=-6 lower face overlapped the entire copper rail volume and was only an
+    # illustrative envelope, not a valid interference-free assembly.
+    cart = box(-52, 52, -8, 8, -0.6, R + 0.5).cut(cyl_x(-53, 53, 0, 0, od_mm + 0.2))
     parts.append(Part("glass_cartridge", cart, "peek", "structure", provisional=True,
-                      notes=f"replaceable cartridge; groove {od_mm + 0.2:.2f} mm for the glass tube (seat clearance 0.1/side)"))
+                      notes=f"replaceable cartridge above copper rail z=-0.6 mm; groove {od_mm + 0.2:.2f} mm for glass tube (nominal radial clearance 0.1 mm; fit and retention UNVERIFIED)"))
 
     # --- copper cold rail (grooved) under the capillary ---
     rail = box(-48, 48, -6, 6, -6.0, -0.6).cut(cyl_x(-49, 49, 0, 0, od_mm + 0.2))
