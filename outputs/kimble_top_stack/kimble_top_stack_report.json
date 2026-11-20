@@ -1,0 +1,136 @@
+{
+  "release_state": "PLANNING_ONLY",
+  "selected_tec": "TR060-6.5-40-01LS",
+  "stack_heights_mm": {
+    "-01/-01S": {
+      "capillary_center_z": 28.0,
+      "tec_top_z": 27.04,
+      "per_od": {
+        "min": {
+          "od": 1.9,
+          "capillary_bottom_z": 27.05,
+          "gap_to_tec": 0.01
+        },
+        "ref": {
+          "od": 2.05,
+          "capillary_bottom_z": 26.975,
+          "gap_to_tec": -0.065
+        },
+        "max": {
+          "od": 2.2,
+          "capillary_bottom_z": 26.9,
+          "gap_to_tec": -0.14
+        }
+      }
+    },
+    "-01L/-01LS (lapped)": {
+      "capillary_center_z": 28.0,
+      "tec_top_z": 26.91,
+      "per_od": {
+        "min": {
+          "od": 1.9,
+          "capillary_bottom_z": 27.05,
+          "gap_to_tec": 0.14
+        },
+        "ref": {
+          "od": 2.05,
+          "capillary_bottom_z": 26.975,
+          "gap_to_tec": 0.065
+        },
+        "max": {
+          "od": 2.2,
+          "capillary_bottom_z": 26.9,
+          "gap_to_tec": -0.01
+        }
+      }
+    }
+  },
+  "glass_bend_stress_MPa_if_tec_lifts_capillary": {
+    "-01/-01S": {
+      "min": 0.0,
+      "ref": 59.9,
+      "max": 138.5
+    },
+    "-01L/-01LS (lapped)": {
+      "min": 0.0,
+      "ref": 0.0,
+      "max": 9.9
+    }
+  },
+  "glass_allowable_MPa_ASM": 7.0,
+  "cold_cap": {
+    "material": "copper C110 (alt. 6061-T6 aluminium)",
+    "bbox_mm": [
+      -11.0,
+      -22.0,
+      26.91,
+      29.0,
+      18.0,
+      30.911
+    ],
+    "groove_w_mm": 2.4,
+    "groove_depth_mm": 2.34,
+    "view_slot_mm": [
+      1.4,
+      12.0
+    ],
+    "view_slot_retains_capillary": true,
+    "view_slot_vs_id_min": true,
+    "thermistor_bore": {
+      "dia_mm": 2.5,
+      "depth_mm": 14.0,
+      "z_mm": 29.21,
+      "note": "MP-2444 probe diameter ASM - confirm before machining"
+    },
+    "optical_axis_ASM": "slot centred on TEC/block centre; confirm against M-013"
+  },
+  "marlow_tr060_6_5_40": {
+    "datasheet": {
+      "Imax_A": 6.5,
+      "Vmax_V_at_27C": 15.8,
+      "dTmax_C_at_27C": 76,
+      "Qmax_W_at_27C": 61,
+      "R_ac_ohm": 2.1
+    },
+    "ideal_cold_side_at_Imax": [
+      {
+        "heat_load_W": 0.0,
+        "ideal_cold_side_C": -49.0
+      },
+      {
+        "heat_load_W": 2.0,
+        "ideal_cold_side_C": -46.5
+      },
+      {
+        "heat_load_W": 5.0,
+        "ideal_cold_side_C": -42.8
+      },
+      {
+        "heat_load_W": 10.0,
+        "ideal_cold_side_C": -36.5
+      }
+    ],
+    "note": "Ideal datasheet line; real cold side is warmer by interface and water-block resistance. Plan on about -20 to -30 C until measured."
+  },
+  "controller_requirements": {
+    "type": "bipolar (heat/cool) linear or PWM PID - Marlow cautions against ON/OFF",
+    "min_current_A": 6.5,
+    "min_voltage_V": 16.0,
+    "recommended_limits": {
+      "current_A": 5.5,
+      "voltage_V": 15.0
+    },
+    "existing": "TE Technology RS485 PID (model unidentified) + MP-2444 thermistor; TC-720 (20 A/28 V) or TC-36-25 class both cover this TEC"
+  },
+  "humidity_control": {
+    "method": "dry N2 purge into sealed lid + dew-point sensor; enclosure dew point must stay below cold-cap setpoint by >= 5 C",
+    "status": "lid/purge part pending hold-down decision"
+  },
+  "pressure": "KIMBLE glass path is NONPRESSURIZED only; pressurised methane hydrate requires the fused-silica cartridge.",
+  "open_items": [
+    "Measure water-block thickness and TEC suffix: capillary-to-TEC gap is within +/-0.15 mm and sets glass bending stress.",
+    "Confirm MP-2444 probe diameter and controller model/limits.",
+    "Clamp/lid hold-down: PlatformV5 has no fastener points (mesh genus 0).",
+    "Printed parts near the cap: limit heating setpoint (PLA softens ~55 C) or print in PETG/ASA/PC."
+  ]
+}
