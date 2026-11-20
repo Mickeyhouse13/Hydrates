@@ -171,7 +171,7 @@ Thermal module boundaries:
 - Metal thermal core: cold rail, spreader, heater interface, TEC faces, hot spreader and heat sink.
 - Printed/modular structure: microscope adapter, guards, service lid, cable/strain relief, insulation retainers, and cartridge handles.
 - Protected reused interface: the original PlatformV5 heat-sink gap/holder for the same existing heat sink; carry it into the revised stage as controlled reference geometry and verify it physically before release.
-- Standalone platform: microscope mounting structure, optical opening, heat-sink receiver, connector-sleeve gaps and removable-clamp reaction features only. It remains a complete mountable part when all accessories are removed.
+- Standalone platform: microscope mounting structure, top-side optical clearance (top-lit; no through-opening), heat-sink receiver, connector-sleeve gaps and removable-clamp reaction features only. It remains a complete mountable part when all accessories are removed.
 - Separate stack assembled onto the platform: purchased 40 x 80 water-cooling block inserted into the preserved original receiver, purchased Marlow TEC on top, removable spreader/capillary cartridge, service lid/window, hoses and clamps. Neither the heat sink nor the TEC is redesigned as a custom platform feature.
 - Dry-N2 enclosure: non-pressure volume with purge inlet/outlet, measured dew point, warm-window option, and drainage/condensate inspection.
 - Electrical protection: independent current/temperature limits, sensor fault detection, overtemperature protection, and safe state external to the web app.

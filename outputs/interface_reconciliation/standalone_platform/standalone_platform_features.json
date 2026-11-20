@@ -1,0 +1,100 @@
+{
+  "release_state": "PLANNING_ONLY",
+  "source": {
+    "file": "PlatformV5.stl",
+    "sha256": "566886F43FA5A11CB98926391A3177EEA3C344F88654D54FC457DC7DD9303781",
+    "evidence_class": "ED"
+  },
+  "platform_body": {
+    "triangles": 3612,
+    "envelope_min_mm": [
+      -42.0,
+      -77.0,
+      -0.0
+    ],
+    "envelope_max_mm": [
+      60.0,
+      58.0,
+      15.5
+    ],
+    "genus": 0,
+    "optical_through_opening": false,
+    "geometry_modified": false,
+    "optical_access": "from above (camera/objective and illumination); through-opening not required (UR 2026-11-20)"
+  },
+  "detached_shells_removed_from_platform": [
+    {
+      "triangles": 12,
+      "min_mm": [
+        3.0,
+        -70.503,
+        10.998
+      ],
+      "max_mm": [
+        15.0,
+        -62.503,
+        19.0
+      ],
+      "role": "lies within inlet-sleeve position; exported as separate part"
+    }
+  ],
+  "decoded_receivers_mm": {
+    "heat_sink_channel": {
+      "x_min": -11.252,
+      "x_max": 29.253,
+      "width": 40.505,
+      "y_min": -77.0,
+      "y_max": 38.002,
+      "length": 115.002,
+      "floor_z": 10.996,
+      "depth": 4.504,
+      "open_at_y_min": true,
+      "open_at_y_max": false
+    },
+    "connector_sleeve_gap": {
+      "x_min": 2.699,
+      "x_max": 15.301,
+      "width": 12.602,
+      "y_min": 38.002,
+      "y_max": 58.0,
+      "length": 19.998,
+      "floor_z": 10.998,
+      "depth": 4.502,
+      "open_at_y_min": false,
+      "open_at_y_max": true
+    },
+    "top_z": 15.5
+  },
+  "capillary_axis_in_v5_frame": {
+    "direction": "Y",
+    "x_mm": 9.000499999999999,
+    "note": "Registry X axis = V5 Y axis; frame transform not yet datumed (M-013/C-007)."
+  },
+  "fit_checks_mm": {
+    "water_block_width_clearance_total": 0.505,
+    "water_block_length_fits_channel": true,
+    "water_block_protrusion_above_platform_top": 7.496,
+    "sleeve_reduced_width_clearance_total": 0.602,
+    "sleeve_full_width_clearance_total": -1.398,
+    "sleeve_length_clearance": -0.002,
+    "inlet_sleeve_width_clearance_in_channel_total": 28.505,
+    "inlet_sleeve_contains_detached_shell": true,
+    "min_nozzle_center_spacing_to_straddle_inlet_sleeve": 21.5,
+    "photo_estimate_UR": {
+      "nozzle_center_spacing": 27.5,
+      "clear_gap_between_barbs": 18.0,
+      "nozzle_tip_y": -57.998,
+      "detached_shell_y_min_max": [
+        -70.503,
+        -62.503
+      ],
+      "note": "Photo confirms block seated against the closed channel end, nozzles toward the open end, V5 nub just beyond the nozzle tips on the capillary axis. Scaled +/-2 mm; measure for T-006."
+    }
+  },
+  "open_items": [
+    "Outlet gap fits only the REDUCED (12 mm) sleeve; the FULL (14 mm) sleeve interferes.",
+    "Inlet sleeve has no keyed gap: it sits in the open channel end between the water-block nozzles; retention/anti-rotation unverified (F-012).",
+    "Nozzle centre spacing must be >= 21.5 mm to straddle a 12 mm sleeve; photo estimate ~27.5 mm (~18 mm clear) - measure (T-006).",
+    "Block seated at closed end per owner photo; TEC orientation and clamp/preload path are ASM pending T-006."
+  ]
+}

@@ -71,7 +71,8 @@ def test_platform_is_independent_and_marlow_tec_is_reference_only():
     assert "Marlow TR060-6.5-40 TEC solid geometry except a reference clearance envelope" in requirement["platform_excludes"]
     assert "purchased 40 x 80 mm water-cooling heat sink except a reference clearance envelope" in requirement["platform_excludes"]
     assert "Do not redesign either" in requirement["requirement"]
-    assert any("inlet and outlet receiver gaps" in item for item in requirement["platform_contains"])
+    assert any("outlet connector-sleeve gap" in item and "between the water-block nozzles" in item for item in requirement["platform_contains"])
+    assert requirement["owner_reports_2026_11_20"]["evidence_class"] == "UR"
 
 
 def test_new_thermal_documents_have_distinct_evidence_classes():

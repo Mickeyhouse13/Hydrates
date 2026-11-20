@@ -55,9 +55,9 @@ owner_requirements:
       without pretending to be a one-piece Linkam stage.
     platform_contains:
       - microscope mounting body and independent structural load path
-      - central optical opening and objective clearance
+      - top-side objective/camera clearance (no through-opening; imaging and illumination are from above)
       - preserved heat-sink insertion receiver and retention interfaces
-      - keyed inlet and outlet receiver gaps aligned to the capillary connection axis for the separately printed connector sleeves
+      - outlet connector-sleeve gap at the closed channel end and inlet connector-sleeve position at the open channel end between the water-block nozzles
       - mounting and load-reaction features for removable cartridges and clamps
     platform_excludes:
       - purchased 40 x 80 mm water-cooling heat sink except a reference clearance envelope
@@ -69,6 +69,16 @@ owner_requirements:
       - accessory removal does not require replacement of the platform
       - no purchased component is counted as structural material of the platform
       - assembly CAD keeps every purchased and printed service component as a separate part
+    owner_reports_2026_11_20:
+      evidence_class: UR
+      optical_path: >-
+        Light and imaging come from the top through the camera/objective. The
+        platform needs no optical through-opening; optical access is through the
+        lid/window above the capillary.
+      inlet_connector: >-
+        The inlet connector sleeve sits at the open channel end between the
+        water-block inlet/outlet nozzles. A sleeve of the 12 mm reduced size fits there.
+        The PlatformV5 detached 12 x 8 x 8 mm shell lies at this position.
 
 source_artifacts:
   platform_v5:
@@ -283,7 +293,9 @@ required_final_interfaces:
     value: null
     evidence_class: null
     allowed_final_evidence: [EM]
-    description: Condenser or illumination geometry across relevant stage travel.
+    description: >-
+      Top-lit configuration (UR 2026-11-20): confirm no below-stage illumination
+      is used and record any underside condenser/stage collision envelope across travel.
   C-007_capillary_centerline_to_datums:
     value: null
     evidence_class: null
