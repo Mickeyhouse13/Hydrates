@@ -4,6 +4,8 @@ Document status: Rev 0 planning baseline, 2026-11-20
 
 Release state: NOT fabrication-ready. Dimensions tagged TBD are intentionally unresolved. No mounting hole, pressure interface, objective clearance, or capillary seat may be released from this document without the listed evidence.
 
+Machine-readable source: `config/custom_stage_interfaces.yaml`, validated by `mh100.cad.custom_stage_interfaces`. Physical values should be captured first in `docs/qualification/templates/custom_stage_interface_measurements.csv`; the registry intentionally blocks a `FINAL_INTERFACE` state while required values are missing or supported only by inadmissible evidence.
+
 ## 1. Coordinate system and datums
 
 The revised parametric assembly shall use one stable coordinate system across PlatformV5, the microscope adapter, cartridge, thermal stack, connector brackets, CAD exports, and web metadata.

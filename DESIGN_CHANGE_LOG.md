@@ -1,6 +1,6 @@
 # MH-100 prioritized engineering change log
 
-Baseline: repository commit `94bcba3`, supplied PlatformV5 STL, and Linkam reference review dated 2026-11-20.
+Baseline: repository commit `94bcba3`, supplied PlatformV5 STL, and Linkam reference review dated 2026-11-20. The first implementation scaffold is `config/custom_stage_interfaces.yaml` plus its fail-closed validator and physical-measurement template.
 
 Status: proposed changes. No item below implies fabrication, pressure, or methane approval.
 

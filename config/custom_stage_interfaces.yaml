@@ -1,0 +1,161 @@
+schema_version: 1
+project: MH-100 custom Linkam-inspired hydrate stage
+release_state: PLANNING_ONLY
+release_note: >-
+  Interface registry only. No fabrication, pressure, methane, or hardware-validation
+  release is permitted by this file.
+
+evidence_classes:
+  MP: manufacturer-published for the exact identified component
+  ED: existing-digital measurement from a supplied or repository artifact
+  EM: existing-measured physical dimension with method and uncertainty
+  CALC: calculated from stated inputs
+  ASM: assumed design target
+  UR: user-reported observation without a traceable measurement record
+
+source_artifacts:
+  platform_v5:
+    filename: PlatformV5.stl
+    sha256: 566886F43FA5A11CB98926391A3177EEA3C344F88654D54FC457DC7DD9303781
+    evidence_class: ED
+    note: External owner-supplied STL; not copied into the repository in this increment.
+  cap500_brochure_2026:
+    filename: Linkam CAP500 stage.pdf
+    sha256: E83D482B578B9F83C8A7DE2C4EF43072FC2611C47A395913DC0F69F7D54C998E
+    evidence_class: MP
+  cap500_user_guide_2011:
+    filename: Linkam CAP500 stage user guide.pdf
+    sha256: B155403667CD869625FD06A370398C014D61EFBD3D47173A50058F12FC58D2C2
+    evidence_class: MP
+    note: Historical product generation; architecture reference only.
+
+coordinate_system:
+  x: capillary axis and nominal inlet-to-outlet flow direction
+  y: transverse direction in the microscope stage plane
+  z: positive from the microscope mounting plane toward the Raman objective
+  origin: optical-axis and capillary-centerline intersection at nominal focus
+  datums:
+    A: physical microscope adapter mounting plane
+    B: optical axis normal to datum A
+    C: capillary centerline along X
+    D: inlet connector reference plane normal to X
+    E: heat-sink and TEC mounting plane
+
+existing_digital_baseline:
+  platform_v5_overall_envelope_mm:
+    value: [102.0, 135.0, 19.0]
+    evidence_class: ED
+    source: platform_v5
+  platform_v5_main_component_envelope_mm:
+    value: [102.0, 135.0, 15.5]
+    evidence_class: ED
+    source: platform_v5
+  platform_v5_separate_component_envelope_mm:
+    value: [12.0000002, 8.0, 8.0019999]
+    evidence_class: ED
+    source: platform_v5
+  platform_v5_through_opening_detected:
+    value: false
+    evidence_class: ED
+    source: platform_v5
+    note: Main closed manifold component has genus zero; blind recesses may still exist.
+  platform_v5_reported_fits:
+    value: [camera_stage, heat_sink, capillary, connectors]
+    evidence_class: UR
+    note: Preserve these interfaces; exact datums and tolerances are not yet measured.
+  v0_2_base_envelope_mm:
+    value: [120.0, 74.0, 8.0]
+    evidence_class: ED
+    source: outputs/prototype_v0_2/BAMBU_HANDOFF/UNIVERSAL_STL/base_V0.2.stl
+  revb_base_envelope_mm:
+    value: [112.0, 52.0, 2.690001]
+    evidence_class: ED
+    source: outputs/revb/stage/stl/stage_base.stl
+    note: Rev B mounting geometry is assumed and is not the selected microscope adapter.
+
+reference_components:
+  fused_silica_finished_od_mm:
+    value: 0.363
+    tolerance_mm: 0.010
+    evidence_class: MP
+    source: supplier correspondence recorded in docs/assumptions_register.md A10
+  fused_silica_id_mm:
+    value: 0.100
+    tolerance_mm: 0.004
+    evidence_class: MP
+  kimble_k1_calculated_od_range_mm:
+    value: [1.9, 2.2]
+    evidence_class: CALC
+    source: manufacturer-published ID range plus nominal wall thickness; receiving inspection required
+  objective_10x_working_distance_mm:
+    value: 10.6
+    evidence_class: MP
+    source: Olympus MPlanN project record; installed objective still requires identification
+  objective_50x_working_distance_conflict_mm:
+    value:
+      official_range: [4.35, 5.09]
+      distributor_range: [3.76, 4.50]
+    evidence_class: MP
+    note: Conflict blocks final Z-stack release.
+  provisional_lid_port_mm:
+    value: [40.0, 14.0]
+    evidence_class: ASM
+    source: src/mh100/cad/parameters.py
+  tec_candidate_envelope_mm:
+    value: [40.0, 40.0, 3.81]
+    evidence_class: MP
+    source: Tark CP14-127-06-L1-W4.5 candidate; actual installed hardware is unverified
+
+required_final_interfaces:
+  M-010_horiba_stage_envelope:
+    value: null
+    evidence_class: null
+    allowed_final_evidence: [EM]
+    description: Stage recess or insert X/Y/Z envelope, corner radii, height and travel limits.
+  M-011_mount_hole_centers:
+    value: null
+    evidence_class: null
+    allowed_final_evidence: [EM]
+    description: Hole and slot coordinates, diameters, threads and counterbores relative to datums A/B.
+  M-012_clamp_and_no_go_zones:
+    value: null
+    evidence_class: null
+    allowed_final_evidence: [EM]
+    description: Clamp contacts, sweep, cables and moving-stage collision zones.
+  M-013_optical_axis_to_mount:
+    value: null
+    evidence_class: null
+    allowed_final_evidence: [EM]
+    description: Optical axis relative to the physical mounting interface.
+  O-010_selected_objective_envelope:
+    value: null
+    evidence_class: null
+    allowed_final_evidence: [EM, MP]
+    description: Exact model, nose profile, WD reference, focus travel and wavelength suitability.
+  O-011_lower_optics_envelope:
+    value: null
+    evidence_class: null
+    allowed_final_evidence: [EM]
+    description: Condenser or illumination geometry across relevant stage travel.
+  C-007_capillary_centerline_to_datums:
+    value: null
+    evidence_class: null
+    allowed_final_evidence: [EM]
+    description: Capillary centerline relative to A/B and actual cartridge seats.
+  F-007_connector_and_tool_envelopes:
+    value: null
+    evidence_class: null
+    allowed_final_evidence: [EM, MP]
+    description: Exact connector part numbers, planes, nut/ferrule dimensions and tool sweeps.
+  T-006_heat_sink_tec_interface:
+    value: null
+    evidence_class: null
+    allowed_final_evidence: [EM, MP]
+    description: Actual TEC/sink IDs, mounting pattern, flatness, preload and load path.
+
+release_rules:
+  final_interface_state: FINAL_INTERFACE
+  final_requires_all_required_interfaces: true
+  assumptions_allowed_for_final_interfaces: false
+  digital_geometry_is_physical_validation: false
+  software_tests_authorize_pressure_or_methane: false

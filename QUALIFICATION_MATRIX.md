@@ -17,7 +17,7 @@ Policy: fail closed. A digital model, test, render, slicer result, or web page c
 | V1-TEC-PRELOAD | OPEN | TEC envelopes and analytical load paths | Exact module/datasheet, machined load path, measured clamp force | Thermal/mechanical reviewer |
 | V1-THERMAL | OPEN | Analytical cooling/heating/humidity models | Nonpressurized reference thermometry, mapping, stability, hot-side, dew-point and fault tests | Thermal/electrical reviewer |
 | V1-OPTICAL-RAMAN | OPEN | Objective/window envelopes and optical calculations | 532 nm compatibility, clearance, FOV/video, Raman signal and calibration on installed system | Raman/microscope owner |
-| Software unit/contract tests | PARTIAL | Fail-closed evidence script plus `tests/test_qualification_evidence_gate.py`: 4 passed locally | Recreate pinned environments and execute the complete root/backend/frontend/browser/CAD suite | Software reviewer |
+| Software unit/contract tests | PARTIAL | Fail-closed evidence and custom-interface scripts plus their focused tests: 11 passed locally | Recreate pinned environments and execute the complete root/backend/frontend/browser/CAD suite | Software reviewer |
 | LIVE acquisition | OPEN | Read-only adapters and tests with synthetic fixtures | Installed-instrument commissioning, raw evidence and timebase study | Instrument owners/software reviewer |
 | PB-01 capillary rating | OPEN | Supplier dimensions only | Manufacturer pressure/service qualification for exact capillary and conditions | Pressure-boundary engineer |
 | PB-02 rated assembled components | OPEN | Several component candidates/specifications | Complete exact BOM, compatible seals and ratings for the entire wetted path | Pressure-boundary engineer |

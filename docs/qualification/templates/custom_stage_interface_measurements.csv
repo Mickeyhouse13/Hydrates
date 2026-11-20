@@ -1,0 +1,10 @@
+interface_id,datum_or_axis,quantity,nominal_or_measured_value,unit,tolerance_or_uncertainty,measurement_method,instrument,instrument_resolution,part_model_or_serial,operator,local_date,photo_or_evidence_path,reviewer,review_date,status,notes
+M-010_horiba_stage_envelope,A,stage recess or insert XYZ envelope,,mm,,,,,,,,,,,OPEN,"Include corner radii, allowable height, payload and full stage travel."
+M-011_mount_hole_centers,A/B,"hole and slot coordinates, diameters, threads and counterbores",,mm,,,,,,,,,,,OPEN,"Record each feature as a separate evidence row if needed."
+M-012_clamp_and_no_go_zones,A/B,"clamp contacts, sweep, cables and moving-stage collision zones",,mm,,,,,,,,,,,OPEN,"Photograph every relevant travel state."
+M-013_optical_axis_to_mount,A/B,optical axis relative to mounting interface,,mm,,,,,,,,,,,OPEN,"Establish with target or reticle and selected objective."
+O-010_selected_objective_envelope,B,"exact model, nose profile, WD reference, focus travel and wavelength suitability",,mm,,,,,,,,,,,OPEN,"Do not infer 532 nm suitability from an IR objective label or software listing."
+O-011_lower_optics_envelope,A/B,"condenser or illumination geometry across stage travel",,mm,,,,,,,,,,,OPEN,"Include minimum working distance and collision sweep."
+C-007_capillary_centerline_to_datums,A/B/C,capillary centerline relative to mount and optical axis,,mm,,,,,,,,,,,OPEN,"Measure each cartridge separately and record capillary lot."
+F-007_connector_and_tool_envelopes,C/D,"connector planes, nut/ferrule dimensions and tool sweeps",,mm,,,,,,,,,,,OPEN,"Include exact vendor part numbers and torque reaction path."
+T-006_heat_sink_tec_interface,A/E,"TEC and sink IDs, mounting pattern, flatness, preload and load path",,mm,,,,,,,,,,,OPEN,"Attach nameplate photos and exact datasheets."

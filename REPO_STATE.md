@@ -134,7 +134,7 @@ The repository expects Python 3.12 for CadQuery/OCP and Node 22 in CI. This work
 Consequences:
 
 - Full CAD regeneration and the complete Python/React test matrix were not claimed from this workstation during the inventory.
-- The fail-closed qualification evidence check was executed locally: `tests/test_qualification_evidence_gate.py` passed 4 tests, and the generated report confirmed evidence integrity while leaving all 15 gates open and both external authorizations NOT_GRANTED.
+- The fail-closed qualification evidence and custom-interface checks were executed locally: `tests/test_qualification_evidence_gate.py` plus `tests/test_custom_stage_interfaces.py` passed 11 tests. The reports confirmed evidence integrity, nine unresolved final mechanical interfaces, all 15 qualification gates open, and both external authorizations NOT_GRANTED.
 - Existing GitHub workflows remain the reproducible reference for Python 3.12/Node 22 execution.
 - Before geometry implementation, recreate a Python 3.12 CAD environment from `requirements-cad.txt`; do not make tests pass by weakening geometry/safety checks.
 - Before frontend implementation, use the locked `frontend/package-lock.json` and Node 22-compatible tooling.
