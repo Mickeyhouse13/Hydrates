@@ -125,6 +125,8 @@ Required architecture:
 3. Fine alignment forces applied to the cartridge body, never to bare glass.
 4. Fitting torque and tubing loads reacted by external brackets, not by the cartridge or capillary.
 5. Replaceable compliant thermal-contact element selected for compatibility and characterized for contact resistance and glass stress.
+6. The inlet T-junction, terminal connectors, nuts and ferrules are not integral features of the microscope platform or thermal stage.
+7. Connector service modules and the capillary cartridge must be removable and replaceable while the microscope platform remains mounted and its optical/thermal alignment remains undisturbed.
 
 ## 6. Continuous-flow connectors and routing
 
@@ -137,8 +139,17 @@ Required architecture:
 | F-005 | Fused-silica minimum bend radius in supplier correspondence | 42.1 mm at stated proof/lifetime condition | MP/project evidence | Apply to the exact capillary; route without side load. |
 | F-006 | Tool clearance outside enclosure | 10 mm | ASM | Replace with wrench/finger/torque-tool swept envelope from actual fittings. |
 | F-007 | Inlet/outlet connector planes relative to D/C | TBD | EM/MP required | Measure existing parts and record nut, ferrule, tube and tool envelopes. |
+| F-008 | Reduced printed connector-sleeve insertion body | 12 x 20 x 14.9 mm | ED, owner-supplied STL | Preserve as a separately printable part; do not use the overall STL envelope as the pocket size. |
+| F-009 | Full printed connector-sleeve insertion body | 14 x 20 x 14.9 mm | ED, owner-supplied STL | Preserve as a separately printable part; do not use the overall STL envelope as the pocket size. |
+| F-010 | Upper sleeve geometry, both variants | 4.2 x 20.005 x 4.2 mm | ED, owner-supplied STL | Verify bore and connector fit physically; the two disconnected-but-touching mesh shells require slicer inspection. |
+| F-011 | T-junction and connector service architecture | Separate removable module; platform remains installed | Owner requirement, 2026-11-20 | Demonstrate removal/reinstallation of the complete printed connector sleeve and fittings without replacing the platform or disturbing the optical/thermal core. |
+| F-012 | Stage receiver gaps for printed sleeves | TBD | EM required for final fit | Provide keyed insertion gaps for both variants, derived from F-008/F-009 plus measured printer/material clearance; verify with fit coupons before modifying the functional platform. |
 
-The pressure-wetted circuit must remain entirely in rated vendor hardware and qualified capillary/fittings. Printed parts may provide guards, labels, strain relief, and non-pressure alignment only.
+The service boundary is therefore:
+
+`removable inlet T-junction/connector module -> removable capillary cartridge -> fixed Linkam-inspired optical/thermal stage -> removable outlet connector module`
+
+The supplied connector sleeves are classified as separately printed service parts. Their rectangular bodies insert into replaceable receiver gaps in the stage, following the original PlatformV5 approach; they are not boolean-merged into the platform. The pressure-wetted T-junction/fittings remain separate hardware supported by those sleeves. Pocket clearance, insertion direction, retention and anti-rotation geometry remain open until the printed sleeves and a receiver coupon are physically measured. The pressure-wetted circuit must remain entirely in rated vendor hardware and qualified capillary/fittings. Printed parts may provide guards, labels, strain relief, and non-pressure alignment only.
 
 ## 7. TEC, heating, sensing, and condensation
 
@@ -149,12 +160,13 @@ The pressure-wetted circuit must remain entirely in rated vendor hardware and qu
 | T-003 | Current Rev B hot-side estimate | About 2.21 W under stated assumptions | CALC | Recompute with final loads, ambient, heater mode, contact resistance and selected sink/fan. |
 | T-004 | PT100 count/location in Rev B | Three envelopes at X -30, 0, +30 mm | ASM | Select actual sensors, attachment, calibration, wiring and reference thermometer plan. |
 | T-005 | Purge/dew-point operating margin | TBD | Requirement | Define from measured lab humidity, minimum surface temperature, leakage and purge gas certificate. |
-| T-006 | Heat-sink mounting plane/pattern E | TBD | EM required | Preserve the working PlatformV5/heat-sink fit only after recording coordinates and preload/load path. |
+| T-006 | Existing heat-sink receiver gap/holder and mounting plane E | TBD; preserve PlatformV5 feature for the same heat sink | Owner requirement + EM required | Do not resize, relocate or replace the original gap/holder. Measure the actual heat sink and PlatformV5 receiver, record coordinates/clearance/preload/load path, and verify reuse by physical fit. |
 
 Thermal module boundaries:
 
 - Metal thermal core: cold rail, spreader, heater interface, TEC faces, hot spreader and heat sink.
 - Printed/modular structure: microscope adapter, guards, service lid, cable/strain relief, insulation retainers, and cartridge handles.
+- Protected reused interface: the original PlatformV5 heat-sink gap/holder for the same existing heat sink; carry it into the revised stage as controlled reference geometry and verify it physically before release.
 - Dry-N2 enclosure: non-pressure volume with purge inlet/outlet, measured dew point, warm-window option, and drainage/condensate inspection.
 - Electrical protection: independent current/temperature limits, sensor fault detection, overtemperature protection, and safe state external to the web app.
 

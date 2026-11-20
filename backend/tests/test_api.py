@@ -39,8 +39,8 @@ async def test_stage_interface_status_is_fail_closed_and_read_only(client):
     d = r.json()
     assert d["mode"] == "SIMULATION"
     assert d["release_state"] == "PLANNING_ONLY"
-    assert d["required_interface_count"] == 9
-    assert len(d["missing_required_interfaces"]) == 9
+    assert d["required_interface_count"] == 10
+    assert len(d["missing_required_interfaces"]) == 10
     assert d["inadmissible_evidence_interfaces"] == []
     assert d["final_interface_ready"] is False
     assert d["fabrication_ready"] is False

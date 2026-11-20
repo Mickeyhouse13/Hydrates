@@ -13,6 +13,33 @@ evidence_classes:
   ASM: assumed design target
   UR: user-reported observation without a traceable measurement record
 
+owner_requirements:
+  connector_service_architecture:
+    decision_date: 2026-11-20
+    requirement: >-
+      ConnectorSleveForThickerCapillaryREDUCED.stl and
+      ConnectorSleveForThickerCapillary.stl shall remain separately printed,
+      removable service parts. The stage shall provide insertion gaps for them;
+      the sleeves, T-junction and terminal fittings shall not be integral parts
+      of the microscope platform or thermal stage. They and the capillary
+      cartridge must be serviceable while the platform remains mounted.
+    acceptance:
+      - connector brackets can be removed without removing or replacing the platform
+      - connector service does not disturb the optical axis or thermal-core alignment
+      - fitting torque and tube loads are reacted outside the capillary and cartridge
+      - pressure-wetted fittings remain separately selected and qualified vendor hardware
+  heat_sink_receiver_preservation:
+    decision_date: 2026-11-20
+    requirement: >-
+      Reuse the same existing heat sink and preserve the original PlatformV5
+      heat-sink gap/holder in the revised stage. Do not resize, relocate or
+      replace that receiver before the actual sink and holder are measured.
+    acceptance:
+      - original heat-sink receiver geometry is traceably carried into revised CAD
+      - actual heat sink and receiver dimensions and clearances are recorded
+      - physical fit is demonstrated without modifying the protected interface
+      - TEC preload and thermal load path are reviewed separately
+
 source_artifacts:
   platform_v5:
     filename: PlatformV5.stl
@@ -28,6 +55,20 @@ source_artifacts:
     sha256: B155403667CD869625FD06A370398C014D61EFBD3D47173A50058F12FC58D2C2
     evidence_class: MP
     note: Historical product generation; architecture reference only.
+  connector_sleeve_reduced:
+    filename: ConnectorSleveForThickerCapillaryREDUCED.stl
+    sha256: CE6CBBC39D4FD1EE012101C3B467790A20F5C9991AAA394F32070DB14BDF688F
+    evidence_class: ED
+    fabrication_class: PRINT
+    pressure_boundary_role: unverified; no pressure rating inferred
+    note: External owner-supplied ASCII STL; separately printed service part.
+  connector_sleeve_full:
+    filename: ConnectorSleveForThickerCapillary.stl
+    sha256: 7B57FD8292038A53F14BD9FA3378DB7120004292B64F7B974882755EE7E9738F
+    evidence_class: ED
+    fabrication_class: PRINT
+    pressure_boundary_role: unverified; no pressure rating inferred
+    note: External owner-supplied ASCII STL; separately printed service part.
 
 coordinate_system:
   x: capillary axis and nominal inlet-to-outlet flow direction
@@ -72,6 +113,27 @@ existing_digital_baseline:
     evidence_class: ED
     source: outputs/revb/stage/stl/stage_base.stl
     note: Rev B mounting geometry is assumed and is not the selected microscope adapter.
+  connector_sleeve_reduced_overall_envelope_mm:
+    value: [12.0, 20.005, 19.1]
+    evidence_class: ED
+    source: connector_sleeve_reduced
+  connector_sleeve_reduced_insertion_body_mm:
+    value: [12.0, 20.0, 14.9]
+    evidence_class: ED
+    source: connector_sleeve_reduced
+  connector_sleeve_full_overall_envelope_mm:
+    value: [14.0, 20.005, 19.1]
+    evidence_class: ED
+    source: connector_sleeve_full
+  connector_sleeve_full_insertion_body_mm:
+    value: [14.0, 20.0, 14.9]
+    evidence_class: ED
+    source: connector_sleeve_full
+  connector_sleeve_upper_geometry_mm:
+    value: [4.2, 20.005, 4.2]
+    evidence_class: ED
+    source: connector_sleeve_reduced and connector_sleeve_full
+    note: Both STLs contain two disconnected shells that touch at Z=14.9 mm; slicer inspection is required.
 
 reference_components:
   fused_silica_finished_od_mm:
@@ -146,12 +208,24 @@ required_final_interfaces:
     value: null
     evidence_class: null
     allowed_final_evidence: [EM, MP]
-    description: Exact connector part numbers, planes, nut/ferrule dimensions and tool sweeps.
+    description: >-
+      Exact part numbers, planes, bracket interface, nut/ferrule dimensions and
+      tool sweeps for separately removable T-junction/inlet and outlet modules.
+  F-012_connector_sleeve_receiver_gaps:
+    value: null
+    evidence_class: null
+    allowed_final_evidence: [EM]
+    description: >-
+      Keyed stage receiver gaps, insertion clearance, retention and anti-rotation
+      geometry for the separately printed 12 mm and 14 mm sleeve bodies.
   T-006_heat_sink_tec_interface:
     value: null
     evidence_class: null
     allowed_final_evidence: [EM, MP]
-    description: Actual TEC/sink IDs, mounting pattern, flatness, preload and load path.
+    description: >-
+      Preserved PlatformV5 heat-sink receiver gap/holder for the same existing
+      heat sink, plus actual TEC/sink IDs, coordinates, clearance, mounting
+      pattern, flatness, preload and load path.
 
 release_rules:
   final_interface_state: FINAL_INTERFACE

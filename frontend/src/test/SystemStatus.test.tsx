@@ -28,7 +28,7 @@ describe('SystemStatus custom-stage interface card', () => {
       .mockResolvedValueOnce({
         mode: 'SIMULATION',
         release_state: 'PLANNING_ONLY',
-        required_interface_count: 9,
+        required_interface_count: 10,
         missing_required_interfaces: ['M-010_horiba_stage_envelope', 'O-010_selected_objective_envelope'],
         inadmissible_evidence_interfaces: [],
         final_interface_ready: false,
@@ -44,7 +44,7 @@ describe('SystemStatus custom-stage interface card', () => {
     );
 
     expect(await screen.findByText('PLANNING ONLY')).toBeInTheDocument();
-    expect(screen.getByText('Verified final interfaces: 7 / 9')).toBeInTheDocument();
+    expect(screen.getByText('Verified final interfaces: 8 / 10')).toBeInTheDocument();
     expect(screen.getByText('M-010_horiba_stage_envelope')).toBeInTheDocument();
     expect(screen.getByText('Fabrication ready: no · Pressure or methane authorized: no')).toBeInTheDocument();
   });

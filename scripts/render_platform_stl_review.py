@@ -1,4 +1,4 @@
-"""Render a supplied binary STL as an evidence-labelled four-view review image.
+"""Render a supplied binary or ASCII STL as an evidence-labelled four-view review image.
 
 This utility does not repair, reinterpret, or modify the mesh. It exists to
 make an owner-supplied baseline visually reviewable before any interface CAD
@@ -18,22 +18,33 @@ from matplotlib.patches import Patch
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 
-def load_binary_stl(path: pathlib.Path) -> np.ndarray:
+def load_stl(path: pathlib.Path) -> np.ndarray:
     payload = path.read_bytes()
     if len(payload) < 84:
-        raise ValueError(f"{path} is too small to be a binary STL")
+        raise ValueError(f"{path} is too small to be an STL")
     triangle_count = struct.unpack_from("<I", payload, 80)[0]
     expected_size = 84 + triangle_count * 50
-    if len(payload) != expected_size:
-        raise ValueError(
-            f"binary STL size mismatch: header declares {triangle_count} triangles "
-            f"({expected_size} bytes), file has {len(payload)} bytes"
+    if len(payload) == expected_size:
+        record_type = np.dtype(
+            [("normal", "<f4", (3,)), ("vertices", "<f4", (3, 3)), ("attribute", "<u2")]
         )
-    record_type = np.dtype(
-        [("normal", "<f4", (3,)), ("vertices", "<f4", (3, 3)), ("attribute", "<u2")]
-    )
-    records = np.frombuffer(payload, dtype=record_type, count=triangle_count, offset=84)
-    return records["vertices"].astype(np.float64)
+        records = np.frombuffer(payload, dtype=record_type, count=triangle_count, offset=84)
+        return records["vertices"].astype(np.float64)
+
+    try:
+        text = payload.decode("ascii")
+    except UnicodeDecodeError as error:
+        raise ValueError(
+            f"STL is neither size-consistent binary nor ASCII: {path}"
+        ) from error
+    vertices: list[list[float]] = []
+    for line in text.splitlines():
+        fields = line.strip().split()
+        if fields and fields[0].lower() == "vertex" and len(fields) == 4:
+            vertices.append([float(value) for value in fields[1:]])
+    if not vertices or len(vertices) % 3:
+        raise ValueError(f"ASCII STL has an invalid vertex count: {path}")
+    return np.asarray(vertices, dtype=np.float64).reshape(-1, 3, 3)
 
 
 def connected_face_components(faces: np.ndarray) -> np.ndarray:
@@ -125,7 +136,7 @@ def add_projection(
 
 
 def render(input_path: pathlib.Path, output_path: pathlib.Path) -> None:
-    faces = load_binary_stl(input_path)
+    faces = load_stl(input_path)
     labels = connected_face_components(faces)
     minimum = faces.reshape(-1, 3).min(axis=0)
     maximum = faces.reshape(-1, 3).max(axis=0)
@@ -135,7 +146,7 @@ def render(input_path: pathlib.Path, output_path: pathlib.Path) -> None:
     colors = ("#d9a441", "#44a6a8", "#8c6dc2", "#d56b5d")
     figure = plt.figure(figsize=(15, 10), facecolor="#f5f7fa")
     figure.suptitle(
-        "PlatformV5 — owner-supplied STL baseline (unchanged)",
+        f"{input_path.stem} — owner-supplied STL baseline (unchanged)",
         fontsize=19,
         fontweight="bold",
         color="#17263a",

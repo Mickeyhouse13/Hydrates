@@ -22,7 +22,7 @@ def test_registry_preserves_supplied_platform_v5_digital_baseline():
 def test_current_registry_is_planning_only_and_fail_closed():
     report = I.readiness_report()
     assert report["release_state"] == "PLANNING_ONLY"
-    assert report["required_interface_count"] == 9
+    assert report["required_interface_count"] == 10
     assert set(report["missing_required_interfaces"]) == {
         "M-010_horiba_stage_envelope",
         "M-011_mount_hole_centers",
@@ -32,11 +32,36 @@ def test_current_registry_is_planning_only_and_fail_closed():
         "O-011_lower_optics_envelope",
         "C-007_capillary_centerline_to_datums",
         "F-007_connector_and_tool_envelopes",
+        "F-012_connector_sleeve_receiver_gaps",
         "T-006_heat_sink_tec_interface",
     }
     assert report["final_interface_ready"] is False
     assert report["fabrication_ready"] is False
     assert report["pressure_or_methane_authorized"] is False
+
+
+def test_owner_requires_connectors_to_be_separate_service_modules():
+    requirement = I.load_registry()["owner_requirements"]["connector_service_architecture"]
+    text = requirement["requirement"]
+    assert "separately printed" in text
+    assert "removable service parts" in text
+    assert "not be integral" in text
+    assert "platform remains mounted" in text
+    assert "ConnectorSleveForThickerCapillaryREDUCED.stl" in text
+
+
+def test_connector_sleeve_digital_insert_envelopes_are_recorded_separately():
+    baseline = I.load_registry()["existing_digital_baseline"]
+    assert baseline["connector_sleeve_reduced_insertion_body_mm"]["value"] == [12.0, 20.0, 14.9]
+    assert baseline["connector_sleeve_full_insertion_body_mm"]["value"] == [14.0, 20.0, 14.9]
+
+
+def test_owner_requires_existing_heat_sink_receiver_to_be_preserved():
+    requirement = I.load_registry()["owner_requirements"]["heat_sink_receiver_preservation"]
+    text = requirement["requirement"]
+    assert "same existing heat sink" in text
+    assert "preserve the original PlatformV5" in text
+    assert "Do not resize, relocate or replace" in text
 
 
 def test_final_interface_state_rejects_missing_measurements():
