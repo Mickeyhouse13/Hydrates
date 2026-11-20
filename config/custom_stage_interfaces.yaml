@@ -7,6 +7,7 @@ release_note: >-
 
 evidence_classes:
   MP: manufacturer-published for the exact identified component
+  VP: vendor-published for the identified product; not a manufacturer drawing
   ED: existing-digital measurement from a supplied or repository artifact
   EM: existing-measured physical dimension with method and uncertainty
   CALC: calculated from stated inputs
@@ -39,6 +40,35 @@ owner_requirements:
       - actual heat sink and receiver dimensions and clearances are recorded
       - physical fit is demonstrated without modifying the protected interface
       - TEC preload and thermal load path are reviewed separately
+  standalone_modular_platform:
+    decision_date: 2026-11-20
+    requirement: >-
+      Develop the microscope platform as an independent chassis. The purchased
+      40 x 80 mm water-cooling heat sink is a reference component only and is
+      inserted into the original PlatformV5 receiver, whose geometry is carried
+      over unchanged. The purchased Marlow TR060-6.5-40 TEC sits on top of that
+      heat sink and is also a reference component only. Do not redesign either
+      purchased thermal component or merge it into the platform. Connector
+      sleeves, T-junctions, capillary cartridge, thermal
+      spreader, lid and optical window also remain separately assembled parts.
+      The completed modular assembly shall provide CAP500-like stage functions
+      without pretending to be a one-piece Linkam stage.
+    platform_contains:
+      - microscope mounting body and independent structural load path
+      - central optical opening and objective clearance
+      - preserved heat-sink insertion receiver and retention interfaces
+      - keyed inlet and outlet receiver gaps aligned to the capillary connection axis for the separately printed connector sleeves
+      - mounting and load-reaction features for removable cartridges and clamps
+    platform_excludes:
+      - purchased 40 x 80 mm water-cooling heat sink except a reference clearance envelope
+      - Marlow TR060-6.5-40 TEC solid geometry except a reference clearance envelope
+      - connector sleeves, T-junctions, nuts, ferrules and hoses
+      - capillary cartridge, spreader, service lid and optical window
+    acceptance:
+      - platform is a standalone CAD part and remains mountable with accessories removed
+      - accessory removal does not require replacement of the platform
+      - no purchased component is counted as structural material of the platform
+      - assembly CAD keeps every purchased and printed service component as a separate part
 
 source_artifacts:
   platform_v5:
@@ -55,6 +85,20 @@ source_artifacts:
     sha256: B155403667CD869625FD06A370398C014D61EFBD3D47173A50058F12FC58D2C2
     evidence_class: MP
     note: Historical product generation; architecture reference only.
+  water_cooling_block_40x80_vendor_listing:
+    filename: >-
+      40x80mm Aluminum Water Cooling Block Liquid Cooler Plate for Peltier
+      Heatsink CPU in 40x80mm Aluminum Water Cooling Block Plate for Peltier & CPU _ Electroboat.pdf
+    sha256: 76E2888FE0C2DF6F0642679CBE78918F588A16073510856DF989B3FF6E9650CA
+    evidence_class: VP
+    note: >-
+      Retailer product-page capture, not a manufacturer drawing; dimensions have
+      no published tolerances or nozzle-center/mounting-pattern definition.
+  marlow_tr060_6_5_datasheet:
+    filename: TR060-6.5-40 temperature .pdf
+    sha256: 902ABFA9066DAF4D98AF54DE359FFAB5A591DFC17740AA1A8AC378B378B0226F
+    evidence_class: MP
+    note: II-VI Marlow Technical Data Sheet, document 102-0391 Rev E.
   connector_sleeve_reduced:
     filename: ConnectorSleveForThickerCapillaryREDUCED.stl
     sha256: CE6CBBC39D4FD1EE012101C3B467790A20F5C9991AAA394F32070DB14BDF688F
@@ -167,6 +211,47 @@ reference_components:
     value: [40.0, 40.0, 3.81]
     evidence_class: MP
     source: Tark CP14-127-06-L1-W4.5 candidate; actual installed hardware is unverified
+  water_cooling_block_body_nominal_mm:
+    value: [40.0, 80.0, 12.0]
+    evidence_class: VP
+    source: water_cooling_block_40x80_vendor_listing
+    note: Nominal retailer value only; physical receiving measurement is required.
+  water_cooling_block_nozzle_od_nominal_mm:
+    value: 9.5
+    evidence_class: VP
+    source: water_cooling_block_40x80_vendor_listing
+  water_cooling_block_hose_id_range_mm:
+    value: [7.0, 8.0]
+    evidence_class: VP
+    source: water_cooling_block_40x80_vendor_listing
+  marlow_tr060_ceramic_body_mm:
+    value: [40.13, 40.13]
+    tolerance_mm: [0.64, 0.64]
+    evidence_class: MP
+    source: marlow_tr060_6_5_datasheet
+  marlow_tr060_porch_envelope_mm:
+    value: [44.70, 40.13]
+    tolerance_mm: [0.64, 0.64]
+    evidence_class: MP
+    source: marlow_tr060_6_5_datasheet
+  marlow_tr060_thickness_by_variant_mm:
+    value:
+      01_and_01S: 4.04
+      01L_01LS_03LS_04LS: 3.91
+    tolerance_mm:
+      01_and_01S: 0.13
+      01L_01LS_03LS_04LS: 0.03
+    evidence_class: MP
+    source: marlow_tr060_6_5_datasheet
+    note: Exact installed ordering suffix is not identified; model only as a reference envelope.
+  marlow_tr060_electrical_ratings_at_27c:
+    value:
+      qmax_w: 61.0
+      imax_a: 6.5
+      vmax_vdc: 15.8
+      delta_tmax_c: 76.0
+    evidence_class: MP
+    source: marlow_tr060_6_5_datasheet
 
 required_final_interfaces:
   M-010_horiba_stage_envelope:
@@ -216,16 +301,18 @@ required_final_interfaces:
     evidence_class: null
     allowed_final_evidence: [EM]
     description: >-
-      Keyed stage receiver gaps, insertion clearance, retention and anti-rotation
-      geometry for the separately printed 12 mm and 14 mm sleeve bodies.
+      Platform inlet and outlet receiver gaps aligned to the capillary connection
+      axis, with insertion clearance, retention and anti-rotation geometry for
+      the selected separately printed 12 mm or 14 mm sleeve body.
   T-006_heat_sink_tec_interface:
     value: null
     evidence_class: null
     allowed_final_evidence: [EM, MP]
     description: >-
-      Preserved PlatformV5 heat-sink receiver gap/holder for the same existing
-      heat sink, plus actual TEC/sink IDs, coordinates, clearance, mounting
-      pattern, flatness, preload and load path.
+      Preserved PlatformV5 receiver for the separately inserted 40 x 80 mm
+      water-cooling heat sink; platform retention and hose/nozzle clearance;
+      reference envelope and uniform-clamp load path for the purchased Marlow
+      TEC placed on top. Neither purchased component is merged into the platform.
 
 release_rules:
   final_interface_state: FINAL_INTERFACE

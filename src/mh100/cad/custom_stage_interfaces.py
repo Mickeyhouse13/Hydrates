@@ -20,7 +20,7 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 DEFAULT_REGISTRY = ROOT / "config" / "custom_stage_interfaces.yaml"
 
-EVIDENCE_CLASSES = {"MP", "ED", "EM", "CALC", "ASM", "UR"}
+EVIDENCE_CLASSES = {"MP", "VP", "ED", "EM", "CALC", "ASM", "UR"}
 RELEASE_STATES = {"PLANNING_ONLY", "FIT_COUPON_ONLY", "FINAL_INTERFACE"}
 
 

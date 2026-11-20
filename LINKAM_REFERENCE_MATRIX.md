@@ -63,6 +63,8 @@ Required resolution: if a CAP500 generation is to be physically interfaced, obta
 
 ## 5. Architecture to borrow
 
+The intended result is CAP500-like at the assembled-system level, not a one-piece copy. The standalone platform supplies the microscope mount, optical opening and reusable receiver interfaces. The purchased water-cooling block inserted into the preserved original receiver, purchased Marlow TEC, thermal spreader, capillary cartridge, printed connector sleeves, fluid fittings and optical lid remain separate service parts. Neither purchased thermal component is redesigned. The completed modular assembly should provide compact capillary observation, thermal control, service access and condensation management while preserving independent replacement and separate pressure-boundary qualification.
+
 | Linkam principle | Custom implementation direction | Verification needed |
 |---|---|---|
 | Removable sample/capillary carrier | Separate, keyed cartridges for supplier-confirmed 0.363 mm fused silica and for a measured larger nonpressurized glass tube | Cartridge repeatability, retention force, no glass stress, optical-axis repeatability |

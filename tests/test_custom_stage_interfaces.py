@@ -64,6 +64,26 @@ def test_owner_requires_existing_heat_sink_receiver_to_be_preserved():
     assert "Do not resize, relocate or replace" in text
 
 
+def test_platform_is_independent_and_marlow_tec_is_reference_only():
+    requirement = I.load_registry()["owner_requirements"]["standalone_modular_platform"]
+    assert "independent chassis" in requirement["requirement"]
+    assert "reference component only" in requirement["requirement"]
+    assert "Marlow TR060-6.5-40 TEC solid geometry except a reference clearance envelope" in requirement["platform_excludes"]
+    assert "purchased 40 x 80 mm water-cooling heat sink except a reference clearance envelope" in requirement["platform_excludes"]
+    assert "Do not redesign either" in requirement["requirement"]
+    assert any("inlet and outlet receiver gaps" in item for item in requirement["platform_contains"])
+
+
+def test_new_thermal_documents_have_distinct_evidence_classes():
+    data = I.load_registry()
+    artifacts = data["source_artifacts"]
+    assert artifacts["water_cooling_block_40x80_vendor_listing"]["evidence_class"] == "VP"
+    assert artifacts["marlow_tr060_6_5_datasheet"]["evidence_class"] == "MP"
+    components = data["reference_components"]
+    assert components["water_cooling_block_body_nominal_mm"]["value"] == [40.0, 80.0, 12.0]
+    assert components["marlow_tr060_ceramic_body_mm"]["value"] == [40.13, 40.13]
+
+
 def test_final_interface_state_rejects_missing_measurements():
     data = I.load_registry()
     data["release_state"] = "FINAL_INTERFACE"

@@ -143,13 +143,13 @@ Required architecture:
 | F-009 | Full printed connector-sleeve insertion body | 14 x 20 x 14.9 mm | ED, owner-supplied STL | Preserve as a separately printable part; do not use the overall STL envelope as the pocket size. |
 | F-010 | Upper sleeve geometry, both variants | 4.2 x 20.005 x 4.2 mm | ED, owner-supplied STL | Verify bore and connector fit physically; the two disconnected-but-touching mesh shells require slicer inspection. |
 | F-011 | T-junction and connector service architecture | Separate removable module; platform remains installed | Owner requirement, 2026-11-20 | Demonstrate removal/reinstallation of the complete printed connector sleeve and fittings without replacing the platform or disturbing the optical/thermal core. |
-| F-012 | Stage receiver gaps for printed sleeves | TBD | EM required for final fit | Provide keyed insertion gaps for both variants, derived from F-008/F-009 plus measured printer/material clearance; verify with fit coupons before modifying the functional platform. |
+| F-012 | Inlet/outlet platform receiver gaps for printed sleeves | TBD | EM required for final fit | At both capillary connection ends, provide keyed insertion gaps that accept the selected F-008 or F-009 sleeve variant and align its supported connector/capillary path to datum C. Derive clearance from measured prints and fit coupons before modifying the functional platform. |
 
 The service boundary is therefore:
 
 `removable inlet T-junction/connector module -> removable capillary cartridge -> fixed Linkam-inspired optical/thermal stage -> removable outlet connector module`
 
-The supplied connector sleeves are classified as separately printed service parts. Their rectangular bodies insert into replaceable receiver gaps in the stage, following the original PlatformV5 approach; they are not boolean-merged into the platform. The pressure-wetted T-junction/fittings remain separate hardware supported by those sleeves. Pocket clearance, insertion direction, retention and anti-rotation geometry remain open until the printed sleeves and a receiver coupon are physically measured. The pressure-wetted circuit must remain entirely in rated vendor hardware and qualified capillary/fittings. Printed parts may provide guards, labels, strain relief, and non-pressure alignment only.
+The supplied connector sleeves are classified as separately printed service parts. At the capillary inlet and outlet ends, their rectangular bodies insert into platform receiver gaps following the original PlatformV5 approach; they are not boolean-merged into the platform. The capillary and connector hardware meet at these removable end modules. The pressure-wetted T-junction/fittings remain separate hardware supported by those sleeves. Pocket clearance, insertion direction, centerline alignment, retention and anti-rotation geometry remain open until the printed sleeves and receiver coupons are physically measured. The pressure-wetted circuit must remain entirely in rated vendor hardware and qualified capillary/fittings. Printed parts may provide guards, labels, strain relief, and non-pressure alignment only.
 
 ## 7. TEC, heating, sensing, and condensation
 
@@ -161,12 +161,18 @@ The supplied connector sleeves are classified as separately printed service part
 | T-004 | PT100 count/location in Rev B | Three envelopes at X -30, 0, +30 mm | ASM | Select actual sensors, attachment, calibration, wiring and reference thermometer plan. |
 | T-005 | Purge/dew-point operating margin | TBD | Requirement | Define from measured lab humidity, minimum surface temperature, leakage and purge gas certificate. |
 | T-006 | Existing heat-sink receiver gap/holder and mounting plane E | TBD; preserve PlatformV5 feature for the same heat sink | Owner requirement + EM required | Do not resize, relocate or replace the original gap/holder. Measure the actual heat sink and PlatformV5 receiver, record coordinates/clearance/preload/load path, and verify reuse by physical fit. |
+| T-007 | Purchased water-cooling block body | 40 x 80 x 12 mm nominal | VP, retailer listing | Purchased reference component only; do not redesign it. Keep the original PlatformV5 receiver geometry, and use this envelope only for reconciliation until receiving inspection. Tolerances, overall nozzle envelope, nozzle centers and mounting pattern are not supplied. |
+| T-008 | Water-block barbs and hose | 9.5 mm nominal barb OD; 7-8 mm hose ID | VP, retailer listing | Measure the actual block and include hose bend/clamp/tool sweeps outside microscope travel. |
+| T-009 | Marlow TR060 ceramic body | 40.13 +/- 0.64 mm square; porch envelope 44.70 +/- 0.64 x 40.13 +/- 0.64 mm | MP | Reference envelope only. Do not redesign or fuse into platform CAD; identify exact ordering suffix. |
+| T-010 | Marlow TR060 thickness | 4.04 +/- 0.13 mm for -01/-01S; 3.91 +/- 0.03 mm for lapped/sealed variants listed | MP | Exact installed suffix required before final stack height and clamp travel. |
 
 Thermal module boundaries:
 
 - Metal thermal core: cold rail, spreader, heater interface, TEC faces, hot spreader and heat sink.
 - Printed/modular structure: microscope adapter, guards, service lid, cable/strain relief, insulation retainers, and cartridge handles.
 - Protected reused interface: the original PlatformV5 heat-sink gap/holder for the same existing heat sink; carry it into the revised stage as controlled reference geometry and verify it physically before release.
+- Standalone platform: microscope mounting structure, optical opening, heat-sink receiver, connector-sleeve gaps and removable-clamp reaction features only. It remains a complete mountable part when all accessories are removed.
+- Separate stack assembled onto the platform: purchased 40 x 80 water-cooling block inserted into the preserved original receiver, purchased Marlow TEC on top, removable spreader/capillary cartridge, service lid/window, hoses and clamps. Neither the heat sink nor the TEC is redesigned as a custom platform feature.
 - Dry-N2 enclosure: non-pressure volume with purge inlet/outlet, measured dew point, warm-window option, and drainage/condensate inspection.
 - Electrical protection: independent current/temperature limits, sensor fault detection, overtemperature protection, and safe state external to the web app.
 
