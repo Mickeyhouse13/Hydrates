@@ -35,7 +35,7 @@
         -62.503,
         19.0
       ],
-      "role": "lies within inlet-sleeve position; exported as separate part"
+      "role": "axial stop behind the inlet sleeve (on capillary axis); exported as separate part"
     }
   ],
   "decoded_receivers_mm": {
@@ -78,7 +78,14 @@
     "sleeve_full_width_clearance_total": -1.398,
     "sleeve_length_clearance": -0.002,
     "inlet_sleeve_width_clearance_in_channel_total": 28.505,
-    "inlet_sleeve_contains_detached_shell": true,
+    "inlet_sleeve_backed_by_detached_shell": true,
+    "inlet_sleeve_y_min_max": [
+      -62.503,
+      -42.503
+    ],
+    "inlet_sleeve_to_block_face_gap": 0.505,
+    "capillary_path": "inlet sleeve -> between water-block nozzles -> over block/TEC -> outlet sleeve",
+    "sleeve_inner_face_span": 80.505,
     "min_nozzle_center_spacing_to_straddle_inlet_sleeve": 21.5,
     "min_nozzle_center_spacing_to_straddle_full_sleeve": 23.5,
     "basis": "Informational only. PlatformV5 + connector sleeves are physically fit-tested by the owner (UR 2026-11-20) and control over these mesh-derived numbers.",

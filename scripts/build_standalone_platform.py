@@ -146,12 +146,14 @@ def build(v5_path: pathlib.Path, out: pathlib.Path) -> dict:
     gx = (gap["x_min"] + gap["x_max"]) / 2
     sl_lo = (gx - SLEEVE_REDUCED_BODY_MM[0] / 2, gap["y_min"], gap["floor_z"])
     sl_hi = (gx + SLEEVE_REDUCED_BODY_MM[0] / 2, gap["y_min"] + SLEEVE_REDUCED_BODY_MM[1], gap["floor_z"] + SLEEVE_REDUCED_BODY_MM[2])
-    # Inlet sleeve (UR 2026-11-20): open channel end, between the water-block nozzles; mirrors outlet placement (ASM).
-    in_lo = (gx - SLEEVE_REDUCED_BODY_MM[0] / 2, ch["y_min"], ch["floor_z"])
-    in_hi = (gx + SLEEVE_REDUCED_BODY_MM[0] / 2, ch["y_min"] + SLEEVE_REDUCED_BODY_MM[1], ch["floor_z"] + SLEEVE_REDUCED_BODY_MM[2])
+    # Inlet sleeve (UR 2026-11-20): capillary runs inlet sleeve -> between the two water-block nozzles ->
+    # over block/TEC -> outlet sleeve. Sleeve sits between the nozzles, backed by the V5 nub (axial stop).
+    nub_y_max = max((float(s.reshape(-1, 3)[:, 1].max()) for s in detached), default=ch["y_min"])
+    in_lo = (gx - SLEEVE_REDUCED_BODY_MM[0] / 2, nub_y_max, ch["floor_z"])
+    in_hi = (gx + SLEEVE_REDUCED_BODY_MM[0] / 2, nub_y_max + SLEEVE_REDUCED_BODY_MM[1], ch["floor_z"] + SLEEVE_REDUCED_BODY_MM[2])
     shells_in_inlet = [
-        bool(np.all(s.reshape(-1, 3).min(0)[:2] >= np.array(in_lo[:2]) - 1e-3)
-             and np.all(s.reshape(-1, 3).max(0)[:2] <= np.array(in_hi[:2]) + 1e-3))
+        bool(np.isclose(s.reshape(-1, 3)[:, 1].max(), in_lo[1], atol=1e-3)
+             and abs((s.reshape(-1, 3)[:, 0].min() + s.reshape(-1, 3)[:, 0].max()) / 2 - gx) < 0.5)
         for s in detached
     ]
 
@@ -180,7 +182,7 @@ def build(v5_path: pathlib.Path, out: pathlib.Path) -> dict:
         "detached_shells_removed_from_platform": [
             {"triangles": int(len(s)), "min_mm": s.reshape(-1, 3).min(0).round(3).tolist(),
              "max_mm": s.reshape(-1, 3).max(0).round(3).tolist(),
-             "role": "lies within inlet-sleeve position; exported as separate part" if inside
+             "role": "axial stop behind the inlet sleeve (on capillary axis); exported as separate part" if inside
              else "unidentified; exported as separate part"}
             for s, inside in zip(detached, shells_in_inlet)
         ],
@@ -195,7 +197,11 @@ def build(v5_path: pathlib.Path, out: pathlib.Path) -> dict:
             "sleeve_full_width_clearance_total": round(gap["width"] - SLEEVE_FULL_BODY_MM[0], 3),
             "sleeve_length_clearance": round(gap["length"] - SLEEVE_REDUCED_BODY_MM[1], 3),
             "inlet_sleeve_width_clearance_in_channel_total": round(ch["width"] - SLEEVE_REDUCED_BODY_MM[0], 3),
-            "inlet_sleeve_contains_detached_shell": all(shells_in_inlet),
+            "inlet_sleeve_backed_by_detached_shell": all(shells_in_inlet),
+            "inlet_sleeve_y_min_max": [round(in_lo[1], 3), round(in_hi[1], 3)],
+            "inlet_sleeve_to_block_face_gap": round(wb_lo[1] - in_hi[1], 3),
+            "capillary_path": "inlet sleeve -> between water-block nozzles -> over block/TEC -> outlet sleeve",
+            "sleeve_inner_face_span": round(sl_lo[1] - in_hi[1], 3),
             "min_nozzle_center_spacing_to_straddle_inlet_sleeve": SLEEVE_REDUCED_BODY_MM[0] + WATER_BLOCK_NOZZLE_OD_MM,
             "min_nozzle_center_spacing_to_straddle_full_sleeve": SLEEVE_FULL_BODY_MM[0] + WATER_BLOCK_NOZZLE_OD_MM,
             "basis": "Informational only. PlatformV5 + connector sleeves are physically fit-tested by the owner "

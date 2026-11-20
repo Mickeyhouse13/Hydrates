@@ -61,6 +61,8 @@ def test_top_lit_optics_and_inlet_sleeve_between_nozzles():
     assert report["platform_body"]["optical_through_opening"] is False
     assert "from above" in report["platform_body"]["optical_access"]
     fit = report["fit_checks_mm"]
-    assert fit["inlet_sleeve_contains_detached_shell"] is True
+    assert fit["inlet_sleeve_backed_by_detached_shell"] is True
+    assert 0 <= fit["inlet_sleeve_to_block_face_gap"] < 1.0
+    assert abs(fit["sleeve_inner_face_span"] - 80.5) < 0.1
     assert fit["min_nozzle_center_spacing_to_straddle_inlet_sleeve"] == 21.5
     assert fit["photo_estimate_UR"]["nozzle_center_spacing"] >= fit["min_nozzle_center_spacing_to_straddle_inlet_sleeve"]

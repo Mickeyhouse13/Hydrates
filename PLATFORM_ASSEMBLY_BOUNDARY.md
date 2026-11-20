@@ -71,7 +71,9 @@ Receivers decoded from the mesh (V5 frame; the capillary runs along V5 Y at X = 
 |---|---|---|---|
 | Heat-sink channel | 40.5 W x 115 L, open at Y = -77, closed at Y = 38 | 11.0 / 4.5 | 40 x 80 x 12 block: 0.5 mm total width clearance; protrudes 7.5 mm above the 15.5 mm top |
 | Outlet connector-sleeve gap | 12.6 W x 20 L, open at Y = 58 | 11.0 / 4.5 | Seats the 12 mm REDUCED sleeve with 0.6 mm total clearance |
-| Inlet sleeve position | Open channel end, Y -77 to -57, between the water-block nozzles | 11.0 | A 12 mm sleeve fits (owner report). Straddling it needs nozzle center spacing >= 21.5 mm. The owner photo estimates ~27.5 mm (~18 mm clear between barbs, +/-2 mm) |
+| Inlet sleeve position | Y -62.5 to -42.5, between the water-block nozzles, backed by the V5 nub (axial stop) and 0.5 mm from the block face | 11.0 | A 12 mm sleeve fits (owner report). Straddling it needs nozzle center spacing >= 21.5 mm. The owner photo estimates ~27.5 mm (~18 mm clear between barbs, +/-2 mm) |
+
+Capillary path (owner report, 2026-11-20): inlet sleeve -> between the two water-block nozzles -> over the block and TEC -> outlet sleeve. The inner faces of the two sleeves are 80.5 mm apart, matching the block length. A 100 mm KIMBLE capillary therefore engages each sleeve by about 9.75 mm. Every part is assembled independently onto the standalone platform: the capillary, the sleeves, the block, the TEC and the later top-stack parts.
 
 The owner photo of the printed V5 with the block installed confirms:
 - The block is seated against the closed channel end.
