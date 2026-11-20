@@ -33,6 +33,21 @@ async def test_status_matches_the_frontend_s_expected_contract(client):
 
 
 @pytest.mark.asyncio
+async def test_stage_interface_status_is_fail_closed_and_read_only(client):
+    r = await client.get("/api/stage/interface-status")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["mode"] == "SIMULATION"
+    assert d["release_state"] == "PLANNING_ONLY"
+    assert d["required_interface_count"] == 9
+    assert len(d["missing_required_interfaces"]) == 9
+    assert d["inadmissible_evidence_interfaces"] == []
+    assert d["final_interface_ready"] is False
+    assert d["fabrication_ready"] is False
+    assert d["pressure_or_methane_authorized"] is False
+
+
+@pytest.mark.asyncio
 async def test_mode(client):
     r = await client.get("/api/mode")
     assert r.json()["mode"] == "SIMULATION"

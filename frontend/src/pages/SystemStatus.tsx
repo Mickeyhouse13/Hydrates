@@ -13,21 +13,36 @@ import { useEffect, useState } from 'react';
 import { Stack, Title, Grid, Card, Text, Badge, Group, Code, Table, Alert } from '@mantine/core';
 import { IconServer, IconAlertTriangle } from '@tabler/icons-react';
 import { get } from '../utils/api';
-import type { StatusResponse } from '../types';
+import type { StageInterfaceStatus, StatusResponse } from '../types';
 
 export function SystemStatus() {
   const [status, setStatus] = useState<StatusResponse | null>(null);
+  const [stageInterface, setStageInterface] = useState<StageInterfaceStatus | null>(null);
+  const [stageInterfaceUnavailable, setStageInterfaceUnavailable] = useState(false);
 
   useEffect(() => {
-    const fetch = async () => {
-      try {
-        const s = await get<StatusResponse>('/api/status');
-        setStatus(s);
-      } catch { /* ignore */ }
+    let cancelled = false;
+    const refresh = async () => {
+      const [statusResult, stageResult] = await Promise.allSettled([
+        get<StatusResponse>('/api/status'),
+        get<StageInterfaceStatus>('/api/stage/interface-status'),
+      ]);
+      if (cancelled) return;
+
+      if (statusResult.status === 'fulfilled') setStatus(statusResult.value);
+      if (stageResult.status === 'fulfilled') {
+        setStageInterface(stageResult.value);
+        setStageInterfaceUnavailable(false);
+      } else {
+        setStageInterfaceUnavailable(true);
+      }
     };
-    fetch();
-    const id = setInterval(fetch, 5000);
-    return () => clearInterval(id);
+    refresh();
+    const id = setInterval(refresh, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
   }, []);
 
   return (
@@ -132,6 +147,48 @@ export function SystemStatus() {
           </Card>
         </Grid.Col>
       </Grid>
+
+      <Card withBorder p="sm">
+        <Group justify="space-between" mb="xs">
+          <Title order={5}>Custom Stage Interface Control</Title>
+          <Badge color={stageInterface?.final_interface_ready ? 'green' : 'orange'}>
+            {stageInterface?.release_state.replaceAll('_', ' ') ?? 'UNAVAILABLE'}
+          </Badge>
+        </Group>
+        {stageInterface ? (
+          <Stack gap="xs">
+            <Text size="sm">
+              Verified final interfaces: {stageInterface.required_interface_count - stageInterface.missing_required_interfaces.length}
+              {' / '}{stageInterface.required_interface_count}
+            </Text>
+            {stageInterface.missing_required_interfaces.length > 0 ? (
+              <Text size="xs">
+                Open interfaces:{' '}
+                {stageInterface.missing_required_interfaces.map((interfaceId) => (
+                  <Code key={interfaceId} mr={4}>{interfaceId}</Code>
+                ))}
+              </Text>
+            ) : null}
+            {stageInterface.inadmissible_evidence_interfaces.length > 0 ? (
+              <Text size="xs" c="red">
+                Inadmissible evidence: {stageInterface.inadmissible_evidence_interfaces.join(', ')}
+              </Text>
+            ) : null}
+            <Alert icon={<IconAlertTriangle size={16} />} color="orange" variant="light">
+              <Text size="xs">{stageInterface.warning}</Text>
+              <Text size="xs" fw={600}>
+                Fabrication ready: no · Pressure or methane authorized: no
+              </Text>
+            </Alert>
+          </Stack>
+        ) : (
+          <Text c={stageInterfaceUnavailable ? 'orange' : 'dimmed'} size="sm">
+            {stageInterfaceUnavailable
+              ? 'Interface registry unavailable from this backend; no readiness inference is permitted.'
+              : 'Loading interface registry…'}
+          </Text>
+        )}
+      </Card>
 
       <Card withBorder p="sm">
         <Title order={5} mb="xs">Live Instrument Status</Title>

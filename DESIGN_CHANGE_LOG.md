@@ -57,3 +57,8 @@ Each implementation step should be one reviewable commit or a tightly coupled pa
 - Restored Python 3.12 CadQuery/OCP environment for controlled geometry regeneration.
 
 These blockers prevent final mechanical interfaces, but they do not prevent adding measurement schemas, fail-closed parameters, optical-envelope tests, provenance fields, or adapter-only fit coupons.
+
+## Increment record
+
+- 2026-11-20: the fail-closed interface registry, validator, audit command, measurement template, and tests were added. All nine final-interface records remain open.
+- 2026-11-20: the registry report was added to the local FastAPI/React System Status surface as read-only planning information. This partially advances ECR-115's visibility requirement, but does not implement immutable experiment snapshots or measured channels and does not close ECR-115.

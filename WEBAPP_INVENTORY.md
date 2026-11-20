@@ -103,6 +103,12 @@ Metadata should be snapshotted into experiment provenance rather than read from 
 | Deployment | Static cloud preview exists; local backend separate | Institutionally reviewed local/internal architecture, TLS/identity/roles if networked, backup/restore and audit logging |
 | Stage revision provenance | Not represented as a first-class record | Schema/API/UI/test increment described above |
 
+### Implemented planning-status bridge (2026-11-20)
+
+`GET /api/stage/interface-status` now exposes the fail-closed interface-registry report to the local application. The System Status page shows the release state, open interface IDs, and fixed `fabrication_ready: false` / `pressure_or_methane_authorized: false` results. Independent status requests run in parallel, and a missing local backend produces an explicit unavailable/no-inference message rather than a readiness assumption.
+
+This is a read-only planning surface. It does not write measurement evidence, advance a release state, command hardware, or qualify a physical assembly. Immutable experiment provenance and new physically instrumented channels remain future increments.
+
 ## 7. Test and release requirements
 
 Before a software-only merge for stage provenance:

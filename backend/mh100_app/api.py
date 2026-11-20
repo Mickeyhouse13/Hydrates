@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, StreamingResponse
+from mh100.cad.custom_stage_interfaces import readiness_report as custom_stage_readiness_report
 
 from . import __version__
 from . import security
@@ -86,6 +87,15 @@ async def status():
         "ring_size": len(b.ring),
         "ws_clients": len(b._ws_clients),
         "instruments": b.instruments(),
+    }
+
+
+@router.get("/api/stage/interface-status")
+async def stage_interface_status():
+    """Return the fail-closed mechanical interface status for display only."""
+    return {
+        "mode": bus().mode.value,
+        **custom_stage_readiness_report(),
     }
 
 

@@ -90,6 +90,18 @@ export interface StatusResponse {
   instruments: InstrumentStatus[];
 }
 
+export interface StageInterfaceStatus {
+  mode: Mode;
+  release_state: 'PLANNING_ONLY' | 'FIT_COUPON_ONLY' | 'FINAL_INTERFACE';
+  required_interface_count: number;
+  missing_required_interfaces: string[];
+  inadmissible_evidence_interfaces: string[];
+  final_interface_ready: boolean;
+  fabrication_ready: false;
+  pressure_or_methane_authorized: false;
+  warning: string;
+}
+
 // ---------------------------------------------------------------------------
 // Experimental Protocol Explorer
 // ---------------------------------------------------------------------------
