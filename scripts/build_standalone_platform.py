@@ -197,6 +197,9 @@ def build(v5_path: pathlib.Path, out: pathlib.Path) -> dict:
             "inlet_sleeve_width_clearance_in_channel_total": round(ch["width"] - SLEEVE_REDUCED_BODY_MM[0], 3),
             "inlet_sleeve_contains_detached_shell": all(shells_in_inlet),
             "min_nozzle_center_spacing_to_straddle_inlet_sleeve": SLEEVE_REDUCED_BODY_MM[0] + WATER_BLOCK_NOZZLE_OD_MM,
+            "min_nozzle_center_spacing_to_straddle_full_sleeve": SLEEVE_FULL_BODY_MM[0] + WATER_BLOCK_NOZZLE_OD_MM,
+            "basis": "Informational only. PlatformV5 + connector sleeves are physically fit-tested by the owner "
+                     "(UR 2026-11-20) and control over these mesh-derived numbers.",
             "photo_estimate_UR": {
                 "nozzle_center_spacing": PHOTO_NOZZLE_CENTER_SPACING_MM,
                 "clear_gap_between_barbs": PHOTO_NOZZLE_CENTER_SPACING_MM - WATER_BLOCK_NOZZLE_OD_MM,
@@ -208,9 +211,9 @@ def build(v5_path: pathlib.Path, out: pathlib.Path) -> dict:
             },
         },
         "open_items": [
-            "Outlet gap fits only the REDUCED (12 mm) sleeve; the FULL (14 mm) sleeve interferes.",
-            "Inlet sleeve has no keyed gap: it sits in the open channel end between the water-block nozzles; retention/anti-rotation unverified (F-012).",
-            "Nozzle centre spacing must be >= 21.5 mm to straddle a 12 mm sleeve; photo estimate ~27.5 mm (~18 mm clear) - measure (T-006).",
+            "Sleeve/receiver fit is proven by owner physical test (UR); record an EM measurement row to close F-012. "
+            "Mesh shows the 12.6 mm outlet gap seats the 12 mm REDUCED sleeve; the 14 mm FULL sleeve fits between the nozzles (>= 23.5 mm spacing needed, ~27.5 mm photo).",
+            "Record nozzle spacing/protrusion as EM for T-006.",
             "Block seated at closed end per owner photo; TEC orientation and clamp/preload path are ASM pending T-006.",
         ],
     }

@@ -79,6 +79,13 @@ owner_requirements:
         The inlet connector sleeve sits at the open channel end between the
         water-block inlet/outlet nozzles. A sleeve of the 12 mm reduced size fits there.
         The PlatformV5 detached 12 x 8 x 8 mm shell lies at this position.
+      physical_fit_test: >-
+        The printed original PlatformV5 and the supplied connector sleeves have been
+        physically tested together. PlatformV5 receiver geometry and both sleeve
+        STLs are the controlling, proven-in-practice baseline: carry them over
+        unchanged and do not redesign them from CAD clearance calculations. CAD
+        fit checks are informational only. Recorded as UR; F-012 still needs an
+        EM measurement record before FINAL_INTERFACE.
 
 source_artifacts:
   platform_v5:
@@ -157,7 +164,9 @@ existing_digital_baseline:
   platform_v5_reported_fits:
     value: [camera_stage, heat_sink, capillary, connectors]
     evidence_class: UR
-    note: Preserve these interfaces; exact datums and tolerances are not yet measured.
+    note: >-
+      Physically tested by the owner with the supplied connector sleeves (UR 2026-11-20).
+      Preserve these interfaces unchanged; exact datums and tolerances are not yet measured.
   v0_2_base_envelope_mm:
     value: [120.0, 74.0, 8.0]
     evidence_class: ED

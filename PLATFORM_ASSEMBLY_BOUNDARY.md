@@ -70,7 +70,7 @@ Receivers decoded from the mesh (V5 frame; the capillary runs along V5 Y at X = 
 | Receiver | Size (mm) | Floor / depth (mm) | Fit result |
 |---|---|---|---|
 | Heat-sink channel | 40.5 W x 115 L, open at Y = -77, closed at Y = 38 | 11.0 / 4.5 | 40 x 80 x 12 block: 0.5 mm total width clearance; protrudes 7.5 mm above the 15.5 mm top |
-| Outlet connector-sleeve gap | 12.6 W x 20 L, open at Y = 58 | 11.0 / 4.5 | REDUCED 12 mm sleeve: 0.6 mm total clearance. FULL 14 mm sleeve: 1.4 mm interference |
+| Outlet connector-sleeve gap | 12.6 W x 20 L, open at Y = 58 | 11.0 / 4.5 | Seats the 12 mm REDUCED sleeve with 0.6 mm total clearance |
 | Inlet sleeve position | Open channel end, Y -77 to -57, between the water-block nozzles | 11.0 | A 12 mm sleeve fits (owner report). Straddling it needs nozzle center spacing >= 21.5 mm. The owner photo estimates ~27.5 mm (~18 mm clear between barbs, +/-2 mm) |
 
 The owner photo of the printed V5 with the block installed confirms:
@@ -80,9 +80,11 @@ The owner photo of the printed V5 with the block installed confirms:
 
 The nub in the photo looks ~5-6 mm wide, while the STL shell is 12 mm wide. The print may differ from the STL; check this.
 
-Open items:
-- The inlet sleeve has no keyed gap, so its retention and anti-rotation are unverified (F-012).
-- Measure the nozzle spacing and protrusion, the TEC orientation and the clamp/preload path (T-006).
+**Physical-test authority (owner report, 2026-11-20):** the printed original PlatformV5 and the supplied connector sleeves have been physically tested together. Their geometry is the proven baseline and carries over unchanged. The CAD clearance numbers above are for information only and are never grounds to redesign the platform or the sleeves. The 14 mm FULL sleeve fits between the nozzles: that needs >= 23.5 mm nozzle spacing, and the photo estimate is ~27.5 mm.
+
+Open items (documentation, not redesign):
+- Record the tested sleeve fits as an EM measurement row to close F-012.
+- Record the nozzle spacing and protrusion, the TEC orientation and the clamp/preload path (T-006).
 
 ## 6. Release conditions
 

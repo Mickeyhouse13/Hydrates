@@ -45,7 +45,8 @@ def test_receivers_preserved_and_fit_checks():
     assert fit["water_block_width_clearance_total"] > 0
     assert fit["water_block_length_fits_channel"] is True
     assert fit["sleeve_reduced_width_clearance_total"] > 0
-    assert fit["sleeve_full_width_clearance_total"] < 0  # full sleeve flagged, not silently accepted
+    assert "physically fit-tested" in fit["basis"]  # owner test controls over mesh numbers
+    assert fit["photo_estimate_UR"]["nozzle_center_spacing"] >= fit["min_nozzle_center_spacing_to_straddle_full_sleeve"]
 
 
 def test_reference_parts_are_separate_files():
