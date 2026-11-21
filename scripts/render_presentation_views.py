@@ -238,8 +238,6 @@ def frame(arr, title, subtitle, step=None, total=None):
     tag = f"STEP {step} / {total}   " if step else ""
     ax.text(110, 130, tag + title, fontsize=17, weight="bold", color="#14213d", va="center")
     ax.text(110, 270, subtitle, fontsize=9.5, color="#333", va="center")
-    ax.text(W - 110, H - 80, "KIMBLE Rev B stack  |  PLANNING_ONLY design for review - not fabrication-approved, nonpressurized",
-            fontsize=7, color="#888", ha="right")
     return fig, ax
 
 

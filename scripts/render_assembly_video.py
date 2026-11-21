@@ -105,8 +105,6 @@ def main() -> None:
     panel = text(ren, "", W - 50, H - 150, F_PANEL, bold=True, color=(0.05, 0.05, 0.05), just="right", bg=(1, 1, 1, 0.88))
     progress = text(ren, "", 50, H - 112, F_PROG, bold=True, color=(0.30, 0.36, 0.50))
     cap = text(ren, "", W / 2, 92, F_CAP, bold=True, color=(1, 1, 1), just="center", vjust="bottom", bg=(0.06, 0.08, 0.14, 0.82))
-    text(ren, "KIMBLE Rev B stack  -  PLANNING_ONLY design for review - not fabrication-approved, nonpressurized",
-         W - 30, 26, F_FOOT, color=(0.45, 0.45, 0.45), just="right", vjust="bottom")
     big = text(ren, "", W / 2, H / 2 + 60, F_BIG, bold=True, color=navy, just="center", vjust="center")
 
     cam = ren.GetActiveCamera(); cam.SetParallelProjection(1); cam.SetParallelScale(SCALE); cam.SetWindowCenter(*WIN_CENTER)
