@@ -312,6 +312,8 @@ def section_polys(wp, plane: str, at: float):
     big = 400
     if plane == "YZ":
         face = cq.Face.makePlane(big, big, basePnt=(at, 0, 0), dir=(1, 0, 0))
+    elif plane == "XY":
+        face = cq.Face.makePlane(big, big, basePnt=(0, 0, at), dir=(0, 0, 1))
     else:
         face = cq.Face.makePlane(big, big, basePnt=(0, at, 0), dir=(0, 1, 0))
     try:
@@ -332,7 +334,7 @@ def section_polys(wp, plane: str, at: float):
                     seg = seg[::-1]
                 pts += seg
                 exp.Next()
-            uv = [((p.y, p.z) if plane == "YZ" else (p.x, p.z)) for p in pts]
+            uv = [((p.y, p.z) if plane == "YZ" else (p.x, p.y) if plane == "XY" else (p.x, p.z)) for p in pts]
             polys.append((uv, wire is not outer))
     return polys
 

@@ -1,0 +1,143 @@
+{
+  "release_state": "PLANNING_ONLY",
+  "source_v5_sha256": "566886F43FA5A11CB98926391A3177EEA3C344F88654D54FC457DC7DD9303781",
+  "parts": {
+    "ConnectorSleveForThickerCapillary.stl": {
+      "sha256": "7B57FD8292038A53F14BD9FA3378DB7120004292B64F7B974882755EE7E9738F",
+      "bbox_mm": [
+        14.0,
+        20.0,
+        19.1
+      ],
+      "watertight_manifold": true,
+      "fits_placeholder_volume": true
+    },
+    "ConnectorSleveForThickerCapillaryREDUCED.stl": {
+      "sha256": "CE6CBBC39D4FD1EE012101C3B467790A20F5C9991AAA394F32070DB14BDF688F",
+      "bbox_mm": [
+        12.0,
+        20.0,
+        19.1
+      ],
+      "watertight_manifold": true,
+      "fits_placeholder_volume": true
+    },
+    "coupon_A_insert_rail.stl": {
+      "sha256": "147FCE9D07E3FF1F77DD4BEC34CD63E88E74F78348552ED22C8C8BB36761369D",
+      "bbox_mm": [
+        18.75,
+        16.0,
+        15.5
+      ],
+      "watertight_manifold": true,
+      "fits_placeholder_volume": true
+    },
+    "coupon_B_outlet_end.stl": {
+      "sha256": "3F647B2B4972A4D87AD608AB83DE45EEDED38A666B7F25F5B44B36A7C1DD94CF",
+      "bbox_mm": [
+        44.0,
+        28.0,
+        15.5
+      ],
+      "watertight_manifold": true,
+      "fits_placeholder_volume": true
+    },
+    "coupon_C_inlet_end.stl": {
+      "sha256": "96C6BC784FC3ADB089D1CB5AAB1C429CC7E8D081ED83DED57261BF113DE8A8E5",
+      "bbox_mm": [
+        44.0,
+        41.0,
+        19.0
+      ],
+      "watertight_manifold": true,
+      "fits_placeholder_volume": true
+    },
+    "platform_v5_si001_PRINT.stl": {
+      "sha256": "63CEEC9B51F384025A0F9CAFC47D7DDF7DEDA54CD018C58701D112328B377E67",
+      "bbox_mm": [
+        102.0,
+        135.0,
+        19.0
+      ],
+      "watertight_manifold": true,
+      "fits_placeholder_volume": true
+    }
+  },
+  "interfaces_mm": {
+    "channel": {
+      "x": [
+        -11.25,
+        29.25
+      ],
+      "width": 40.5,
+      "floor_z_pocket": 9.0,
+      "pocket_y": [
+        -42.5,
+        38.0
+      ]
+    },
+    "nozzle_reliefs": {
+      "y": [
+        -58.5,
+        -42.5
+      ],
+      "x": [
+        [
+          -11.25,
+          2.7
+        ],
+        [
+          15.3,
+          29.25
+        ]
+      ],
+      "floor_z": 9.0
+    },
+    "inlet_sleeve_seat": {
+      "x": [
+        3.0,
+        15.0
+      ],
+      "y": [
+        -62.5,
+        -42.5
+      ],
+      "floor_z": 11.0,
+      "stop": "nub Y -70.5..-62.5"
+    },
+    "outlet_sleeve_gap": {
+      "x": [
+        2.7,
+        15.3
+      ],
+      "y": [
+        38.0,
+        58.0
+      ],
+      "floor_z": 11.0,
+      "width": 12.6
+    },
+    "sleeve_bore": {
+      "d": 2.2,
+      "center_z_installed": 28.0,
+      "capillary_bottom_z": 26.9
+    },
+    "inserts_SI001": {
+      "xs": [
+        -20.625,
+        38.625
+      ],
+      "ys": [
+        -19.0,
+        15.0
+      ],
+      "hole_d": 4.0,
+      "hole_depth": 7.0
+    },
+    "water_block_seat_with_shim": {
+      "floor_z": 9.0,
+      "nominal_shim": 0.4,
+      "block_top_z": 21.4
+    }
+  }
+}
