@@ -24,7 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import render_presentation_views as RV  # noqa: E402
 
 W, H, FPS = 1920, 1080, 30
-INTRO, STEP_S, OUTRO = 3.0, 8.2, 5.0          # 3 + 10 x 8.2 + 5 = 90 s
+INTRO, STEP_S, OUTRO = 0.0, 8.5, 5.0          # starts at step 1: 10 x 8.5 + 5 = 90 s
 DROP_S, DROP_MM = 2.2, 45.0
 OUT = RV.OUT / "assembly_steps_1-10.mp4"
 FOCAL = np.array([9.0, -6.0, 24.0])
@@ -61,7 +61,7 @@ def text(ren, s, x, y, size, bold=False, color=(0.08, 0.13, 0.24), just="left", 
 
 
 def captions() -> list[tuple[float, float, str]]:
-    cues = [(0.0, INTRO, INTRO_CAP)]
+    cues = [(0.0, INTRO, INTRO_CAP)] if INTRO > 0 else []
     for k, (_, sub, _, _) in enumerate(RV.STEPS):
         t0 = INTRO + k * STEP_S
         cues.append((t0, t0 + STEP_S, sub))
@@ -164,11 +164,10 @@ def main() -> None:
         else:
             big.SetInput("")
             name, _, _, labels = RV.STEPS[k]
-            title.SetInput(f" STEP {k + 1} of {len(RV.STEPS)}:  {name} ")
+            title.SetInput(f" {name.split(' (')[0]} ")
             shown = int((u - DROP_S) / 0.6) + 1 if u > DROP_S else 0
             body = "\n\n".join(" " + lab.replace("\n", " \n ") + " " for lab, _ in labels[:shown])
             panel.SetInput(body)
-            progress.SetInput("   ".join(("[ %d ]" if i == k else "%d") % (i + 1) for i in range(len(RV.STEPS))))
 
         fade = min(1.0, u / 0.35, max(0.0, (STEP_S - u) / 0.25)) if 0 <= k < len(RV.STEPS) else min(1.0, u / 0.35 + 0.0001)
         for ta in (title, panel, cap, big):

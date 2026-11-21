@@ -1,59 +1,54 @@
 1
-00:00:00,000 --> 00:00:02,950
-Assembly of the KIMBLE capillary stage: ten independent
-steps on the tested PlatformV5.
-
-2
-00:00:03,000 --> 00:00:11,150
+00:00:00,000 --> 00:00:08,450
 PETG/ASA print. Tested V5 receivers kept unchanged; 4
 heat-set inserts and a 2 mm floor pocket added.
 
-3
-00:00:11,200 --> 00:00:19,350
+2
+00:00:08,500 --> 00:00:16,950
 Both sleeves carry the capillary: the only parts allowed to
 touch the glass.
 
-4
-00:00:19,400 --> 00:00:27,550
+3
+00:00:17,000 --> 00:00:25,450
 Selectable stainless shim (0.1 / 0.2 / 0.5 / 1.0 mm) sets
 cold-block height for the TEC actually fitted.
 
-5
-00:00:27,600 --> 00:00:35,750
+4
+00:00:25,500 --> 00:00:33,950
 40 x 80 x 12 mm water block rejects TEC heat; nozzles exit
 at the open channel end.
 
-6
-00:00:35,800 --> 00:00:43,950
+5
+00:00:34,000 --> 00:00:42,450
 Marlow TR060-6.5-40-01LS (lapped). Imax 6.5 A, Vmax 15.8 V,
 dTmax 76 C. Grease bond lines both sides.
 
-7
-00:00:44,000 --> 00:00:52,150
+6
+00:00:42,500 --> 00:00:50,950
 C110 copper. Open groove holds the capillary in grease; the
 thermistor ends 0.6 mm from the groove at the viewed sample.
 
-8
-00:00:52,200 --> 00:01:00,350
+7
+00:00:51,000 --> 00:00:59,450
 Supported only by the two sleeves; 0.49 mm floor clearance
 in the groove. Nonpressurized.
 
-9
-00:01:00,400 --> 00:01:08,550
+8
+00:00:59,500 --> 00:01:07,950
 Screwed metal-to-metal to the cold block. It cools the
 capillary from above and never touches the glass.
 
-10
-00:01:08,600 --> 00:01:16,750
+9
+00:01:08,000 --> 00:01:16,450
 Springs push the stack down onto the TEC through PEEK pads;
 rigid standoff columns limit travel.
 
-11
-00:01:16,800 --> 00:01:24,950
+10
+00:01:16,500 --> 00:01:24,950
 Dry-N2 purge, fused-silica window with heater ring, foam
 seal; vent to dew-point sensor on the far side.
 
-12
+11
 00:01:25,000 --> 00:01:29,950
 Complete stack: floating capillary, Peltier cold block,
 stop-limited clamp and dry-N2 purged lid.
