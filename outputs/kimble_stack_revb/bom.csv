@@ -5,7 +5,7 @@ item,qty,part,material,source,evidence,cad
 4,1,40 x 80 x 12 water-cooling block (existing),aluminium,owned,VP,water_block_40x80x12_REF
 5,1,"Marlow TR060-6.5-40-01LS (lapped, sealed)",Bi2Te3 / Al2O3,buy,MP,marlow_tr060_6_5_40_01LS_REF
 6,2,Thermal grease bond lines (hot + cold side),k >= 3 W/mK grease (ASM),buy,ASM,-
-7,1,"Cold block: top-open groove, MP-2444 bore, keeper taps",copper C110,machine,CALC,cold_block_revb_CU
+7,1,"Cold block: top-open groove, MP-2444 bore beside capillary (0.6 mm Cu), keeper taps",copper C110,machine,CALC,cold_block_revb_CU
 8,1,Keeper plate 12 x 30 x 1 with chamfered viewing slot,copper C110,machine,CALC,keeper_CU
 9,4,M2 x 4 screw (keeper),A2 stainless,buy,-,-
 10,4,Insulating pad dia 6 x 2 with dia 3 spigot,PEEK,machine,CALC,peek_pad

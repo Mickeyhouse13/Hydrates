@@ -63,7 +63,7 @@ The water is at 15 °C, the room at 22 °C, and the hot-side resistance 0.06 K/W
 - These are ideal-model limits. Plan on -30 °C until measured.
 - Controller settings: bipolar PID (no ON/OFF), current limit 5.5 A, voltage limit 15 V, MP-2444 curve configured.
 - Heating limit: 40 °C with PLA parts near the cap, or 50 °C if the lid and V5 are printed in PETG or ASA.
-- Sensor-to-sample offset: the MP-2444 sits in the cold block and the sample is coupled through a 0.3-0.5 mm grease gap. Calibrate with an ice-melt reference and a known hydrate dissociation point.
+- Sensor-to-sample offset: the MP-2444 bore (dia 2.5 x 18.1 mm, entering from the +X face at Y -2.0, z 27.46) ends 0.6 mm of copper from the groove wall. Its tip is 1.9 mm from the capillary axis, directly beside the viewed sample. The sample is coupled through a 0.3-0.5 mm grease gap. Confirm that the MP-2444 probe is at least 18.1 mm long and that its diameter is at most 2.5 mm (UR). Calibrate with an ice-melt reference and a known hydrate dissociation point.
 
 ### 3.3 Optics
 

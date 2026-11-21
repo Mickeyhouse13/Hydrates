@@ -106,3 +106,12 @@ def test_printed_parts_mesh_checks(report):
     for part in ("platform_v5_si001_PRINT", "lid_PRINT"):
         c = report["printable_checks"][part]
         assert c["watertight_manifold"] and c["wall_ok_0p4_nozzle_x3"] and c["fits_placeholder_volume"]
+
+
+def test_thermistor_beside_capillary(report):
+    s = K.sensor_placement()
+    assert s["y_from_sample_centre_mm"] == 0.0 and 0.5 <= s["copper_to_groove_mm"] <= 1.0
+    assert s["tip_to_capillary_axis_mm"] <= 2.0
+    n = K.nominal_stack()
+    assert n["cb_bottom"] + K.P.thermistor_d / 2 < s["z"] < n["cb_top"] - K.P.thermistor_d / 2
+    assert report["thermal"]["sensor_placement"] == s

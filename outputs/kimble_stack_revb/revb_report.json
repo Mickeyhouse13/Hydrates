@@ -45,8 +45,8 @@
     "slot_l": 12.0,
     "slot_chamfer_deg": 45.0,
     "thermistor_d": 2.5,
-    "thermistor_depth": 14.0,
-    "thermistor_y_offset": 8.0,
+    "thermistor_wall": 0.6,
+    "thermistor_y_offset": 0.0,
     "pad_d": 6.0,
     "pad_h": 2.0,
     "pad_dx": 15.0,
@@ -78,7 +78,8 @@
     "rh_amb": 0.5,
     "t_water_c": 15.0,
     "purge_slpm": 0.5,
-    "purge_ppmv": 5.0
+    "purge_ppmv": 5.0,
+    "thermistor_depth": 18.099999999999998
   },
   "nominal_stack_mm": {
     "tec_key": "lapped",
@@ -313,7 +314,19 @@
       }
     ],
     "min_temp_at_5p5A_15V_C": -49.0,
-    "min_temp_at_5p5A_water_22C_C": -44.8
+    "min_temp_at_5p5A_water_22C_C": -44.8,
+    "sensor_placement": {
+      "bore_d": 2.5,
+      "bore_depth": 18.1,
+      "entry": "+X face",
+      "y": -2.0,
+      "z": 27.46,
+      "tip_x": 10.9,
+      "copper_to_groove_mm": 0.6,
+      "tip_to_capillary_axis_mm": 1.9,
+      "y_from_sample_centre_mm": 0.0,
+      "evidence": "CALC; probe length/diameter UR (confirm MP-2444 drawing >= bore depth)"
+    }
   },
   "window": {
     "room_dew_point_C": 11.09,

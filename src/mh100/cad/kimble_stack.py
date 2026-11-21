@@ -87,8 +87,12 @@ class StackParams:
     slot_l: float = 12.0
     slot_chamfer_deg: float = 45.0
     thermistor_d: float = 2.5             # ASM: MP-2444 probe diameter to be confirmed
-    thermistor_depth: float = 14.0
-    thermistor_y_offset: float = 8.0
+    thermistor_wall: float = 0.6          # copper left between bore tip and groove wall (sample-adjacent sensing)
+    thermistor_y_offset: float = 0.0      # on the cold-zone centre line, beside the capillary under the viewing slot
+
+    @property
+    def thermistor_depth(self) -> float:
+        return self.cb_xy / 2 - self.groove_w / 2 - self.thermistor_wall
     # clamp
     pad_d: float = 6.0                    # PEEK insulating pad
     pad_h: float = 2.0
@@ -481,5 +485,16 @@ def insert_checks(p: StackParams = P) -> dict:
                                        (3 * 69000 * p.bar_w * p.bar_t**3 / 12), 4)}
 
 
+def sensor_placement(p: StackParams = P) -> dict:
+    """MP-2444 bore geometry relative to the capillary (V5 frame, mm)."""
+    n = nominal_stack(p)
+    z = 0.5 * (n["cb_bottom"] + n["cb_top"])
+    tip_x = p.axis_x + p.groove_w / 2 + p.thermistor_wall
+    return {"bore_d": p.thermistor_d, "bore_depth": round(p.thermistor_depth, 3), "entry": "+X face", "y": p.center_y + p.thermistor_y_offset,
+            "z": round(z, 3), "tip_x": round(tip_x, 3), "copper_to_groove_mm": p.thermistor_wall,
+            "tip_to_capillary_axis_mm": round(tip_x - p.axis_x, 3), "y_from_sample_centre_mm": p.thermistor_y_offset,
+            "evidence": "CALC; probe length/diameter UR (confirm MP-2444 drawing >= bore depth)"}
+
+
 def as_dict(p: StackParams = P) -> dict:
-    return asdict(p)
+    return {**asdict(p), "thermistor_depth": p.thermistor_depth}
