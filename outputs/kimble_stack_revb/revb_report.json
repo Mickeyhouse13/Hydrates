@@ -1,0 +1,600 @@
+{
+  "release_state": "PLANNING_ONLY",
+  "pressure_classification": "NONPRESSURIZED (KIMBLE glass)",
+  "fabrication_approved": false,
+  "methane_pressure_qualified": false,
+  "params": {
+    "axis_x": 9.0,
+    "center_y": -2.0,
+    "pocket_depth": 2.0,
+    "pocket_y": [
+      -42.5,
+      38.0
+    ],
+    "nozzle_relief_y": [
+      -58.5,
+      -42.5
+    ],
+    "insert_hole_d": 4.0,
+    "insert_hole_depth": 7.0,
+    "insert_length": 5.7,
+    "insert_xs": [
+      -20.625,
+      38.625
+    ],
+    "insert_ys": [
+      -19.0,
+      15.0
+    ],
+    "insert_reinforce_d": 10.0,
+    "tim_t": 0.05,
+    "tim_t_tol": 0.02,
+    "tec_key": "lapped",
+    "shim_step": 0.1,
+    "groove_floor_target_z": 26.4,
+    "groove_w": 2.6,
+    "cb_floor_t": 1.0,
+    "cb_top_target_z": 29.5,
+    "cb_xy": 40.0,
+    "keeper_t": 1.0,
+    "keeper_w": 12.0,
+    "keeper_l": 30.0,
+    "keeper_screw_dx": 4.5,
+    "keeper_screw_dy": 13.0,
+    "slot_w": 1.4,
+    "slot_l": 12.0,
+    "slot_chamfer_deg": 45.0,
+    "thermistor_d": 2.5,
+    "thermistor_depth": 14.0,
+    "thermistor_y_offset": 8.0,
+    "pad_d": 6.0,
+    "pad_h": 2.0,
+    "pad_dx": 15.0,
+    "pad_dy": 17.0,
+    "bar_w": 10.0,
+    "bar_t": 5.0,
+    "spring_k": 5.0,
+    "spring_free": 16.0,
+    "spring_solid": 4.5,
+    "spring_target_n": 37.5,
+    "column_length": 30.0,
+    "spring_id_min": 6.6,
+    "washer_t": 0.5,
+    "lid_wall": 3.0,
+    "lid_roof_t": 3.0,
+    "gasket_free": 3.0,
+    "gasket_compressed": 2.0,
+    "lid_top_standoff_l": 6.0,
+    "well_id_low": 20.0,
+    "well_wall": 1.2,
+    "well_id_high": 38.0,
+    "ledge_t": 1.2,
+    "ledge_aperture_d": 9.0,
+    "window_d": 12.7,
+    "window_t": 1.0,
+    "window_n": 1.458,
+    "objective_tip_clearance": 0.5,
+    "t_amb_c": 22.0,
+    "rh_amb": 0.5,
+    "t_water_c": 15.0,
+    "purge_slpm": 0.5,
+    "purge_ppmv": 5.0
+  },
+  "nominal_stack_mm": {
+    "tec_key": "lapped",
+    "pocket_floor": 9.0,
+    "shim": 0.4,
+    "block_bottom": 9.4,
+    "block_top": 21.4,
+    "tec_bottom": 21.45,
+    "tec_top": 25.36,
+    "cb_bottom": 25.41,
+    "groove_floor": 26.41,
+    "cb_t": 4.1,
+    "cb_top": 29.51,
+    "keeper_top": 30.51,
+    "pad_top": 31.51,
+    "bar_top": 36.510000000000005,
+    "spring_installed": 8.989999999999995,
+    "spring_force_N": 35.050000000000026,
+    "spring_margin_to_solid": 4.489999999999995,
+    "column_top": 45.5,
+    "column_length": 30.0,
+    "capillary_bottom": 26.9,
+    "capillary_center_ref": 27.924999999999997,
+    "capillary_top_max": 29.099999999999998,
+    "lid_roof_under": 52.0,
+    "lid_roof_top": 55.0,
+    "ledge_bottom": 32.010000000000005,
+    "window_bottom": 33.21000000000001,
+    "window_top": 34.21000000000001,
+    "gasket_bottom": 15.5,
+    "skirt_bottom": 17.5,
+    "clear_floor_to_capillary": 0.49,
+    "clear_capillary_top_to_keeper_min": 0.41,
+    "clear_keeper_to_bar": 1.0,
+    "clear_keeper_to_ledge": 1.5
+  },
+  "tolerance_stack": {
+    "inputs_half_range_mm": {
+      "pocket_floor_print": 0.1,
+      "block_thickness": 0.2,
+      "tim": 0.02,
+      "cb_machined": 0.02,
+      "sleeve_bore_bottom_print": 0.1,
+      "height_measurement": 0.02
+    },
+    "n": 20000,
+    "cases": {
+      "blind": {
+        "floor_clearance_mm": {
+          "min": 0.066,
+          "p0.135": 0.128,
+          "median": 0.493,
+          "max": 0.931
+        },
+        "top_clearance_mm": {
+          "min": 0.055,
+          "p0.135": 0.109,
+          "median": 0.556
+        },
+        "p_floor_contact": 0.0,
+        "p_keeper_contact": 0.0,
+        "spring_force_per_screw_N": {
+          "min": 33.323,
+          "max": 36.733
+        },
+        "worst_glass_stress_MPa": 0.0
+      },
+      "shimmed": {
+        "floor_clearance_mm": {
+          "min": 0.276,
+          "p0.135": 0.308,
+          "median": 0.49,
+          "max": 0.71
+        },
+        "top_clearance_mm": {
+          "min": 0.23,
+          "p0.135": 0.268,
+          "median": 0.559
+        },
+        "p_floor_contact": 0.0,
+        "p_keeper_contact": 0.0,
+        "spring_force_per_screw_N": {
+          "min": 34.399,
+          "max": 35.713
+        },
+        "worst_glass_stress_MPa": 0.0
+      },
+      "tec_swap": {
+        "floor_clearance_mm": {
+          "min": 0.055,
+          "p0.135": 0.082,
+          "median": 0.36,
+          "max": 0.703
+        },
+        "top_clearance_mm": {
+          "min": 0.198,
+          "p0.135": 0.325,
+          "median": 0.691
+        },
+        "p_floor_contact": 0.0,
+        "p_keeper_contact": 0.0,
+        "spring_force_per_screw_N": {
+          "min": 34.433,
+          "max": 36.968
+        },
+        "worst_glass_stress_MPa": 0.0
+      }
+    },
+    "contact_span_mm": 20.0
+  },
+  "capillary_self_sag_mm": 0.0008,
+  "cad_capillary_clashes_mm3": {},
+  "cad_keeper_bar_overlap_mm3": 0.0,
+  "cad_lid_clashes_mm3": {},
+  "thermal": {
+    "tec_params": {
+      "S_V_per_K": 0.05264034649341996,
+      "R_ohm": 1.8152821025384744,
+      "K_W_per_K": 0.5045767686332272,
+      "Qmax_model_W": 64.35216558387472,
+      "Qmax_datasheet_W": 61.0
+    },
+    "conductances_W_per_K": {
+      "area_exposed_m2": 0.00234,
+      "conv": 0.00936,
+      "pads": 0.01413716694115407,
+      "glass": 0.00012786282100110468,
+      "flow": 0.0006966666666666666,
+      "purge_upper": 0.010833333333333335,
+      "window": 0.0005890486225480848,
+      "eps_cu_ASM": 0.3
+    },
+    "operating_points": [
+      {
+        "t_sample_C": -30,
+        "mode": "cool",
+        "load_W": 2.022,
+        "feasible": true,
+        "current_A": 2.376,
+        "voltage_V": 6.74,
+        "power_W": 16.01,
+        "within_limits_5p5A_15V": true,
+        "block_side_C": 16.08
+      },
+      {
+        "t_sample_C": -20,
+        "mode": "cool",
+        "load_W": 1.64,
+        "feasible": true,
+        "current_A": 1.659,
+        "voltage_V": 4.885,
+        "power_W": 8.1,
+        "within_limits_5p5A_15V": true,
+        "block_side_C": 15.58
+      },
+      {
+        "t_sample_C": -10,
+        "mode": "cool",
+        "load_W": 1.255,
+        "feasible": true,
+        "current_A": 1.09,
+        "voltage_V": 3.311,
+        "power_W": 3.61,
+        "within_limits_5p5A_15V": true,
+        "block_side_C": 15.29
+      },
+      {
+        "t_sample_C": 0,
+        "mode": "cool",
+        "load_W": 0.867,
+        "feasible": true,
+        "current_A": 0.615,
+        "voltage_V": 1.913,
+        "power_W": 1.18,
+        "within_limits_5p5A_15V": true,
+        "block_side_C": 15.12
+      },
+      {
+        "t_sample_C": 4,
+        "mode": "cool",
+        "load_W": 0.711,
+        "feasible": true,
+        "current_A": 0.444,
+        "voltage_V": 1.39,
+        "power_W": 0.62,
+        "within_limits_5p5A_15V": true,
+        "block_side_C": 15.08
+      },
+      {
+        "t_sample_C": 10,
+        "mode": "cool",
+        "load_W": 0.475,
+        "feasible": true,
+        "current_A": 0.205,
+        "voltage_V": 0.638,
+        "power_W": 0.13,
+        "within_limits_5p5A_15V": true,
+        "block_side_C": 15.04
+      },
+      {
+        "t_sample_C": 25,
+        "mode": "heat",
+        "load_W": -0.12,
+        "feasible": true,
+        "current_A": 0.323,
+        "voltage_V": 1.111,
+        "power_W": 0.36,
+        "within_limits_5p5A_15V": true,
+        "block_side_C": 15.01
+      },
+      {
+        "t_sample_C": 40,
+        "mode": "heat",
+        "load_W": -0.724,
+        "feasible": true,
+        "current_A": 0.774,
+        "voltage_V": 2.717,
+        "power_W": 2.1,
+        "within_limits_5p5A_15V": true,
+        "block_side_C": 15.08
+      },
+      {
+        "t_sample_C": 50,
+        "mode": "heat",
+        "load_W": -1.133,
+        "feasible": true,
+        "current_A": 1.042,
+        "voltage_V": 3.726,
+        "power_W": 3.88,
+        "within_limits_5p5A_15V": true,
+        "block_side_C": 15.17
+      }
+    ],
+    "min_temp_at_5p5A_15V_C": -49.0,
+    "min_temp_at_5p5A_water_22C_C": -44.8
+  },
+  "window": {
+    "room_dew_point_C": 11.09,
+    "t_window_at_-20C_conservative": 7.39,
+    "t_window_at_-20C_ledge_coupled": 19.72,
+    "heater_needed_W_-30C": 0.0196,
+    "heater_specified_W": "0.25-0.5"
+  },
+  "optical": {
+    "focus_z": 27.925,
+    "slot_w": 1.4,
+    "na_unvignetted_slot": 0.404,
+    "na_unvignetted_ledge": 0.74,
+    "na_limit": 0.404,
+    "field_along_capillary_mm": 12.0,
+    "objective_wd_required_mm": 6.47,
+    "objective_envelope_required": {
+      "nose_max_d_mm_over_last_mm": [
+        19.0,
+        1.8
+      ],
+      "max_d_mm_above": 37.0
+    },
+    "slot_retains_capillary": true,
+    "relative_raman_collection_vs_na0p5": 0.65
+  },
+  "slot_trade": [
+    {
+      "slot_w": 1.2,
+      "na_limit": 0.354,
+      "slot_retains_capillary": true
+    },
+    {
+      "slot_w": 1.4,
+      "na_limit": 0.404,
+      "slot_retains_capillary": true
+    },
+    {
+      "slot_w": 1.6,
+      "na_limit": 0.451,
+      "slot_retains_capillary": true
+    },
+    {
+      "slot_w": 1.8,
+      "na_limit": 0.494,
+      "slot_retains_capillary": true
+    }
+  ],
+  "humidity": {
+    "paths": [
+      "lid gasket (foam, 20 um effective)",
+      "block side slits to open channel (2 x 0.25 mm)",
+      "capillary / TEC-lead notches (sealed, 0.5 mm2 residual)"
+    ],
+    "table": [
+      {
+        "purge_slpm": 0.1,
+        "dp_Pa": 1.79,
+        "dew_point_C": -30.2,
+        "Pe_min": 0.14
+      },
+      {
+        "purge_slpm": 0.2,
+        "dp_Pa": 3.59,
+        "dew_point_C": -37.2,
+        "Pe_min": 0.27
+      },
+      {
+        "purge_slpm": 0.5,
+        "dp_Pa": 8.97,
+        "dew_point_C": -46.5,
+        "Pe_min": 0.68
+      },
+      {
+        "purge_slpm": 1.0,
+        "dp_Pa": 17.94,
+        "dew_point_C": -54.0,
+        "Pe_min": 1.37
+      }
+    ],
+    "free_volume_mL": 141.8,
+    "purge_down_to_minus40C_s": 73.0,
+    "rule": "enclosure dew point <= cold-block setpoint - 5 C before cooling below room dew point"
+  },
+  "inserts_SI001": {
+    "spring_force_per_insert_N": 35.05,
+    "hole_d": 4.0,
+    "hole_depth": 7.0,
+    "min_edge_distance_mm": 7.375,
+    "edge_distance_ok": true,
+    "material_below_hole_mm": 8.5,
+    "flange_under_inserts": true,
+    "design_load_per_insert_N": 45.050000000000026,
+    "pullout_ASM_N": 400.0,
+    "pullout_margin": 8.9,
+    "pattern_mm": [
+      59.25,
+      34.0
+    ],
+    "pattern_center": [
+      9.0,
+      -2.0
+    ],
+    "bar_deflection_mm": 0.0051
+  },
+  "printable_checks": {
+    "platform_v5_si001_PRINT": {
+      "watertight_manifold": true,
+      "triangles": 5008,
+      "bbox_mm": [
+        102.0,
+        135.0,
+        19.0
+      ],
+      "fits_placeholder_volume": true,
+      "overhang_gt45_area_fraction_as_modelled": 0.239,
+      "min_design_wall_mm": 7.375,
+      "wall_ok_0p4_nozzle_x3": true,
+      "note": "Sampled geometric checks, not a slicer; placeholder build volume (owner printer profile required)."
+    },
+    "lid_PRINT": {
+      "watertight_manifold": true,
+      "triangles": 4488,
+      "bbox_mm": [
+        78.0,
+        83.0,
+        37.5
+      ],
+      "fits_placeholder_volume": true,
+      "overhang_gt45_area_fraction_as_modelled": 0.13,
+      "min_design_wall_mm": 1.2,
+      "wall_ok_0p4_nozzle_x3": true,
+      "note": "Sampled geometric checks, not a slicer; placeholder build volume (owner printer profile required).",
+      "orientation": "roof down on bed; well ledge prints as a bridge-free annulus on the roof-down orientation"
+    }
+  },
+  "evidence_inputs": {
+    "v5_floor_z": {
+      "value": 11.0,
+      "class": "ED",
+      "source": "PlatformV5 mesh"
+    },
+    "v5_top_z": {
+      "value": 15.5,
+      "class": "ED",
+      "source": "PlatformV5 mesh"
+    },
+    "channel_x": {
+      "value": [
+        -11.25,
+        29.25
+      ],
+      "class": "ED",
+      "source": "PlatformV5 mesh"
+    },
+    "rail_x": {
+      "value": [
+        [
+          -30.0,
+          -11.25
+        ],
+        [
+          29.25,
+          48.0
+        ]
+      ],
+      "class": "ED",
+      "source": "PlatformV5 mesh"
+    },
+    "flange_y": {
+      "value": [
+        -44.0,
+        58.0
+      ],
+      "class": "ED",
+      "source": "PlatformV5 mesh (solid under rails)"
+    },
+    "outlet_gap_x": {
+      "value": [
+        2.7,
+        15.3
+      ],
+      "class": "ED",
+      "source": "PlatformV5 mesh"
+    },
+    "sleeve_bore_d": {
+      "value": 2.2,
+      "class": "ED",
+      "source": "both connector-sleeve STLs"
+    },
+    "sleeve_bore_center_above_base": {
+      "value": 17.0,
+      "class": "ED",
+      "source": "both connector-sleeve STLs"
+    },
+    "sleeve_fit": {
+      "value": "tested",
+      "class": "UR",
+      "source": "owner physical fit test 2026-11-20"
+    },
+    "block_size": {
+      "value": [
+        40.0,
+        80.0,
+        12.0
+      ],
+      "class": "VP",
+      "source": "retailer listing, no tolerance"
+    },
+    "block_nozzle_od": {
+      "value": 9.5,
+      "class": "VP",
+      "source": "retailer listing"
+    },
+    "tec_thickness_lapped": {
+      "value": [
+        3.91,
+        0.03
+      ],
+      "class": "MP",
+      "source": "Marlow TR060-6.5-40 -01L/-01LS"
+    },
+    "tec_thickness_standard": {
+      "value": [
+        4.04,
+        0.13
+      ],
+      "class": "MP",
+      "source": "Marlow TR060-6.5-40 -01/-01S"
+    },
+    "tec_ceramic": {
+      "value": [
+        40.13,
+        0.64
+      ],
+      "class": "MP",
+      "source": "Marlow datasheet"
+    },
+    "tec_porch_envelope_y": {
+      "value": 44.7,
+      "class": "MP",
+      "source": "Marlow datasheet"
+    },
+    "tec_electrical": {
+      "value": {
+        "Imax": 6.5,
+        "Vmax_27C": 15.8,
+        "dTmax_27C": 76.0,
+        "Qmax_27C": 61.0,
+        "R_ac": 2.1
+      },
+      "class": "MP",
+      "source": "Marlow 102-0391 Rev E"
+    },
+    "kimble_od": {
+      "value": [
+        1.9,
+        2.2
+      ],
+      "class": "MP",
+      "source": "DWK K1 interpretation, unverified (revb_capillary.K1)"
+    },
+    "kimble_id_min": {
+      "value": 1.5,
+      "class": "MP",
+      "source": "DWK K1 interpretation, unverified"
+    },
+    "kimble_length": {
+      "value": 100.0,
+      "class": "MP",
+      "source": "revb_capillary.K1"
+    },
+    "glass_E": {
+      "value": 63000000000.0,
+      "class": "ASM",
+      "source": "borosilicate handbook value"
+    },
+    "glass_allowable": {
+      "value": 7000000.0,
+      "class": "ASM",
+      "source": "conservative long-term stress for annealed borosilicate"
+    }
+  }
+}

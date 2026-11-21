@@ -1,0 +1,31 @@
+{
+  "platform_v5_si001_PRINT": {
+    "watertight_manifold": true,
+    "triangles": 5008,
+    "bbox_mm": [
+      102.0,
+      135.0,
+      19.0
+    ],
+    "fits_placeholder_volume": true,
+    "overhang_gt45_area_fraction_as_modelled": 0.239,
+    "min_design_wall_mm": 7.375,
+    "wall_ok_0p4_nozzle_x3": true,
+    "note": "Sampled geometric checks, not a slicer; placeholder build volume (owner printer profile required)."
+  },
+  "lid_PRINT": {
+    "watertight_manifold": true,
+    "triangles": 4488,
+    "bbox_mm": [
+      78.0,
+      83.0,
+      37.5
+    ],
+    "fits_placeholder_volume": true,
+    "overhang_gt45_area_fraction_as_modelled": 0.13,
+    "min_design_wall_mm": 1.2,
+    "wall_ok_0p4_nozzle_x3": true,
+    "note": "Sampled geometric checks, not a slicer; placeholder build volume (owner printer profile required).",
+    "orientation": "roof down on bed; well ledge prints as a bridge-free annulus on the roof-down orientation"
+  }
+}

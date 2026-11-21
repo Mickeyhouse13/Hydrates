@@ -1,0 +1,28 @@
+item,qty,part,material,source,evidence,cad
+1,1,PlatformV5 + SI-001 insert holes + 2.0 mm floor pocket,as tested V5 material (PETG/ASA preferred),print,ED+CALC,platform_v5_si001_PRINT
+2,4,"M3 heat-set insert, 5.7 mm long, hole 4.0 mm",brass,buy,ASM,-
+3,1,"Shim under water block, selected from 0.1/0.2/0.5/1.0 (nominal 0.4)",stainless 40 x 80,buy/cut,CALC,shim_stainless
+4,1,40 x 80 x 12 water-cooling block (existing),aluminium,owned,VP,water_block_40x80x12_REF
+5,1,"Marlow TR060-6.5-40-01LS (lapped, sealed)",Bi2Te3 / Al2O3,buy,MP,marlow_tr060_6_5_40_01LS_REF
+6,2,Thermal grease bond lines (hot + cold side),k >= 3 W/mK grease (ASM),buy,ASM,-
+7,1,"Cold block: top-open groove, MP-2444 bore, keeper taps",copper C110,machine,CALC,cold_block_revb_CU
+8,1,Keeper plate 12 x 30 x 1 with chamfered viewing slot,copper C110,machine,CALC,keeper_CU
+9,4,M2 x 4 screw (keeper),A2 stainless,buy,-,-
+10,4,Insulating pad dia 6 x 2 with dia 3 spigot,PEEK,machine,CALC,peek_pad
+11,2,Clamp bar 79.25 x 10 x 5,6061-T6,machine,CALC,clamp_bar
+12,4,M3 M-F hex standoff 5.5 AF x 30 mm (travel stop),stainless/brass,buy,ASM,stop_column
+13,4,"Compression spring ID >= 6.6 OD <= 8.6, L0 16.0, k 5.0 N/mm",music wire / 302 SS,buy,ASM,spring
+14,4,"Washer OD 10 x 0.5, ID 3.2",stainless,buy,-,washer
+15,4,M3 M-F hex standoff 5.5 AF x 6 mm,stainless/brass,buy,ASM,lid_standoff
+16,1,"Purged observation lid with well, window seat, N2 inlet + vent ports",PETG or ASA,print,CALC,lid_PRINT
+17,1,"Stepped lid gasket, 3 mm closed-cell foam",silicone/EPDM foam,cut,ASM,gasket_FOAM
+18,1,Window dia 12.7 x 1.0,UV fused silica,buy,ASM,window_fused_silica_REF
+19,1,Window heater ring 0.25-0.5 W (OD 12.7 / ID 9),polyimide film heater,buy,CALC,-
+20,4,M3 thumb screw (lid),-,buy,-,-
+21,2,"4 mm push-in tube fitting / barb (N2 in, vent)",-,buy,ASM,-
+22,1,"Dew-point transmitter on vent line, range covering <= -50 C Td",-,buy,ASM,-
+23,1,Dry N2 supply + regulator + rotameter 0-1 slpm,-,buy,ASM,-
+24,1,MP-2444 thermistor (existing),TE Technology,owned,UR,-
+25,1,"TE Technology RS485 PID controller (existing, model unidentified)",TE Technology,owned,UR,-
+26,1,"KIMBLE 34500-99 capillary, 100 mm (NONPRESSURIZED)",borosilicate,buy,MP,kimble_capillary_REF
+27,2,"Connector sleeves (existing, tested)",print,owned,ED+UR,outlet_sleeve_REF

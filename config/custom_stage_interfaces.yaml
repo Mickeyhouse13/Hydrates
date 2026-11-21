@@ -86,6 +86,26 @@ owner_requirements:
         unchanged and do not redesign them from CAD clearance calculations. CAD
         fit checks are informational only. Recorded as UR; F-012 still needs an
         EM measurement record before FINAL_INTERFACE.
+  kimble_revb_top_stack:
+    decision_date: 2026-11-20
+    owner_decision: >-
+      Option 1 approved: four M3 heat-set inserts in reinforced PlatformV5 rail
+      locations. Spring-loaded, mechanically limited clamp. Capillary supported
+      independently of TEC thickness. KIMBLE configuration strictly nonpressurized.
+    platform_modifications_to_tested_v5:
+      - 4 x dia 4.0 x 7.0 mm insert holes at rail centrelines X -20.625 / 38.625, Y -19.0 / 15.0
+      - 2.0 mm floor pocket under the water block (Y -42.5..38.0) and nozzle reliefs (Y -58.5..-42.5); sleeve seats, outlet gap and nub unchanged
+    interface_SI_001:
+      description: >-
+        Four-insert service interface, 59.25 x 34.0 mm pattern centred on the cold zone
+        (X 9.0, Y -2.0). Carries the Rev B clamp bars, stop columns and purged lid today.
+        Reserved for a future, separately qualified pressure-rated capillary cartridge
+        (fused silica + rated fittings) so the temperature-control platform is reused.
+      design_load_per_insert_N: 45
+      pressure_rating: none - the inserts and printed platform are NOT a pressure boundary
+    capillary_support: sleeves only; capillary floats in a grease-filled groove (>= 0.3 mm nominal clearance)
+    tec_thickness_absorption: selectable stainless shim under the water block (0.1 mm steps)
+    status: PLANNING_ONLY; not fabrication-approved; not methane-pressure-qualified
 
 source_artifacts:
   platform_v5:
