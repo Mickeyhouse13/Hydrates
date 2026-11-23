@@ -201,8 +201,10 @@ def render(items, cam, offsets=None):
     return arr, to_px
 
 
-def place_labels(ax, labels, to_px, offsets=None, xspan=(0.20, 0.80)):
-    """Callouts in left/right margins, leaders to each anchor, no overlaps within a column."""
+def place_labels(ax, labels, to_px, offsets=None, xspan=(0.215, 0.785), fs=13.0, wrap_at=26):
+    """Callouts in left/right margins, leaders to each anchor, height-aware spacing (no overlaps)."""
+    import textwrap
+    line_px = fs / 72 * DPI * 1.32
     entries = []
     for text, anchors in labels:
         pts = []
@@ -211,45 +213,62 @@ def place_labels(ax, labels, to_px, offsets=None, xspan=(0.20, 0.80)):
             if offsets and isinstance(a[0], str):
                 dz = offsets.get(a[1], 0.0)
             pts.append(to_px(anchor(a, dz)))
+        import re
+        nb = "\u00a0"  # keep numbers with their units / operators on one line
+        text = re.sub(r"(\d) (mm|N|W|A|V|C|deg)\b", rf"\1{nb}\2", text)
+        text = re.sub(r"\b(z|dia|Imax|Vmax) (\d)", rf"\1{nb}\2", text)
+        text = re.sub(r"(\S+) (->|x) (\S+)", rf"\1{nb}\2{nb}\3", text)
+        body = "\n".join(l for part in text.split("\n") for l in textwrap.wrap(part, wrap_at, break_on_hyphens=False))
+        hpx = body.count("\n") * line_px + line_px + 70
         cx = np.mean([p[0] for p in pts]); cy = np.mean([p[1] for p in pts])
-        entries.append([text, pts, cx, cy])
+        entries.append([body, pts, cx, cy, hpx])
     left = sorted([e for e in entries if e[2] < W * 0.5], key=lambda e: e[3])
     right = sorted([e for e in entries if e[2] >= W * 0.5], key=lambda e: e[3])
+    top, bottom = 420, H - 60
     for col, xt, ha in ((left, W * xspan[0], "right"), (right, W * xspan[1], "left")):
-        ys, gap, last = [], 300, 380
+        if not col:
+            continue
+        ys, prev = [], None
         for e in col:
-            y = max(e[3], last + gap)
-            ys.append(y); last = y
-        overflow = (ys[-1] - (H - 330)) if ys else 0
+            lo = top + e[4] / 2 if prev is None else ys[-1] + (prev[4] + e[4]) / 2 + 45
+            ys.append(max(e[3], lo)); prev = e
+        overflow = ys[-1] + col[-1][4] / 2 - bottom
         if overflow > 0:
             ys = [y - overflow for y in ys]
         for e, y in zip(col, ys):
             for px, py in e[1]:
-                ax.plot([xt + (25 if ha == "right" else -25), px], [y, py], color="#333", lw=0.8)
-                ax.plot(px, py, "o", ms=3.2, color="#c0392b")
-            ax.text(xt, y, e[0], ha=ha, va="center", fontsize=8.5, color="#1b1b1b",
-                    bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="#888", lw=0.6))
-
+                ax.plot([xt + (30 if ha == "right" else -30), px], [y, py], color="#2b2b2b", lw=1.3, zorder=3)
+                ax.plot(px, py, "o", ms=6.5, color="#c0392b", mec="white", mew=1.0, zorder=4)
+            ax.text(xt, y, e[0], ha=ha, va="center", multialignment="left", fontsize=fs, color="#111", weight="semibold", linespacing=1.25, zorder=5,
+                    bbox=dict(boxstyle="round,pad=0.45", fc="white", ec="#555", lw=1.0))
 
 def frame(arr, title, subtitle, step=None, total=None):
     fig = plt.figure(figsize=(W / DPI, H / DPI), dpi=DPI)
     ax = fig.add_axes([0, 0, 1, 1]); ax.imshow(arr); ax.set_xlim(0, W); ax.set_ylim(H, 0); ax.axis("off")
-    ax.add_patch(plt.Rectangle((0, 0), W, 340, color="white", alpha=0.92, zorder=1))
+    ax.add_patch(plt.Rectangle((0, 0), W, 390, color="white", alpha=0.92, zorder=1))
     tag = f"STEP {step} / {total}   " if step else ""
-    ax.text(110, 130, tag + title, fontsize=17, weight="bold", color="#14213d", va="center")
-    ax.text(110, 270, subtitle, fontsize=9.5, color="#333", va="center")
+    ax.text(110, 140, tag + title, fontsize=24, weight="bold", color="#14213d", va="center")
+    ax.text(110, 300, subtitle, fontsize=13, color="#333", va="center")
     return fig, ax
 
 
 def save(fig, name):
-    fig.savefig(OUT / name, dpi=DPI)
+    import time
+    for attempt in range(10):  # an open image viewer can briefly lock the file on Windows
+        try:
+            fig.savefig(OUT / name, dpi=DPI)
+            break
+        except OSError:
+            if attempt == 9:
+                raise
+            time.sleep(1.0)
     plt.close(fig)
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     allnames = [n for s in STEPS for n in s[2]]
-    cam = {"focal": (9.0, -6.0, 24.0), "pos": (9.0 + 260, -6.0 - 330, 24.0 + 240), "scale": 66.0}
+    cam = {"focal": (9.0, -6.0, 24.0), "pos": (9.0 + 260, -6.0 - 330, 24.0 + 240), "scale": 82.0}
 
     def op(name):
         return 0.55 if "capillary" in name else 0.35 if "window" in name else 1.0
@@ -298,12 +317,12 @@ def main() -> None:
             offsets[n] = z
         z += 13.0
     zc = 30.0 + z / 2
-    cam_x = {"focal": (9.0, -6.0, zc), "pos": (9.0 + 260, -6.0 - 330, zc + 150), "scale": 128.0}
+    cam_x = {"focal": (9.0, -6.0, zc), "pos": (9.0 + 260, -6.0 - 330, zc + 150), "scale": 140.0}
     items = [(n, colour(n), op(n), poly(n)) for n in allnames]
     arr, to_px = render(items, cam_x, offsets)
     fig, ax = frame(arr, "Exploded view - assembly order bottom to top", "Each part is assembled independently; order matches steps 1-10.")
     place_labels(ax, [(f"{i}. {s[0].split(' (')[0].split(':')[0]}", [("centre", s[2][0])]) for i, s in enumerate(STEPS, 1)],
-                 to_px, offsets, xspan=(0.25, 0.75))
+                 to_px, offsets)
     save(fig, "step_13_exploded.png")
 
     # section across the capillary at the viewed sample (Y = -2.0), through the MP-2444 bore
@@ -335,8 +354,8 @@ def main() -> None:
     arr, _ = render(items, cam)
     fig = plt.figure(figsize=(W / DPI, H / DPI), dpi=DPI)
     a0 = fig.add_axes([0.0, 0.08, 0.42, 0.78]); a0.imshow(arr[300:H - 150, 700:W - 700]); a0.axis("off")
-    fig.text(0.03, 0.93, "How the stack maps to a Linkam CAP500-style capillary stage", fontsize=17, weight="bold", color="#14213d")
-    fig.text(0.03, 0.885, "Same functional architecture; different actuation, range and pressure class.", fontsize=9.5, color="#333")
+    fig.text(0.03, 0.93, "How the stack maps to a Linkam CAP500-style capillary stage", fontsize=22, weight="bold", color="#14213d")
+    fig.text(0.03, 0.885, "Same functional architecture; different actuation, range and pressure class.", fontsize=12.5, color="#333")
     rows = [
         ("Function", "Linkam CAP500 (published)", "This stack (Rev B)", ""),
         ("Capillary held in a\ntemperature-controlled block", "Capillary in heated / LN2-cooled block,\nup to 50 mm controlled length",
@@ -361,10 +380,10 @@ def main() -> None:
         elif r % 2 == 0:
             a1.add_patch(plt.Rectangle((0, 1 - (r + 1) * rh), 1, rh, color="#f1f3f7", transform=a1.transAxes))
         for c, txt in enumerate(row[:3]):
-            a1.text(colx[c] + 0.008, y, txt, fontsize=7.6, va="center", transform=a1.transAxes,
+            a1.text(colx[c] + 0.008, y, txt, fontsize=9.2, va="center", transform=a1.transAxes,
                     color="white" if r == 0 else "#1b1b1b", weight="bold" if (r == 0 or c == 0) else "normal")
         if r:
-            a1.text(colx[3] + 0.005, y, row[3], fontsize=7.2, va="center", transform=a1.transAxes, color=tagc[row[3]], weight="bold")
+            a1.text(colx[3] + 0.005, y, row[3], fontsize=9.2, va="center", transform=a1.transAxes, color=tagc[row[3]], weight="bold")
     fig.text(0.43, 0.035, "CAP500 values from Linkam product page and press reports (pressure figure from a 2013 report; confirm with Linkam). "
              "Stack values are model/CAD results pending physical tests.", fontsize=6.3, color="#777")
     fig.savefig(OUT / "step_15_cap500_comparison.png", dpi=DPI)
