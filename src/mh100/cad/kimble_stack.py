@@ -117,6 +117,7 @@ class StackParams:
     well_wall: float = 1.2                # 3 perimeters at 0.4 mm nozzle
     well_id_high: float = 38.0
     ledge_t: float = 1.2
+    ledge_gap: float = 1.5                # keeper top -> window ledge underside (V2 lowers this for the 50x objective)
     ledge_aperture_d: float = 9.0
     window_d: float = 12.7                # UV fused silica, low Raman background
     window_t: float = 1.0
@@ -167,7 +168,7 @@ def nominal_stack(p: StackParams = P, tec_key: str | None = None, shim: float | 
     cap_bottom = INPUTS["v5_floor_z"][0] + INPUTS["sleeve_bore_center_above_base"][0] - INPUTS["sleeve_bore_d"][0] / 2
     od_ref = 2.05
     lid_roof_under = column_top + p.washer_t + p.lid_top_standoff_l
-    ledge_bottom = keeper_top + 1.5
+    ledge_bottom = keeper_top + p.ledge_gap
     window_bottom = ledge_bottom + p.ledge_t
     window_top = window_bottom + p.window_t
     return {

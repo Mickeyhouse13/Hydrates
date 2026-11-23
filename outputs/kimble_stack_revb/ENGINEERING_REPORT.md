@@ -4,6 +4,8 @@ Date: 2026-11-20. Branch: `work/custom-linkam-interface-reconciliation`. Builds 
 
 **Status: PLANNING_ONLY.** This configuration is not fabrication-approved and not methane-pressure-qualified. The KIMBLE glass configuration is NONPRESSURIZED.
 
+> **Superseded in part by Assembly V2 (2026-11-23):** see [../kimble_stack_v2/ENGINEERING_REPORT_V2.md](../kimble_stack_v2/ENGINEERING_REPORT_V2.md). With the LCPLN50XIR (NA 0.65, WD 3.76 mm conservative), Rev B fails: the 1.4 mm slot limits NA to 0.39 and the objective front would sit 1.21 mm below the window top. V2 changes the keeper aperture (3.0 mm), groove lip, window height and sensing; everything else in this report stands. KIMBLE residence times at 10 µL/min: 424–611 s (40 mm), 127–183 s (12 mm).
+
 None of the values below is a physical measurement (EM). Every number comes from manufacturer or vendor data (MP/VP), existing digital files (ED), user reports (UR), calculations (CALC) or assumptions (ASM). Section 4 lists each assumption.
 
 ## 1. Completed work
