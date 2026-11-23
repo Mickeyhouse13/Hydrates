@@ -33,13 +33,14 @@ COL = {
     "platform": (0.56, 0.80, 0.50), "cu": (0.80, 0.48, 0.25), "steel": (0.74, 0.75, 0.80), "spring": (0.25, 0.25, 0.28),
     "peek": (0.93, 0.80, 0.48), "lid": (0.52, 0.72, 0.93), "foam": (0.18, 0.18, 0.18), "glass": (0.55, 0.88, 0.95),
     "sleeve": (0.95, 0.60, 0.65), "block": (0.62, 0.64, 0.70), "tec": (0.93, 0.93, 0.90), "nozzle": (0.40, 0.55, 0.80),
-    "probe": (0.85, 0.20, 0.20),
+    "probe": (0.85, 0.20, 0.20), "al": (0.80, 0.83, 0.88),
 }
 
 
 def colour(name: str):
     if "platform" in name: return COL["platform"]
     if "_CU" in name: return COL["cu"]
+    if "_AL" in name: return COL["al"]
     if "sleeve" in name: return COL["sleeve"]
     if "spring" in name: return COL["spring"]
     if "peek" in name: return COL["peek"]

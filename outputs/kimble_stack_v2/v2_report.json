@@ -11,7 +11,9 @@
   "LCPLN50XIR model marking, collar setting and nose/barrel diameter",
   "LCPLN50XIR 532 nm transmission / suitability for Raman, verified independently",
   "Dry-fit feeler checks: floor, top and side clearances >= 0.1 mm",
-  "Dummy-capillary calibration dT(T_copper, Q) per the procedure",
+  "Dummy-capillary calibration dT(T_block, Q) per the procedure",
+  "Water block + TEC thickness measured before the platform is printed (pocket depth set to suit, no shim)",
+  "Aluminium keeper taps: M2 thread engagement >= 2.5 d or helical inserts",
   "Spring set matched within +/-5 % and TEC pressure target confirmed against Marlow guidance"
  ],
  "inputs": {
@@ -91,9 +93,24 @@
   }
  },
  "v2_changes": {
-  "slot_w": 3.0,
+  "keeper_split": true,
   "ledge_gap": 0.5,
   "ledge_t": 0.3,
+  "pocket_depth": 1.6,
+  "shim_fitted": false,
+  "metal": "aluminium",
+  "material": {
+   "grade": "6061-T6",
+   "k": 167.0,
+   "rho": 2700.0,
+   "cp": 896.0,
+   "E": 68900000000.0,
+   "nu": 0.33,
+   "eps": 0.1
+  },
+  "metal_note": "aluminium 6061-T6 cold block and keeper (k 167 W/mK ASM)",
+  "keeper": "split: two 12 x 9 x 1 pads at |Y - centre| 6..15 mm, 2 screws each; open over the observation zone",
+  "height_setting": "no shim: pocket depth 1.6 mm printed to suit the measured water block + TEC thickness",
   "groove_lip_chamfer_mm": 0.2,
   "obs_zone_y": [
    -8.0,
@@ -104,10 +121,72 @@
   "grease_fill_rule": "groove grease to the capillary centreline only; upper half dry (keeps grease out of view)",
   "k_groove_grease_ASM": 0.7
  },
+ "tolerance_stack": {
+  "blind": {
+   "floor_clearance_mm": {
+    "min": 0.066,
+    "p0.135": 0.139,
+    "median": 0.495,
+    "max": 0.905
+   },
+   "top_clearance_mm": {
+    "min": 0.066,
+    "p0.135": 0.109,
+    "median": 0.555
+   },
+   "p_floor_contact": 0.0,
+   "p_keeper_contact": 0.0,
+   "spring_force_per_screw_N": {
+    "min": 33.397,
+    "max": 36.733
+   },
+   "worst_glass_stress_MPa": 0.0
+  },
+  "pocket_matched": {
+   "floor_clearance_mm": {
+    "min": 0.241,
+    "p0.135": 0.267,
+    "median": 0.492,
+    "max": 0.735
+   },
+   "top_clearance_mm": {
+    "min": 0.21,
+    "p0.135": 0.246,
+    "median": 0.557
+   },
+   "p_floor_contact": 0.0,
+   "p_keeper_contact": 0.0,
+   "spring_force_per_screw_N": {
+    "min": 34.17,
+    "max": 35.915
+   },
+   "worst_glass_stress_MPa": 0.0
+  },
+  "tec_swap": {
+   "floor_clearance_mm": {
+    "min": -0.008,
+    "p0.135": 0.043,
+    "median": 0.363,
+    "max": 0.749
+   },
+   "top_clearance_mm": {
+    "min": 0.212,
+    "p0.135": 0.294,
+    "median": 0.686
+   },
+   "p_floor_contact": 0.000125,
+   "p_keeper_contact": 0.0,
+   "spring_force_per_screw_N": {
+    "min": 34.234,
+    "max": 37.09
+   },
+   "worst_glass_stress_MPa": 8.32
+  }
+ },
  "nominal_stack_v2": {
   "tec_key": "lapped",
-  "pocket_floor": 9.0,
-  "shim": 0.4,
+  "pocket_floor": 9.4,
+  "shim": 0.0,
   "block_bottom": 9.4,
   "block_top": 21.4,
   "tec_bottom": 21.45,
@@ -180,8 +259,8 @@
     "na_objective": 0.65,
     "na_unvignetted": 0.665,
     "na_by_feature": {
-     "keeper_aperture_bottom": 0.67,
-     "keeper_aperture_top": 0.685,
+     "keeper_aperture_bottom": 0.964,
+     "keeper_aperture_top": 0.935,
      "groove_lip": 0.665,
      "groove_lip_chamfer_top": 0.67,
      "window_ledge_aperture": 0.793
@@ -204,15 +283,15 @@
     "focus": "inner_top",
     "focus_z": 28.6,
     "na_objective": 0.65,
-    "na_unvignetted": 0.795,
+    "na_unvignetted": 0.855,
     "na_by_feature": {
-     "keeper_aperture_bottom": 0.855,
-     "keeper_aperture_top": 0.795,
+     "keeper_aperture_bottom": 0.989,
+     "keeper_aperture_top": 0.965,
      "groove_lip": 0.878,
      "groove_lip_chamfer_top": 0.855,
      "window_ledge_aperture": 0.857
     },
-    "limiting_feature": "keeper_aperture_top",
+    "limiting_feature": "groove_lip_chamfer_top",
     "cone_ok": true,
     "collection_fraction_vs_full_na": 1.0,
     "glass_in_path_mm": 1.2,
@@ -232,8 +311,8 @@
     "na_objective": 0.65,
     "na_unvignetted": 0.704,
     "na_by_feature": {
-     "keeper_aperture_bottom": 0.705,
-     "keeper_aperture_top": 0.706,
+     "keeper_aperture_bottom": 0.97,
+     "keeper_aperture_top": 0.941,
      "groove_lip": 0.704,
      "groove_lip_chamfer_top": 0.705,
      "window_ledge_aperture": 0.806
@@ -256,15 +335,15 @@
     "focus": "inner_top",
     "focus_z": 28.9,
     "na_objective": 0.65,
-    "na_unvignetted": 0.841,
+    "na_unvignetted": 0.882,
     "na_by_feature": {
-     "keeper_aperture_bottom": 0.926,
-     "keeper_aperture_top": 0.841,
+     "keeper_aperture_bottom": 0.995,
+     "keeper_aperture_top": 0.975,
      "groove_lip": 0.954,
      "groove_lip_chamfer_top": 0.926,
      "window_ledge_aperture": 0.882
     },
-    "limiting_feature": "keeper_aperture_top",
+    "limiting_feature": "window_ledge_aperture",
     "cone_ok": true,
     "collection_fraction_vs_full_na": 1.0,
     "glass_in_path_mm": 1.2,
@@ -284,8 +363,8 @@
     "na_objective": 0.25,
     "na_unvignetted": 0.665,
     "na_by_feature": {
-     "keeper_aperture_bottom": 0.67,
-     "keeper_aperture_top": 0.685,
+     "keeper_aperture_bottom": 0.964,
+     "keeper_aperture_top": 0.935,
      "groove_lip": 0.665,
      "groove_lip_chamfer_top": 0.67,
      "window_ledge_aperture": 0.793
@@ -308,15 +387,15 @@
     "focus": "inner_top",
     "focus_z": 28.6,
     "na_objective": 0.25,
-    "na_unvignetted": 0.795,
+    "na_unvignetted": 0.855,
     "na_by_feature": {
-     "keeper_aperture_bottom": 0.855,
-     "keeper_aperture_top": 0.795,
+     "keeper_aperture_bottom": 0.989,
+     "keeper_aperture_top": 0.965,
      "groove_lip": 0.878,
      "groove_lip_chamfer_top": 0.855,
      "window_ledge_aperture": 0.857
     },
-    "limiting_feature": "keeper_aperture_top",
+    "limiting_feature": "groove_lip_chamfer_top",
     "cone_ok": true,
     "collection_fraction_vs_full_na": 1.0,
     "glass_in_path_mm": 1.2,
@@ -336,8 +415,8 @@
     "na_objective": 0.25,
     "na_unvignetted": 0.704,
     "na_by_feature": {
-     "keeper_aperture_bottom": 0.705,
-     "keeper_aperture_top": 0.706,
+     "keeper_aperture_bottom": 0.97,
+     "keeper_aperture_top": 0.941,
      "groove_lip": 0.704,
      "groove_lip_chamfer_top": 0.705,
      "window_ledge_aperture": 0.806
@@ -360,15 +439,15 @@
     "focus": "inner_top",
     "focus_z": 28.9,
     "na_objective": 0.25,
-    "na_unvignetted": 0.841,
+    "na_unvignetted": 0.882,
     "na_by_feature": {
-     "keeper_aperture_bottom": 0.926,
-     "keeper_aperture_top": 0.841,
+     "keeper_aperture_bottom": 0.995,
+     "keeper_aperture_top": 0.975,
      "groove_lip": 0.954,
      "groove_lip_chamfer_top": 0.926,
      "window_ledge_aperture": 0.882
     },
-    "limiting_feature": "keeper_aperture_top",
+    "limiting_feature": "window_ledge_aperture",
     "cone_ok": true,
     "collection_fraction_vs_full_na": 1.0,
     "glass_in_path_mm": 1.2,
@@ -621,14 +700,17 @@
     "rev_b_slot_edge_lift_mm": 0.661
    }
   ],
-  "tolerance_stack_top_clearance_shimmed_min_mm": 0.245,
-  "p_keeper_contact_shimmed": 0.0,
+  "build_case": "pocket_matched",
+  "tolerance_stack_top_clearance_build_min_mm": 0.21,
+  "tolerance_stack_floor_clearance_build_min_mm": 0.241,
+  "p_keeper_contact_build": 0.0,
+  "p_floor_contact_build": 0.0,
   "allowable_forced_displacement_um": 7.2,
   "force_at_allowable_N": 0.344,
   "hertz_edge_r_mm_ASM": 0.2,
   "hertz_contact_len_mm_ASM": 1.0,
-  "hertz_p_max_MPa_at_allowable_force": 120.0,
-  "hertz_surface_tension_est_MPa": 23.9,
+  "hertz_p_max_MPa_at_allowable_force": 108.0,
+  "hertz_surface_tension_est_MPa": 21.5,
   "verdict": "Keeper is a travel stop, never a clamp: any forced contact above ~7 um bends the glass past 7 MPa and the edge contact stress at that force is already high. Retention relies on clearance (feeler check >= 0.1 mm at assembly), edges broken R0.2, and no preload path through the glass."
  },
  "lateral": {
@@ -656,15 +738,15 @@
     "raises_capillary_mm": 0.0
    }
   ],
-  "insert_rule": "Fit inserts only if measured radial play > 0.05 mm. Inserts are bottom-referenced, so they raise the capillary by the insert wall: re-check floor/top clearance and re-shim if needed."
+  "insert_rule": "Fit inserts only if measured radial play > 0.05 mm. Inserts are bottom-referenced, so they raise the capillary by the insert wall: re-check floor/top clearance (reprint the pocket if needed)."
  },
  "thermal": {
   "-5.0": {
-   "t_copper_C": -5.0,
+   "t_block_C": -5.0,
    "window": {
-    "t_window_unheated_C": 5.21,
+    "t_window_unheated_C": 5.41,
     "room_dew_point_C": 11.09,
-    "heater_W_for_dew_plus_3C": 0.0297,
+    "heater_W_for_dew_plus_3C": 0.0286,
     "t_window_C": 14.09
    },
    "rows": [
@@ -674,7 +756,7 @@
      "interface": "grease_ok_k0.7",
      "G_per_len_W_mK": 2.77,
      "q_in_W_per_m": 0.518,
-     "dT_fluid_minus_copper_K": 0.187
+     "dT_fluid_minus_block_K": 0.187
     },
     {
      "od": 1.9,
@@ -682,7 +764,7 @@
      "interface": "grease_k3.0",
      "G_per_len_W_mK": 4.83,
      "q_in_W_per_m": 0.518,
-     "dT_fluid_minus_copper_K": 0.107
+     "dT_fluid_minus_block_K": 0.107
     },
     {
      "od": 1.9,
@@ -690,7 +772,7 @@
      "interface": "void_air",
      "G_per_len_W_mK": 0.31,
      "q_in_W_per_m": 0.518,
-     "dT_fluid_minus_copper_K": 1.669
+     "dT_fluid_minus_block_K": 1.669
     },
     {
      "od": 2.2,
@@ -698,7 +780,7 @@
      "interface": "grease_ok_k0.7",
      "G_per_len_W_mK": 3.36,
      "q_in_W_per_m": 0.659,
-     "dT_fluid_minus_copper_K": 0.196
+     "dT_fluid_minus_block_K": 0.196
     },
     {
      "od": 2.2,
@@ -706,7 +788,7 @@
      "interface": "grease_k3.0",
      "G_per_len_W_mK": 5.31,
      "q_in_W_per_m": 0.659,
-     "dT_fluid_minus_copper_K": 0.124
+     "dT_fluid_minus_block_K": 0.124
     },
     {
      "od": 2.2,
@@ -714,18 +796,18 @@
      "interface": "void_air",
      "G_per_len_W_mK": 0.43,
      "q_in_W_per_m": 0.659,
-     "dT_fluid_minus_copper_K": 1.533
+     "dT_fluid_minus_block_K": 1.533
     }
    ],
-   "copper_internal_dT_K": 0.00096,
-   "conclusion": "With continuous grease the fluid runs ~0.1 K warm of the copper; a void or dry groove raises this to ~1 K, comparable to Wenqi's 1-4 K subcooling. Hence the dummy-capillary calibration before any hydrate run."
+   "block_internal_dT_K": 0.00225,
+   "conclusion": "With continuous grease the fluid runs ~0.1 K warm of the block; a void or dry groove raises this to ~1 K, comparable to Wenqi's 1-4 K subcooling. Hence the dummy-capillary calibration before any hydrate run."
   },
   "2.0": {
-   "t_copper_C": 2.0,
+   "t_block_C": 2.0,
    "window": {
-    "t_window_unheated_C": 9.56,
+    "t_window_unheated_C": 9.71,
     "room_dew_point_C": 11.09,
-    "heater_W_for_dew_plus_3C": 0.0152,
+    "heater_W_for_dew_plus_3C": 0.0144,
     "t_window_C": 14.09
    },
    "rows": [
@@ -735,7 +817,7 @@
      "interface": "grease_ok_k0.7",
      "G_per_len_W_mK": 2.77,
      "q_in_W_per_m": 0.332,
-     "dT_fluid_minus_copper_K": 0.12
+     "dT_fluid_minus_block_K": 0.12
     },
     {
      "od": 1.9,
@@ -743,7 +825,7 @@
      "interface": "grease_k3.0",
      "G_per_len_W_mK": 4.83,
      "q_in_W_per_m": 0.332,
-     "dT_fluid_minus_copper_K": 0.069
+     "dT_fluid_minus_block_K": 0.069
     },
     {
      "od": 1.9,
@@ -751,7 +833,7 @@
      "interface": "void_air",
      "G_per_len_W_mK": 0.31,
      "q_in_W_per_m": 0.332,
-     "dT_fluid_minus_copper_K": 1.068
+     "dT_fluid_minus_block_K": 1.068
     },
     {
      "od": 2.2,
@@ -759,7 +841,7 @@
      "interface": "grease_ok_k0.7",
      "G_per_len_W_mK": 3.36,
      "q_in_W_per_m": 0.421,
-     "dT_fluid_minus_copper_K": 0.125
+     "dT_fluid_minus_block_K": 0.125
     },
     {
      "od": 2.2,
@@ -767,7 +849,7 @@
      "interface": "grease_k3.0",
      "G_per_len_W_mK": 5.31,
      "q_in_W_per_m": 0.421,
-     "dT_fluid_minus_copper_K": 0.079
+     "dT_fluid_minus_block_K": 0.079
     },
     {
      "od": 2.2,
@@ -775,19 +857,19 @@
      "interface": "void_air",
      "G_per_len_W_mK": 0.43,
      "q_in_W_per_m": 0.421,
-     "dT_fluid_minus_copper_K": 0.98
+     "dT_fluid_minus_block_K": 0.98
     }
    ],
-   "copper_internal_dT_K": 0.00096,
-   "conclusion": "With continuous grease the fluid runs ~0.1 K warm of the copper; a void or dry groove raises this to ~1 K, comparable to Wenqi's 1-4 K subcooling. Hence the dummy-capillary calibration before any hydrate run."
+   "block_internal_dT_K": 0.00225,
+   "conclusion": "With continuous grease the fluid runs ~0.1 K warm of the block; a void or dry groove raises this to ~1 K, comparable to Wenqi's 1-4 K subcooling. Hence the dummy-capillary calibration before any hydrate run."
   },
   "10.0": {
-   "t_copper_C": 10.0,
+   "t_block_C": 10.0,
    "window": {
-    "t_window_unheated_C": 14.53,
+    "t_window_unheated_C": 14.62,
     "room_dew_point_C": 11.09,
     "heater_W_for_dew_plus_3C": 0.0,
-    "t_window_C": 14.53
+    "t_window_C": 14.62
    },
    "rows": [
     {
@@ -795,52 +877,52 @@
      "id": 1.5,
      "interface": "grease_ok_k0.7",
      "G_per_len_W_mK": 2.77,
-     "q_in_W_per_m": 0.126,
-     "dT_fluid_minus_copper_K": 0.045
+     "q_in_W_per_m": 0.128,
+     "dT_fluid_minus_block_K": 0.046
     },
     {
      "od": 1.9,
      "id": 1.5,
      "interface": "grease_k3.0",
      "G_per_len_W_mK": 4.83,
-     "q_in_W_per_m": 0.126,
-     "dT_fluid_minus_copper_K": 0.026
+     "q_in_W_per_m": 0.128,
+     "dT_fluid_minus_block_K": 0.027
     },
     {
      "od": 1.9,
      "id": 1.5,
      "interface": "void_air",
      "G_per_len_W_mK": 0.31,
-     "q_in_W_per_m": 0.126,
-     "dT_fluid_minus_copper_K": 0.405
+     "q_in_W_per_m": 0.128,
+     "dT_fluid_minus_block_K": 0.414
     },
     {
      "od": 2.2,
      "id": 1.8,
      "interface": "grease_ok_k0.7",
      "G_per_len_W_mK": 3.36,
-     "q_in_W_per_m": 0.16,
-     "dT_fluid_minus_copper_K": 0.048
+     "q_in_W_per_m": 0.163,
+     "dT_fluid_minus_block_K": 0.048
     },
     {
      "od": 2.2,
      "id": 1.8,
      "interface": "grease_k3.0",
      "G_per_len_W_mK": 5.31,
-     "q_in_W_per_m": 0.16,
-     "dT_fluid_minus_copper_K": 0.03
+     "q_in_W_per_m": 0.163,
+     "dT_fluid_minus_block_K": 0.031
     },
     {
      "od": 2.2,
      "id": 1.8,
      "interface": "void_air",
      "G_per_len_W_mK": 0.43,
-     "q_in_W_per_m": 0.16,
-     "dT_fluid_minus_copper_K": 0.372
+     "q_in_W_per_m": 0.163,
+     "dT_fluid_minus_block_K": 0.379
     }
    ],
-   "copper_internal_dT_K": 0.00096,
-   "conclusion": "With continuous grease the fluid runs ~0.1 K warm of the copper; a void or dry groove raises this to ~1 K, comparable to Wenqi's 1-4 K subcooling. Hence the dummy-capillary calibration before any hydrate run."
+   "block_internal_dT_K": 0.00225,
+   "conclusion": "With continuous grease the fluid runs ~0.1 K warm of the block; a void or dry groove raises this to ~1 K, comparable to Wenqi's 1-4 K subcooling. Hence the dummy-capillary calibration before any hydrate run."
   }
  },
  "equilibration": {
@@ -865,8 +947,8 @@
     "transit_to_obs_zone_s": 214.0
    }
   ],
-  "block_thermal_mass_J_K": 22.6,
-  "conclusion": "Fluid reaches copper temperature within ~1 mm of entering the block and within ~15 s of a step; it spends >2 min in the block before reaching the observation zone."
+  "block_thermal_mass_J_K": 15.9,
+  "conclusion": "Fluid reaches block temperature within ~1 mm of entering the block and within ~15 s of a step; it spends >2 min in the block before reaching the observation zone."
  },
  "crystal_displacement": [
   {
@@ -991,12 +1073,12 @@
  "calibration_procedure": [
   "Dummy capillary: same KIMBLE lot as the experiment, water-filled, with a 0.25 mm sheathed T-type thermocouple (or bare-bead 0.08 mm) sealed in at the observation-zone centre (Y = -2.0). Thermocouple calibrated at 0 C (stirred ice bath) and one other point against a reference thermometer.",
   "Assemble exactly as for experiments: same grease, fill to the centreline, same keeper, lid closed, purge on and enclosure dew point at least 5 C below the lowest setpoint.",
-  "Setpoints (T_copper from MP-2444 #1): 20, 15, 10, 5, 2, 0, -2, -5 C, then back up. Hold until both thermistors and the thermocouple drift < 0.02 K/min; log 5 min.",
+  "Setpoints (T_block from MP-2444 #1): 20, 15, 10, 5, 2, 0, -2, -5 C, then back up. Hold until both thermistors and the thermocouple drift < 0.02 K/min; log 5 min.",
   "Repeat at 0 and 10 uL/min water flow, and with the window heater on/off.",
-  "Record dT = T_capillary - T_copper and T2 - T1 (lateral). Fit dT(T_copper, Q). Accept if fit residual < 0.1 K and up/down hysteresis < 0.1 K.",
+  "Record dT = T_capillary - T_block and T2 - T1 (lateral). Fit dT(T_block, Q). Accept if fit residual < 0.1 K and up/down hysteresis < 0.1 K.",
   "Optical cross-check without the thermocouple: ice melting in the water-filled capillary at a 0.1 K/min ramp; the observed melt onset must agree with the corrected T_capillary within 0.2 K.",
   "Use the fitted dT to convert setpoint to fluid temperature for every subcooling value reported.",
-  "Repeat after any re-greasing, capillary change or shim change."
+  "Repeat after any re-greasing, capillary change, TEC change or pocket reprint."
  ],
  "cad": {
   "cold_block_v2": {
@@ -1012,14 +1094,14 @@
    "valid": true
   },
   "keeper_v2": {
-   "volume_mm3": 296.0,
+   "volume_mm3": 199.97,
    "bbox": [
     3.0,
     15.0,
     -17.0,
     13.0,
-    29.497,
-    30.523
+    29.51,
+    30.51
    ],
    "valid": true
   },
@@ -1035,6 +1117,18 @@
    ],
    "valid": true
   },
-  "note": "Only parts changed by V2 are exported. Lid snout geometry is NOT generated: its bore depends on the LCPLN50XIR nose/barrel diameter, which must be measured. All other parts = Rev B files."
+  "platform_v2": {
+   "volume_mm3": 133336.83,
+   "bbox": [
+    -42.0,
+    60.0,
+    -77.0,
+    58.0,
+    -0.0,
+    19.0
+   ],
+   "valid": true
+  },
+  "note": "Only parts changed by V2 are exported (cold block and keeper in aluminium 6061-T6; split keeper; platform pocket 1.6 mm, no shim). Lid snout geometry is NOT generated: its bore depends on the LCPLN50XIR nose/barrel diameter, which must be measured. All other parts = Rev B files."
  }
 }

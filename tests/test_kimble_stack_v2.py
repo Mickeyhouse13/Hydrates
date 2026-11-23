@@ -31,6 +31,7 @@ def test_gates_stay_closed(report):
 
 def test_revb_defaults_unchanged():
     assert K.P.slot_w == 1.4 and K.P.slot_l == 12.0 and K.P.ledge_gap == 1.5
+    assert K.P.shim_fitted and K.P.metal == "copper" and not K.P.keeper_split and K.nominal_stack()["shim"] == 0.4
     assert K.nominal_stack()["ledge_bottom"] == pytest.approx(K.nominal_stack()["keeper_top"] + 1.5)
     assert K.INPUTS["kimble_od"][0] == (1.9, 2.2) and K.INPUTS["sleeve_bore_d"][0] == 2.2
 
@@ -74,9 +75,25 @@ def test_glass_path_within_collar_range():
 def test_keeper_is_travel_stop_not_clamp():
     k = V.keeper_retention()
     assert all(r["lift_to_solid_keeper_mm"] >= 0.4 for r in k["per_corner"])
-    assert k["p_keeper_contact_shimmed"] == 0.0 and k["tolerance_stack_top_clearance_shimmed_min_mm"] > 0.2
+    assert k["build_case"] == "pocket_matched"
+    assert k["p_keeper_contact_build"] == 0.0 and k["tolerance_stack_top_clearance_build_min_mm"] > 0.2
+    assert k["p_floor_contact_build"] == 0.0 and k["tolerance_stack_floor_clearance_build_min_mm"] > 0.2
     assert k["allowable_forced_displacement_um"] < 10           # contact must be avoided, not designed for
-    assert V.V2.keeper_l > V.V2.slot_l                          # solid keeper either side of the aperture
+    assert V.V2.keeper_split and V.V2.keeper_l > V.V2.slot_l    # pads either side of the open observation zone
+
+
+def test_no_shim_pocket_sized_to_heat_sink():
+    n2, nb = K.nominal_stack(V.V2), K.nominal_stack(K.P)
+    assert not V.V2.shim_fitted and n2["shim"] == 0.0 and V.V2.pocket_depth == pytest.approx(1.6)
+    for key in ("block_bottom", "groove_floor", "cb_top"):          # same heights as the shimmed Rev B stack
+        assert n2[key] == pytest.approx(nb[key])
+
+
+def test_aluminium_block():
+    assert V.V2.metal == "aluminium" and V.MAT["grade"] == "6061-T6"
+    th = V.thermal_gradient(2.0)
+    assert th["block_internal_dT_K"] < 0.01
+    assert V.equilibration()["block_thermal_mass_J_K"] < 20
 
 
 def test_lateral_alignment_needs_jig():
@@ -89,8 +106,8 @@ def test_thermal_offset_and_calibration():
     th = V.thermal_gradient(2.0)
     ok = [r for r in th["rows"] if r["interface"] == "grease_ok_k0.7"]
     void = [r for r in th["rows"] if r["interface"] == "void_air"]
-    assert all(r["dT_fluid_minus_copper_K"] < 0.3 for r in ok)
-    assert all(r["dT_fluid_minus_copper_K"] > 0.5 for r in void)          # why calibration is required
+    assert all(r["dT_fluid_minus_block_K"] < 0.3 for r in ok)
+    assert all(r["dT_fluid_minus_block_K"] > 0.5 for r in void)          # why calibration is required
     assert th["window"]["heater_W_for_dew_plus_3C"] > 0                   # lowered window needs a heater
     assert len(V.CALIBRATION) >= 6 and any("ice" in s for s in V.CALIBRATION)
 
@@ -125,9 +142,12 @@ def test_clamp_matched_springs():
 def test_build_outputs(report):
     for f in ("v2_1_cross_section.png", "v2_2_heat_transfer.png", "v2_3_optical_clearance.png"):
         assert (OUT / "drawings" / f).stat().st_size > 50_000
-    for part in ("keeper_v2", "cold_block_v2", "window_carrier_v2"):
+    for part in ("keeper_v2", "cold_block_v2", "window_carrier_v2", "platform_v2"):
         assert (OUT / "step" / f"{part}.step").exists() and (OUT / "stl" / f"{part}.stl").exists()
         assert report["cad"][part]["valid"] is True
+    kb = report["cad"]["keeper_v2"]["bbox"]
+    assert kb[3] - kb[2] == pytest.approx(V.V2.keeper_l, abs=0.01)   # two pads spanning the full keeper length
+    assert report["v2_changes"]["shim_fitted"] is False and report["v2_changes"]["metal"] == "aluminium"
     md = (OUT / "ENGINEERING_REPORT_V2.md").read_text(encoding="utf-8")
     assert "fabrication_approved = **false**" in md and "3.76" in md and "UNVERIFIED" in md
 

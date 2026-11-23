@@ -1,10 +1,13 @@
 """KIMBLE Assembly V2: engineering changes on top of the Rev B stack (pure Python, no CAD kernel).
 
-V2 keeps the Rev B architecture (water-cooled TEC, removable copper cold block, independent sleeves,
+V2 keeps the Rev B architecture (water-cooled TEC, removable cold block, independent sleeves,
 stop-limited spring clamp, dry-N2 lid) and changes only what the design review and the 50x objective require:
 
-  * keeper: 1.4 mm viewing slot -> 3.0 mm observation aperture over the 12 mm observation zone (45 deg chamfer);
-    the solid keeper either side of the aperture remains the capillary travel stop;
+  * metal: cold block and keeper in aluminium 6061-T6 (was copper C110);
+  * no height shim: the platform pocket is 1.6 mm deep (was 2.0 + 0.4 shim) so the water block (heat sink) seats
+    the stack at the design height directly; pocket depth is printed to suit the measured water block + TEC;
+  * keeper: no viewing slot. Split keeper = two pads either side of the 12 mm observation zone, nothing above
+    the viewed glass; the pads remain the capillary travel stop;
   * cold block: 0.2 x 45 deg lip chamfer on the groove edges inside the observation zone; second MP-2444 bore
     from the -X face (mirror of the +X bore); groove grease filled only to the capillary centreline;
   * window: carried on a 0.3 mm metal ledge 0.5 mm above the keeper (was 1.2 mm printed ledge 1.5 mm above),
@@ -62,8 +65,13 @@ N_WATER = 1.333
 TIP_CLEARANCE = K.P.objective_tip_clearance   # 0.5 mm
 
 # V2 parameter set (Rev B dataclass, changed fields only)
-V2 = replace(K.P, slot_w=3.0, ledge_gap=0.5, ledge_t=0.3)
+V2 = replace(K.P, slot_w=K.P.keeper_w, keeper_split=True, ledge_gap=0.5, ledge_t=0.3,
+             pocket_depth=1.6, shim_fitted=False, metal="aluminium")
+MAT = K.MATERIALS[V2.metal]
 V2_EXTRA = {
+    "metal_note": f"aluminium {MAT['grade']} cold block and keeper (k {MAT['k']:.0f} W/mK ASM)",
+    "keeper": "split: two 12 x 9 x 1 pads at |Y - centre| 6..15 mm, 2 screws each; open over the observation zone",
+    "height_setting": "no shim: pocket depth 1.6 mm printed to suit the measured water block + TEC thickness",
     "groove_lip_chamfer_mm": 0.2,           # 45 deg, observation zone only
     "obs_zone_y": (K.P.center_y - K.P.slot_l / 2, K.P.center_y + K.P.slot_l / 2),
     "window_ledge_material": "stainless or aluminium ring, 0.3 mm ledge, bonded into the lid snout",
@@ -171,12 +179,13 @@ def optical_summary() -> dict:
 # 3. Keeper retention and contact stress
 # --------------------------------------------------------------------------------------------
 E_GLASS, NU_GLASS = K.INPUTS["glass_E"][0], 0.20
-E_CU, NU_CU = 117e9, 0.34
+E_M, NU_M = MAT["E"], MAT["nu"]
 SIGMA_ALLOW = K.INPUTS["glass_allowable"][0]
 
 
 def keeper_retention(p=V2, span_mm: float = 20.0, edge_r_mm: float = 0.2, contact_len_mm: float = 1.0) -> dict:
-    ts = K.tolerance_stack(p, n=8000)["cases"]["shimmed"]
+    build_case = "shimmed" if p.shim_fitted else "pocket_matched"
+    ts = K.tolerance_stack(p, n=8000)["cases"][build_case]
     rows = []
     for c in KIMBLE["corners"]:
         n, bottom, centre, top, _ = _cap(p, c["od"], c["id"])
@@ -191,14 +200,16 @@ def keeper_retention(p=V2, span_mm: float = 20.0, edge_r_mm: float = 0.2, contac
     L = span_mm * 1e-3
     d_allow = SIGMA_ALLOW * L**2 / (6 * E_GLASS * c_m)                  # fixed-guided forced displacement
     f_allow = 12 * E_GLASS * i * d_allow / L**3
-    e_star = 1 / ((1 - NU_GLASS**2) / E_GLASS + (1 - NU_CU**2) / E_CU)
+    e_star = 1 / ((1 - NU_GLASS**2) / E_GLASS + (1 - NU_M**2) / E_M)
     r_star = 1 / (1 / (od / 2e3) + 1 / (edge_r_mm * 1e-3))
     f_line = f_allow / (2 * contact_len_mm * 1e-3)                      # two edges
     b = math.sqrt(4 * f_line * r_star / (math.pi * e_star))
     p_max = 2 * f_line / (math.pi * b)
     return {
-        "per_corner": rows, "tolerance_stack_top_clearance_shimmed_min_mm": ts["top_clearance_mm"]["min"],
-        "p_keeper_contact_shimmed": ts["p_keeper_contact"],
+        "per_corner": rows, "build_case": build_case,
+        "tolerance_stack_top_clearance_build_min_mm": ts["top_clearance_mm"]["min"],
+        "tolerance_stack_floor_clearance_build_min_mm": ts["floor_clearance_mm"]["min"],
+        "p_keeper_contact_build": ts["p_keeper_contact"], "p_floor_contact_build": ts["p_floor_contact"],
         "allowable_forced_displacement_um": round(d_allow * 1e6, 1), "force_at_allowable_N": round(f_allow, 3),
         "hertz_edge_r_mm_ASM": edge_r_mm, "hertz_contact_len_mm_ASM": contact_len_mm,
         "hertz_p_max_MPa_at_allowable_force": round(p_max / 1e6, 0),
@@ -232,12 +243,12 @@ def lateral_stack(n: int = 20000, seed: int = 11, block_locate_half_mm: float = 
                              "raises_capillary_mm": round(max(0.0, (SLEEVE_BORE_D - c["od"]) / 2 - 0.01), 3)}
                             for c in KIMBLE["corners"]]
     out["insert_rule"] = ("Fit inserts only if measured radial play > 0.05 mm. Inserts are bottom-referenced, so they raise "
-                          "the capillary by the insert wall: re-check floor/top clearance and re-shim if needed.")
+                          "the capillary by the insert wall: re-check floor/top clearance (reprint the pocket if needed).")
     return out
 
 
 # --------------------------------------------------------------------------------------------
-# 4. Thermal: copper -> grease -> glass -> fluid
+# 4. Thermal: aluminium block -> grease -> glass -> fluid
 # --------------------------------------------------------------------------------------------
 def _groove_conductance(od, idd, k_grease, wetted_frac=0.5):
     gap = 0.5 * ((V2.groove_w - od) / 2 + (K.nominal_stack(V2)["capillary_bottom"] - K.nominal_stack(V2)["groove_floor"]))
@@ -270,11 +281,11 @@ def thermal_gradient(t_cu: float = 2.0) -> dict:
         for label, k in (("grease_ok_k0.7", V2_EXTRA["k_groove_grease_ASM"]), ("grease_k3.0", 3.0), ("void_air", 0.026 + 0.02)):
             g = _groove_conductance(c["od"], c["id"], k)
             rows.append({"od": c["od"], "id": c["id"], "interface": label, "G_per_len_W_mK": round(g["total"], 2),
-                         "q_in_W_per_m": round(q_line, 3), "dT_fluid_minus_copper_K": round(q_line / g["total"], 3)})
-    # in copper: thermistor tip 0.6 mm from groove wall; block heat flux ~1 W over 40x40 mm -> negligible
-    return {"t_copper_C": t_cu, "window": win, "rows": rows,
-            "copper_internal_dT_K": round(1.0 / (390 * (V2.cb_xy * 1e-3) ** 2) * 0.6e-3, 5),
-            "conclusion": "With continuous grease the fluid runs ~0.1 K warm of the copper; a void or dry groove "
+                         "q_in_W_per_m": round(q_line, 3), "dT_fluid_minus_block_K": round(q_line / g["total"], 3)})
+    # in the block: thermistor tip 0.6 mm from groove wall; block heat flux ~1 W over 40x40 mm -> negligible
+    return {"t_block_C": t_cu, "window": win, "rows": rows,
+            "block_internal_dT_K": round(1.0 / (MAT["k"] * (V2.cb_xy * 1e-3) ** 2) * 0.6e-3, 5),
+            "conclusion": "With continuous grease the fluid runs ~0.1 K warm of the block; a void or dry groove "
                           "raises this to ~1 K, comparable to Wenqi's 1-4 K subcooling. Hence the dummy-capillary "
                           "calibration before any hydrate run."}
 
@@ -297,8 +308,8 @@ def equilibration(q_ul_min: float = 10.0) -> dict:
                      "time_constant_s": round(tau, 2), "time_to_99pct_s": round(4.6 * tau, 1),
                      "block_edge_to_obs_zone_mm": lead, "transit_to_obs_zone_s": round(lead / u, 0)})
     return {"q_uL_min": q_ul_min, "rows": rows,
-            "block_thermal_mass_J_K": round(8960 * 385 * (V2.cb_xy * 1e-3) ** 2 * n["cb_t"] * 1e-3, 1),
-            "conclusion": "Fluid reaches copper temperature within ~1 mm of entering the block and within ~15 s of a step; "
+            "block_thermal_mass_J_K": round(MAT["rho"] * MAT["cp"] * (V2.cb_xy * 1e-3) ** 2 * n["cb_t"] * 1e-3, 1),
+            "conclusion": "Fluid reaches block temperature within ~1 mm of entering the block and within ~15 s of a step; "
                           "it spends >2 min in the block before reaching the observation zone."}
 
 
@@ -381,15 +392,15 @@ CALIBRATION = [
     "(stirred ice bath) and one other point against a reference thermometer.",
     "Assemble exactly as for experiments: same grease, fill to the centreline, same keeper, lid closed, purge on and "
     "enclosure dew point at least 5 C below the lowest setpoint.",
-    "Setpoints (T_copper from MP-2444 #1): 20, 15, 10, 5, 2, 0, -2, -5 C, then back up. Hold until both thermistors "
+    "Setpoints (T_block from MP-2444 #1): 20, 15, 10, 5, 2, 0, -2, -5 C, then back up. Hold until both thermistors "
     "and the thermocouple drift < 0.02 K/min; log 5 min.",
     "Repeat at 0 and 10 uL/min water flow, and with the window heater on/off.",
-    "Record dT = T_capillary - T_copper and T2 - T1 (lateral). Fit dT(T_copper, Q). Accept if fit residual < 0.1 K "
+    "Record dT = T_capillary - T_block and T2 - T1 (lateral). Fit dT(T_block, Q). Accept if fit residual < 0.1 K "
     "and up/down hysteresis < 0.1 K.",
     "Optical cross-check without the thermocouple: ice melting in the water-filled capillary at a 0.1 K/min ramp; "
     "the observed melt onset must agree with the corrected T_capillary within 0.2 K.",
     "Use the fitted dT to convert setpoint to fluid temperature for every subcooling value reported.",
-    "Repeat after any re-greasing, capillary change or shim change.",
+    "Repeat after any re-greasing, capillary change, TEC change or pocket reprint.",
 ]
 
 
@@ -409,7 +420,9 @@ def gates() -> dict:
             "LCPLN50XIR model marking, collar setting and nose/barrel diameter",
             "LCPLN50XIR 532 nm transmission / suitability for Raman, verified independently",
             "Dry-fit feeler checks: floor, top and side clearances >= 0.1 mm",
-            "Dummy-capillary calibration dT(T_copper, Q) per the procedure",
+            "Dummy-capillary calibration dT(T_block, Q) per the procedure",
+            "Water block + TEC thickness measured before the platform is printed (pocket depth set to suit, no shim)",
+            "Aluminium keeper taps: M2 thread engagement >= 2.5 d or helical inserts",
             "Spring set matched within +/-5 % and TEC pressure target confirmed against Marlow guidance",
         ],
     }
@@ -421,7 +434,10 @@ def report() -> dict:
         **gates(),
         "inputs": {"kimble": KIMBLE, "sleeve_bore_d": SLEEVE_BORE_D, "revb_slot": [REVB.slot_w, REVB.slot_l],
                    "objectives": OBJECTIVES, "wenqi": WENQI},
-        "v2_changes": {"slot_w": V2.slot_w, "ledge_gap": V2.ledge_gap, "ledge_t": V2.ledge_t, **V2_EXTRA},
+        "v2_changes": {"keeper_split": V2.keeper_split, "ledge_gap": V2.ledge_gap, "ledge_t": V2.ledge_t,
+                       "pocket_depth": V2.pocket_depth, "shim_fitted": V2.shim_fitted, "metal": V2.metal,
+                       "material": MAT, **V2_EXTRA},
+        "tolerance_stack": K.tolerance_stack(V2, n=8000)["cases"],
         "nominal_stack_v2": {k: (round(v, 3) if isinstance(v, float) else v) for k, v in K.nominal_stack(V2).items()},
         "residence_times": residence_times(),
         "optical": optical_summary(),

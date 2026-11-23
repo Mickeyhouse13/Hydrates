@@ -52,6 +52,12 @@ INPUTS = {
     "glass_allowable": (7e6, "ASM", "conservative long-term stress for annealed borosilicate"),
 }
 
+# Cold-block / keeper metal (handbook values, ASM). eps = bare machined surface.
+MATERIALS = {
+    "copper": {"grade": "C110", "k": 390.0, "rho": 8960.0, "cp": 385.0, "E": 117e9, "nu": 0.34, "eps": 0.3},
+    "aluminium": {"grade": "6061-T6", "k": 167.0, "rho": 2700.0, "cp": 896.0, "E": 68.9e9, "nu": 0.33, "eps": 0.1},
+}
+
 
 @dataclass(frozen=True)
 class StackParams:
@@ -72,17 +78,20 @@ class StackParams:
     tim_t_tol: float = 0.02
     tec_key: str = "lapped"
     shim_step: float = 0.1                # stainless shim set 0.1/0.2/0.5/1.0 mm
+    shim_fitted: bool = True              # False: pocket depth sized to the heat sink, no shim part
     groove_floor_target_z: float = 26.4   # 0.5 mm nominal floor clearance: absorbs a -01LS -> -01 TEC swap
     groove_w: float = 2.6
     cb_floor_t: float = 1.0
     cb_top_target_z: float = 29.5
     cb_xy: float = 40.0
+    metal: str = "copper"                 # cold block + keeper material (key into MATERIALS)
     # keeper (copper, screwed to cold block, metal-to-metal stop; never touches capillary)
     keeper_t: float = 1.0
     keeper_w: float = 12.0
     keeper_l: float = 30.0
     keeper_screw_dx: float = 4.5
     keeper_screw_dy: float = 13.0
+    keeper_split: bool = False            # True: two keeper pads either side of the observation zone, nothing above it
     slot_w: float = 1.4                   # Rev A value retained pending objective selection
     slot_l: float = 12.0
     slot_chamfer_deg: float = 45.0
@@ -148,6 +157,8 @@ def nominal_stack(p: StackParams = P, tec_key: str | None = None, shim: float | 
     block_t = INPUTS["block_size"][0][2]
     tec_t = tec_thickness(tec_key)[0]
     cb_bottom_target = p.groove_floor_target_z - p.cb_floor_t
+    if shim is None and not p.shim_fitted:
+        shim = 0.0
     if shim is None:
         ideal = cb_bottom_target - p.tim_t - tec_t - p.tim_t - block_t - floor
         shim = round(round(ideal / p.shim_step) * p.shim_step, 3)
@@ -217,7 +228,7 @@ def tolerance_stack(p: StackParams = P, n: int = 20000, seed: int = 7) -> dict:
     t_l, tol_l = tec_thickness("lapped")
     t_s, tol_s = tec_thickness("standard")
     cases = {}
-    for case in ("blind", "shimmed", "tec_swap"):
+    for case in (("blind", "shimmed", "tec_swap") if p.shim_fitted else ("blind", "pocket_matched", "tec_swap")):
         bot, top, force = [], [], []
         for _ in range(n):
             od = rng.uniform(*INPUTS["kimble_od"][0])
@@ -228,8 +239,10 @@ def tolerance_stack(p: StackParams = P, n: int = 20000, seed: int = 7) -> dict:
                 err = (_sample(rng, TOL["pocket_floor_print"]) + _sample(rng, TOL["block_thickness"])
                        + _sample(rng, tol_l) + tims + cb)
             else:
-                # residual after measuring TEC-top vs sleeve-bore bottom and rounding the shim
-                err = _sample(rng, p.shim_step / 2) + _sample(rng, TOL["height_measurement"]) * 2 + tims + cb
+                # shimmed: residual after measuring TEC-top vs sleeve-bore bottom and rounding the shim
+                # pocket_matched (no shim): water block + TEC measured, pocket depth printed to suit -> print tolerance
+                set_err = _sample(rng, p.shim_step / 2) if p.shim_fitted else _sample(rng, TOL["pocket_floor_print"])
+                err = set_err + _sample(rng, TOL["height_measurement"]) * 2 + tims + cb
                 if case == "tec_swap":
                     err += (t_s + _sample(rng, tol_s)) - (t_l + _sample(rng, tol_l))
             floor = nom["groove_floor"] + err
@@ -303,14 +316,14 @@ def cold_zone_conductances(p: StackParams = P) -> dict:
     gap = nom["window_bottom"] - nom["keeper_top"]
     g_window = 0.025 / (gap * 1e-3) * math.pi / 4 * (p.ledge_aperture_d * 1e-3) ** 2
     return {"area_exposed_m2": a_exp, "conv": h_n2 * a_exp, "pads": g_pads, "glass": g_glass, "flow": g_flow,
-            "purge_upper": g_purge, "window": g_window, "eps_cu_ASM": 0.3}
+            "purge_upper": g_purge, "window": g_window, "eps_metal_ASM": MATERIALS[p.metal]["eps"]}
 
 
 def cold_load_w(t_c: float, p: StackParams = P) -> float:
     g = cold_zone_conductances(p)
     ta = p.t_amb_c
     lin = (g["conv"] + g["pads"] + g["glass"] + g["flow"] + g["purge_upper"] + g["window"]) * (ta - t_c)
-    rad = g["eps_cu_ASM"] * SIGMA * g["area_exposed_m2"] * ((ta + T0) ** 4 - (t_c + T0) ** 4)
+    rad = g["eps_metal_ASM"] * SIGMA * g["area_exposed_m2"] * ((ta + T0) ** 4 - (t_c + T0) ** 4)
     return lin + rad
 
 
@@ -378,7 +391,7 @@ def window_temperature(t_cold_c: float, p: StackParams = P, ledge_coupled: bool 
     a_in = math.pi / 4 * (p.ledge_aperture_d * 1e-3) ** 2
     a_out = math.pi / 4 * (p.window_d * 1e-3) ** 2
     tm = 0.5 * (t_cold_c + p.t_amb_c) + T0
-    eps_eff = 1 / (1 / 0.9 + 1 / 0.3 - 1)
+    eps_eff = 1 / (1 / 0.9 + 1 / MATERIALS[p.metal]["eps"] - 1)
     g_in = (0.025 / gap + 4 * SIGMA * tm**3 * eps_eff) * a_in
     g_out = 10.0 * a_out
     g_ledge = (0.2 / (p.ledge_t * 1e-3)) * (math.pi / 4 * ((p.window_d * 1e-3) ** 2 - (p.ledge_aperture_d * 1e-3) ** 2)) if ledge_coupled else 0.0

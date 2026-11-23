@@ -1,0 +1,52 @@
+1
+00:00:00,000 --> 00:00:05,950
+PETG/ASA print. Tested V5 receivers unchanged; 4 heat-set
+inserts and a 1.6 mm floor pocket sized to the heat sink.
+
+2
+00:00:06,000 --> 00:00:11,950
+Both sleeves carry the capillary: the only parts allowed to
+touch the glass.
+
+3
+00:00:12,000 --> 00:00:17,950
+40 x 80 x 12 mm water block sits directly on the pocket
+floor: no height shim. Nozzles exit at the open channel end.
+
+4
+00:00:18,000 --> 00:00:23,950
+Marlow TR060-6.5-40-01LS (lapped). Imax 6.5 A, Vmax 15.8 V,
+dTmax 76 C. Grease bond lines both sides.
+
+5
+00:00:24,000 --> 00:00:29,950
+6061-T6 aluminium. Open groove holds the capillary in
+grease; MP-2444 #1 (+X) and #2 (-X) end 0.6 mm from the
+groove.
+
+6
+00:00:30,000 --> 00:00:35,950
+Supported only by the two sleeves; 0.49 mm floor clearance
+in the groove. Nonpressurized.
+
+7
+00:00:36,000 --> 00:00:41,950
+Two pads screwed to the block either side of the 12 mm
+observation zone: nothing above the viewed glass, never
+touching it.
+
+8
+00:00:42,000 --> 00:00:47,950
+Springs push the stack down onto the TEC through PEEK pads;
+rigid standoff columns limit travel.
+
+9
+00:00:48,000 --> 00:00:53,950
+Dry-N2 purge; fused-silica window on a 0.3 mm metal ledge
+with heater; foam seal. Lid snout re-cut after the objective
+is measured.
+
+10
+00:00:54,000 --> 00:00:59,950
+Complete V2 stack: floating capillary, aluminium cold block,
+split keeper, no shim, dry-N2 purged lid.
