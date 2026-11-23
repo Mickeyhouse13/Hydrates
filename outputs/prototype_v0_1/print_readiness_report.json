@@ -17,7 +17,7 @@
     "tec_module_description": "the real Tark Thermal Solutions CP14-127-06-L1-W4.5 single TEC (MFG P/N 56760-505, owner-supplied manufacturer datasheet) -- \"HP127_single\" is only this repo's internal identifier for it, kept for backward compatibility; it does NOT mean the earlier, incorrect TE Technology HP-127-1.4-1.5-74 assumption.",
     "interposer": true,
     "config_tag": "pathA_T1_extended_50mm_tec-single_interposer",
-    "git_commit_at_generation": "9a472f01d8ce970e8428d67979b801c6616aa1ad",
+    "git_commit_at_generation": "f3850aa672e75a3fc497c057bbee80e665bbc04a",
     "tree_dirty_at_generation": true
   },
   "v0_mechanical_print_pass": false,
@@ -37,10 +37,27 @@
   ],
   "gates": {
     "mesh_checks": {
-      "pass": true,
-      "n_pass": 16,
+      "pass": false,
+      "n_pass": 0,
       "n_total": 16,
-      "failing_parts": []
+      "failing_parts": [
+        "base",
+        "tec_envelope_HP127_single",
+        "methane_feed_stub",
+        "water_feed_stub",
+        "pressure_tap_stub",
+        "outlet_stub_to_bpr",
+        "retaining_frame",
+        "end_bracket_inlet",
+        "end_bracket_outlet",
+        "enclosure_shell",
+        "enclosure_lid",
+        "lid_port_insert_50x",
+        "purge_inlet",
+        "purge_outlet",
+        "tec_terminal_block",
+        "pt100_terminal_block"
+      ]
     },
     "window_reconciliation": {
       "pass": true,
@@ -88,10 +105,23 @@
       "detail": "every part classified (v0_classification.audit_coverage asserts this in v0_parts()); no purchased/pressure-bearing/optical/load-critical component can reach PRINT_ONLY -- print_category() routes BLOCKED/PURCHASE/MACHINE away from the combined print plate by construction."
     },
     "fit_dummy_mesh_checks": {
-      "pass": true,
+      "pass": false,
       "n_candidate_machine_dummies": 12,
-      "n_mesh_pass": 12,
-      "mesh_failing_names": [],
+      "n_mesh_pass": 0,
+      "mesh_failing_names": [
+        "cold_rail",
+        "cold_spreader",
+        "heat_rejection_block",
+        "isolation_spacer_1",
+        "isolation_spacer_2",
+        "isolation_spacer_3",
+        "isolation_spacer_4",
+        "warm_downstream_block",
+        "capillary_post_inlet",
+        "capillary_post_outlet",
+        "hot_side_strap",
+        "external_sink_block"
+      ],
       "plate_layout_pass": true,
       "detail": "MACHINE-class parts have separate nonfunctional mockups; these are NOT thermal/contact/load-bearing components. This gate fails if any intended printable dummy has an unchecked or failing mesh or cannot be laid out without collision."
     },
@@ -101,7 +131,7 @@
     },
     "print_plate_layout": {
       "pass": true,
-      "n_plates": 2,
+      "n_plates": 0,
       "n_overlap_fails": 0,
       "too_tall": [],
       "build_volume_mm": [
@@ -110,958 +140,187 @@
         250.0
       ],
       "is_placeholder_volume": true,
-      "excluded_mesh_fail_parts": [],
-      "detail": "2 plate(s), 16 parts placed, 0 overlap failure(s) (exact OCC boolean check, not a bbox approximation), 0 part(s) too tall for the build volume after reorientation. Build volume used: [220.0, 220.0, 250.0] mm (PLACEHOLDER -- see printer_specific_validation above). This confirms the arrangement is GEOMETRICALLY genuine (every part actually placed at Z=0 with real part-to-part and bed-edge clearance, verified non-overlapping) -- it does NOT by itself mean a real slicer has reviewed it; that is printer_specific_validation's slicer_preview_confirmed, a separate requirement. No PRINT_ONLY part is currently excluded from these plates on mesh-check grounds."
+      "excluded_mesh_fail_parts": [
+        "base",
+        "enclosure_lid",
+        "enclosure_shell",
+        "end_bracket_inlet",
+        "end_bracket_outlet",
+        "lid_port_insert_50x",
+        "methane_feed_stub",
+        "outlet_stub_to_bpr",
+        "pressure_tap_stub",
+        "pt100_terminal_block",
+        "purge_inlet",
+        "purge_outlet",
+        "retaining_frame",
+        "tec_envelope_HP127_single",
+        "tec_terminal_block",
+        "water_feed_stub"
+      ],
+      "detail": "0 plate(s), 0 parts placed, 0 overlap failure(s) (exact OCC boolean check, not a bbox approximation), 0 part(s) too tall for the build volume after reorientation. Build volume used: [220.0, 220.0, 250.0] mm (PLACEHOLDER -- see printer_specific_validation above). This confirms the arrangement is GEOMETRICALLY genuine (every part actually placed at Z=0 with real part-to-part and bed-edge clearance, verified non-overlapping) -- it does NOT by itself mean a real slicer has reviewed it; that is printer_specific_validation's slicer_preview_confirmed, a separate requirement. Excluded from these plates pending a mesh-check fix (see `mesh_checks` gate): base, enclosure_lid, enclosure_shell, end_bracket_inlet, end_bracket_outlet, lid_port_insert_50x, methane_feed_stub, outlet_stub_to_bpr, pressure_tap_stub, pt100_terminal_block, purge_inlet, purge_outlet, retaining_frame, tec_envelope_HP127_single, tec_terminal_block, water_feed_stub. These parts' individual STLs still exist under PRINT_ONLY/ for engineering review, but are deliberately NOT on any plate in print_plates/ until their thin-wall defect is corrected."
     }
   },
   "n_parts": 58,
   "n_print_only": 16,
-  "n_approved_for_plate": 16,
-  "excluded_mesh_fail_parts": [],
+  "n_approved_for_plate": 0,
+  "excluded_mesh_fail_parts": [
+    "base",
+    "enclosure_lid",
+    "enclosure_shell",
+    "end_bracket_inlet",
+    "end_bracket_outlet",
+    "lid_port_insert_50x",
+    "methane_feed_stub",
+    "outlet_stub_to_bpr",
+    "pressure_tap_stub",
+    "pt100_terminal_block",
+    "purge_inlet",
+    "purge_outlet",
+    "retaining_frame",
+    "tec_envelope_HP127_single",
+    "tec_terminal_block",
+    "water_feed_stub"
+  ],
   "outputs": {
-    "category_tree": "/home/claude/hydrates/outputs/prototype_v0_1",
-    "print_manifest": "/home/claude/hydrates/outputs/prototype_v0_1/print_manifest.csv",
-    "assembly_manual": "/home/claude/hydrates/outputs/prototype_v0_1/assembly/assembly_manual.md",
-    "fit_check_form": "/home/claude/hydrates/outputs/prototype_v0_1/assembly/fit_check_form.md",
-    "viewer": "/home/claude/hydrates/outputs/prototype_v0_1/renderings/viewer_pathA_T1_extended_50mm_tec-single_interposer.html",
-    "glb": "/home/claude/hydrates/outputs/prototype_v0_1/renderings/MH100_V0_1_assembly_pathA_T1_extended_50mm_tec-single_interposer.glb",
-    "print_plates": [
-      "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_01_pathA_T1_extended_50mm_tec-single_interposer.stl",
-      "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_02_pathA_T1_extended_50mm_tec-single_interposer.stl"
-    ],
-    "fit_check_dummies": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES",
-    "fit_check_dummy_plates": [
-      "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.stl"
-    ]
+    "category_tree": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1",
+    "print_manifest": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\print_manifest.csv",
+    "assembly_manual": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\assembly\\assembly_manual.md",
+    "fit_check_form": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\assembly\\fit_check_form.md",
+    "viewer": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\renderings\\viewer_pathA_T1_extended_50mm_tec-single_interposer.html",
+    "glb": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\renderings\\MH100_V0_1_assembly_pathA_T1_extended_50mm_tec-single_interposer.glb",
+    "print_plates": [],
+    "fit_check_dummies": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES",
+    "fit_check_dummy_plates": []
   },
   "mesh_check_detail": [
     {
       "part_name": "base",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/base.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\base.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            120.0,
-            74.0,
-            8.0
-          ],
-          "cad_bbox_mm": [
-            120.0,
-            74.0,
-            8.0
-          ],
-          "max_relative_error": 0.0,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 2.3004294799804654,
-          "median_mm": 7.9999,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 8.537736420066722e-07,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            120.0,
-            74.0,
-            8.0
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "tec_envelope_HP127_single",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/tec_envelope_HP127_single.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\tec_envelope_HP127_single.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            40.0,
-            40.0,
-            3.809999465942383
-          ],
-          "cad_bbox_mm": [
-            40.0,
-            40.0,
-            3.8099999999999996
-          ],
-          "max_relative_error": 1.4017260283377993e-07,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 3.809899465942383,
-          "median_mm": 3.809899465942383,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            40.0,
-            40.0,
-            3.809999465942383
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "methane_feed_stub",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/methane_feed_stub.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\methane_feed_stub.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            1.587493896484375,
-            18.0,
-            1.5870065689086914
-          ],
-          "cad_bbox_mm": [
-            1.5875000000000057,
-            18.0,
-            1.5875
-          ],
-          "max_relative_error": 0.0003108227346825228,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.586896031604416,
-          "median_mm": 1.5869068388305894,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": true,
-          "worst_overhang_from_vertical_deg": 88.57504941206464,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            1.587493896484375,
-            18.0,
-            1.5870065689086914
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "water_feed_stub",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/water_feed_stub.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\water_feed_stub.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            18.0,
-            1.587499976158142,
-            1.5870065689086914
-          ],
-          "cad_bbox_mm": [
-            18.0,
-            1.5875,
-            1.5875
-          ],
-          "max_relative_error": 0.0003108227346825228,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.586906530652102,
-          "median_mm": 1.586906572655727,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": true,
-          "worst_overhang_from_vertical_deg": 88.57142640119733,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            18.0,
-            1.587499976158142,
-            1.5870065689086914
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "pressure_tap_stub",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/pressure_tap_stub.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\pressure_tap_stub.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            1.587493896484375,
-            18.0,
-            1.5870065689086914
-          ],
-          "cad_bbox_mm": [
-            1.5875000000000057,
-            18.0,
-            1.5875
-          ],
-          "max_relative_error": 0.0003108227346825228,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.586896031604416,
-          "median_mm": 1.5869068388305894,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": true,
-          "worst_overhang_from_vertical_deg": 88.57504941206464,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            1.587493896484375,
-            18.0,
-            1.5870065689086914
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "outlet_stub_to_bpr",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/outlet_stub_to_bpr.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\outlet_stub_to_bpr.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            18.0,
-            1.587499976158142,
-            1.5870065689086914
-          ],
-          "cad_bbox_mm": [
-            18.0,
-            1.5875,
-            1.5875
-          ],
-          "max_relative_error": 0.0003108227346825228,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.586906530652102,
-          "median_mm": 1.586906572655727,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": true,
-          "worst_overhang_from_vertical_deg": 88.57142640119733,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            18.0,
-            1.587499976158142,
-            1.5870065689086914
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "retaining_frame",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/retaining_frame.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\retaining_frame.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            60.0,
-            24.0,
-            1.4000000143423676
-          ],
-          "cad_bbox_mm": [
-            60.0,
-            24.0,
-            1.4
-          ],
-          "max_relative_error": 1.024454838421158e-08,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.1507000195026398,
-          "median_mm": 1.3999000143423677,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            60.0,
-            24.0,
-            1.4000000143423676
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "end_bracket_inlet",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/end_bracket_inlet.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\end_bracket_inlet.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            45.0,
-            20.0,
-            24.82270050048828
-          ],
-          "cad_bbox_mm": [
-            45.0,
-            20.0,
-            24.822699999999998
-          ],
-          "max_relative_error": 2.0162523968207962e-08,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 2.9998999999999967,
-          "median_mm": 2.9999000000000002,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            45.0,
-            20.0,
-            24.82270050048828
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "end_bracket_outlet",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/end_bracket_outlet.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\end_bracket_outlet.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            85.0,
-            20.0,
-            24.82270050048828
-          ],
-          "cad_bbox_mm": [
-            85.0,
-            20.0,
-            24.822699999999998
-          ],
-          "max_relative_error": 2.0162523968207962e-08,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 2.9998999999999967,
-          "median_mm": 2.9999000000000002,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            85.0,
-            20.0,
-            24.82270050048828
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "enclosure_shell",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/enclosure_shell.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\enclosure_shell.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            116.0,
-            70.0,
-            23.71000051498413
-          ],
-          "cad_bbox_mm": [
-            116.0,
-            70.0,
-            23.709999999999997
-          ],
-          "max_relative_error": 2.1720123726673868e-08,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.399901525878903,
-          "median_mm": 1.9998999999999967,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": true,
-          "worst_overhang_from_vertical_deg": 88.57193671820136,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            116.0,
-            70.0,
-            23.71000051498413
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "enclosure_lid",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/enclosure_lid.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\enclosure_lid.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            116.0,
-            70.0,
-            1.5
-          ],
-          "cad_bbox_mm": [
-            116.0,
-            70.0,
-            1.4999999999999998
-          ],
-          "max_relative_error": 1.4802973661668756e-16,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.4998999999999998,
-          "median_mm": 1.4999,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            116.0,
-            70.0,
-            1.5
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "lid_port_insert_50x",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/lid_port_insert_50x.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\lid_port_insert_50x.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            58.82135009765625,
-            13.800000190734863,
-            1.5
-          ],
-          "cad_bbox_mm": [
-            58.821348813790806,
-            13.8,
-            1.4999999999999998
-          ],
-          "max_relative_error": 2.1826521663820634e-08,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 0.9998999999999998,
-          "median_mm": 1.4999,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            58.82135009765625,
-            13.800000190734863,
-            1.5
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "purge_inlet",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/purge_inlet.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\purge_inlet.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            4.0,
-            8.0,
-            3.9987564086914062
-          ],
-          "cad_bbox_mm": [
-            4.0,
-            8.0,
-            4.0
-          ],
-          "max_relative_error": 0.0003108978271484375,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 3.9986556935662216,
-          "median_mm": 3.998656824025143,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": true,
-          "worst_overhang_from_vertical_deg": 88.57083435851759,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            4.0,
-            8.0,
-            3.9987564086914062
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "purge_outlet",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/purge_outlet.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\purge_outlet.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            4.0,
-            8.0,
-            3.9987564086914062
-          ],
-          "cad_bbox_mm": [
-            4.0,
-            8.0,
-            4.0
-          ],
-          "max_relative_error": 0.0003108978271484375,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 3.9986556935662216,
-          "median_mm": 3.998656824025143,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": true,
-          "worst_overhang_from_vertical_deg": 88.57083435851759,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            4.0,
-            8.0,
-            3.9987564086914062
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "tec_terminal_block",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/tec_terminal_block.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\tec_terminal_block.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            11.0,
-            8.0,
-            8.000000953674316
-          ],
-          "cad_bbox_mm": [
-            11.0,
-            8.0,
-            8.0
-          ],
-          "max_relative_error": 1.1920928955078125e-07,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 7.999899999999997,
-          "median_mm": 7.999900953674317,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            11.0,
-            8.0,
-            8.000000953674316
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "pt100_terminal_block",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/PRINT_ONLY/stl/pt100_terminal_block.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\PRINT_ONLY\\stl\\pt100_terminal_block.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            52.0,
-            8.0,
-            8.00000011920929
-          ],
-          "cad_bbox_mm": [
-            52.0,
-            8.0,
-            8.0
-          ],
-          "max_relative_error": 1.4901161193847656e-08,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 7.999899999999997,
-          "median_mm": 7.99990011920929,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            52.0,
-            8.0,
-            8.00000011920929
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     }
   ],
   "plate_layout_detail": {
@@ -1072,1524 +331,135 @@
     ],
     "bed_edge_margin_mm": 10.0,
     "part_margin_mm": 5.0,
-    "n_plates": 2,
-    "placements": {
-      "base": {
-        "plate_index": 0,
-        "x_mm": 10.0,
-        "y_mm": 10.0,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          120.0,
-          74.0
-        ],
-        "height_mm": 8.001
-      },
-      "enclosure_shell": {
-        "plate_index": 0,
-        "x_mm": 10.0,
-        "y_mm": 89.0,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          116.0,
-          70.004
-        ],
-        "height_mm": 23.71
-      },
-      "enclosure_lid": {
-        "plate_index": 1,
-        "x_mm": 10.0,
-        "y_mm": 10.0,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          116.0,
-          70.0
-        ],
-        "height_mm": 1.5
-      },
-      "end_bracket_outlet": {
-        "plate_index": 1,
-        "x_mm": 10.0,
-        "y_mm": 85.0,
-        "orientation": "rotated 90deg about X (Y-extent -> Z)",
-        "footprint_mm": [
-          85.0,
-          24.823
-        ],
-        "height_mm": 20.0
-      },
-      "tec_envelope_HP127_single": {
-        "plate_index": 1,
-        "x_mm": 100.0,
-        "y_mm": 85.0,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          40.0,
-          40.0
-        ],
-        "height_mm": 3.81
-      },
-      "retaining_frame": {
-        "plate_index": 1,
-        "x_mm": 145.0,
-        "y_mm": 85.0,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          60.0,
-          24.0
-        ],
-        "height_mm": 1.4
-      },
-      "end_bracket_inlet": {
-        "plate_index": 1,
-        "x_mm": 10.0,
-        "y_mm": 130.0,
-        "orientation": "rotated 90deg about X (Y-extent -> Z)",
-        "footprint_mm": [
-          45.0,
-          24.823
-        ],
-        "height_mm": 20.0
-      },
-      "lid_port_insert_50x": {
-        "plate_index": 1,
-        "x_mm": 60.0,
-        "y_mm": 130.0,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          58.821,
-          13.8
-        ],
-        "height_mm": 1.5
-      },
-      "pt100_terminal_block": {
-        "plate_index": 1,
-        "x_mm": 123.821,
-        "y_mm": 130.0,
-        "orientation": "rotated 90deg about X (Y-extent -> Z)",
-        "footprint_mm": [
-          52.0,
-          8.0
-        ],
-        "height_mm": 8.0
-      },
-      "tec_terminal_block": {
-        "plate_index": 1,
-        "x_mm": 180.821,
-        "y_mm": 130.0,
-        "orientation": "rotated 90deg about X (Y-extent -> Z)",
-        "footprint_mm": [
-          11.0,
-          8.0
-        ],
-        "height_mm": 8.0
-      },
-      "purge_inlet": {
-        "plate_index": 1,
-        "x_mm": 196.821,
-        "y_mm": 130.0,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          4.001,
-          8.001
-        ],
-        "height_mm": 4.0
-      },
-      "purge_outlet": {
-        "plate_index": 1,
-        "x_mm": 205.823,
-        "y_mm": 130.0,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          4.001,
-          8.001
-        ],
-        "height_mm": 4.0
-      },
-      "methane_feed_stub": {
-        "plate_index": 1,
-        "x_mm": 10.0,
-        "y_mm": 159.823,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          1.588,
-          18.0
-        ],
-        "height_mm": 1.588
-      },
-      "pressure_tap_stub": {
-        "plate_index": 1,
-        "x_mm": 16.588,
-        "y_mm": 159.823,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          1.588,
-          18.0
-        ],
-        "height_mm": 1.588
-      },
-      "water_feed_stub": {
-        "plate_index": 1,
-        "x_mm": 23.176,
-        "y_mm": 159.823,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          18.0,
-          1.588
-        ],
-        "height_mm": 1.588
-      },
-      "outlet_stub_to_bpr": {
-        "plate_index": 1,
-        "x_mm": 46.176,
-        "y_mm": 159.823,
-        "orientation": "as-modelled (Z already the thinnest axis)",
-        "footprint_mm": [
-          18.0,
-          1.588
-        ],
-        "height_mm": 1.588
-      }
-    },
-    "plate_parts": {
-      "0": [
-        "base",
-        "enclosure_shell"
-      ],
-      "1": [
-        "enclosure_lid",
-        "end_bracket_outlet",
-        "tec_envelope_HP127_single",
-        "retaining_frame",
-        "end_bracket_inlet",
-        "lid_port_insert_50x",
-        "pt100_terminal_block",
-        "tec_terminal_block",
-        "purge_inlet",
-        "purge_outlet",
-        "methane_feed_stub",
-        "pressure_tap_stub",
-        "water_feed_stub",
-        "outlet_stub_to_bpr"
-      ]
-    },
+    "n_plates": 0,
+    "placements": {},
+    "plate_parts": {},
     "too_tall": [],
-    "interference": [
-      {
-        "plate_index": 0,
-        "pair": "base vs enclosure_shell",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs end_bracket_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs tec_envelope_HP127_single",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs retaining_frame",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs end_bracket_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs lid_port_insert_50x",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs pt100_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "enclosure_lid vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs tec_envelope_HP127_single",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs retaining_frame",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs end_bracket_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs lid_port_insert_50x",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs pt100_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_outlet vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs retaining_frame",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs end_bracket_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs lid_port_insert_50x",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs pt100_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_envelope_HP127_single vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs end_bracket_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs lid_port_insert_50x",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs pt100_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "retaining_frame vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs lid_port_insert_50x",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs pt100_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "end_bracket_inlet vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "lid_port_insert_50x vs pt100_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "lid_port_insert_50x vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "lid_port_insert_50x vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "lid_port_insert_50x vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "lid_port_insert_50x vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "lid_port_insert_50x vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "lid_port_insert_50x vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "lid_port_insert_50x vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "pt100_terminal_block vs tec_terminal_block",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "pt100_terminal_block vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "pt100_terminal_block vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "pt100_terminal_block vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "pt100_terminal_block vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "pt100_terminal_block vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "pt100_terminal_block vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_terminal_block vs purge_inlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_terminal_block vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_terminal_block vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_terminal_block vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_terminal_block vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "tec_terminal_block vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "purge_inlet vs purge_outlet",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "purge_inlet vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "purge_inlet vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "purge_inlet vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "purge_inlet vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "purge_outlet vs methane_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "purge_outlet vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "purge_outlet vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "purge_outlet vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "methane_feed_stub vs pressure_tap_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "methane_feed_stub vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "methane_feed_stub vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "pressure_tap_stub vs water_feed_stub",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "pressure_tap_stub vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      },
-      {
-        "plate_index": 1,
-        "pair": "water_feed_stub vs outlet_stub_to_bpr",
-        "intersection_volume_mm3": 0.0,
-        "pass": true
-      }
-    ],
+    "interference": [],
     "n_overlap_fails": 0,
     "pass": true
   },
-  "plate_files": [
-    {
-      "plate_index": 0,
-      "stl": "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_01_pathA_T1_extended_50mm_tec-single_interposer.stl",
-      "step": "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_01_pathA_T1_extended_50mm_tec-single_interposer.step",
-      "part_names": [
-        "base",
-        "enclosure_shell"
-      ]
-    },
-    {
-      "plate_index": 1,
-      "stl": "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_02_pathA_T1_extended_50mm_tec-single_interposer.stl",
-      "step": "/home/claude/hydrates/outputs/prototype_v0_1/print_plates/plate_02_pathA_T1_extended_50mm_tec-single_interposer.step",
-      "part_names": [
-        "enclosure_lid",
-        "end_bracket_outlet",
-        "tec_envelope_HP127_single",
-        "retaining_frame",
-        "end_bracket_inlet",
-        "lid_port_insert_50x",
-        "pt100_terminal_block",
-        "tec_terminal_block",
-        "purge_inlet",
-        "purge_outlet",
-        "methane_feed_stub",
-        "pressure_tap_stub",
-        "water_feed_stub",
-        "outlet_stub_to_bpr"
-      ]
-    }
-  ],
+  "plate_files": [],
   "fit_dummy_report": {
     "n_candidate_machine_dummies": 12,
-    "n_mesh_pass": 12,
-    "mesh_failing_names": [],
-    "n_plates": 1,
+    "n_mesh_pass": 0,
+    "mesh_failing_names": [
+      "cold_rail",
+      "cold_spreader",
+      "heat_rejection_block",
+      "isolation_spacer_1",
+      "isolation_spacer_2",
+      "isolation_spacer_3",
+      "isolation_spacer_4",
+      "warm_downstream_block",
+      "capillary_post_inlet",
+      "capillary_post_outlet",
+      "hot_side_strap",
+      "external_sink_block"
+    ],
+    "n_plates": 0,
     "plate_layout_pass": true,
     "using_placeholder_printer_volume": true,
     "printer_slicer_verified": false,
     "release_note": "GEOMETRY ONLY. Each part must pass actual printer slicing and dimensional checks. No functional use.",
-    "plate_files": [
-      {
-        "plate_index": 0,
-        "stl": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.stl",
-        "step": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/print_plates/plate_01_FIT_DUMMIES_NO_FUNCTION.step",
-        "part_names": [
-          "cold_spreader",
-          "heat_rejection_block",
-          "external_sink_block",
-          "cold_rail",
-          "hot_side_strap",
-          "warm_downstream_block",
-          "capillary_post_inlet",
-          "capillary_post_outlet",
-          "isolation_spacer_1",
-          "isolation_spacer_2",
-          "isolation_spacer_3",
-          "isolation_spacer_4"
-        ]
-      }
-    ]
+    "plate_files": []
   },
   "fit_dummy_mesh_detail": [
     {
       "part_name": "cold_rail",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/cold_rail_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\cold_rail_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            60.0,
-            12.0,
-            4.000000081025064
-          ],
-          "cad_bbox_mm": [
-            60.000000200000024,
-            12.000264395299311,
-            4.000000200000021
-          ],
-          "max_relative_error": 2.20324561694384e-05,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.1501642249688506,
-          "median_mm": 3.9999000810250642,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": true,
-          "worst_overhang_from_vertical_deg": 88.57144009920458,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            60.0,
-            12.0,
-            4.000000081025064
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "cold_spreader",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/cold_spreader_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\cold_spreader_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            60.0,
-            50.0,
-            3.0
-          ],
-          "cad_bbox_mm": [
-            60.000000200000024,
-            50.000000200000024,
-            3.0006839995982144
-          ],
-          "max_relative_error": 0.00022794789398217184,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.4021925095069,
-          "median_mm": 2.9999000000000002,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 8.537736420066722e-07,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            60.0,
-            50.0,
-            3.0
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "heat_rejection_block",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/heat_rejection_block_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\heat_rejection_block_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            60.0,
-            50.0,
-            6.000000953674316
-          ],
-          "cad_bbox_mm": [
-            60.000000200000024,
-            50.000000200000024,
-            6.000342099799106
-          ],
-          "max_relative_error": 5.685444581580209e-05,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.9999000000000002,
-          "median_mm": 5.999900953674317,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 8.537736420066722e-07,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            60.0,
-            50.0,
-            6.000000953674316
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "isolation_spacer_1",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_1_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\isolation_spacer_1_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            5.0,
-            5.0,
-            5.0
-          ],
-          "cad_bbox_mm": [
-            5.000000200000009,
-            5.000000200000009,
-            5.000683999598209
-          ],
-          "max_relative_error": 0.00013678120798355615,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.3999492708873937,
-          "median_mm": 4.9999,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 8.537736420066722e-07,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            5.0,
-            5.0,
-            5.0
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "isolation_spacer_2",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_2_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\isolation_spacer_2_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            5.0,
-            5.0,
-            5.0
-          ],
-          "cad_bbox_mm": [
-            5.000000200000009,
-            5.000000200000009,
-            5.000683999598209
-          ],
-          "max_relative_error": 0.00013678120798355615,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.3999492708873937,
-          "median_mm": 4.9999,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 8.537736420066722e-07,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            5.0,
-            5.0,
-            5.0
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "isolation_spacer_3",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_3_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\isolation_spacer_3_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            5.0,
-            5.0,
-            5.0
-          ],
-          "cad_bbox_mm": [
-            5.000000200000009,
-            5.000000200000009,
-            5.000683999598209
-          ],
-          "max_relative_error": 0.00013678120798355615,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.3999492708873937,
-          "median_mm": 4.9999,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 8.537736420066722e-07,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            5.0,
-            5.0,
-            5.0
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "isolation_spacer_4",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/isolation_spacer_4_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\isolation_spacer_4_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            5.0,
-            5.0,
-            5.0
-          ],
-          "cad_bbox_mm": [
-            5.000000200000009,
-            5.000000200000009,
-            5.000683999598209
-          ],
-          "max_relative_error": 0.00013678120798355615,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 1.3999492708873937,
-          "median_mm": 4.9999,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 8.537736420066722e-07,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            5.0,
-            5.0,
-            5.0
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "warm_downstream_block",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/warm_downstream_block_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\warm_downstream_block_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            30.0,
-            12.0,
-            8.0
-          ],
-          "cad_bbox_mm": [
-            30.000147216913604,
-            12.000000200000004,
-            8.000000200000004
-          ],
-          "max_relative_error": 4.907206372662205e-06,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 3.763473512434959,
-          "median_mm": 7.9999,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": true,
-          "worst_overhang_from_vertical_deg": 88.57144370653292,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            30.0,
-            12.0,
-            8.0
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "capillary_post_inlet",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/capillary_post_inlet_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\capillary_post_inlet_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            4.0,
-            6.0,
-            21.772700499743223
-          ],
-          "cad_bbox_mm": [
-            4.000000200000002,
-            6.000000200000004,
-            21.7727002
-          ],
-          "max_relative_error": 4.9999998084304935e-08,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 2.76340000500679,
-          "median_mm": 3.9998999999999967,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            4.0,
-            6.0,
-            21.772700499743223
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "capillary_post_outlet",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/capillary_post_outlet_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\capillary_post_outlet_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            4.0,
-            6.0,
-            21.772700499743223
-          ],
-          "cad_bbox_mm": [
-            4.000000200000002,
-            6.000000200000004,
-            21.7727002
-          ],
-          "max_relative_error": 4.9999998084304935e-08,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 2.76340000500679,
-          "median_mm": 3.9998999999999967,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            4.0,
-            6.0,
-            21.772700499743223
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "hot_side_strap",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/hot_side_strap_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\hot_side_strap_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            20.0,
-            25.0,
-            4.500000953674316
-          ],
-          "cad_bbox_mm": [
-            20.00000020000001,
-            25.000000200000002,
-            4.500000200000008
-          ],
-          "max_relative_error": 1.674831722762943e-07,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 4.499900953674317,
-          "median_mm": 4.499900953674317,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            20.0,
-            25.0,
-            4.500000953674316
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     },
     {
       "part_name": "external_sink_block",
-      "stl_path": "/home/claude/hydrates/outputs/prototype_v0_1/FIT_CHECK_DUMMIES/stl/external_sink_block_FIT_DUMMY_NO_FUNCTION.stl",
+      "stl_path": "C:\\Users\\niwam\\Hydrates\\Hydrates\\outputs\\prototype_v0_1\\FIT_CHECK_DUMMIES\\stl\\external_sink_block_FIT_DUMMY_NO_FUNCTION.stl",
       "checks": {
-        "watertight": {
-          "pass": true,
-          "value": true,
-          "detail": "every edge shared by exactly 2 faces, consistent winding (trimesh.is_watertight)"
-        },
-        "scale_sanity": {
-          "pass": true,
-          "mesh_bbox_mm": [
-            30.0,
-            30.0,
-            20.000000476837158
-          ],
-          "cad_bbox_mm": [
-            30.000000200000002,
-            30.000000199999995,
-            20.000000200000002
-          ],
-          "max_relative_error": 1.3841857654876697e-08,
-          "detail": "exported STL bbox vs. the live cadquery part's own bbox, sorted axis-to-axis (orientation-independent)"
-        },
-        "wall_thickness_sampled": {
-          "pass": true,
-          "min_mm": 19.99990047683716,
-          "median_mm": 29.999899999999997,
-          "n_valid_samples": 4000,
-          "n_requested": 4000,
-          "threshold_mm": 0.8,
-          "detail": "ray-cast SAMPLE estimate over 4000/4000 valid casts -- a thin feature the samples never land near can be missed; not exhaustive"
-        },
-        "overhang_heuristic": {
-          "pass": true,
-          "needs_support_likely": false,
-          "worst_overhang_from_vertical_deg": 0.0,
-          "threshold_deg": 45.0,
-          "detail": "informational, not a pass/fail gate -- flags whether the PART, in its AS-MODELLED orientation, likely needs supports; re-orienting (per v0_report's orientation recommendation) can remove this without failing the part"
-        },
-        "build_plate_fit": {
-          "pass": true,
-          "part_bbox_mm": [
-            30.0,
-            30.0,
-            20.000000476837158
-          ],
-          "printer_volume_mm": [
-            220.0,
-            220.0,
-            250.0
-          ],
-          "is_placeholder_volume": true,
-          "detail": "PLACEHOLDER printer volume -- informational only, not printer-specific validation; confirm against the real machine (see PrinterProfile) before relying on this"
-        }
+        "error": "trimesh not installed -- mesh checks skipped (see requirements-cad.txt)"
       },
-      "pass": true
+      "pass": false
     }
   ]
 }
