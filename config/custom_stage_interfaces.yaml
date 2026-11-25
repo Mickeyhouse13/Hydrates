@@ -107,6 +107,34 @@ owner_requirements:
     tec_thickness_absorption: selectable stainless shim under the water block (0.1 mm steps)
     status: PLANNING_ONLY; not fabrication-approved; not methane-pressure-qualified
 
+  xrr1_direct_mount_v3:
+    decision_date: 2026-11-25
+    evidence_class: UR
+    status: PLANNING_ONLY
+    requirement: >-
+      Keep the Thorlabs XRR1 rotation stage and existing separate PlatformV5
+      receiver. Remove the Hammond 1550Z106 enclosure from the new assembly,
+      using its dimensions solely as a historical comparison envelope.
+      Add a removable aluminum XRR1-to-PlatformV5 adapter, with all hole positions,
+      imperial threads, minimum screw engagement, and plate thickness verified
+      from the exact XRR1 manufacturer's CAD plus physical fit measurements.
+      Do not infer machining dimensions from photographs or metric XRR1/M.
+    protected:
+      - tested PlatformV5 heat-sink receiver and modular sleeves
+      - separate 40 x 80 x 12 mm water block
+      - Marlow TR060-6.5-40-01LS reference TEC
+      - floating KIMBLE capillary with unverified OD 1.9..2.2 mm and ID 1.5..1.8 mm
+      - 1.4 x 12 mm observation slot and independent spring preload path
+    new_validation:
+      - 50x NA 0.65 exact-objective nameplate and working distance
+      - objective focus and turret rotation collision envelope
+      - XRR1 moment loads and adjustment control clearance
+      - capillary OD measurement and sleeve-insert tolerance
+      - dummy capillary copper-to-fluid thermal offset calibration
+      - grease exclusion and dry purge dew point validation
+      - hoses, wiring and fitting strain relief through full stage travel
+    pressure_release: BLOCKED - nonpressurized prototype only
+
 source_artifacts:
   platform_v5:
     filename: PlatformV5.stl
