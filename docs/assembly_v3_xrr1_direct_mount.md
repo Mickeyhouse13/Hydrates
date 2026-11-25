@@ -1,0 +1,60 @@
+# Assembly V3 — direct-mount XRR1 integration (planning only)
+
+**Status:** PLANNING_ONLY · **Pressure:** NOT QUALIFIED · **Reference baseline:** Rev B on `work/custom-linkam-interface-reconciliation`.
+
+## Design decision — 25 November 2026
+
+The owner identified the existing rotation stage as **Thorlabs XRR1** and the redundant rectangular enclosure as **Hammond 1550Z106**. Retain the XRR1 as the base. **Do not include Hammond in the new V3 assembly or BOM.** Its published dimensions are historical comparison data, not the adapter footprint or hole pattern.
+
+The objective approaches **from above** the horizontally supported capillary. The adapter must permit normal focus travel and turret rotation, protect XRR1 fine/locking adjustment access, and keep coolant hoses, purge lines, fluid connections and wiring clear of the microscope's full motion envelope. New mounting plate: removable aluminum (provisional 6061-T6), fastened to **verified imperial XRR1 tapped holes**. Do **not** use the XRR1/M metric pattern. No tapped-hole positions, adapter thickness or screw lengths are yet cleared for manufacture.
+
+## Protected Rev B interfaces
+
+- Carry over the **existing PlatformV5 heat-sink receiver** without resizing, shifting or replacing it; this preserves the owner-tested physical fit. Adapter sits **under** the standalone chassis and provides a separate load path to XRR1. The V3 concept must not mistakenly replace PlatformV5 with a plate that has no receiver.
+- Preserve the vendor water-block envelope **40 × 80 × 12 mm** and the separately removable Marlow **TR060-6.5-40-01LS** reference part. Verify hot-side heat rejection and thermal contact.
+- Keep the independent sleeve parts and their existing **2.2 mm bore**. KIMBLE glass OD **1.9–2.2 mm**, ID **1.5–1.8 mm** (both unverified). The geometrical sleeve radial clearance is **0–0.15 mm**, not 0.4 mm. Measure actual glass OD along its length, record tool uncertainty, and evaluate interchangeable sleeve *inserts* without deleting tested original sleeves.
+- Keep the **1.4 × 12 mm** copper keeper slot (not 14 × 12). The keeper is metal-stop constrained and must not mechanically clamp the glass; confirm the undercut and the real capillary/keeper interference across tolerance extremes. Grease exclusion lip is a proposed addition subject to contact, capillary, and optical checks, not an approved modification.
+- Keep SI-001 clamps, four inserts, shims, rigid compression stops, purged optical lid, thermistor, water block and coolant routing as separate, serviceable parts. No extra fastener, plate or lid may become a glass pressure boundary.
+
+## Analytical cross-check (not two-phase flow validation)
+
+At nominal **10 µL/min** across the **KIMBLE ID 1.5–1.8 mm**:
+- 40 mm cooled region: **424–611 s** nominal volume/flow transit.
+- 12 mm viewing region: **127–183 s** nominal volume/flow transit.
+- These are *nominal single-volume* estimates. For flowing gas–liquid mixtures, actual phase speeds and residence distributions depend on local volumetric gas flow, pressure, phase holdup and flow regime. Hydrate growth-front propagation and advected-crystal displacement are distinct observables. Measure both.
+- Thermal equilibration is unproven: instrument dummy capillary and measure ΔT = T_capillary − T_copper through flow, power and purge conditions. Validate temperature stabilization before hydrate studies.
+
+## Optical integration
+
+Primary objective **50×, NA 0.65** (exact nameplate and WD/correction setting unverified). Use **manufacturer WD for the exact model**, including glass correction and the real window thickness. Derive the full ray cone with refraction through fused silica and curved capillary, check 1.4 mm slot aperture, microscope objective nose outside diameter, turreting sweep and focus travel. The earlier nominal 3.76 mm conservative WD applies **only if the objective is confirmed to be LCPLN50XIR**. Do not hard-code as a verified property of another objective. Include secondary 10× WD 10.6 mm as a benchmark, not assumed installed.
+
+## Water, TEC, sealing, and structural work
+
+1. Mount mass and CG: verify rotation-platform load limits for the loaded, hose-connected assembly, eccentric moments and XRR1 adjustment clearance.
+2. Verify compression force against actual Marlow installation guidance and the selected spring stiffness, stop heights and shim set. **No compression through glass.**
+3. Map enclosure seals and penetrations; measure purge supply dew point, enclosure humidity, and condensation risk at setpoints. Purge enclosure is *not* a pressure vessel.
+4. Compare thermistor reading and dummy-capillary actual temperature, and add controlled grease-exclusion trial at the viewing slot.
+5. Verify both coolant lines and strain relief have full rotation/focus clearance with the stage at all intended positions.
+6. Reserve space for future **separately pressure-rated** flow cartridge and fittings without representing any current glass, printed insert or enclosure as pressure qualified.
+
+## CAD deliverables and release gates
+
+- **V3 adapter part** (separate CAD part with real XRR1 holes; no guessing from images), standalone platform and exploded BOM excluding Hammond.
+- **Three drawings:** (a) dimensioned XRR1/adapter/receiver/TEC/capillary transverse and longitudinal sections, (b) heat-path/temperature sensor calibration with *explicit estimated vs measured* drops, (c) objective/window/slot/refraction and turret clearance envelope.
+- **Assembly animation and STEP/STL** after all required physical dimensions are received and model regeneration is possible. No hypothetical holes presented as manufacturable.
+- **Verification:** run full mechanical CAD collision checks, Python regression tests, printed fit coupon, slicer checks and physical microscope fit. Machine inspection and institutional review remain separate gates.
+
+### Physical measurement checklist — required before releasing CAD for machining
+
+| Item | Required evidence |
+|---|---|
+| XRR1 model, rotating-plate datum and imperial pattern | manufacturer STEP and drawing for exact XRR1 + fit check |
+| Hole center positions/thread/usable depth | confirmed measurement and manufacturer specification |
+| Mounting Z envelope, lateral clearance, objective focus/turret sweep | microscope measurements with objective identifiers |
+| As-received glass outer diameter/straightness | multi-position caliper/micrometer readings with uncertainty |
+| Actual hot-side block and Peltier thickness | measured stack including both thermal interface layers |
+| Purge lid, window and objective clearance | drawing/ray-cone analysis plus physical fit test |
+| Compression stops, torque and spring forces | selected spring datasheets and witnessed measurements |
+| Thermal offset and condensation | dummy-capillary calibration and logged dew-point test |
+
+Reference: `config/custom_stage_interfaces.yaml`, `src/mh100/cad/kimble_stack.py`, `scripts/build_kimble_stack_revb.py`. New auditable, non-CAD checks: `src/mh100/cad/xrr1_adapter_v3.py`, `tests/test_xrr1_adapter_v3.py`.
