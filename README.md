@@ -1362,3 +1362,15 @@ the nonpressurized XRR1 adapter proposal and checks are being reviewed on
 [docs/assembly_v3_xrr1_direct_mount.md](docs/assembly_v3_xrr1_direct_mount.md).
 V3 retains the tested PlatformV5 receiver and removable sleeves, while
 eliminating Hammond 1550Z106 from the new design. The preferred V3 path is a surgical modification of the **square underside mounting region of the existing V2 main body**, retaining the elongated chiller receiver. A separate adapter is fallback only. A new print-fit generator (`scripts/build_platform_v3_xrr1.py`) uses the V2 STEP and models three provisional locating-boss diameters, with no screw holes. The real direct mounting requires verified **imperial XRR1** hole geometry and microscope measurements before fabrication files can be released. V3 is planning-only, not pressure qualified.
+
+### Assembly V3 humidity cover experiments
+
+The low-profile enclosure trial files are in
+[outputs/kimble_stack_v3/humidity_case](outputs/kimble_stack_v3/humidity_case)
+and generated with [scripts/build_humidity_case_v3.py](scripts/build_humidity_case_v3.py).
+Options A (one-piece), **B (two-piece service lid, preferred fit trial)** and
+C (deeper objective recess) have separate STEP/STL files and an evidence manifest.
+These use the existing Rev B lid geometry and V2 window carrier reference, leaving
+the V2 main body / elongated chiller receiver untouched. None is yet qualified
+for nitrogen purge sealing, objective clearance, live cooling, or pressurization.
+See [docs/humidity_case_v3.md](docs/humidity_case_v3.md).
