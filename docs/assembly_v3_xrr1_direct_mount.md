@@ -58,3 +58,13 @@ Primary objective **50×, NA 0.65** (exact nameplate and WD/correction setting u
 | Thermal offset and condensation | dummy-capillary calibration and logged dew-point test |
 
 Reference: `config/custom_stage_interfaces.yaml`, `src/mh100/cad/kimble_stack.py`, `scripts/build_kimble_stack_revb.py`. New auditable, non-CAD checks: `src/mh100/cad/xrr1_adapter_v3.py`, `tests/test_xrr1_adapter_v3.py`.
+
+## Physical-fit revision — owner photograph (2026-11-25)
+
+A new photograph shows the green existing PlatformV5 body apparently nesting within/over the XRR1 mounting area. **Change the preferred V3 route** from a full-size separate aluminum adapter plate to **minimal modifications of the existing PlatformV5 underside**, retaining the main body and the owner-tested heat-sink and sleeve interfaces. The earlier adapter remains a fallback if mechanical load tests require an independent metal structure; it is not the selected baseline.
+
+**Do not interpret a cavity in the fixed XRR1 housing as an attachment interface.** The physical mating face must register and bolt to the **rotating XRR1 platform** only. Verify the rotating/non-rotating separation, whether the pictured green part is merely resting in a recess, the platform datum, actual Z-height, bolt axes, service access, rotation through intended range, clamp/TEC loads, and hose torque. Preserve sufficient bottom-wall thickness around fasteners; use captive metal bushings/inserts or a minimal localized metal reinforcement only after assessing printed material creep and XRR1 rated moments. Avoid relying on a press fit, plastic-to-rotor friction, or structural support from the XRR1 stationary frame.
+
+**Change minimization:** Parametrize only the underside boss/counterbore/locating pads and interface holes of the existing body. Protect the existing PlatformV5 receiver, SI-001 upper clamps, capillary sleeve openings and reference geometry. Recheck all external geometries for the objective working distance and carousel sweep after removing the Hammond height. No machining dimensions can yet be finalized from this photograph.
+
+**Release state:** Planning-only, nonpressurized. Manufacturer XRR1 imperial drawing/CAD and measured mating interfaces remain mandatory.
