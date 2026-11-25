@@ -115,9 +115,9 @@ owner_requirements:
       Keep the Thorlabs XRR1 rotation stage and existing separate PlatformV5
       receiver. Remove the Hammond 1550Z106 enclosure from the new assembly,
       using its dimensions solely as a historical comparison envelope.
-      Add a removable aluminum XRR1-to-PlatformV5 adapter, with all hole positions,
+      Prefer a minimal direct-mount retrofit of the existing PlatformV5 underside to the XRR1 rotating platform; use a localized aluminum reinforcement or separate adapter only if measured structural evidence demands it. Verify all hole positions,
       imperial threads, minimum screw engagement, and plate thickness verified
-      from the exact XRR1 manufacturer's CAD plus physical fit measurements.
+      from the exact XRR1 manufacturer's CAD plus physical fit measurements. Never load or fasten the stationary XRR1 housing.
       Do not infer machining dimensions from photographs or metric XRR1/M.
     protected:
       - tested PlatformV5 heat-sink receiver and modular sleeves
