@@ -120,12 +120,16 @@ owner_requirements:
       from the exact XRR1 manufacturer's CAD plus physical fit measurements. Never load or fasten the stationary XRR1 housing.
       Do not infer machining dimensions from photographs or metric XRR1/M.
     protected:
+      - elongated/protruding PlatformV5 water-block/chiller receiver: retain its V2 geometry, nozzle gaps and accessory access
       - tested PlatformV5 heat-sink receiver and modular sleeves
       - separate 40 x 80 x 12 mm water block
       - Marlow TR060-6.5-40-01LS reference TEC
       - floating KIMBLE capillary with unverified OD 1.9..2.2 mm and ID 1.5..1.8 mm
       - 1.4 x 12 mm observation slot and independent spring preload path
     new_validation:
+      - rework square main-body mounting portion only; bolt to XRR1 rotating disk, never stationary housing
+      - preserve elongated chiller receiver and check off-axis moment and hose torque over full rotation
+      - distinguish microscope XRR1 cavity from XRR1 rotating platform attachment face
       - 50x NA 0.65 exact-objective nameplate and working distance
       - objective focus and turret rotation collision envelope
       - XRR1 moment loads and adjustment control clearance
