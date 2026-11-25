@@ -10,5 +10,5 @@ NOTE: reference/purchased parts (TEC, water block, springs...) are merged in as 
 
 ## Updates
 - Cold block and MP-2444 reference model regenerated with a 1.2 mm sensor bore: see sensor_bore_1p2mm/. main_body_all_other_parts.stl already uses them.
-- Not watertight as one piece: main_body_all_other_parts.stl is 27 overlapping parts concatenated for viewing, not a print mesh.
+- Not watertight as one piece: main_body_all_other_parts.stl is 25 overlapping parts (water block and nozzles excluded; they are in fit_check_aluminium/) concatenated for viewing, not a print mesh.
 - aluminium parts: fit_check_aluminium/. Print-ready parts: print_ready_standalone/. BOM: bom.csv.
