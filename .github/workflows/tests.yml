@@ -202,3 +202,37 @@ jobs:
             git commit -m "V3: generate A/B/C humidity-case prototype STEP STL files"
             git push origin HEAD:design/v3-xrr1-direct-mount
           fi
+
+
+  v3-real-cad-images:
+    name: Render exact V3 STL meshes to PNG
+    if: github.event_name == 'pull_request' && github.head_ref == 'design/v3-xrr1-direct-mount'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install render dependencies
+        run: pip install matplotlib==3.10.0 trimesh==4.6.4 numpy==2.2.3
+      - name: Render STL assets already committed
+        run: python scripts/render_actual_v3_cad_images.py
+      - name: Upload exact geometry images
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-actual-stl-component-renders
+          path: outputs/kimble_stack_v3/actual_cad_renders/
+          if-no-files-found: error
+      - name: Commit verified render output to V3 branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add outputs/kimble_stack_v3/actual_cad_renders/
+          if ! git diff --cached --quiet; then
+            git commit -m "V3: render 11 actual CAD component mesh images"
+            git push origin HEAD:design/v3-xrr1-direct-mount
+          fi
