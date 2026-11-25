@@ -134,3 +134,37 @@ jobs:
           path: ${{ runner.temp }}/mh100-browser-artifacts/
           retention-days: 14
           if-no-files-found: warn
+
+
+  v3-xrr1-print-prototypes:
+    name: Assembly V3 existing-body print-fit STL exports (NOT mounting qualified)
+    if: github.event_name == 'pull_request' && github.head_ref == 'design/v3-xrr1-direct-mount'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CadQuery
+        run: pip install cadquery==2.5.2
+      - name: Build V3 modified-body trial STEP and STL
+        run: python scripts/build_platform_v3_xrr1.py
+      - name: Upload V3 fit-only outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-xrr1-body-FIT-ONLY
+          path: outputs/kimble_stack_v3/
+          if-no-files-found: error
+      - name: Commit generated files to design branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add outputs/kimble_stack_v3/step/ outputs/kimble_stack_v3/stl/ outputs/kimble_stack_v3/MANIFEST_V3_FIT_ONLY.json
+          if ! git diff --cached --quiet; then
+            git commit -m "V3: generate provisional existing-body print-fit STEP and STL"
+            git push origin HEAD:design/v3-xrr1-direct-mount
+          fi
