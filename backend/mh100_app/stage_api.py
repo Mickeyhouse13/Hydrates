@@ -21,8 +21,8 @@ _CALIBRATION = _ROOT / "docs" / "revb" / "kimble_thermistor_offset_calibration.m
 # (folder, group id, title, description, printable as-is)
 _GROUPS = [
     (".", "grouped", "Grouped assembly view",
-     "Sleeves, purge lid and capillary separate; everything else merged into one mesh. "
-     "Visualisation/fit reference only - NOT a print set.", False),
+     "Base (platform only), connector sleeves, purge lid and capillary as separate meshes. "
+     "Assembly-position reference; print the base from the print-ready group.", False),
     ("sensor_bore_1p2mm", "sensor_bore", "Cold block and thermistor (1.2 mm sensor bore)",
      "Updated copper cold block with the 1.2 mm MP-2444 bore, plus the MP-2444 reference model "
      "(0.89 mm x 6.35 mm). Plastic copies are for fit only; the real block is machined copper.", True),
