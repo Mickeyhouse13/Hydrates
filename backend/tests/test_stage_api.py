@@ -12,7 +12,8 @@ async def test_manifest_lists_groups_and_files(client):
     assert body["status"] == "PLANNING_ONLY"
     names = {f["name"] for g in body["groups"] for f in g["files"]}
     assert {"capillary.stl", "humidity_purge_lid.stl", "main_body_all_other_parts.stl",
-            "platform_v5_si001_PRINT.stl", "clamp_bar_1.stl"} <= names
+            "platform_v5_si001_PRINT.stl", "clamp_bar_1.stl",
+            "cold_block_revb_CU.stl", "mp2444_thermistor_REF.stl"} <= names
     grouped = next(g for g in body["groups"] if g["id"] == "grouped")
     assert grouped["print_ready"] is False
 
