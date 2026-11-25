@@ -42,6 +42,7 @@ const NAV = [
   { to: '/protocols', label: 'Protocols & Run Control', icon: IconListCheck },
   { to: '/comparison', label: 'Method Comparison', icon: IconArrowsLeftRight },
   { to: '/kinetics', label: 'Kinetics & Figure Studio', icon: IconMathFunction },
+  { to: '/stage', label: 'Rev B Stage Files', icon: IconCube },
   { to: '/setup', label: 'Instrument Setup', icon: IconSettings },
   { to: '/status', label: 'System Status', icon: IconServer },
 ];

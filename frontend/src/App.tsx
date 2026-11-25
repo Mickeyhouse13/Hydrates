@@ -23,6 +23,7 @@ import { SystemStatus } from './pages/SystemStatus';
 import { ProtocolExplorer } from './pages/ProtocolExplorer';
 import { MethodComparison } from './pages/MethodComparison';
 import { KineticsStudio } from './pages/KineticsStudio';
+import { StageFiles } from './pages/StageFiles';
 
 const theme = createTheme({
   primaryColor: 'blue',
@@ -58,6 +59,7 @@ export default function App() {
             <Route path="/protocols" element={<ProtocolExplorer frames={frames} mode={mode} />} />
             <Route path="/comparison" element={<MethodComparison />} />
             <Route path="/kinetics" element={<KineticsStudio />} />
+            <Route path="/stage" element={<StageFiles />} />
             <Route path="/setup" element={<InstrumentSetup mode={mode} />} />
             <Route path="/status" element={<SystemStatus />} />
           </Route>

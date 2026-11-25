@@ -32,6 +32,7 @@ from .models import Mode
 from .kinetics_api import router as kinetics_router
 from .protocol_api import configure as configure_protocols
 from .protocol_api import router as protocol_router
+from .stage_api import router as stage_router
 from . import security
 from .security import api_key_middleware, configured_api_key
 from .storage import Storage
@@ -177,6 +178,7 @@ async def auth_logout():
 app.include_router(router)
 app.include_router(protocol_router)
 app.include_router(kinetics_router)
+app.include_router(stage_router)
 
 # Serve frontend build if present
 _frontend = pathlib.Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
