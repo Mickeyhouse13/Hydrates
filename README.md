@@ -1352,3 +1352,15 @@ Once the calculation package and design constraints are established, begin the p
 The intended final result is a scientifically defensible, modular, microscope-compatible methane-hydrate reactor design supported by quantitative calculations, published evidence, and editable engineering geometry.
 
 **End of master project brief.**
+
+
+## Assembly V3 — XRR1 direct-mount concept (2026-11-25)
+
+The ongoing KIMBLE Rev B work is on `work/custom-linkam-interface-reconciliation`;
+the nonpressurized XRR1 adapter proposal and checks are being reviewed on
+`design/v3-xrr1-direct-mount`. See
+[docs/assembly_v3_xrr1_direct_mount.md](docs/assembly_v3_xrr1_direct_mount.md).
+V3 retains the tested PlatformV5 receiver and removable sleeves, while
+eliminating Hammond 1550Z106 from the new design. The direct-mount adapter
+requires verified **imperial XRR1** hole geometry and microscope measurements
+before CAD machining files can be released. V3 is planning-only, not pressure qualified.
