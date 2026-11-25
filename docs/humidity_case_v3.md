@@ -39,3 +39,14 @@ No original V2/Rev B STEP/STL files are overwritten. The main-body V3 mounting p
 5. **Fabrication and operational gate**: inspect wall thickness, mesh integrity, slicer layout, mount-load and objective clearance. No pressurization or methane operation. EHS/pressure qualification remains blocked.
 
 **Unresolved**: Without actual objective nose/body geometry and physical measurement, no candidate can be declared collision-free. If the original V2 optical carrier and old lid interfere, redesign the carrier-to-lid mechanical joint rather than changing its optical Z height.
+
+
+## Confirmed assembly separation — owner photos
+
+The inlet and outlet connector sleeves are the **existing separately printed sleeves**. Their tested fit, geometric locations and placeholders remain unchanged. Do not merge, reposition or regenerate these as integral features of the main body.
+
+The **V3 main-body STL contains only the printable chassis** including the elongated heat-sink receiver, not the actual aluminum water-cooling block, Marlow TEC or glass capillary. Those are added physically **after printing**, and appear only as separate reference parts in assembly CAD. The water block is 40 × 80 × 12 mm and is not the small cold block above the TEC.
+
+The **separate aluminum 6061-T6 V2 cold block** above the TEC (approximately 40 × 40 × 4.1 mm) retains the groove, V2 lip chamfer, paired thermistor bores and split keeper arrangement. It is a machining part, not printed as the operating thermal component. A plastic dummy of it may be printed separately for dry alignment tests, without claiming thermal function. The groove must align with the glass supported by the existing two sleeves and must not carry glass preload.
+
+No further structural changes to these parts are authorized solely by the photographs; printer slicing, physical fit, TEC preload, optical clearance, cooling performance and sealing remain unverified. Maintain PLANNING_ONLY, NONPRESSURIZED status.
