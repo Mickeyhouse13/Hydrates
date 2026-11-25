@@ -68,3 +68,18 @@ A new photograph shows the green existing PlatformV5 body apparently nesting wit
 **Change minimization:** Parametrize only the underside boss/counterbore/locating pads and interface holes of the existing body. Protect the existing PlatformV5 receiver, SI-001 upper clamps, capillary sleeve openings and reference geometry. Recheck all external geometries for the objective working distance and carousel sweep after removing the Hammond height. No machining dimensions can yet be finalized from this photograph.
 
 **Release state:** Planning-only, nonpressurized. Manufacturer XRR1 imperial drawing/CAD and measured mating interfaces remain mandatory.
+
+## Exact existing main-body CAD files — located in repository
+
+**Do not model a fresh body from scratch.** The existing generated/committed geometry is:
+
+- Rev B: `outputs/kimble_stack_revb/stl/platform_v5_si001_PRINT.stl` and `outputs/kimble_stack_revb/step/platform_v5_si001_PRINT.step`.
+- **Preferred newer V2 source:** `outputs/kimble_stack_v2/stl/platform_v2.stl` and `outputs/kimble_stack_v2/step/platform_v2.step`.
+- V2 source generator: `scripts/build_kimble_stack_v2.py`; Rev B generator: `scripts/build_kimble_stack_revb.py`; primary Rev B params: `src/mh100/cad/kimble_stack.py`.
+- V2 report: `outputs/kimble_stack_v2/ENGINEERING_REPORT_V2.md`, and existing 3 V2 drawings under `outputs/kimble_stack_v2/drawings/`.
+
+The original owner-supplied `PlatformV5.stl` is described in `config/custom_stage_interfaces.yaml` as an **external source not copied to the repository**; do not confuse that original with its repository's generated **modified** Rev B and V2 variants. The V2 generator optionally needs that original STL for regeneration. Before editing, resolve the dependency and verify mesh/STEP provenance and whether the V2 mesh can be reconstructed without altering tested interfaces.
+
+**V2 optical caveat:** the V2 report says the original 1.4 mm Rev B viewing aperture limits NA and adopts a split-pad keeper / revised observation aperture to accommodate the reported 50x NA 0.65 objective. Therefore, **preserve the V2 optical redesign**; do not blindly enforce the obsolete Rev B 1.4 mm keeper slot as the finished V3 optic without a verified comparison. Retain Rev B as historical baseline and use V2 as the functional starting geometry.
+
+**Requested V3 change:** modify the existing V2 *main body's underside/mounting interface* to register on the rotating XRR1 plate while retaining the rest of its cavity/receiver/connector geometry. Do not modify the base of the XRR1 or use its stationary enclosure to carry load.
