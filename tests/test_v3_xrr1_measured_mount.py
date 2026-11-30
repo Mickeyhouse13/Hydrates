@@ -47,3 +47,13 @@ def test_actual_mount_generation_requires_verifiable_body_center():
     e=evidence(); e["stage_axis_body_xy_mm"]=[8.0,7.0]
     with pytest.raises(ValueError,match="center"):
         module.build(e)
+
+
+def test_square_only_source_and_receiver_preservation_guard():
+    assert module.V2_STEP.name=="platform_v2.step"
+    assert module.RECEIVER_Y==(-77.0,-44.0)
+    assert module.SQUARE_Y==(-44.0,58.0)
+    # Existing body must not be drilled without measured local wall thickness.
+    e=evidence()
+    with pytest.raises(ValueError,match="mounting-web thickness"):
+        module.build(e)
