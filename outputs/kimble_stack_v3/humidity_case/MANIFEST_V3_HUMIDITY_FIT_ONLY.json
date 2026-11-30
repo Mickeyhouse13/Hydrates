@@ -1,0 +1,114 @@
+{
+  "status": "DRY_FIT_ONLY_NONPRESSURIZED_NOT_SEALED_NOT_FOR_LAB_OPERATION",
+  "design": "A low-profile one-piece; B two-piece; C deeper objective-well recess",
+  "preferred": "B for capillary servicing, pending optical and humidity seal checks",
+  "source_lid": "outputs/kimble_stack_revb/step/lid_PRINT.step",
+  "v2_carrier": "outputs/kimble_stack_v2/step/window_carrier_v2.step",
+  "original_source_lid_bbox_mm": [
+    -30.001,
+    48.001,
+    -42.0,
+    41.0,
+    17.5,
+    55.001
+  ],
+  "v2_window_bottom_z_mm": 31.31,
+  "v2_window_top_z_mm": 32.31,
+  "split_plane_z_mm": 40.0,
+  "not_verified": [
+    "objective tip/rotation clearance",
+    "capillary/window collisions",
+    "perimeter split-gasket sealing and purge leakage",
+    "window heater electrical and adhesion",
+    "screw access/retention",
+    "dew-point performance",
+    "printer slicing",
+    "pressure qualification"
+  ],
+  "no_changes_to": [
+    "platform_v2 main body",
+    "elongated chiller receiver",
+    "TEC/water-block receiver",
+    "KIMBLE sleeve alignment"
+  ],
+  "parts": {
+    "humidity_v3_A_single_lid_FIT_ONLY": {
+      "bbox_mm": [
+        -30.001,
+        48.001,
+        -42.0,
+        41.0,
+        17.5,
+        55.013
+      ],
+      "volume_mm3": 47361.57,
+      "step": "step/humidity_v3_A_single_lid_FIT_ONLY.step",
+      "stl": "stl/humidity_v3_A_single_lid_FIT_ONLY.stl"
+    },
+    "humidity_v3_B_lower_frame_FIT_ONLY": {
+      "bbox_mm": [
+        -30.001,
+        48.001,
+        -42.0,
+        41.0,
+        17.5,
+        40.012
+      ],
+      "volume_mm3": 20681.05,
+      "step": "step/humidity_v3_B_lower_frame_FIT_ONLY.step",
+      "stl": "stl/humidity_v3_B_lower_frame_FIT_ONLY.stl"
+    },
+    "humidity_v3_B_removable_upper_FIT_ONLY": {
+      "bbox_mm": [
+        -30.0,
+        48.0,
+        -42.0,
+        41.0,
+        39.988,
+        55.013
+      ],
+      "volume_mm3": 26458.85,
+      "step": "step/humidity_v3_B_removable_upper_FIT_ONLY.step",
+      "stl": "stl/humidity_v3_B_removable_upper_FIT_ONLY.stl"
+    },
+    "humidity_v3_B_trial_gasket_FIT_ONLY": {
+      "bbox_mm": [
+        -29.0,
+        47.0,
+        -42.5,
+        38.5,
+        39.7,
+        40.3
+      ],
+      "volume_mm3": 630.0,
+      "step": "step/humidity_v3_B_trial_gasket_FIT_ONLY.step",
+      "stl": "stl/humidity_v3_B_trial_gasket_FIT_ONLY.stl"
+    },
+    "humidity_v3_C_recessed_well_FIT_ONLY": {
+      "bbox_mm": [
+        -30.001,
+        48.001,
+        -42.0,
+        41.0,
+        17.5,
+        55.013
+      ],
+      "volume_mm3": 46770.45,
+      "step": "step/humidity_v3_C_recessed_well_FIT_ONLY.step",
+      "stl": "stl/humidity_v3_C_recessed_well_FIT_ONLY.stl"
+    },
+    "humidity_v3_V2_window_carrier_REFERENCE": {
+      "bbox_mm": [
+        -0.005,
+        18.005,
+        -11.0,
+        7.0,
+        31.005,
+        32.315
+      ],
+      "volume_mm3": 183.04,
+      "step": "step/humidity_v3_V2_window_carrier_REFERENCE.step",
+      "stl": "stl/humidity_v3_V2_window_carrier_REFERENCE.stl"
+    }
+  }
+}

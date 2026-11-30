@@ -1,0 +1,50 @@
+{
+  "status": "DRY_FIT_ONLY__LOW_PROFILE_NOT_SEALED_NOT_OPERATIONAL_NONPRESSURIZED",
+  "source": "outputs/kimble_stack_v3/humidity_case/step/humidity_v3_B_removable_upper_FIT_ONLY.step",
+  "kept_lower": "outputs/kimble_stack_v3/humidity_case/step/humidity_v3_B_lower_frame_FIT_ONLY.step",
+  "upper_stl": "humidity_v3_2_B_LOW_32mm_UPPER_FIT_ONLY.stl",
+  "upper_step": "humidity_v3_2_B_LOW_32mm_UPPER_FIT_ONLY.step",
+  "preferred_pair": "unchanged V3-B lower frame + new V3.2 low-height upper",
+  "original_upper_bbox_mm": [
+    -30.0,
+    48.0,
+    -42.0,
+    41.0,
+    40.0,
+    55.0
+  ],
+  "new_upper_bbox_mm": [
+    -30.0,
+    48.0,
+    -42.0,
+    41.0,
+    40.0,
+    49.5
+  ],
+  "lower_original_bbox_mm": [
+    -30.0,
+    48.0,
+    -42.0,
+    41.0,
+    17.5,
+    40.0
+  ],
+  "original_total_enclosure_height_mm": 37.5,
+  "new_total_enclosure_height_mm": 32.0,
+  "top_height_reduction_mm": 5.5,
+  "protected_all_geometry_at_or_below_z_mm": 46.0,
+  "changed_volume_mm3": 17402.177,
+  "protected_geometry_removed_mm3": 0.0,
+  "protected_geometry_added_mm3": 0.0,
+  "v2_optical_window_bottom_z_mm": 31.31,
+  "v2_optical_window_top_z_mm": 32.31,
+  "warnings": [
+    "Height chosen as a 5.5-mm reduction trial, not certified microscope clearance",
+    "Truncating roof may expose/open humidity enclosure; requires redesigned seal and purge lid",
+    "Objective and camera obstruction not physically measured",
+    "Spring top/standoff nominal near Z45.5; direct clash test still required",
+    "No retaining screws, qualified gasket or purge leak measurement",
+    "No methane pressure operation or powered TEC operation approved",
+    "Print-slicing and physical fit must be independently verified"
+  ]
+}

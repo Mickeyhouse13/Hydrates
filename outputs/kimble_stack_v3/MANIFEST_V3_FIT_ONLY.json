@@ -1,0 +1,76 @@
+{
+  "source": "outputs/kimble_stack_v2/step/platform_v2.step",
+  "original_bbox_mm": [
+    -42.00000000000015,
+    60.00000000000066,
+    -77.0,
+    58.00000000000066,
+    -7.582476313494624e-15,
+    19.0
+  ],
+  "mount_xy_assumed_mm": [
+    9.0,
+    7.0
+  ],
+  "mount_datum": "centre of inferred square portion, NEEDS PHYSICAL VERIFICATION",
+  "geometry_change": "ADDITIVE underside disc only; elongated chiller receiver and V2 upper geometry unchanged",
+  "not_approved_for_use": [
+    "no verified mounting bolt pattern",
+    "no mechanical retention",
+    "no structural load/cooling qualification",
+    "no pressure qualification"
+  ],
+  "variants": {
+    "platform_v3_xrr1_FIT_ONLY_d78p5": {
+      "stl": "stl/platform_v3_xrr1_FIT_ONLY_d78p5.stl",
+      "step": "step/platform_v3_xrr1_FIT_ONLY_d78p5.step",
+      "diameter_mm": 78.5,
+      "boss_depth_mm": 2.0,
+      "body_original_volume_mm3": 133336.83,
+      "new_volume_mm3": 143016.469,
+      "bbox_mm": [
+        -42.0,
+        60.0,
+        -77.0,
+        58.0,
+        -2.012,
+        19.0
+      ],
+      "status": "PRINT_FIT_ONLY; NOT MOUNTABLE; NO XRR1 SCREW HOLES"
+    },
+    "platform_v3_xrr1_FIT_ONLY_d79p5": {
+      "stl": "stl/platform_v3_xrr1_FIT_ONLY_d79p5.stl",
+      "step": "step/platform_v3_xrr1_FIT_ONLY_d79p5.step",
+      "diameter_mm": 79.5,
+      "boss_depth_mm": 2.0,
+      "body_original_volume_mm3": 133336.83,
+      "new_volume_mm3": 143264.656,
+      "bbox_mm": [
+        -42.0,
+        60.0,
+        -77.0,
+        58.0,
+        -2.012,
+        19.0
+      ],
+      "status": "PRINT_FIT_ONLY; NOT MOUNTABLE; NO XRR1 SCREW HOLES"
+    },
+    "platform_v3_xrr1_FIT_ONLY_d80p5": {
+      "stl": "stl/platform_v3_xrr1_FIT_ONLY_d80p5.stl",
+      "step": "step/platform_v3_xrr1_FIT_ONLY_d80p5.step",
+      "diameter_mm": 80.5,
+      "boss_depth_mm": 2.0,
+      "body_original_volume_mm3": 133336.83,
+      "new_volume_mm3": 143515.983,
+      "bbox_mm": [
+        -42.0,
+        60.0,
+        -77.0,
+        58.0,
+        -2.013,
+        19.0
+      ],
+      "status": "PRINT_FIT_ONLY; NOT MOUNTABLE; NO XRR1 SCREW HOLES"
+    }
+  }
+}

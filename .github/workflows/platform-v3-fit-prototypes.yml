@@ -1,0 +1,37 @@
+name: V3 XRR1 print-fit STL prototypes
+on:
+  push:
+    branches: [design/v3-xrr1-direct-mount]
+    paths:
+      - scripts/build_platform_v3_xrr1.py
+      - outputs/kimble_stack_v2/step/platform_v2.step
+      - .github/workflows/platform-v3-fit-prototypes.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-v3-prototypes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CAD kernel
+        run: pip install cadquery==2.5.2
+      - name: Generate prototype STEP/STL variants
+        run: python scripts/build_platform_v3_xrr1.py
+      - name: Publish printable trial artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: platform-v3-xrr1-FIT-ONLY
+          path: outputs/kimble_stack_v3/
+      - name: Commit generated prototypes to V3 branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add outputs/kimble_stack_v3/
+          if ! git diff --cached --quiet; then
+            git commit -m "Generate V3 XRR1 fit-only STEP/STL prototypes"
+            git push
+          fi

@@ -134,3 +134,147 @@ jobs:
           path: ${{ runner.temp }}/mh100-browser-artifacts/
           retention-days: 14
           if-no-files-found: warn
+
+
+  v3-xrr1-print-prototypes:
+    name: Assembly V3 existing-body print-fit STL exports (NOT mounting qualified)
+    if: github.event_name == 'pull_request' && github.head_ref == 'design/v3-xrr1-direct-mount'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CadQuery
+        run: pip install cadquery==2.5.2
+      - name: Build V3 modified-body trial STEP and STL
+        run: python scripts/build_platform_v3_xrr1.py
+      - name: Upload V3 fit-only outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-xrr1-body-FIT-ONLY
+          path: outputs/kimble_stack_v3/
+          if-no-files-found: error
+      - name: Commit generated files to design branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add outputs/kimble_stack_v3/step/ outputs/kimble_stack_v3/stl/ outputs/kimble_stack_v3/MANIFEST_V3_FIT_ONLY.json
+          if ! git diff --cached --quiet; then
+            git commit -m "V3: generate provisional existing-body print-fit STEP and STL"
+            git push origin HEAD:design/v3-xrr1-direct-mount
+          fi
+
+
+  v3-humidity-case-fit-prototypes:
+    name: V3 humidity enclosure A/B/C STEP and STL prototypes
+    if: github.event_name == 'pull_request' && github.head_ref == 'design/v3-xrr1-direct-mount'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CadQuery
+        run: pip install cadquery==2.5.2
+      - name: Build enclosure prototype parts
+        run: python scripts/build_humidity_case_v3.py
+      - name: Upload V3 humidity STEP/STL
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-humidity-case-FIT-ONLY
+          path: outputs/kimble_stack_v3/humidity_case/
+          if-no-files-found: error
+      - name: Commit generated enclosure geometry to V3 branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add outputs/kimble_stack_v3/humidity_case/
+          if ! git diff --cached --quiet; then
+            git commit -m "V3: generate A/B/C humidity-case prototype STEP STL files"
+            git push origin HEAD:design/v3-xrr1-direct-mount
+          fi
+
+
+  v3-real-cad-images:
+    name: Render exact V3 STL meshes to PNG
+    if: github.event_name == 'pull_request' && github.head_ref == 'design/v3-xrr1-direct-mount'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install render dependencies
+        run: pip install matplotlib==3.10.0 trimesh==4.6.4 numpy==2.2.3
+      - name: Render STL assets already committed
+        run: python scripts/render_actual_v3_cad_images.py
+      - name: Upload exact geometry images
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-actual-stl-component-renders
+          path: outputs/kimble_stack_v3/actual_cad_renders/
+          if-no-files-found: error
+      - name: Commit verified render output to V3 branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add outputs/kimble_stack_v3/actual_cad_renders/
+          if ! git diff --cached --quiet; then
+            git commit -m "V3: render 11 actual CAD component mesh images"
+            git fetch origin design/v3-xrr1-direct-mount
+            git rebase origin/design/v3-xrr1-direct-mount
+            git push origin HEAD:design/v3-xrr1-direct-mount
+          fi
+
+
+  v3-1-square-only-xrr1:
+    name: V3.1 square-only actual XRR1 rotor clearance STL
+    if: github.event_name == 'pull_request' && github.head_ref == 'design/v3-xrr1-direct-mount'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CadQuery
+        run: pip install cadquery==2.5.2
+      - name: Generate revised square-only source-exact STL/STEP
+        run: python scripts/build_v3_1_square_xrr1_recess.py
+      - name: Upload accessible 3D print files
+        uses: actions/upload-artifact@v4
+        with:
+          name: MH100-V3-1-XRR1-SQUARE-ONLY-STL-STEP
+          path: outputs/kimble_stack_v3/xrr1_square_recess_v31/
+          if-no-files-found: error
+      - name: Commit new output without replacing V2/V3 source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add outputs/kimble_stack_v3/xrr1_square_recess_v31/
+          if ! git diff --cached --quiet; then
+            git commit -m "Generate V3.1 square-only XRR1 fit-trial STL and STEP"
+            for i in 1 2 3 4; do
+              git fetch origin design/v3-xrr1-direct-mount
+              git rebase origin/design/v3-xrr1-direct-mount
+              if git push origin HEAD:design/v3-xrr1-direct-mount; then exit 0; fi
+              sleep 3
+            done
+            exit 1
+          fi

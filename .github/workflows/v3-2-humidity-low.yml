@@ -1,0 +1,35 @@
+name: V3.2 low-profile enclosure fit prototype
+on:
+  pull_request:
+    branches: ["work/custom-linkam-interface-reconciliation"]
+  workflow_dispatch:
+jobs:
+  render:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'design/v3-xrr1-direct-mount'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: design/v3-xrr1-direct-mount
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install cadquery==2.5.2
+      - run: python scripts/build_humidity_v32_low.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-2-low-profile-humidity-cover
+          path: outputs/kimble_stack_v3/humidity_case_v32_low/
+      - name: Publish generated model
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add outputs/kimble_stack_v3/humidity_case_v32_low
+          if ! git diff --cached --quiet; then
+            git commit -m "Export V3.2 lower-profile humidity upper prototype"
+            git fetch origin design/v3-xrr1-direct-mount
+            git rebase origin/design/v3-xrr1-direct-mount
+            git push origin HEAD:design/v3-xrr1-direct-mount
+          fi

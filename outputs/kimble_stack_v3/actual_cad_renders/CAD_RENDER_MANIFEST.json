@@ -1,0 +1,112 @@
+{
+  "01_v3_main_body": {
+    "file": "01_v3_main_body.png",
+    "source": "outputs/kimble_stack_v3/stl/platform_v3_xrr1_FIT_ONLY_d79p5.stl",
+    "size_mm": [
+      102.0,
+      135.0,
+      21.0
+    ],
+    "triangles": 6184
+  },
+  "02_v3_humidity_lower": {
+    "file": "02_v3_humidity_lower.png",
+    "source": "outputs/kimble_stack_v3/humidity_case/stl/humidity_v3_B_lower_frame_FIT_ONLY.stl",
+    "size_mm": [
+      78.0,
+      83.0,
+      22.5
+    ],
+    "triangles": 3344
+  },
+  "03_v3_humidity_upper": {
+    "file": "03_v3_humidity_upper.png",
+    "source": "outputs/kimble_stack_v3/humidity_case/stl/humidity_v3_B_removable_upper_FIT_ONLY.stl",
+    "size_mm": [
+      78.0,
+      83.0,
+      15.0
+    ],
+    "triangles": 2568
+  },
+  "04_v3_humidity_gasket": {
+    "file": "04_v3_humidity_gasket.png",
+    "source": "outputs/kimble_stack_v3/humidity_case/stl/humidity_v3_B_trial_gasket_FIT_ONLY.stl",
+    "size_mm": [
+      76.0,
+      81.0,
+      0.6
+    ],
+    "triangles": 32
+  },
+  "05_v3_humidity_A": {
+    "file": "05_v3_humidity_A.png",
+    "source": "outputs/kimble_stack_v3/humidity_case/stl/humidity_v3_A_single_lid_FIT_ONLY.stl",
+    "size_mm": [
+      78.0,
+      83.0,
+      37.5
+    ],
+    "triangles": 5160
+  },
+  "06_v3_humidity_C": {
+    "file": "06_v3_humidity_C.png",
+    "source": "outputs/kimble_stack_v3/humidity_case/stl/humidity_v3_C_recessed_well_FIT_ONLY.stl",
+    "size_mm": [
+      78.0,
+      83.0,
+      37.5
+    ],
+    "triangles": 5160
+  },
+  "07_v2_cold_block": {
+    "file": "07_v2_cold_block.png",
+    "source": "outputs/kimble_stack_v2/stl/cold_block_v2.stl",
+    "size_mm": [
+      40.0,
+      40.0,
+      4.1
+    ],
+    "triangles": 5604
+  },
+  "08_v2_keeper": {
+    "file": "08_v2_keeper.png",
+    "source": "outputs/kimble_stack_v2/stl/keeper_v2.stl",
+    "size_mm": [
+      12.0,
+      30.0,
+      1.0
+    ],
+    "triangles": 3080
+  },
+  "09_inlet_sleeve": {
+    "file": "09_inlet_sleeve.png",
+    "source": "outputs/kimble_stack_revb/stl/inlet_sleeve_REF.stl",
+    "size_mm": [
+      12.0,
+      20.0,
+      19.1
+    ],
+    "triangles": 688
+  },
+  "10_outlet_sleeve": {
+    "file": "10_outlet_sleeve.png",
+    "source": "outputs/kimble_stack_revb/stl/outlet_sleeve_REF.stl",
+    "size_mm": [
+      12.0,
+      20.0,
+      19.1
+    ],
+    "triangles": 688
+  },
+  "11_window_carrier": {
+    "file": "11_window_carrier.png",
+    "source": "outputs/kimble_stack_v3/humidity_case/stl/humidity_v3_V2_window_carrier_REFERENCE.stl",
+    "size_mm": [
+      18.0,
+      17.989,
+      1.3
+    ],
+    "triangles": 1080
+  }
+}
