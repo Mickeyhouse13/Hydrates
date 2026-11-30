@@ -1,4 +1,4 @@
-"""Evidence-based mounting hole upgrade on the existing V3 body.
+"""Evidence-based mounting holes cut in the SQUARE PART of the original body.
 
 No XRR1/M measurements, inferred screw positions or unchecked center offsets.
 This generator is optional: all existing FIT_ONLY STLs remain unchanged.
@@ -13,7 +13,11 @@ from pathlib import Path
 import cadquery as cq
 
 ROOT = Path(__file__).resolve().parents[1]
-V3_STEP = ROOT / "outputs/kimble_stack_v3/step/platform_v3_xrr1_FIT_ONLY_d79p5.step"
+V2_STEP = ROOT / "outputs/kimble_stack_v2/step/platform_v2.step"
+# The existing XRR1 trial underside disc is NOT a final attachment interface.
+SQUARE_X=(-42.0,60.0)
+SQUARE_Y=(-44.0,58.0)
+RECEIVER_Y=(-77.0,-44.0)
 OUT = ROOT / "outputs/kimble_stack_v3/verified_mount_trial"
 
 def parse_evidence(data: dict):
@@ -52,30 +56,46 @@ def parse_evidence(data: dict):
 
 def build(data: dict):
     holes,d,(cx,cy)=parse_evidence(data)
+    # The printed square remains the ONLY editable zone.
     # The current locating spigot is provisionally centered at (9,7);
     # refusing to drill at another center prevents fake fit confirmation.
     if abs(cx-9.0)>0.01 or abs(cy-7.0)>0.01:
         raise ValueError("Rotor center differs from the V3 trial boss center; regenerate body first")
-    if not V3_STEP.is_file():
-        raise FileNotFoundError(V3_STEP)
-    body=cq.importers.importStep(str(V3_STEP))
+    if not V2_STEP.is_file():
+        raise FileNotFoundError(V2_STEP)
+    body=cq.importers.importStep(str(V2_STEP))
+    original=body
     # This is a pilot fit artifact, NOT a mounting approval: check all
     # counterbores, screw-head/washer seats and optical/thermal clearances.
     for x,y in holes:
         px,py=x+cx,y+cy
         if not (-42<px-d/2 and px+d/2<60 and -44<py-d/2 and py+d/2<58):
             raise ValueError("A mounting hole crosses the preserved square-body region")
-        bore=cq.Workplane("XY").workplane(offset=-2.2).center(px,py).circle(d/2).extrude(24)
+        # Pilot bore confined to square-region lower mounting web, never
+        # through the 19-mm high optical/cooling hardware stack.
+        depth=float(data.get("square_mount_web_thickness_mm",0))
+        if not 1.5<=depth<=6.0 or data.get("square_mount_web_measured") is not True:
+            raise ValueError("Measure local square-body mounting-web thickness before cutting pilot bores")
+        bore=cq.Workplane("XY").workplane(offset=-0.1).center(px,py).circle(d/2).extrude(depth+0.1)
         body=body.cut(bore)
+    # Geometrically prove no solids were removed or added in the receiver.
+    receiver_mask=(cq.Workplane("XY").box(102,33,100,centered=(True,True,False))
+                   .translate((9,-60.5,-10)))
+    before_receiver=original.intersect(receiver_mask)
+    after_receiver=body.intersect(receiver_mask)
+    if before_receiver.cut(after_receiver).val().Volume()>0.001 or after_receiver.cut(before_receiver).val().Volume()>0.001:
+        raise ValueError("Protected elongated chiller receiver geometry changed")
     if not body.val().isValid():
         raise ValueError("Resulting CAD is invalid")
     OUT.mkdir(parents=True,exist_ok=True)
-    base="platform_v3_xrr1_MEASURED_HOLES_FIT_ONLY"
+    base="platform_v3_SQUARE_ONLY_XRR1_MEASURED_HOLES_FIT_ONLY"
     cq.exporters.export(body,str(OUT/(base+".stl")),tolerance=0.02,angularTolerance=0.14)
     cq.exporters.export(body,str(OUT/(base+".step")))
     report={
         "status":"FIT_ONLY_NOT_MOUNT_QUALIFIED_NOT_PRESSURE_RATED",
-        "source":"outputs/kimble_stack_v3/step/platform_v3_xrr1_FIT_ONLY_d79p5.step",
+        "source":"outputs/kimble_stack_v2/step/platform_v2.step",
+        "changed_region":"SQUARE_BODY_ONLY",
+        "elongated_receiver":"GEOMETRY_PRESERVED_BY_CAD_BOOLEAN_COMPARISON",
         "verified_evidence":{k:data[k] for k in ("stage_model","source_type","source_reference","thread_spec","engagement_mm")},
         "rotor_holes_xy":holes,
         "rotor_axis_body_xy_mm":[cx,cy],
