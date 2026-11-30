@@ -42,9 +42,19 @@ class InterfaceInputs:
     capillary_od_range: Tuple[float,float] = (1.9,2.2)
     capillary_id_range: Tuple[float,float] = (1.5,1.8)
     sleeve_bore_d: float = 2.2
-    view_slot_wh: Tuple[float,float] = (1.4,12.0)
+    view_slot_wh: Tuple[float,float] = (1.4,12.0)  # historical Rev B slot only; V2 keeper is split and open
     nominal_flow_ul_min: float = 10.0
     cold_length_mm: float = 40.0
+    xrr1_platform_nominal_d_mm: float = 81.0
+    xrr1_platform_nominal_height_mm: float = 23.0
+    v3_print_body_xy_mm: Tuple[float,float] = (102.0,135.0)
+    v3_print_body_height_mm: float = 21.0
+    humidity_case_xy_mm: Tuple[float,float] = (78.0,83.0)
+    humidity_case_bottom_z_mm: float = 17.5
+    humidity_case_top_z_mm: float = 55.0
+    humidity_split_z_mm: float = 40.0
+    v2_window_bottom_z_mm: float = 31.31
+    v2_window_top_z_mm: float = 32.31
     tec_model: str = "Marlow TR060-6.5-40-01LS"
     xrr1_holes: Optional[MountMeasurement] = None
     measured_glass_od_mm: Optional[float] = None
@@ -60,11 +70,15 @@ class InterfaceInputs:
         if not self.receiver_preserved or not self.sleeve_parts_separate:
             raise ValueError("Must preserve PlatformV5 receiver and removable sleeves")
         if self.view_slot_wh != (1.4,12.0):
-            raise ValueError("Rev B 1.4 x 12 mm slot must remain unchanged pending review")
+            raise ValueError("Keep the Rev B historical slot reference; optical V2 uses split keeper (open 12 mm)")
         if self.water_block_xyz != (40.0,80.0,12.0):
             raise ValueError("Protect the selected 40 x 80 x 12 mm water-block envelope")
         if self.capillary_od_range[1] > self.sleeve_bore_d:
             raise ValueError("Capillary larger than sleeve bore")
+        if abs((self.humidity_case_top_z_mm - self.humidity_case_bottom_z_mm)-37.5)>1e-6:
+            raise ValueError("V3-B physical enclosure height must follow known 37.5 mm CAD envelope")
+        if self.v2_window_bottom_z_mm != 31.31 or self.v2_window_top_z_mm != 32.31:
+            raise ValueError("V2 optical window datum cannot change without renewed optical analysis")
         if self.nominal_flow_ul_min <= 0 or self.cold_length_mm <= 0:
             raise ValueError("Positive flow and cooled length required")
 
