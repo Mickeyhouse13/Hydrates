@@ -1,0 +1,48 @@
+{
+  "part": "main_body_V3_1_SQUARE_ONLY_XRR1_D81p4_RECESS_FIT_ONLY",
+  "status": "PRINT_FIT_TRIAL_ONLY__NO_ROTOR_BOLT_HOLES__NOT_OPERATIONAL",
+  "source": "outputs/kimble_stack_v2/step/platform_v2.step",
+  "edited_region": "original printed square underside only",
+  "protected_receiver": "elongated original Y[-77,-44] physically unchanged by boolean comparison",
+  "xrr1_rotor_diameter_mm": 81.0,
+  "provisional_print_diametral_clearance_mm": 0.4,
+  "trial_recess_diameter_mm": 81.4,
+  "trial_recess_depth_mm": 1.5,
+  "assumed_center_xy_mm": [
+    9.0,
+    7.0
+  ],
+  "original_bbox_mm": [
+    -42.0,
+    60.0,
+    -77.0,
+    58.0,
+    -0.0,
+    19.0
+  ],
+  "new_bbox_mm": [
+    -42.0,
+    60.0,
+    -77.0,
+    58.0,
+    -0.0127,
+    19.0
+  ],
+  "removed_material_mm3": 7806.025,
+  "protected_receiver_loss_mm3": 0.0,
+  "protected_receiver_gain_mm3": 0.0,
+  "upper_loss_mm3": 0.0,
+  "not_verified": [
+    "rotor axis from photographs",
+    "true rotor interface profile/clearance",
+    "imperial tapped hole pattern",
+    "mechanical retention",
+    "lower web remaining thickness",
+    "objective clearance",
+    "hose torque",
+    "Bambu slicing",
+    "pressurized operation"
+  ],
+  "stl": "main_body_V3_1_SQUARE_ONLY_XRR1_D81p4_RECESS_FIT_ONLY.stl",
+  "step": "main_body_V3_1_SQUARE_ONLY_XRR1_D81p4_RECESS_FIT_ONLY.step"
+}
