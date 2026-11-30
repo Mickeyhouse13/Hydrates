@@ -238,3 +238,43 @@ jobs:
             git rebase origin/design/v3-xrr1-direct-mount
             git push origin HEAD:design/v3-xrr1-direct-mount
           fi
+
+
+  v3-1-square-only-xrr1:
+    name: V3.1 square-only actual XRR1 rotor clearance STL
+    if: github.event_name == 'pull_request' && github.head_ref == 'design/v3-xrr1-direct-mount'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CadQuery
+        run: pip install cadquery==2.5.2
+      - name: Generate revised square-only source-exact STL/STEP
+        run: python scripts/build_v3_1_square_xrr1_recess.py
+      - name: Upload accessible 3D print files
+        uses: actions/upload-artifact@v4
+        with:
+          name: MH100-V3-1-XRR1-SQUARE-ONLY-STL-STEP
+          path: outputs/kimble_stack_v3/xrr1_square_recess_v31/
+          if-no-files-found: error
+      - name: Commit new output without replacing V2/V3 source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add outputs/kimble_stack_v3/xrr1_square_recess_v31/
+          if ! git diff --cached --quiet; then
+            git commit -m "Generate V3.1 square-only XRR1 fit-trial STL and STEP"
+            for i in 1 2 3 4; do
+              git fetch origin design/v3-xrr1-direct-mount
+              git rebase origin/design/v3-xrr1-direct-mount
+              if git push origin HEAD:design/v3-xrr1-direct-mount; then exit 0; fi
+              sleep 3
+            done
+            exit 1
+          fi
