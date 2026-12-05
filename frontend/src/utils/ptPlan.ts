@@ -112,3 +112,60 @@ export function trackStatus(dev: number | null, tol: number): TrackStatus | null
   const a = Math.abs(dev);
   return a <= tol ? 'on-track' : a <= 2 * tol ? 'warning' : 'out';
 }
+
+/** Provenance of the equilibrium curve drawn and used for subcooling on the P-T page. */
+export const EQUILIBRIUM_SOURCE = 'Kamath 1984 correlation ln(P/kPa)=38.98-8533.8/T, indicative, ~273-286 K';
+
+/** Deterministic short fingerprint of the plan steps (FNV-1a) so an exported CSV identifies the exact plan used. */
+export function planRevision(plan: PlanStep[]): string {
+  const text = plan.map((s) => [s.name, s.t0C, s.t1C, s.p0Bar, s.p1Bar, s.minutes].join('|')).join(';');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+
+export interface CsvRow {
+  wall: number;
+  elapsedMin: number;
+  running: boolean;
+  tC: number;
+  pBar: number;
+  spT: number | null;
+  spP: number | null;
+  stepName: string;
+  runId: string | null;
+}
+
+export interface CsvMeta {
+  mode: string;
+  planName: string;
+  plan: PlanStep[];
+  tolTK: number;
+  tolPBar: number;
+  speed: number;
+}
+
+/** CSV with a '#'-prefixed metadata block (readable with pandas read_csv(comment='#')) followed by one row per sample. */
+export function buildTrajectoryCsv(rows: CsvRow[], meta: CsvMeta): string {
+  const runIds = [...new Set(rows.map((r) => r.runId).filter((x): x is string => !!x))];
+  const head = [
+    `# MH-100 P-T trajectory export (monitoring and planning only; no instrument was commanded)`,
+    `# run_id: ${runIds.length ? runIds.join(' ') : 'none (no experiment active)'}`,
+    `# data_mode: ${meta.mode}`,
+    `# plan_name: ${meta.planName}`,
+    `# plan_revision: ${planRevision(meta.plan)}`,
+    `# plan_steps: ${meta.plan.map((s) => `${s.name}[${s.t0C}->${s.t1C} C, ${s.p0Bar}->${s.p1Bar} bar, ${s.minutes} min]`).join(' ; ').replace(/,/g, ' ')}`,
+    `# tolerance_T_K: ${meta.tolTK}`,
+    `# tolerance_P_bar: ${meta.tolPBar}`,
+    `# clock_speed_x: ${meta.speed}`,
+    `# equilibrium_source: ${EQUILIBRIUM_SOURCE.replace(/,/g, ' ')}`,
+    `wall_unix_ms,run_id,plan_elapsed_min,running,step,t_measured_c,p_measured_bar,t_setpoint_c,p_setpoint_bar,dT_k,dP_bar,subcooling_k`,
+  ];
+  const body = rows.map((r) => [
+    r.wall, r.runId ?? '', r.elapsedMin.toFixed(4), r.running, r.stepName.replace(/,/g, ' '), r.tC, r.pBar,
+    r.spT ?? '', r.spP ?? '',
+    r.spT === null ? '' : (r.tC - r.spT).toFixed(3), r.spP === null ? '' : (r.pBar - r.spP).toFixed(3),
+    subcoolingK(r.tC, r.pBar).toFixed(3),
+  ].join(','));
+  return [...head, ...body].join('\n') + '\n';
+}

@@ -16,7 +16,7 @@ import { SimpleChart, type ChartSeries } from '../components/SimpleChart';
 import type { Mode, TelemetryFrame } from '../types';
 import {
   PAPER_PLAN, CAPILLARY_PLAN, totalMinutes, setpointAt, samplePlan, equilibriumCurve,
-  peqBar, equilibriumTempC, subcoolingK, trackStatus, type PlanStep, type TrackStatus,
+  peqBar, equilibriumTempC, subcoolingK, trackStatus, buildTrajectoryCsv, type PlanStep, type TrackStatus,
 } from '../utils/ptPlan';
 
 interface Props {
@@ -32,6 +32,8 @@ interface Rec {
   pBar: number;
   spT: number | null;
   spP: number | null;
+  stepName: string;
+  runId: string | null;
 }
 
 const STATUS_COLOR: Record<TrackStatus, string> = { 'on-track': 'green', warning: 'yellow', out: 'red' };
@@ -86,7 +88,7 @@ export function PTTrajectory({ frames, mode }: Props) {
       setRec((r) => {
         const e = running ? Math.min((r.at(-1)?.elapsedMin ?? 0) + dtMin, totalMinutes(planRef.current)) : (r.at(-1)?.elapsedMin ?? 0);
         const sp = setpointAt(planRef.current, e);
-        const next = [...r, { wall: Date.now(), elapsedMin: e, running, tC, pBar, spT: sp?.tC ?? null, spP: sp?.pBar ?? null }];
+        const next = [...r, { wall: Date.now(), elapsedMin: e, running, tC, pBar, spT: sp?.tC ?? null, spP: sp?.pBar ?? null, stepName: sp ? planRef.current[sp.stepIndex].name : '', runId: f?.experiment_id ?? null }];
         return next.length > MAX_REC ? next.slice(next.length - MAX_REC) : next;
       });
     }, 1000);
@@ -157,13 +159,9 @@ export function PTTrajectory({ frames, mode }: Props) {
   const toggle = () => { lastTick.current = performance.now(); setRunning((r) => !r); };
 
   const exportCsv = () => {
-    const head = 'wall_unix_ms,plan_elapsed_min,running,t_measured_c,p_measured_bar,t_setpoint_c,p_setpoint_bar,dT_k,dP_bar,subcooling_k,mode\n';
-    const rows = rec.map((r) => [
-      r.wall, r.elapsedMin.toFixed(4), r.running, r.tC, r.pBar, r.spT ?? '', r.spP ?? '',
-      r.spT === null ? '' : (r.tC - r.spT).toFixed(3), r.spP === null ? '' : (r.pBar - r.spP).toFixed(3),
-      subcoolingK(r.tC, r.pBar).toFixed(3), mode,
-    ].join(',')).join('\n');
-    const url = URL.createObjectURL(new Blob([head + rows + '\n'], { type: 'text/csv' }));
+    const planName = { paper: 'Yin 2018 (7 steps)', capillary: 'Capillary demo', custom: 'Custom' }[preset] ?? preset;
+    const csv = buildTrajectoryCsv(rec, { mode, planName, plan, tolTK: tolT, tolPBar: tolP, speed });
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     const a = document.createElement('a');
     a.href = url; a.download = `pt_trajectory_${mode.toLowerCase()}.csv`; a.click();
     URL.revokeObjectURL(url);

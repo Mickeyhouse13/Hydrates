@@ -1,5 +1,5 @@
 > **Status note.** This is the *target* lab workflow for the dashboard. Not every step below is implemented yet. As built today:
-> - **P-T Trajectory** has the plan clock, tolerances, phase diagram, time charts and a CSV export. The CSV contains elapsed time, measured and planned values, deviations, subcooling and the data mode. It does **not** yet include the run ID, plan revision or tolerance settings, and it does not record the source/version of the equilibrium curve (an indicative Kamath fit).
+> - **P-T Trajectory** has the plan clock, tolerances, phase diagram, time charts and a CSV export. The CSV contains elapsed time, step, measured and planned values, deviations, subcooling and the data mode. A `#`-prefixed header also records the run ID (when an experiment is active), plan name and revision fingerprint, tolerances, clock speed and the equilibrium-curve source (an indicative Kamath fit).
 > - **Formation Kinetics** and **Reactor Map** are literature-based *simulations* (after Yin et al., 2018), not the run-data fitting and measurement-location tools described below.
 > - Run-ID linkage across pages, interval marking, annotations and the run package export depend on the Protocols & Run Control and Experimental Portal pages and are only partly present.
 >
