@@ -22,7 +22,6 @@ import {
   IconWaveSine,
   IconTemperature,
   IconListCheck,
-  IconArrowsLeftRight,
   IconMathFunction,
   IconCube,
   IconFlame,
@@ -42,7 +41,6 @@ const NAV = [
   { to: '/thermal', label: 'Thermal & Pressure', icon: IconTemperature },
   { to: '/experiments', label: 'Experimental Portal', icon: IconChartLine },
   { to: '/protocols', label: 'Protocols & Run Control', icon: IconListCheck },
-  { to: '/comparison', label: 'Method Comparison', icon: IconArrowsLeftRight },
   { to: '/kinetics', label: 'Kinetics & Figure Studio', icon: IconMathFunction },
   { to: '/formation', label: 'Formation Kinetics', icon: IconFlame },
   { to: '/reactor-map', label: 'Reactor Map', icon: IconGridDots },
@@ -117,12 +115,6 @@ export function Layout({ mode, connected }: Props) {
 
       <AppShell.Navbar p="xs">
         <ScrollArea>
-          <NavLink
-            component="a"
-            href="/engineering/"
-            label="Engineering & 3D CAD"
-            leftSection={<IconCube size={18} />}
-          />
           {NAV.map((n) => (
             <NavLink
               key={n.to}
