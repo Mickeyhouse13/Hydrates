@@ -274,3 +274,22 @@ def test_d_switch_source_and_reconnect(page, stack):
     final = page.request.get(stack.url + "/api/setup/active").json()["active"]
     assert final["mode"] == "SIMULATION"
     assert not page.errors
+
+
+def test_e_narrow_layout_and_keyboard(page, stack):
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.get_by_role("heading", name="Instrument Setup").wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390          # no horizontal scroll
+    assert page.get_by_text("Rev B Stage Files").bounding_box()["x"] < 0         # sidebar collapsed off-screen
+    tops = page.evaluate("""()=>['Data source','Validation','Data preview'].map(t=>
+        [...document.querySelectorAll('h4')].find(e=>e.textContent===t).getBoundingClientRect().top)""")
+    assert tops == sorted(tops) and len(set(round(t) for t in tops)) == 3         # panels stacked
+    page.set_viewport_size({"width": 1440, "height": 1000})
+    page.get_by_text("Simulation", exact=True).click()
+    page.get_by_role("button", name="Test source").focus()
+    page.keyboard.press("Enter")
+    page.get_by_test_id("validation-results").wait_for(timeout=10000)
+    page.get_by_role("button", name="Save configuration").focus()
+    page.keyboard.press("Enter")
+    saved_revision(page)
+    assert not page.errors
