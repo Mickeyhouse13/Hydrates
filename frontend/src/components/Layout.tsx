@@ -25,6 +25,8 @@ import {
   IconArrowsLeftRight,
   IconMathFunction,
   IconCube,
+  IconFlame,
+  IconGridDots,
 } from '@tabler/icons-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Mode } from '../types';
@@ -42,6 +44,8 @@ const NAV = [
   { to: '/protocols', label: 'Protocols & Run Control', icon: IconListCheck },
   { to: '/comparison', label: 'Method Comparison', icon: IconArrowsLeftRight },
   { to: '/kinetics', label: 'Kinetics & Figure Studio', icon: IconMathFunction },
+  { to: '/formation', label: 'Formation Kinetics', icon: IconFlame },
+  { to: '/reactor-map', label: 'Reactor Map', icon: IconGridDots },
   { to: '/stage', label: 'Rev B Stage Files', icon: IconCube },
   { to: '/setup', label: 'Instrument Setup', icon: IconSettings },
   { to: '/status', label: 'System Status', icon: IconServer },

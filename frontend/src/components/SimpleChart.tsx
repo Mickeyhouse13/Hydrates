@@ -1,0 +1,87 @@
+/** Small dependency-free SVG chart: any number of line and/or scatter series, each with its
+ * own x values. Used for model/literature overlays where a shared-x chart would force
+ * fabricating alignment. */
+export interface ChartSeries {
+  label: string;
+  x: number[];
+  y: number[];
+  color: string;
+  /** 'line' (default), 'dashed' or 'points' (hollow markers, e.g. literature data) */
+  style?: 'line' | 'dashed' | 'points';
+}
+
+interface Props {
+  series: ChartSeries[];
+  xLabel: string;
+  yLabel: string;
+  height?: number;
+  yMin?: number;
+  yMax?: number;
+  title?: string;
+}
+
+function niceTicks(lo: number, hi: number, n = 5): number[] {
+  const span = hi - lo || 1;
+  const raw = span / n;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+
+export function SimpleChart({ series, xLabel, yLabel, height = 280, yMin, yMax, title }: Props) {
+  const legendRows = Math.ceil(series.length / 3);
+  const W = 640, H = height, M = { l: 52, r: 14, t: (title ? 26 : 8) + legendRows * 15, b: 40 };
+  const xs = series.flatMap((s) => s.x);
+  const ys = series.flatMap((s) => s.y).filter(Number.isFinite);
+  if (xs.length === 0 || ys.length === 0) return <div role="img" aria-label="empty chart" style={{ height }} />;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const rawLo = yMin ?? Math.min(...ys), rawHi = yMax ?? Math.max(...ys);
+  const pad = yMin === undefined && yMax === undefined ? (rawHi - rawLo || 1) * 0.06 : 0;
+  const y0 = rawLo - pad, y1 = rawHi + pad;
+  const px = (v: number) => M.l + ((v - x0) / (x1 - x0 || 1)) * (W - M.l - M.r);
+  const py = (v: number) => H - M.b - ((v - y0) / (y1 - y0 || 1)) * (H - M.t - M.b);
+  const xt = niceTicks(x0, x1), yt = niceTicks(y0, y1);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={title ?? `${yLabel} versus ${xLabel}`}>
+      {title && <text x={W / 2} y={16} textAnchor="middle" fontSize={13} fontWeight={600} fill="currentColor">{title}</text>}
+      {yt.map((v) => (
+        <g key={`y${v}`}>
+          <line x1={M.l} x2={W - M.r} y1={py(v)} y2={py(v)} stroke="#8884" />
+          <text x={M.l - 6} y={py(v) + 4} textAnchor="end" fontSize={11} fill="currentColor">{+v.toPrecision(4)}</text>
+        </g>
+      ))}
+      {xt.map((v) => (
+        <g key={`x${v}`}>
+          <line x1={px(v)} x2={px(v)} y1={M.t} y2={H - M.b} stroke="#8883" />
+          <text x={px(v)} y={H - M.b + 15} textAnchor="middle" fontSize={11} fill="currentColor">{+v.toPrecision(4)}</text>
+        </g>
+      ))}
+      <rect x={M.l} y={M.t} width={W - M.l - M.r} height={H - M.t - M.b} fill="none" stroke="#8888" />
+      <text x={(M.l + W - M.r) / 2} y={H - 6} textAnchor="middle" fontSize={12} fill="currentColor">{xLabel}</text>
+      <text transform={`translate(14 ${(M.t + H - M.b) / 2}) rotate(-90)`} textAnchor="middle" fontSize={12} fill="currentColor">{yLabel}</text>
+      {series.map((s) =>
+        s.style === 'points' ? (
+          <g key={s.label}>
+            {s.x.map((x, i) => <circle key={i} cx={px(x)} cy={py(s.y[i])} r={4} fill="none" stroke={s.color} strokeWidth={1.8} />)}
+          </g>
+        ) : (
+          <polyline
+            key={s.label} fill="none" stroke={s.color} strokeWidth={2}
+            strokeDasharray={s.style === 'dashed' ? '6 4' : undefined}
+            points={s.x.map((x, i) => `${px(x).toFixed(1)},${py(s.y[i]).toFixed(1)}`).join(' ')}
+          />
+        ),
+      )}
+      {series.map((s, i) => (
+        <g key={`lg${s.label}`} transform={`translate(${M.l + 8 + (i % 3) * 190} ${(title ? 26 : 8) + 6 + Math.floor(i / 3) * 15})`}>
+          {s.style === 'points'
+            ? <circle cx={8} cy={0} r={4} fill="none" stroke={s.color} strokeWidth={1.8} />
+            : <line x1={0} x2={16} y1={0} y2={0} stroke={s.color} strokeWidth={2} strokeDasharray={s.style === 'dashed' ? '5 3' : undefined} />}
+          <text x={22} y={4} fontSize={11} fill="currentColor">{s.label}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
