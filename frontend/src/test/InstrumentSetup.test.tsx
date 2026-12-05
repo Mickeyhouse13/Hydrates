@@ -113,3 +113,22 @@ describe('Instrument Setup page states', () => {
     expect(screen.getByText('Could not load the active source')).toBeInTheDocument();
   });
 });
+
+import { framesForActiveSource } from '../App';
+describe('legacy pages follow the active source', () => {
+  const base = { initialized: true, status: 'loaded', filename: 'run.csv', complete: true, error: null, lastArrivalMs: null, reload: async () => {} } as unknown as SourceData;
+  it('shows nothing from the old stream when there is no source', () => {
+    expect(framesForActiveSource([frame(1, 1)], { ...base, active: null, mode: null, revision: null, samples: [], latest: null })).toEqual([]);
+  });
+  it('turns a loaded CSV into frames with only rail T and upstream P', () => {
+    const csv = { ...ns(5, 3), source_mode: 'CSV_IMPORT' } as NormalizedSample;
+    const out = framesForActiveSource([frame(2, 1)], { ...base, active: cfg(5, 'CSV_IMPORT'), mode: 'CSV_IMPORT', revision: 5, samples: [csv], latest: csv });
+    expect(out).toHaveLength(1);
+    expect(Object.keys(out[0].values).sort()).toEqual(['p_up_bar', 't_rail_c']);
+    expect(out[0].values.t_rail_c.value).toBe(10);
+  });
+  it('drops simulated frames from other revisions', () => {
+    const out = framesForActiveSource([frame(2, 1), frame(3, 2)], { ...base, active: cfg(3), mode: 'SIMULATION', revision: 3, samples: [], latest: null });
+    expect(out.map((f) => f.config_revision)).toEqual([3]);
+  });
+});

@@ -257,6 +257,15 @@ def test_d_switch_source_and_reconnect(page, stack):
     assert data["samples"][0]["upstream_pressure_bar"] == pytest.approx(50.0)
     assert data["samples"][0]["pressure_basis"] == "gauge"
 
+    # pages that read raw frames follow the active source: with a CSV active, the old simulated stream is not shown
+    page.get_by_text("Overview", exact=True).first.click()
+    page.wait_for_timeout(1500)
+    before = page.locator("main").inner_text()
+    page.wait_for_timeout(3000)
+    assert page.locator("main").inner_text() == before
+    page.get_by_text("Instrument Setup", exact=True).first.click()
+    page.get_by_role("heading", name="Instrument Setup").wait_for()
+
     # drop the stream: the CSV stays loaded and is independent of the socket
     state["block"] = True
     for ws in state["routes"]:
