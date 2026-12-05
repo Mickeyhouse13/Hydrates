@@ -1,0 +1,165 @@
+"""Instrument Setup API: inspect a CSV, test a draft source, save/activate a configuration revision, serve normalized samples.
+
+MONITORING ONLY. Nothing here writes a command or setpoint to hardware; "test" never changes the active
+configuration; "save" is validate -> store revision -> activate in one transaction.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from typing import TYPE_CHECKING
+
+from fastapi import APIRouter, Query
+from fastapi.responses import JSONResponse
+
+from . import source_config as sc
+from .models import Mode
+from .telemetry import ActiveSource
+
+if TYPE_CHECKING:
+    from .storage import Storage
+    from .telemetry import TelemetryBus
+
+logger = logging.getLogger("mh100.setup")
+router = APIRouter()
+
+_bus: "TelemetryBus | None" = None
+_storage: "Storage | None" = None
+
+
+def configure(bus: "TelemetryBus", storage: "Storage") -> None:
+    """Bind the router and restore the active revision (so a restart or reload keeps the same source)."""
+    global _bus, _storage
+    _bus, _storage = bus, storage
+    bus.source_config = None
+    try:
+        active = storage.get_active_source_config()
+    except Exception:
+        logger.exception("could not read the active source configuration")
+        active = None
+    if active:
+        bus.source_config = _active_source(active)
+
+
+def _active_source(row: dict) -> ActiveSource:
+    return ActiveSource(revision=row["revision"], mode=row["config"]["mode"],
+                        pressure_basis=row["config"].get("pressure_basis", "unknown"))
+
+
+def _summary(row: dict | None) -> dict | None:
+    if not row:
+        return None
+    return {"revision": row["revision"], "created_utc": row["created_utc"], "activated_utc": row.get("activated_utc"),
+            "mode": row["mode"], "n_samples": row["n_samples"], "config": row["config"]}
+
+
+async def _simulation_preview(n: int = 8) -> list[dict]:
+    """A short preview from a PRIVATE generator instance: never touches the running bus or the active source."""
+    from .adapters.simulation import Scenario, SimSensors
+    sim = SimSensors(Scenario(seed=0))
+    await sim.connect()
+    out = []
+    for i in range(n):
+        t = i * 0.5
+        frame = {"t_s": t, "sampled_wall_unix_s": None,
+                 "values": {k: v.model_dump(mode="json") for k, v in (await sim.read(t)).items()}}
+        s = sc.normalize_sim_frame(frame, 0)
+        if s:
+            s["config_revision"] = None
+            out.append(s)
+    return out
+
+
+async def _evaluate(draft: sc.SourceDraft) -> tuple[sc.ValidationResult, list[dict] | None]:
+    """Shared by test and save. Returns (validation result, samples to persist or None)."""
+    if draft.mode == "SIMULATION":
+        if _bus is None or _bus.mode != Mode.SIMULATION:
+            return sc.ValidationResult(False, [sc._issue("error", "simulation_unavailable",
+                                                         "The Simulation source needs the app running in SIMULATION mode.")],
+                                       [], {}, [], None), None
+        preview = await _simulation_preview()
+        cfg = sc.simulation_config(draft)
+        summary = {"n_rows": None, "n_valid": len(preview), "n_invalid_rows": 0, "n_missing_values": 0,
+                   "first_source_timestamp_utc": None, "last_source_timestamp_utc": None,
+                   "first_elapsed_s": preview[0]["elapsed_s"] if preview else None,
+                   "last_elapsed_s": preview[-1]["elapsed_s"] if preview else None, "streaming": True}
+        return sc.ValidationResult(True, [], preview, summary, [], cfg), None
+    if draft.csv is None:
+        return sc.ValidationResult(False, [sc._issue("error", "no_file", "No CSV file has been chosen.")], [], {}, [], None), None
+    res = sc.validate_csv(draft)
+    return res, (res.samples if res.ok else None)
+
+
+@router.post("/api/setup/inspect")
+async def inspect(req: sc.InspectRequest):
+    return sc.inspect_csv(req.filename, req.content)
+
+
+@router.post("/api/setup/test")
+async def test_source(draft: sc.SourceDraft):
+    res, _ = await _evaluate(draft)
+    return res.as_dict()
+
+
+@router.post("/api/setup/config")
+async def save_config(draft: sc.SourceDraft):
+    """Validate, store a new immutable revision and activate it atomically."""
+    assert _storage is not None and _bus is not None
+    # Repeat submission of the same draft (same key) -> the revision it already created, never a second one.
+    if draft.idempotency_key:
+        prior = _storage.find_source_config_by_key(draft.idempotency_key)
+        if prior:
+            active = _storage.get_active_source_config()
+            return {"saved": True, "created": False, "duplicate_of": "idempotency_key",
+                    "revision": prior["revision"], "active": _summary(active)}
+    res, samples = await _evaluate(draft)
+    if not res.ok or res.config is None:
+        return JSONResponse({"saved": False, "ok": False, "issues": res.issues, "summary": res.summary}, status_code=422)
+    chash = sc.content_hash(res.config)
+    active = _storage.get_active_source_config()
+    if active:
+        prev = sc.content_hash(active["config"])
+        if prev == chash:      # identical to what is already active: no new revision
+            return {"saved": True, "created": False, "duplicate_of": "active_configuration",
+                    "revision": active["revision"], "active": _summary(active)}
+    try:
+        row = _storage.save_source_config(res.config, chash, draft.idempotency_key, samples,
+                                          draft.csv.content if draft.mode == "CSV_IMPORT" and draft.csv else None)
+    except Exception:
+        logger.exception("saving the source configuration failed; previous revision stays active")
+        return JSONResponse({"saved": False, "ok": False,
+                             "issues": [sc._issue("error", "save_failed", "Saving failed. The previous configuration is still active.")]},
+                            status_code=500)
+    _bus.source_config = _active_source(row)         # atomic replace: later frames carry the new revision
+    return {"saved": True, "created": True, "revision": row["revision"], "active": _summary(row)}
+
+
+@router.get("/api/setup/active")
+async def get_active():
+    assert _storage is not None
+    return {"active": _summary(_storage.get_active_source_config())}
+
+
+@router.get("/api/setup/revisions")
+async def list_revisions():
+    assert _storage is not None
+    return {"revisions": [{"revision": r["revision"], "created_utc": r["created_utc"], "mode": r["mode"],
+                           "n_samples": r["n_samples"]} for r in _storage.list_source_configs()]}
+
+
+@router.get("/api/setup/samples")
+async def get_samples(limit: int = Query(600, ge=1, le=100000)):
+    """Normalized samples of the ACTIVE configuration only (never mixes sources or revisions)."""
+    assert _storage is not None and _bus is not None
+    active = _storage.get_active_source_config()
+    if not active:
+        return {"active_revision": None, "source_mode": None, "complete": False, "samples": []}
+    rev, mode = active["revision"], active["config"]["mode"]
+    if mode == "CSV_IMPORT":
+        rows = _storage.load_source_samples(rev)
+        for r in rows:
+            r["config_revision"] = rev
+        return {"active_revision": rev, "source_mode": mode, "complete": True, "total": len(rows), "samples": rows[-limit:]}
+    frames = [f for f in _bus.ring.all() if f.get("config_revision") == rev and f.get("normalized")]
+    return {"active_revision": rev, "source_mode": mode, "complete": False, "server_unix_s": time.time(),
+            "samples": [f["normalized"] for f in frames[-limit:]]}
