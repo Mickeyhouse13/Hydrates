@@ -1,6 +1,7 @@
 /** WebSocket hook: live telemetry frames with reconnection. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Mode, TelemetryFrame } from '../types';
+import type { Transport } from '../types/setup';
 
 const WS_URL = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/ws/telemetry`;
 const RECONNECT_MS = 2000;
@@ -10,6 +11,7 @@ export function useTelemetry() {
   const [frame, setFrame] = useState<TelemetryFrame | null>(null);
   const [history, setHistory] = useState<TelemetryFrame[]>([]);
   const [connected, setConnected] = useState(false);
+  const [transport, setTransport] = useState<Transport>('connecting');
   const [mode, setMode] = useState<Mode>('SIMULATION');
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -17,10 +19,11 @@ export function useTelemetry() {
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
     try {
+      setTransport('connecting');
       const ws = new WebSocket(WS_URL);
       wsRef.current = ws;
 
-      ws.onopen = () => setConnected(true);
+      ws.onopen = () => { setConnected(true); setTransport('connected'); };
 
       ws.onmessage = (ev) => {
         try {
@@ -36,11 +39,13 @@ export function useTelemetry() {
 
       ws.onclose = () => {
         setConnected(false);
+        setTransport('disconnected');
         reconnectRef.current = setTimeout(connect, RECONNECT_MS);
       };
 
       ws.onerror = () => ws.close();
     } catch {
+      setTransport('disconnected');
       reconnectRef.current = setTimeout(connect, RECONNECT_MS);
     }
   }, []);
@@ -53,5 +58,5 @@ export function useTelemetry() {
     };
   }, [connect]);
 
-  return { frame, history, connected, mode };
+  return { frame, history, connected, transport, mode };
 }

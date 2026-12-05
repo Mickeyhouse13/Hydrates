@@ -64,6 +64,21 @@ def _db(base: pathlib.Path) -> sqlite3.Connection:
         updated_utc TEXT NOT NULL,
         state_json TEXT NOT NULL
     )""")
+    # Instrument Setup: immutable configuration revisions + a single active pointer.
+    db.execute("""CREATE TABLE IF NOT EXISTS source_config_revisions (
+        revision INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_utc TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        idempotency_key TEXT UNIQUE,
+        content_hash TEXT NOT NULL,
+        config_json TEXT NOT NULL,
+        n_samples INTEGER NOT NULL DEFAULT 0
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS source_config_active (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        revision INTEGER NOT NULL,
+        activated_utc TEXT NOT NULL
+    )""")
     db.commit()
     return db
 
@@ -350,3 +365,70 @@ class Storage:
             started_t_s=r["started_t_s"], stopped_t_s=r["stopped_t_s"],
             files=[],
         )
+
+
+    # -- instrument setup: source configuration revisions ---------------------
+    # Each successful save is a new immutable revision. Activation is one transaction: the revision row and
+    # the active pointer commit together or not at all, so a failed save leaves the previous revision active.
+
+    def _source_dir(self, revision: int) -> pathlib.Path:
+        return self.base / "source_configs" / f"rev_{revision:06d}"
+
+    def _config_row(self, row) -> dict:
+        return {"revision": row["revision"], "created_utc": row["created_utc"], "mode": row["mode"],
+                "n_samples": row["n_samples"], "config": json.loads(row["config_json"])}
+
+    def find_source_config_by_key(self, key: str) -> dict | None:
+        r = self.db.execute("SELECT * FROM source_config_revisions WHERE idempotency_key=?", (key,)).fetchone()
+        return self._config_row(r) if r else None
+
+    def get_active_source_config(self) -> dict | None:
+        r = self.db.execute(
+            "SELECT v.* , a.activated_utc FROM source_config_active a JOIN source_config_revisions v ON v.revision=a.revision WHERE a.id=1"
+        ).fetchone()
+        if not r:
+            return None
+        out = self._config_row(r)
+        out["activated_utc"] = r["activated_utc"]
+        return out
+
+    def list_source_configs(self) -> list[dict]:
+        rows = self.db.execute("SELECT * FROM source_config_revisions ORDER BY revision DESC").fetchall()
+        return [self._config_row(r) for r in rows]
+
+    def save_source_config(self, config: dict, content_hash: str, idempotency_key: str | None,
+                           samples: list[dict] | None = None, raw_csv: str | None = None) -> dict:
+        """Create a revision and activate it atomically. Raises (leaving the old revision active) on any failure."""
+        import shutil
+        now = datetime.now(timezone.utc).isoformat()
+        tmp = self.base / "source_configs" / f".tmp-{uuid.uuid4().hex}"
+        final: pathlib.Path | None = None
+        try:
+            if samples is not None:
+                tmp.mkdir(parents=True, exist_ok=True)
+                (tmp / "samples.json").write_text(json.dumps(samples), encoding="utf-8")
+                if raw_csv is not None:
+                    (tmp / "source.csv").write_text(raw_csv, encoding="utf-8")
+            cur = self.db.execute(
+                "INSERT INTO source_config_revisions (created_utc,mode,idempotency_key,content_hash,config_json,n_samples) VALUES (?,?,?,?,?,?)",
+                (now, config["mode"], idempotency_key, content_hash, json.dumps(config), len(samples or [])))
+            revision = cur.lastrowid
+            if samples is not None:
+                final = self._source_dir(revision)
+                final.parent.mkdir(parents=True, exist_ok=True)
+                tmp.rename(final)
+            self.db.execute(
+                "INSERT INTO source_config_active (id,revision,activated_utc) VALUES (1,?,?) "
+                "ON CONFLICT(id) DO UPDATE SET revision=excluded.revision, activated_utc=excluded.activated_utc", (revision, now))
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            for d in (tmp, final):
+                if d is not None and d.exists():
+                    shutil.rmtree(d, ignore_errors=True)
+            raise
+        return self.get_active_source_config()
+
+    def load_source_samples(self, revision: int) -> list[dict]:
+        p = self._source_dir(revision) / "samples.json"
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else []

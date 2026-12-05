@@ -143,6 +143,7 @@ export interface CsvMeta {
   tolTK: number;
   tolPBar: number;
   speed: number;
+  source?: { mode: string; revision: number | null; filename: string | null; pressureBasis: string | null };
 }
 
 /** CSV with a '#'-prefixed metadata block (readable with pandas read_csv(comment='#')) followed by one row per sample. */
@@ -152,6 +153,12 @@ export function buildTrajectoryCsv(rows: CsvRow[], meta: CsvMeta): string {
     `# MH-100 P-T trajectory export (monitoring and planning only; no instrument was commanded)`,
     `# run_id: ${runIds.length ? runIds.join(' ') : 'none (no experiment active)'}`,
     `# data_mode: ${meta.mode}`,
+    ...(meta.source ? [
+      `# source_mode: ${meta.source.mode}`,
+      `# config_revision: ${meta.source.revision ?? 'none'}`,
+      `# source_file: ${meta.source.filename ?? 'n/a'}`,
+      `# pressure_basis: ${meta.source.pressureBasis ?? 'unknown'}`,
+    ] : []),
     `# plan_name: ${meta.planName}`,
     `# plan_revision: ${planRevision(meta.plan)}`,
     `# plan_steps: ${meta.plan.map((s) => `${s.name}[${s.t0C}->${s.t1C} C, ${s.p0Bar}->${s.p1Bar} bar, ${s.minutes} min]`).join(' ; ').replace(/,/g, ' ')}`,

@@ -31,6 +31,8 @@ import {
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Mode } from '../types';
 import { ModeBanner } from './ModeBanner';
+import type { SourceData } from '../hooks/useSourceData';
+import type { Transport } from '../types/setup';
 import { get, post } from '../utils/api';
 
 /** Sidebar grouped by workflow: watch the run, run the experiment, analyse/model it, manage the system. */
@@ -75,9 +77,11 @@ const NAV_GROUPS = [
 interface Props {
   mode: Mode;
   connected: boolean;
+  transport: Transport;
+  source: SourceData;
 }
 
-export function Layout({ mode, connected }: Props) {
+export function Layout({ mode, connected, transport, source }: Props) {
   const loc = useLocation();
   const nav = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -132,7 +136,12 @@ export function Layout({ mode, connected }: Props) {
             )}
           </Group>
           {logoutError && <Text size="xs" c="red" px="md">{logoutError}</Text>}
-          <ModeBanner mode={mode} connected={connected} />
+          <ModeBanner
+            mode={mode}
+            connected={connected}
+            transport={transport}
+            source={{ status: source.status, mode: source.mode, revision: source.revision, filename: source.filename, sampleCount: source.samples.length }}
+          />
         </Stack>
       </AppShell.Header>
 

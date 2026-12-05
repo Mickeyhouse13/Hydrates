@@ -51,8 +51,8 @@ def test_real_browser_login_websocket_recording_export_and_spa_routes(tmp_path):
                     "\\nErrors=" + str(errors[:30]), encoding="utf-8")
             raise
         page.get_by_role("button", name="Unlock dashboard").click()
-        page.get_by_text("SIMULATION — Generated signals, no hardware").wait_for(timeout=30000)
-        page.get_by_text("WebSocket connected").wait_for(timeout=20000)
+        page.get_by_test_id("status-strip").get_by_text("NO SOURCE").wait_for(timeout=30000)
+        page.get_by_test_id("transport-status").get_by_text("CONNECTED", exact=True).wait_for(timeout=20000)
 
         # A direct deep-link must return SPA HTML, not an old StaticFiles 404.
         page.goto(BASE+"/experiments", wait_until="domcontentloaded")
@@ -137,7 +137,7 @@ def test_mobile_navigation_without_horizontal_scrolling():
         page.goto(BASE, wait_until="domcontentloaded")
         page.get_by_label("Monitoring access key").fill(DUMMY_KEY)
         page.get_by_role("button",name="Unlock dashboard").click()
-        page.get_by_text("SIMULATION — Generated signals, no hardware").wait_for(timeout=30000)
+        page.get_by_test_id("status-strip").wait_for(timeout=30000)
         page.get_by_role("button",name="Open navigation").click()
         page.get_by_text("Instrument Setup",exact=True).click()
         page.get_by_role("heading",name="Instrument Setup").wait_for(timeout=15000)

@@ -22,6 +22,10 @@ export interface TelemetryFrame {
   recording: boolean;
   sampled_wall_unix_s?: number | null;
   clock_basis?: string;
+  /** Instrument Setup stamps: which configuration revision produced this frame */
+  source_mode?: string | null;
+  config_revision?: number | null;
+  normalized?: import('./setup').NormalizedSample | null;
 }
 
 export interface InstrumentStatus {

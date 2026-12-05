@@ -55,6 +55,8 @@ def configure(bus: "TelemetryBus", storage: "Storage"):
         storage.update_experiment(eid, status="failed", stopped_t_s=t_s)
         storage.append_event(eid, event)
     bus.record_failure_handler = on_record_failure
+    from . import setup_api
+    setup_api.configure(bus, storage)      # restores the active Instrument Setup revision
 
 
 def bus() -> "TelemetryBus":

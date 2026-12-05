@@ -11,16 +11,20 @@ import {
   Stack, Title, Text, Card, Group, Badge, Alert, Grid, SimpleGrid, SegmentedControl, Button, NumberInput,
   Table, Progress, TextInput, ActionIcon, Tooltip,
 } from '@mantine/core';
+import { Link } from 'react-router-dom';
 import { IconAlertTriangle, IconPlayerPlay, IconPlayerPause, IconRefresh, IconDownload, IconPlus, IconTrash } from '@tabler/icons-react';
 import { SimpleChart, type ChartSeries } from '../components/SimpleChart';
-import type { Mode, TelemetryFrame } from '../types';
+import type { Mode } from '../types';
+import type { SourceData } from '../hooks/useSourceData';
 import {
   PAPER_PLAN, CAPILLARY_PLAN, totalMinutes, setpointAt, samplePlan, equilibriumCurve,
   peqBar, equilibriumTempC, subcoolingK, trackStatus, buildTrajectoryCsv, type PlanStep, type TrackStatus,
 } from '../utils/ptPlan';
 
 interface Props {
-  frames: TelemetryFrame[];
+  /** the shared normalized data path (Instrument Setup's active configuration) */
+  source: SourceData;
+  runId: string | null;
   mode: Mode;
 }
 
@@ -39,10 +43,6 @@ interface Rec {
 const STATUS_COLOR: Record<TrackStatus, string> = { 'on-track': 'green', warning: 'yellow', out: 'red' };
 const MAX_REC = 6000;
 
-const val = (f: TelemetryFrame | null, ch: string): number | null => {
-  const s = f?.values[ch];
-  return s && s.value !== null && s.quality !== 'missing' && s.quality !== 'unsupported' ? s.value : null;
-};
 const fmt = (v: number | null, d = 2) => (v === null || !Number.isFinite(v) ? '—' : v.toFixed(d));
 
 function Kpi({ label, value, unit, sub, badge }: { label: string; value: string; unit?: string; sub?: string; badge?: { text: string; color: string } }) {
@@ -58,7 +58,7 @@ function Kpi({ label, value, unit, sub, badge }: { label: string; value: string;
   );
 }
 
-export function PTTrajectory({ frames, mode }: Props) {
+export function PTTrajectory({ source, runId, mode }: Props) {
   const [preset, setPreset] = useState<string>('paper');
   const [plan, setPlan] = useState<PlanStep[]>(PAPER_PLAN);
   const [running, setRunning] = useState(false);
@@ -68,9 +68,17 @@ export function PTTrajectory({ frames, mode }: Props) {
   const [tolP, setTolP] = useState<number>(2);
   const [rec, setRec] = useState<Rec[]>([]);
 
-  const latest = frames.length > 0 ? frames[frames.length - 1] : null;
-  const latestRef = useRef<TelemetryFrame | null>(null);
+  const latest = source.latest;
+  const isCsv = source.mode === 'CSV_IMPORT';
+  const eqOk = source.active?.config.equilibrium_gate.usable ?? false;   // equilibrium needs a known absolute basis
+  const latestRef = useRef(latest);
   latestRef.current = latest;
+  const csvRec = useMemo<Rec[]>(() => (isCsv ? source.samples.map((x) => {
+    const e = (x.elapsed_s ?? 0) / 60;
+    const spn = setpointAt(plan, e);
+    return { wall: x.source_timestamp_utc ? Date.parse(x.source_timestamp_utc) : 0, elapsedMin: e, running: true, tC: x.rail_temperature_c,
+      pBar: x.upstream_pressure_bar, spT: spn?.tC ?? null, spP: spn?.pBar ?? null, stepName: spn ? plan[spn.stepIndex].name : '', runId: null };
+  }) : []), [isCsv, source.samples, plan]);
   const planRef = useRef(plan);
   planRef.current = plan;
   const lastTick = useRef<number>(performance.now());
@@ -83,28 +91,27 @@ export function PTTrajectory({ frames, mode }: Props) {
       lastTick.current = now;
       setElapsedMin((e) => (running ? Math.min(e + dtMin, totalMinutes(planRef.current)) : e));
       const f = latestRef.current;
-      const tC = val(f, 't_rail_c'), pBar = val(f, 'p_up_bar');
-      if (tC === null || pBar === null) return;
+      if (!f || isCsv) return;
+      const tC = f.rail_temperature_c, pBar = f.upstream_pressure_bar;
       setRec((r) => {
         const e = running ? Math.min((r.at(-1)?.elapsedMin ?? 0) + dtMin, totalMinutes(planRef.current)) : (r.at(-1)?.elapsedMin ?? 0);
         const sp = setpointAt(planRef.current, e);
-        const next = [...r, { wall: Date.now(), elapsedMin: e, running, tC, pBar, spT: sp?.tC ?? null, spP: sp?.pBar ?? null, stepName: sp ? planRef.current[sp.stepIndex].name : '', runId: f?.experiment_id ?? null }];
+        const next = [...r, { wall: Date.now(), elapsedMin: e, running, tC, pBar, spT: sp?.tC ?? null, spP: sp?.pBar ?? null, stepName: sp ? planRef.current[sp.stepIndex].name : '', runId }];
         return next.length > MAX_REC ? next.slice(next.length - MAX_REC) : next;
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [running, speed]);
+  }, [running, speed, isCsv, runId]);
 
   const total = totalMinutes(plan);
-  const sp = setpointAt(plan, elapsedMin);
-  const tC = val(latest, 't_rail_c');
-  const pBar = val(latest, 'p_up_bar');
+  const sp = setpointAt(plan, isCsv ? (latest?.elapsed_s ?? 0) / 60 : elapsedMin);
+  const tC = latest ? latest.rail_temperature_c : null;
+  const pBar = latest ? latest.upstream_pressure_bar : null;
   const dT = tC !== null && sp ? tC - sp.tC : null;
   const dP = pBar !== null && sp ? pBar - sp.pBar : null;
   const stT = trackStatus(dT, tolT), stP = trackStatus(dP, tolP);
-  const sub = tC !== null && pBar !== null ? subcoolingK(tC, pBar) : null;
-  const inZone = tC !== null && pBar !== null ? pBar > peqBar(tC) : null;
-  const teqBackend = val(latest, 't_eq_c');
+  const sub = eqOk && tC !== null && pBar !== null ? subcoolingK(tC, pBar) : null;
+  const inZone = eqOk && tC !== null && pBar !== null ? pBar > peqBar(tC) : null;
 
   const curve = useMemo(() => equilibriumCurve(0, 18), []);
   const prof = useMemo(() => samplePlan(plan, 300), [plan]);
@@ -123,17 +130,20 @@ export function PTTrajectory({ frames, mode }: Props) {
     return { x, y };
   }, [plan]);
 
-  const trace = rec.slice(-1500);
-  const runRec = rec.filter((r) => r.running || r.elapsedMin > 0);
+  const series = isCsv ? csvRec : rec;
+  const trace = series.slice(-1500);
+  const runRec = isCsv ? csvRec : rec.filter((r) => r.running || r.elapsedMin > 0);
   const diagram: ChartSeries[] = [
-    { label: 'Hydrate-stable region', x: curve.tC, y: curve.pBar, color: '#1c7ed6', style: 'area' },
-    { label: 'Equilibrium (Kamath fit, indicative)', x: curve.tC, y: curve.pBar, color: '#212529' },
+    ...(eqOk ? [
+      { label: 'Hydrate-stable region', x: curve.tC, y: curve.pBar, color: '#1c7ed6', style: 'area' as const },
+      { label: 'Equilibrium (Kamath fit, indicative)', x: curve.tC, y: curve.pBar, color: '#212529' },
+    ] : []),
     { label: 'Planned path', x: planPath.x, y: planPath.y, color: '#1c7ed6', style: 'dashed' },
     { label: 'Measured trace', x: trace.map((r) => r.tC), y: trace.map((r) => r.pBar), color: '#e03131' },
   ];
   if (sp) diagram.push({ label: 'Setpoint now', x: [sp.tC], y: [sp.pBar], color: '#1c7ed6', style: 'points' });
   if (tC !== null && pBar !== null) diagram.push({ label: 'Measured now', x: [tC], y: [pBar], color: '#e03131', style: 'points' });
-  const allT = [...curve.tC, ...planPath.x, ...trace.map((r) => r.tC)];
+  const allT = [...(eqOk ? curve.tC : []), ...planPath.x, ...trace.map((r) => r.tC)];
   const allP = [...planPath.y, ...trace.map((r) => r.pBar)];
 
   const tSeries: ChartSeries[] = [
@@ -160,7 +170,10 @@ export function PTTrajectory({ frames, mode }: Props) {
 
   const exportCsv = () => {
     const planName = { paper: 'Yin 2018 (7 steps)', capillary: 'Capillary demo', custom: 'Custom' }[preset] ?? preset;
-    const csv = buildTrajectoryCsv(rec, { mode, planName, plan, tolTK: tolT, tolPBar: tolP, speed });
+    const csv = buildTrajectoryCsv(series, {
+      mode, planName, plan, tolTK: tolT, tolPBar: tolP, speed,
+      source: { mode: source.mode ?? 'NONE', revision: source.revision, filename: source.filename, pressureBasis: source.active?.config.pressure_basis ?? null },
+    });
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     const a = document.createElement('a');
     a.href = url; a.download = `pt_trajectory_${mode.toLowerCase()}.csv`; a.click();
@@ -183,6 +196,16 @@ export function PTTrajectory({ frames, mode }: Props) {
         The plan is a target path. It is never sent to the TEC controller, pumps or back-pressure regulator, which run independently with their own interlocks.
         Deviations show how far the instrument is from the plan. The equilibrium curve is an indicative fit (≈273–286 K), not the repository's validated model.
       </Alert>
+      {source.status === 'no-source' && (
+        <Alert color="blue" variant="light" title="No source is active" data-testid="pt-no-source">
+          Measured values come from the active configuration. <Link to="/setup">Open Instrument Setup</Link> to choose a source.
+        </Alert>
+      )}
+      {source.active && !eqOk && (
+        <Alert color="yellow" variant="light" title="Equilibrium hidden" data-testid="pt-no-eq">
+          {source.active.config.equilibrium_gate.reason}
+        </Alert>
+      )}
 
       <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }}>
         <Kpi label="T rail" value={fmt(tC)} unit="°C" sub={`setpoint ${fmt(sp?.tC ?? null)} °C`} />
@@ -190,7 +213,7 @@ export function PTTrajectory({ frames, mode }: Props) {
         <Kpi label="P upstream" value={fmt(pBar)} unit="bar" sub={`setpoint ${fmt(sp?.pBar ?? null, 1)} bar`} />
         <Kpi label="ΔP vs plan" value={fmt(dP)} unit="bar" badge={stP ? { text: `${stP} (±${tolP} bar)`, color: STATUS_COLOR[stP] } : undefined} />
         <Kpi label="Subcooling" value={fmt(sub)} unit="K" sub={pBar !== null ? `T_eq ${fmt(equilibriumTempC(pBar))} °C @ P` : ' '} />
-        <Kpi label="Phase region" value={inZone === null ? '—' : inZone ? 'Stable' : 'Outside'} sub={teqBackend !== null ? `backend T_eq ${fmt(teqBackend)} °C` : 'hydrate stability'}
+        <Kpi label="Phase region" value={inZone === null ? '—' : inZone ? 'Stable' : 'Outside'} sub={eqOk ? 'hydrate stability' : 'needs absolute pressure basis'}
           badge={inZone === null ? undefined : { text: inZone ? 'hydrate-stable' : 'no hydrate', color: inZone ? 'blue' : 'gray' }} />
       </SimpleGrid>
 
@@ -216,7 +239,7 @@ export function PTTrajectory({ frames, mode }: Props) {
                     {running ? 'Pause' : elapsedMin > 0 ? 'Resume' : 'Start'}
                   </Button>
                   <Button size="xs" variant="light" leftSection={<IconRefresh size={14} />} onClick={reset}>Reset</Button>
-                  <Button size="xs" variant="light" leftSection={<IconDownload size={14} />} onClick={exportCsv} disabled={rec.length === 0}>CSV</Button>
+                  <Button size="xs" variant="light" leftSection={<IconDownload size={14} />} onClick={exportCsv} disabled={series.length === 0}>CSV</Button>
                 </Group>
                 <NumberInput size="xs" label="Clock speed (×)" description="1 = real time; use >1 to rehearse a long plan" value={speed}
                   onChange={(v) => setSpeed(Math.min(Math.max(Number(v) || 1, 1), 100000))} min={1} max={100000} />
