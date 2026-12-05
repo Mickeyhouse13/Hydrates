@@ -1,13 +1,15 @@
 /** Small dependency-free SVG chart: any number of line and/or scatter series, each with its
  * own x values. Used for model/literature overlays where a shared-x chart would force
  * fabricating alignment. */
+import { useMemo } from 'react';
+
 export interface ChartSeries {
   label: string;
   x: number[];
   y: number[];
   color: string;
   /** 'line' (default), 'dashed' or 'points' (hollow markers, e.g. literature data) */
-  style?: 'line' | 'dashed' | 'points';
+  style?: 'line' | 'dashed' | 'points' | 'area';
 }
 
 interface Props {
@@ -17,6 +19,8 @@ interface Props {
   height?: number;
   yMin?: number;
   yMax?: number;
+  xMin?: number;
+  xMax?: number;
   title?: string;
 }
 
@@ -30,13 +34,16 @@ function niceTicks(lo: number, hi: number, n = 5): number[] {
   return out;
 }
 
-export function SimpleChart({ series, xLabel, yLabel, height = 280, yMin, yMax, title }: Props) {
+let chartCounter = 0;
+
+export function SimpleChart({ series, xLabel, yLabel, height = 280, yMin, yMax, xMin, xMax, title }: Props) {
+  const clipId = useMemo(() => `sc-clip-${++chartCounter}`, []);
   const legendRows = Math.ceil(series.length / 3);
   const W = 640, H = height, M = { l: 52, r: 14, t: (title ? 26 : 8) + legendRows * 15, b: 40 };
   const xs = series.flatMap((s) => s.x);
   const ys = series.flatMap((s) => s.y).filter(Number.isFinite);
   if (xs.length === 0 || ys.length === 0) return <div role="img" aria-label="empty chart" style={{ height }} />;
-  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const x0 = xMin ?? Math.min(...xs), x1 = xMax ?? Math.max(...xs);
   const rawLo = yMin ?? Math.min(...ys), rawHi = yMax ?? Math.max(...ys);
   const pad = yMin === undefined && yMax === undefined ? (rawHi - rawLo || 1) * 0.06 : 0;
   const y0 = rawLo - pad, y1 = rawHi + pad;
@@ -59,10 +66,17 @@ export function SimpleChart({ series, xLabel, yLabel, height = 280, yMin, yMax, 
         </g>
       ))}
       <rect x={M.l} y={M.t} width={W - M.l - M.r} height={H - M.t - M.b} fill="none" stroke="#8888" />
+      <clipPath id={clipId}><rect x={M.l} y={M.t} width={W - M.l - M.r} height={H - M.t - M.b} /></clipPath>
       <text x={(M.l + W - M.r) / 2} y={H - 6} textAnchor="middle" fontSize={12} fill="currentColor">{xLabel}</text>
       <text transform={`translate(14 ${(M.t + H - M.b) / 2}) rotate(-90)`} textAnchor="middle" fontSize={12} fill="currentColor">{yLabel}</text>
+      <g clipPath={`url(#${clipId})`}>
       {series.map((s) =>
-        s.style === 'points' ? (
+        s.style === 'area' ? (
+          // shaded region between the curve and the top of the plot (e.g. hydrate-stable zone)
+          <polygon key={s.label} fill={s.color} fillOpacity={0.12} stroke="none"
+            points={[...s.x.map((x, i) => `${px(x).toFixed(1)},${py(s.y[i]).toFixed(1)}`),
+              `${px(s.x[s.x.length - 1]).toFixed(1)},${M.t}`, `${px(s.x[0]).toFixed(1)},${M.t}`].join(' ')} />
+        ) : s.style === 'points' ? (
           <g key={s.label}>
             {s.x.map((x, i) => <circle key={i} cx={px(x)} cy={py(s.y[i])} r={4} fill="none" stroke={s.color} strokeWidth={1.8} />)}
           </g>
@@ -74,9 +88,12 @@ export function SimpleChart({ series, xLabel, yLabel, height = 280, yMin, yMax, 
           />
         ),
       )}
+      </g>
       {series.map((s, i) => (
         <g key={`lg${s.label}`} transform={`translate(${M.l + 8 + (i % 3) * 190} ${(title ? 26 : 8) + 6 + Math.floor(i / 3) * 15})`}>
-          {s.style === 'points'
+          {s.style === 'area'
+            ? <rect x={0} y={-5} width={16} height={10} fill={s.color} fillOpacity={0.25} />
+            : s.style === 'points'
             ? <circle cx={8} cy={0} r={4} fill="none" stroke={s.color} strokeWidth={1.8} />
             : <line x1={0} x2={16} y1={0} y2={0} stroke={s.color} strokeWidth={2} strokeDasharray={s.style === 'dashed' ? '5 3' : undefined} />}
           <text x={22} y={4} fontSize={11} fill="currentColor">{s.label}</text>

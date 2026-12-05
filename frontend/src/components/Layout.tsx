@@ -25,6 +25,7 @@ import {
   IconMathFunction,
   IconCube,
   IconFlame,
+  IconChartHistogram,
   IconGridDots,
 } from '@tabler/icons-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -39,6 +40,7 @@ const NAV = [
   { to: '/hydrodynamics', label: 'Hydrodynamics', icon: IconDroplet },
   { to: '/hydrate', label: 'Hydrate Growth', icon: IconFlask },
   { to: '/thermal', label: 'Thermal & Pressure', icon: IconTemperature },
+  { to: '/pt-trajectory', label: 'P-T Trajectory', icon: IconChartHistogram },
   { to: '/experiments', label: 'Experimental Portal', icon: IconChartLine },
   { to: '/protocols', label: 'Protocols & Run Control', icon: IconListCheck },
   { to: '/kinetics', label: 'Kinetics & Figure Studio', icon: IconMathFunction },

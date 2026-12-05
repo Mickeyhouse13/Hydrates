@@ -26,6 +26,7 @@ import { KineticsStudio } from './pages/KineticsStudio';
 import { StageFiles } from './pages/StageFiles';
 import { FormationKinetics } from './pages/FormationKinetics';
 import { ReactorMap } from './pages/ReactorMap';
+import { PTTrajectory } from './pages/PTTrajectory';
 
 const theme = createTheme({
   primaryColor: 'blue',
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="/protocols" element={<ProtocolExplorer frames={frames} mode={mode} />} />
             <Route path="/comparison" element={<MethodComparison />} />
             <Route path="/kinetics" element={<KineticsStudio />} />
+            <Route path="/pt-trajectory" element={<PTTrajectory frames={frames} mode={mode} />} />
             <Route path="/formation" element={<FormationKinetics />} />
             <Route path="/reactor-map" element={<ReactorMap />} />
             <Route path="/stage" element={<StageFiles />} />
