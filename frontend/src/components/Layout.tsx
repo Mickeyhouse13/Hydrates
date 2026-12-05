@@ -33,22 +33,43 @@ import type { Mode } from '../types';
 import { ModeBanner } from './ModeBanner';
 import { get, post } from '../utils/api';
 
-const NAV = [
-  { to: '/', label: 'Overview', icon: IconActivity },
-  { to: '/imaging', label: 'Live Imaging', icon: IconCamera },
-  { to: '/raman', label: 'Raman', icon: IconWaveSine },
-  { to: '/hydrodynamics', label: 'Hydrodynamics', icon: IconDroplet },
-  { to: '/hydrate', label: 'Hydrate Growth', icon: IconFlask },
-  { to: '/thermal', label: 'Thermal & Pressure', icon: IconTemperature },
-  { to: '/pt-trajectory', label: 'P-T Trajectory', icon: IconChartHistogram },
-  { to: '/experiments', label: 'Experimental Portal', icon: IconChartLine },
-  { to: '/protocols', label: 'Protocols & Run Control', icon: IconListCheck },
-  { to: '/kinetics', label: 'Kinetics & Figure Studio', icon: IconMathFunction },
-  { to: '/formation', label: 'Formation Kinetics', icon: IconFlame },
-  { to: '/reactor-map', label: 'Reactor Map', icon: IconGridDots },
-  { to: '/stage', label: 'Rev B Stage Files', icon: IconCube },
-  { to: '/setup', label: 'Instrument Setup', icon: IconSettings },
-  { to: '/status', label: 'System Status', icon: IconServer },
+/** Sidebar grouped by workflow: watch the run, run the experiment, analyse/model it, manage the system. */
+const NAV_GROUPS = [
+  {
+    title: 'Live monitoring',
+    items: [
+      { to: '/', label: 'Overview', icon: IconActivity },
+      { to: '/pt-trajectory', label: 'P-T Trajectory', icon: IconChartHistogram },
+      { to: '/thermal', label: 'Thermal & Pressure', icon: IconTemperature },
+      { to: '/imaging', label: 'Live Imaging', icon: IconCamera },
+      { to: '/raman', label: 'Raman', icon: IconWaveSine },
+      { to: '/hydrodynamics', label: 'Hydrodynamics', icon: IconDroplet },
+    ],
+  },
+  {
+    title: 'Experiment',
+    items: [
+      { to: '/protocols', label: 'Protocols & Run Control', icon: IconListCheck },
+      { to: '/experiments', label: 'Experimental Portal', icon: IconChartLine },
+    ],
+  },
+  {
+    title: 'Analysis & models',
+    items: [
+      { to: '/hydrate', label: 'Hydrate Growth', icon: IconFlask },
+      { to: '/formation', label: 'Formation Kinetics', icon: IconFlame },
+      { to: '/reactor-map', label: 'Reactor Map', icon: IconGridDots },
+      { to: '/kinetics', label: 'Kinetics & Figure Studio', icon: IconMathFunction },
+    ],
+  },
+  {
+    title: 'System',
+    items: [
+      { to: '/setup', label: 'Instrument Setup', icon: IconSettings },
+      { to: '/stage', label: 'Rev B Stage Files', icon: IconCube },
+      { to: '/status', label: 'System Status', icon: IconServer },
+    ],
+  },
 ];
 
 interface Props {
@@ -117,14 +138,19 @@ export function Layout({ mode, connected }: Props) {
 
       <AppShell.Navbar p="xs">
         <ScrollArea>
-          {NAV.map((n) => (
-            <NavLink
-              key={n.to}
-              label={n.label}
-              leftSection={<n.icon size={18} />}
-              active={loc.pathname === n.to}
-              onClick={() => nav(n.to)}
-            />
+          {NAV_GROUPS.map((g) => (
+            <div key={g.title}>
+              <Text size="xs" fw={700} c="dimmed" tt="uppercase" px="sm" pt="sm" pb={2}>{g.title}</Text>
+              {g.items.map((n) => (
+                <NavLink
+                  key={n.to}
+                  label={n.label}
+                  leftSection={<n.icon size={18} />}
+                  active={loc.pathname === n.to}
+                  onClick={() => nav(n.to)}
+                />
+              ))}
+            </div>
           ))}
         </ScrollArea>
       </AppShell.Navbar>
