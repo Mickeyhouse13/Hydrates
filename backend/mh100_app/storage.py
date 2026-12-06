@@ -94,6 +94,20 @@ def _db(base: pathlib.Path) -> sqlite3.Connection:
         dedupe_key TEXT,
         UNIQUE (run_id, dedupe_key)
     )""")
+    # Experimental Portal (Step 3): operator notes and review flags on a record. Independent of the run lifecycle.
+    # Keyed by the experiment id (every run and every legacy record has one); run_id is stored for convenience.
+    db.execute("""CREATE TABLE IF NOT EXISTS run_annotations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        experiment_id TEXT NOT NULL,
+        run_id TEXT,
+        kind TEXT NOT NULL,
+        text TEXT NOT NULL,
+        flag_type TEXT,
+        created_utc TEXT NOT NULL,
+        resolved_utc TEXT,
+        request_id TEXT,
+        UNIQUE (experiment_id, request_id)
+    )""")
     # Instrument Setup: immutable configuration revisions + a single active pointer.
     db.execute("""CREATE TABLE IF NOT EXISTS source_config_revisions (
         revision INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -259,6 +273,34 @@ class Storage:
         return [{"id": r["id"], "run_id": r["run_id"], "ts_utc": r["ts_utc"], "kind": r["kind"], "step_index": r["step_index"],
                  "detail": json.loads(r["detail_json"])} for r in rows]
 
+    # -- portal annotations (notes / review flags) ---------------------------------
+
+    def add_annotation(self, eid: str, run_id: str | None, kind: str, text: str, flag_type: str | None,
+                       request_id: str | None) -> tuple[dict, bool]:
+        """Insert with a SERVER timestamp. Returns (row, created); a repeated request_id returns the first row."""
+        now = datetime.now(timezone.utc).isoformat()
+        with self.db:
+            cur = self.db.execute(
+                "INSERT OR IGNORE INTO run_annotations (experiment_id,run_id,kind,text,flag_type,created_utc,request_id) VALUES (?,?,?,?,?,?,?)",
+                (eid, run_id, kind, text, flag_type, now, request_id))
+            created = cur.rowcount == 1
+        if created:
+            r = self.db.execute("SELECT * FROM run_annotations WHERE id=?", (cur.lastrowid,)).fetchone()
+        else:
+            r = self.db.execute("SELECT * FROM run_annotations WHERE experiment_id=? AND request_id=?", (eid, request_id)).fetchone()
+        return dict(r), created
+
+    def list_annotations(self, eid: str) -> list[dict]:
+        return [dict(r) for r in self.db.execute("SELECT * FROM run_annotations WHERE experiment_id=? ORDER BY id", (eid,)).fetchall()]
+
+    def resolve_annotation(self, eid: str, ann_id: int) -> dict | None:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.db:
+            self.db.execute("UPDATE run_annotations SET resolved_utc=COALESCE(resolved_utc, ?) WHERE id=? AND experiment_id=? AND kind='flag'",
+                            (now, ann_id, eid))
+        r = self.db.execute("SELECT * FROM run_annotations WHERE id=? AND experiment_id=?", (ann_id, eid)).fetchone()
+        return dict(r) if r else None
+
     # -- telemetry persistence ----------------------------------------------
 
     def append_telemetry(self, eid: str, frame: dict):
@@ -348,7 +390,7 @@ class Storage:
                 "t_s": capture["t_s"]}
 
 
-    def export_complete_archive(self, eid: str):
+    def export_complete_archive(self, eid: str, extra: dict[str, bytes] | None = None):
         """Create a bounded-RAM ZIP of STOPPED experiment evidence + SHA256 manifest.
 
         The API must deny running experiments before invoking this method.
@@ -379,9 +421,11 @@ class Storage:
                             sha.update(block)
                     if sha.hexdigest() != info["sha256"]:
                         raise RuntimeError("Evidence changed during export: " + relative)
+                for arcname, payload in sorted((extra or {}).items()):
+                    zipf.writestr(arcname, payload)                 # run package files: derived listings, never instrument data
                 manifest = {"format_version": 1, "experiment_id": eid,
                             "scientific_evidence_kind": "original_mode_labelled_file_evidence",
-                            "files": files, "external_hardware_verified": False}
+                            "files": files, "run_package_files": sorted((extra or {}).keys()), "external_hardware_verified": False}
                 zipf.writestr("MH100_EXPERIMENT_MANIFEST.json",
                               json.dumps(manifest, indent=2, sort_keys=True) + "\n")
             stream.seek(0)

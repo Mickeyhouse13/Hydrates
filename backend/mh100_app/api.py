@@ -59,6 +59,8 @@ def configure(bus: "TelemetryBus", storage: "Storage"):
     setup_api.configure(bus, storage)      # restores the active Instrument Setup revision
     from . import run_control
     run_control.configure(bus, storage)    # runs left open by a previous process become 'interrupted'
+    from . import portal_api
+    portal_api.configure(bus, storage)     # Experimental Portal: read-only review + annotations
 
 
 def bus() -> "TelemetryBus":
@@ -491,7 +493,8 @@ async def complete_experiment_archive(eid: str):
     if exp.status == "running" or (bus().recording and bus().experiment_id == eid):
         return JSONResponse({"error": "stop recording before exporting a complete archive"}, 409)
     try:
-        stream = store().export_complete_archive(eid)
+        from . import portal_api
+        stream = store().export_complete_archive(eid, extra=portal_api.package_extras(eid))   # evidence + run package files
     except (OSError, RuntimeError, ValueError):
         logger.exception("Experiment %s complete evidence archive failed", eid)
         return JSONResponse({"error": "archive incomplete; verify data and storage"}, 503)

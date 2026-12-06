@@ -88,6 +88,7 @@ export default function App() {
             <Route path="/hydrate" element={<HydrateGrowth frames={legacyFrames} />} />
             <Route path="/thermal" element={<ThermalPressure frames={legacyFrames} />} />
             <Route path="/experiments" element={<Experiments />} />
+            <Route path="/experiments/:key" element={<Experiments />} />
             <Route path="/protocols" element={<RunControl ctx={runCtx} source={source} frames={legacyFrames} mode={mode} />} />
             <Route path="/comparison" element={<MethodComparison />} />
             <Route path="/kinetics" element={<KineticsStudio />} />

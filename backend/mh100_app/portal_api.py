@@ -1,0 +1,605 @@
+"""Experimental Portal (Step 3): review, annotate and export a run.
+
+READ-ONLY with respect to instruments. Nothing in this module reaches an adapter, writes a command or a setpoint, or starts a
+recording; opening a record, previewing evidence and downloading a package only read stored files. The only writes are operator
+annotations (notes and review flags), saved with server timestamps and independent of the run lifecycle.
+
+A record is addressed by its canonical run id (a Run Control lab run) or by its experiment id (any record, including legacy
+experiments that have no run). Everything shown for an older run comes from that record's own saved linkage -- the source snapshot
+bound at creation, its immutable saved revision files, its protocol snapshot -- never from the source that is active now.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+import logging
+import pathlib
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any
+
+from fastapi import APIRouter, Body, Query
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+
+from . import run_control
+
+if TYPE_CHECKING:
+    from .storage import Storage
+    from .telemetry import TelemetryBus
+
+logger = logging.getLogger("mh100.portal")
+router = APIRouter(prefix="/api/portal")
+
+_storage: "Storage | None" = None
+_bus: "TelemetryBus | None" = None
+
+MAX_TELEMETRY_POINTS = 20000
+EVIDENCE_DIRS = {"images": "image", "raman": "raman"}
+
+
+def configure(bus: "TelemetryBus", storage: "Storage"):
+    global _bus, _storage
+    _bus, _storage = bus, storage
+
+
+def _st() -> "Storage":
+    assert _storage is not None
+    return _storage
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _iso(unix_s: float | None) -> str | None:
+    if unix_s is None:
+        return None
+    try:
+        return datetime.fromtimestamp(float(unix_s), timezone.utc).isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def _parse_ms(ts: str | None) -> float | None:
+    if not ts:
+        return None
+    try:
+        return datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp() * 1000
+    except ValueError:
+        return None
+
+
+def _err(code: str, message: str, status: int = 404, **extra) -> JSONResponse:
+    return JSONResponse({"error": message, "code": code, **extra}, status_code=status)
+
+
+# ---------------------------------------------------------------------------
+# Resolving a record
+# ---------------------------------------------------------------------------
+
+def _resolve(key: str):
+    """key = canonical run id OR experiment id -> (experiment, run context | None); (None, None) when unknown."""
+    ctx = _st().get_run_context(key)
+    if ctx is not None:
+        exp = _st().get_experiment(ctx["experiment_id"]) if ctx.get("experiment_id") else None
+        return exp, ctx
+    exp = _st().get_experiment(key)
+    if exp is None:
+        return None, None
+    return exp, _st().get_run_context_by_experiment(exp.id)
+
+
+def _not_found(key: str) -> JSONResponse:
+    return _err("record_not_found", f"No run or experiment record {key!r}")
+
+
+# ---------------------------------------------------------------------------
+# Evidence (existing files only; never touches an adapter)
+# ---------------------------------------------------------------------------
+
+def _evidence(eid: str) -> list[dict]:
+    root = _st()._exp_dir(eid)
+    out: list[dict] = []
+    for sub, kind in EVIDENCE_DIRS.items():
+        d = root / sub
+        if not d.is_dir():
+            continue
+        for data in sorted(p for p in d.iterdir() if p.is_file() and p.suffix in (".png", ".csv") and not p.is_symlink()):
+            sidecar = data.with_suffix(".json")
+            meta: dict[str, Any] | None = None
+            meta_problem = None
+            if sidecar.is_file():
+                try:
+                    meta = json.loads(sidecar.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    meta_problem = "metadata file is unreadable"
+            else:
+                meta_problem = "no provenance sidecar was saved with this file"
+            meta = meta or {}
+            fm = meta.get("frame_metadata") or {}
+            acquired = meta.get("acquired_unix_s")
+            acquired_basis = meta.get("acquisition_timestamp_source")
+            if acquired is None:
+                if kind == "raman" and meta.get("source_file_mtime_unix_s") is not None:
+                    acquired, acquired_basis = meta["source_file_mtime_unix_s"], meta.get("timestamp_source") or "source_file_mtime"
+                elif kind == "image" and fm.get("file_mtime_unix_s") is not None:
+                    acquired, acquired_basis = fm["file_mtime_unix_s"], "source_file_mtime"
+            requested_by = meta.get("requested_by")
+            hw = meta.get("hardware_synchronized") is True
+            out.append({
+                "id": f"{sub}/{data.name}", "kind": kind, "file": f"{sub}/{data.name}", "media": "image/png" if data.suffix == ".png" else "text/csv",
+                "size_bytes": data.stat().st_size,
+                "captured_utc": _iso(meta.get("capture_wall_unix_s")), "t_s": meta.get("t_s"),
+                "acquired_utc": _iso(acquired), "acquisition_timestamp_source": acquired_basis,
+                "source": meta.get("source") or fm.get("source"), "data_kind": meta.get("kind") or fm.get("kind"), "mode": meta.get("mode"),
+                "requested_by": "operator" if str(requested_by or "").startswith("operator") else (requested_by or None),
+                "synchronization": "hardware_synchronized" if hw else "not_hardware_synchronized",
+                "clock_basis": meta.get("clock_basis"),
+                "pixel_scale_calibrated": meta.get("pixel_scale_calibrated") if kind == "image" else None,
+                "provenance": "recorded" if not meta_problem else "missing", "provenance_note": meta_problem,
+            })
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Telemetry: the selected record's own samples
+# ---------------------------------------------------------------------------
+
+def _read_jsonl(path: pathlib.Path) -> list[dict]:
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+    return rows
+
+
+def _telemetry(exp, ctx: dict | None, limit: int = MAX_TELEMETRY_POINTS) -> dict:
+    base = {"run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id if exp else None,
+            "units": {"rail_temperature": "°C", "upstream_pressure": "bar"}, "samples": [], "n_samples": 0}
+    if ctx is None:
+        # Legacy record: whatever was recorded for that experiment, with the source stated as unknown.
+        path = _st()._exp_dir(exp.id) / "telemetry_samples.jsonl"
+        base.update({"source_mode": exp.mode.value, "label": f"Legacy record ({exp.mode.value}); no bound source revision",
+                     "bound_revision": None, "pressure_basis": "unknown",
+                     "time_basis": {"kind": "elapsed", "label": "Elapsed time since the telemetry bus started (host clock); no source timestamps"}})
+        if not path.is_file():
+            return {**base, "available": False, "reason": "No telemetry was recorded for this experiment."}
+        samples = []
+        for f in _read_jsonl(path):
+            v = f.get("values") or {}
+            t, p = v.get("t_rail_c"), v.get("p_up_bar")
+            if not isinstance(t, dict) or not isinstance(p, dict) or t.get("value") is None or p.get("value") is None:
+                continue
+            samples.append({"t_s": f.get("t_s"), "t_run_s": None, "source_timestamp_utc": None,
+                            "rail_temperature_c": t["value"], "upstream_pressure_bar": p["value"], "kind": t.get("kind")})
+        return {**base, "available": True, "samples": samples[-limit:], "n_samples": len(samples), "reason": None}
+
+    cfg = ctx["source_snapshot"]["config"]
+    basis = cfg.get("pressure_basis") or "unknown"
+    mode = ctx["source_mode"]
+    rev = ctx["source_revision"]
+    base.update({"source_mode": mode, "bound_revision": rev, "pressure_basis": basis,
+                 "label": "Simulation" if mode == "SIMULATION" else "Imported data (review session)"})
+    if mode == "CSV_IMPORT":
+        sdir = _st()._source_dir(rev)
+        if not (sdir / "samples.json").is_file():
+            return {**base, "available": False, "reason": f"The saved files of source revision {rev} are missing, so its samples cannot be shown.",
+                    "time_basis": {"kind": "unknown", "label": "Unavailable"}}
+        rows = _st().load_source_samples(rev)
+        has_ts = any(r.get("source_timestamp_utc") for r in rows)
+        samples = [{"t_s": r.get("elapsed_s"), "t_run_s": None, "source_timestamp_utc": r.get("source_timestamp_utc"),
+                    "rail_temperature_c": r.get("rail_temperature_c"), "upstream_pressure_bar": r.get("upstream_pressure_bar"),
+                    "kind": r.get("kind") or "imported"} for r in rows]
+        tb = ({"kind": "source_timestamp", "label": "Original source timestamps from the imported file (UTC); preserved unchanged"} if has_ts else
+              {"kind": "elapsed", "label": "Elapsed time from the imported file's own time column; the file carries no absolute timestamps"})
+        return {**base, "available": True, "samples": samples[-limit:], "n_samples": len(samples), "reason": None, "time_basis": tb,
+                "review": True}
+
+    # Simulation: only samples the run recorded, of its bound revision, inside its recorded window.
+    eid = ctx.get("experiment_id")
+    tb = {"kind": "elapsed", "label": "Elapsed time since run start (host clock). Simulated samples carry no source timestamps"}
+    path = _st()._exp_dir(eid) / "telemetry_samples.jsonl" if eid else None
+    start_ms, end_ms = _parse_ms(ctx.get("started_utc")), _parse_ms(ctx.get("ended_utc"))
+    window = {"from_utc": ctx.get("started_utc"), "to_utc": ctx.get("ended_utc")}
+    if path is None or not path.is_file():
+        return {**base, "available": False, "time_basis": tb, "window": window,
+                "reason": "This run recorded no samples (it was never started, or recording produced none)."}
+    other_rev = outside = 0
+    samples = []
+    for f in _read_jsonl(path):
+        if f.get("config_revision") != rev:
+            other_rev += 1
+            continue
+        wall = f.get("sampled_wall_unix_s")
+        ms = wall * 1000 if isinstance(wall, (int, float)) else None
+        if start_ms is not None and (ms is None or ms < start_ms - 1) or end_ms is not None and (ms is None or ms > end_ms + 1):
+            outside += 1
+            continue
+        n = f.get("normalized") or {}
+        t, p = n.get("rail_temperature_c"), n.get("upstream_pressure_bar")
+        if t is None or p is None:
+            continue
+        samples.append({"t_s": f.get("t_s"), "t_run_s": (ms - start_ms) / 1000 if ms is not None and start_ms is not None else None,
+                        "source_timestamp_utc": None, "rail_temperature_c": t, "upstream_pressure_bar": p, "kind": n.get("kind") or "simulated"})
+    return {**base, "available": True, "samples": samples[-limit:], "n_samples": len(samples), "reason": None, "time_basis": tb,
+            "window": window, "excluded": {"other_revision": other_rev, "outside_window": outside}}
+
+
+# ---------------------------------------------------------------------------
+# Review summary of an imported-data run
+# ---------------------------------------------------------------------------
+
+def _review_summary(ctx: dict | None, events: list[dict]) -> dict | None:
+    """None for a record that is not an imported-data review. Missing is NOT the same as zero samples."""
+    if ctx is None or ctx["source_mode"] != "CSV_IMPORT":
+        return None
+    for e in reversed(events):
+        if e["kind"] == "finished" and (e.get("detail") or {}).get("review_summary"):
+            return {"available": True, "stored": True, **e["detail"]["review_summary"]}
+    if not ctx.get("started_utc"):
+        return {"available": False, "reason": "The review session was never started."}
+    if not (_st()._source_dir(ctx["source_revision"]) / "samples.json").is_file():
+        return {"available": False, "reason": f"No review summary was stored and the files of source revision {ctx['source_revision']} are missing."}
+    rs = run_control._review_summary(ctx["source_revision"])
+    return {"available": True, "stored": False, **(rs or {})}
+
+
+# ---------------------------------------------------------------------------
+# Timeline and annotations
+# ---------------------------------------------------------------------------
+
+def _annotations(eid: str) -> list[dict]:
+    out = []
+    for a in _st().list_annotations(eid):
+        out.append({"id": a["id"], "kind": a["kind"], "text": a["text"], "flag_type": a["flag_type"], "created_utc": a["created_utc"],
+                    "resolved_utc": a["resolved_utc"], "open": a["kind"] == "flag" and a["resolved_utc"] is None})
+    return out
+
+
+def _timeline(exp, ctx: dict | None, steps: list[dict] | None) -> list[dict]:
+    items: list[dict] = []
+    events = _st().list_run_events(ctx["run_id"]) if ctx else []
+    last_ts_for_step: dict[int, str] = {}
+    for e in events:
+        d = e.get("detail") or {}
+        items.append({"ts_utc": e["ts_utc"], "source": "run", "kind": e["kind"], "step_index": e.get("step_index"), "detail": d})
+        if e.get("step_index") is not None:
+            last_ts_for_step[e["step_index"]] = e["ts_utc"]
+    for i, st in enumerate(steps or []):
+        dev = (st.get("deviations") or "").strip()
+        if dev:
+            items.append({"ts_utc": last_ts_for_step.get(i) or (ctx or {}).get("ended_utc") or (ctx or {}).get("started_utc"),
+                          "source": "run", "kind": "deviation", "step_index": i, "detail": {"title": st.get("title"), "deviation": dev}})
+    if exp is not None:
+        for r in _st().db.execute("SELECT t_s,label,detail,channel FROM events WHERE experiment_id=? ORDER BY id", (exp.id,)).fetchall():
+            items.append({"ts_utc": None, "source": "experiment", "kind": "experiment_event", "step_index": None,
+                          "detail": {"label": r["label"], "detail": r["detail"], "channel": r["channel"], "t_s": r["t_s"]}})
+        for a in _annotations(exp.id):
+            items.append({"ts_utc": a["created_utc"], "source": "review", "kind": "review_flag" if a["kind"] == "flag" else "review_note",
+                          "step_index": None, "detail": {"id": a["id"], "text": a["text"], "flag_type": a["flag_type"], "open": a["open"],
+                                                         "resolved_utc": a["resolved_utc"]}})
+            if a["resolved_utc"]:
+                items.append({"ts_utc": a["resolved_utc"], "source": "review", "kind": "review_flag_resolved", "step_index": None,
+                              "detail": {"id": a["id"], "text": a["text"]}})
+    # chronological; entries with no wall timestamp (legacy experiment events) keep their recorded order after dated ones
+    dated = sorted((i for i in items if i["ts_utc"]), key=lambda i: i["ts_utc"])
+    return dated + [i for i in items if not i["ts_utc"]]
+
+
+# ---------------------------------------------------------------------------
+# Detail assembly
+# ---------------------------------------------------------------------------
+
+def _protocol_steps(ctx: dict | None) -> list[dict]:
+    if ctx is None:
+        return []
+    state = run_control.protocol_api._run_state(ctx["run_id"])         # saved/live step records of THIS run
+    steps = (state or {}).get("steps")
+    return steps if steps else ctx["template_snapshot"].get("steps", [])
+
+
+def _evidence_counts(eid: str) -> dict:
+    ev = _evidence(eid)
+    return {"images": sum(1 for e in ev if e["kind"] == "image"), "raman": sum(1 for e in ev if e["kind"] == "raman")}
+
+
+def _detail(exp, ctx: dict | None) -> dict:
+    eid = exp.id if exp else None
+    events = _st().list_run_events(ctx["run_id"]) if ctx else []
+    steps = _protocol_steps(ctx)
+    ann = _annotations(eid) if eid else []
+    tm = ctx["template_snapshot"]["template"] if ctx else None
+    cfg = ctx["source_snapshot"]["config"] if ctx else None
+    active = _st().get_active_source_config()
+    active_rev = active["revision"] if active else None
+    run_status = ctx["status"] if ctx else None
+    ev = _evidence(eid) if eid else []
+    missing: list[dict] = []
+    if ctx is None:
+        missing.append({"item": "run_context", "reason": "Legacy record: it has no Run Control linkage, so the protocol snapshot, bound source revision and run timing were never saved."})
+    if exp is None:
+        missing.append({"item": "experiment_record", "reason": "The linked experiment record no longer exists."})
+    tele = _telemetry(exp, ctx, limit=1) if exp is not None else None
+    if tele is not None and not tele["available"]:
+        missing.append({"item": "telemetry", "reason": tele["reason"]})
+    if not ev:
+        missing.append({"item": "evidence", "reason": "No microscope images or Raman spectra are saved with this record."})
+    for e in ev:
+        if e["provenance"] == "missing":
+            missing.append({"item": f"evidence:{e['file']}", "reason": e["provenance_note"]})
+    sample = exp.sample if exp else {}
+    return {
+        "key": ctx["run_id"] if ctx else eid, "run_id": ctx["run_id"] if ctx else None, "experiment_id": eid,
+        "title": ctx["name"] if ctx else (exp.title if exp else None),
+        "legacy": ctx is None,
+        "header": {
+            "source_mode": ctx["source_mode"] if ctx else (exp.mode.value if exp else None),
+            "source_label": (("Simulation" if ctx["source_mode"] == "SIMULATION" else "Imported data (review session)") if ctx
+                             else f"Legacy record ({exp.mode.value})" if exp else None),
+            "bound_revision": ctx["source_revision"] if ctx else None,
+            "run_status": run_status, "experiment_status": exp.status if exp else None,
+            "status": run_status or (exp.status if exp else None),
+        },
+        "review": {"needs_review": any(a["open"] for a in ann), "open_flags": sum(1 for a in ann if a["open"]), "notes": sum(1 for a in ann if a["kind"] == "note")},
+        "summary": {
+            "protocol": ({"id": tm["id"], "name": tm["name"], "version": tm.get("version"), "summary": tm.get("summary"),
+                          "historical_reference": tm.get("historical_reference"), "params": ctx["template_snapshot"].get("params", {}),
+                          "steps": [{"index": i, "id": s.get("id"), "title": s.get("title"), "status": s.get("status"),
+                                     "operator_confirmed": s.get("operator_confirmed"), "deviations": s.get("deviations") or "",
+                                     "notes": s.get("notes") or "",
+                                     # a step still open when the run ended has no fixed duration (the runner keeps counting)
+                                     "elapsed_s": s.get("elapsed_s") if s.get("status") in ("completed", "skipped") else None}
+                                    for i, s in enumerate(steps)]} if tm else None),
+            "setup": ({"revision": ctx["source_revision"], "mode": ctx["source_mode"], "filename": (cfg.get("source") or {}).get("filename"),
+                       "pressure_basis": cfg.get("pressure_basis") or "unknown", "timestamp_basis": cfg.get("timestamp_basis"),
+                       "channel_mapping": cfg.get("channel_mapping"), "n_samples": ctx["source_snapshot"].get("n_samples"),
+                       "config_hash": ctx["source_snapshot"].get("config_hash"), "active_revision": active_rev,
+                       "differs_from_current_setup": active_rev != ctx["source_revision"]} if cfg is not None else None),
+            "calibration": ((cfg or {}).get("calibration") or (exp.calibration if exp else {}) or {}),
+            "meta": ({"gas": ctx["meta"].get("gas"), "liquid": ctx["meta"].get("liquid"), "capillary": ctx["meta"].get("capillary"),
+                      "operator": ctx["meta"].get("operator") or (exp.operator if exp else None)} if ctx else
+                     {"gas": None, "liquid": None, "capillary": None, "operator": exp.operator if exp else None}),
+            "timing": {"created_utc": ctx["created_utc"] if ctx else (exp.created_utc if exp else None),
+                       "started_utc": ctx.get("started_utc") if ctx else None, "ended_utc": ctx.get("ended_utc") if ctx else None,
+                       "paused_total_s": ctx.get("paused_total_s") if ctx else None,
+                       "elapsed_s": run_control._elapsed_s(ctx) if ctx else None},
+            "experiment": ({"id": exp.id, "title": exp.title, "mode": exp.mode.value, "status": exp.status, "operator": exp.operator,
+                            "notes": exp.notes, "sample": exp.sample, "conditions": exp.conditions, "data_sources": exp.data_sources}
+                           if exp else None),
+            "review_summary": _review_summary(ctx, events),
+        },
+        "evidence_counts": _evidence_counts(eid) if eid else {"images": 0, "raman": 0},
+        "annotations": ann,
+        "missing": missing,
+        "scope": {"hardware_commands": False, "note": "The portal reviews records and saves annotations. It never commands an instrument."},
+    }
+
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
+
+@router.get("/runs")
+async def list_records(q: str = "", source: str = "", status: str = ""):
+    """One row per experiment record; lab runs carry their canonical run id, legacy records carry none."""
+    q = q.strip().lower()
+    ctxs = {c["experiment_id"]: c for c in _st().list_run_contexts() if c.get("experiment_id")}
+    rows = []
+    for exp in _st().list_experiments():
+        ctx = ctxs.get(exp.id)
+        row_source = ctx["source_mode"] if ctx else "LEGACY"
+        row_status = ctx["status"] if ctx else exp.status
+        title = ctx["name"] if ctx else exp.title
+        if q and q not in " ".join(str(x or "") for x in (ctx["run_id"] if ctx else "", exp.id, title, exp.title)).lower():
+            continue
+        if source and source != row_source:
+            continue
+        if status and status != row_status:
+            continue
+        ann = _st().list_annotations(exp.id)
+        tm = ctx["template_snapshot"]["template"] if ctx else None
+        rows.append({
+            "key": ctx["run_id"] if ctx else exp.id, "run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id,
+            "title": title, "date_utc": ctx["created_utc"] if ctx else exp.created_utc,
+            "protocol": {"id": tm["id"], "name": tm["name"]} if tm else None,
+            "source_mode": row_source, "source_revision": ctx["source_revision"] if ctx else None,
+            "source_label": ("Simulation" if row_source == "SIMULATION" else "Imported data (review session)" if row_source == "CSV_IMPORT"
+                             else f"Legacy ({exp.mode.value})"),
+            "status": row_status, "legacy": ctx is None, "evidence": _evidence_counts(exp.id),
+            "needs_review": any(a["kind"] == "flag" and a["resolved_utc"] is None for a in ann)})
+    return {"runs": rows, "total": len(rows)}
+
+
+@router.get("/runs/{key}")
+async def get_record(key: str):
+    exp, ctx = _resolve(key)
+    if exp is None and ctx is None:
+        return _not_found(key)
+    return {"record": _detail(exp, ctx)}
+
+
+@router.get("/runs/{key}/telemetry")
+async def get_telemetry(key: str, limit: int = Query(MAX_TELEMETRY_POINTS, ge=1, le=MAX_TELEMETRY_POINTS)):
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    return _telemetry(exp, ctx, limit)
+
+
+@router.get("/runs/{key}/evidence")
+async def get_evidence(key: str):
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    return {"run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id, "evidence": _evidence(exp.id)}
+
+
+@router.get("/runs/{key}/evidence/file")
+async def get_evidence_file(key: str, path: str):
+    """Stream one existing evidence file. Independent of any instrument connection; refuses anything outside images/ and raman/."""
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    root = _st()._exp_dir(exp.id).resolve()
+    rel = pathlib.PurePosixPath(path)
+    if rel.is_absolute() or ".." in rel.parts or len(rel.parts) != 2 or rel.parts[0] not in EVIDENCE_DIRS:
+        return _err("invalid_path", "Only files directly inside images/ or raman/ can be opened.", 400)
+    target = root / rel.parts[0] / rel.parts[1]
+    if target.is_symlink() or not target.is_file() or target.resolve().parent.parent != root:
+        return _err("file_missing", f"{path} is not saved with this record.")
+    media = "image/png" if target.suffix == ".png" else "text/csv" if target.suffix == ".csv" else "application/json"
+    return FileResponse(target, media_type=media, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/runs/{key}/timeline")
+async def get_timeline(key: str):
+    exp, ctx = _resolve(key)
+    if exp is None and ctx is None:
+        return _not_found(key)
+    return {"timeline": _timeline(exp, ctx, _protocol_steps(ctx))}
+
+
+def _text(body: dict, field: str, limit: int = 4000) -> str | None:
+    v = body.get(field)
+    if not isinstance(v, str) or not v.strip() or len(v) > limit:
+        return None
+    return v.strip()
+
+
+@router.post("/runs/{key}/notes")
+async def add_note(key: str, body: dict = Body(...)):
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    text = _text(body, "text")
+    if text is None:
+        return _err("invalid_note", "A note needs some text (at most 4000 characters).", 422)
+    row, created = _st().add_annotation(exp.id, ctx["run_id"] if ctx else None, "note", text, None, str(body.get("request_id") or "") or None)
+    return {"annotation": _annotations_row(row), "duplicate": not created, "record": _detail(exp, ctx)}
+
+
+@router.post("/runs/{key}/flags")
+async def add_flag(key: str, body: dict = Body(...)):
+    """Flag a gap (e.g. missing evidence). Does not touch the run lifecycle: an ended run stays ended."""
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    text = _text(body, "text")
+    flag_type = str(body.get("flag_type") or "missing_evidence")
+    if text is None:
+        return _err("invalid_flag", "Describe the gap (at most 4000 characters).", 422)
+    if flag_type not in ("missing_evidence", "data_gap", "other"):
+        return _err("invalid_flag", "flag_type must be missing_evidence, data_gap or other.", 422)
+    row, created = _st().add_annotation(exp.id, ctx["run_id"] if ctx else None, "flag", text, flag_type, str(body.get("request_id") or "") or None)
+    return {"annotation": _annotations_row(row), "duplicate": not created, "record": _detail(exp, ctx)}
+
+
+@router.post("/runs/{key}/flags/{flag_id}/resolve")
+async def resolve_flag(key: str, flag_id: int):
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    row = _st().resolve_annotation(exp.id, flag_id)
+    if row is None or row["kind"] != "flag":
+        return _err("flag_not_found", f"No review flag {flag_id} on this record.")
+    return {"annotation": _annotations_row(row), "record": _detail(exp, ctx)}
+
+
+def _annotations_row(a: dict) -> dict:
+    return {"id": a["id"], "kind": a["kind"], "text": a["text"], "flag_type": a["flag_type"], "created_utc": a["created_utc"],
+            "resolved_utc": a["resolved_utc"], "open": a["kind"] == "flag" and a["resolved_utc"] is None}
+
+
+# ---------------------------------------------------------------------------
+# Run package (extends the existing evidence archive)
+# ---------------------------------------------------------------------------
+
+def package_extras(eid: str) -> dict[str, bytes]:
+    """Files added to the experiment evidence archive: run manifest, run record, samples, timeline and notes."""
+    exp, ctx = _resolve(eid)
+    detail = _detail(exp, ctx)
+    tele = _telemetry(exp, ctx)
+    steps = _protocol_steps(ctx)
+    timeline = _timeline(exp, ctx, steps)
+    ann = _annotations(exp.id)
+    included, missing = [], []
+    out: dict[str, bytes] = {}
+
+    def add(path: str, kind: str, payload: bytes):
+        out[path] = payload
+        included.append({"path": path, "kind": kind})
+
+    add("run/run.json", "run_record", json.dumps(detail, indent=2, sort_keys=True, default=str).encode())
+    add("run/timeline.json", "timeline", json.dumps(timeline, indent=2, default=str).encode())
+    add("run/notes.json", "notes_and_flags", json.dumps(ann, indent=2).encode())
+    if tele["available"]:
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["source_timestamp_utc", "t_run_s", "elapsed_s", "rail_temperature_c", "upstream_pressure_bar", "pressure_basis", "kind",
+                    "source_mode", "source_revision"])
+        for s in tele["samples"]:
+            w.writerow([s["source_timestamp_utc"] or "", "" if s["t_run_s"] is None else s["t_run_s"], "" if s["t_s"] is None else s["t_s"],
+                        s["rail_temperature_c"], s["upstream_pressure_bar"], tele["pressure_basis"], s["kind"] or "", tele["source_mode"],
+                        "" if tele["bound_revision"] is None else tele["bound_revision"]])
+        add("run/samples.csv", "run_samples", buf.getvalue().encode("utf-8"))
+    else:
+        missing.append({"artifact": "run/samples.csv", "reason": tele["reason"]})
+    ev = _evidence(exp.id)
+    if not ev:
+        missing.append({"artifact": "evidence/", "reason": "No microscope images or Raman spectra are saved with this record."})
+    for e in ev:
+        included.append({"path": "evidence/" + e["file"], "kind": e["kind"], "synchronization": e["synchronization"],
+                         "acquired_utc": e["acquired_utc"], "captured_utc": e["captured_utc"]})
+        if e["provenance"] == "missing":
+            missing.append({"artifact": "evidence/" + e["file"].rsplit(".", 1)[0] + ".json", "reason": e["provenance_note"]})
+    if ctx is None:
+        missing.append({"artifact": "protocol_snapshot", "reason": "Legacy record: no protocol snapshot or bound source revision was saved."})
+    tm = detail["summary"]["protocol"]
+    setup = detail["summary"]["setup"]
+    manifest = {
+        "format_version": 2, "generated_utc": _now(),
+        "run_id": detail["run_id"], "experiment_id": detail["experiment_id"], "title": detail["title"], "legacy_record": detail["legacy"],
+        "protocol": ({"id": tm["id"], "name": tm["name"], "version": tm["version"]} if tm else None),
+        "source": ({"mode": setup["mode"], "bound_revision": setup["revision"], "pressure_basis": setup["pressure_basis"],
+                    "config_hash": setup["config_hash"], "filename": setup["filename"]} if setup else
+                   {"mode": detail["header"]["source_mode"], "bound_revision": None, "pressure_basis": "unknown"}),
+        "time_basis": tele.get("time_basis"),
+        "run_status": detail["header"]["run_status"], "timing": detail["summary"]["timing"],
+        "review_summary": detail["summary"]["review_summary"], "needs_review": detail["review"]["needs_review"],
+        "included_artifacts": included, "missing_artifacts": missing,
+        "hardware_commands_issued": False,
+        "note": "Read-only package of stored records. Opening or downloading it never commands an instrument.",
+    }
+    out["run/MH100_RUN_PACKAGE_MANIFEST.json"] = json.dumps(manifest, indent=2, sort_keys=True, default=str).encode()
+    return out
+
+
+@router.get("/runs/{key}/package")
+async def download_package(key: str):
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    if exp.status == "running" or (_bus is not None and _bus.recording and _bus.experiment_id == exp.id):
+        return _err("still_recording", "Finish the run (stop recording) before downloading its package.", 409)
+    try:
+        stream = _st().export_complete_archive(exp.id, extra=package_extras(exp.id))
+    except (OSError, RuntimeError, ValueError):
+        logger.exception("run package for %s failed", exp.id)
+        return _err("package_incomplete", "Package incomplete; verify data and storage.", 503)
+
+    def iter_bytes():
+        try:
+            while True:
+                chunk = stream.read(1024 * 1024)
+                if not chunk:
+                    return
+                yield chunk
+        finally:
+            stream.close()
+
+    name = ctx["run_id"] if ctx else exp.id
+    return StreamingResponse(iter_bytes(), media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="MH100_run_{name}_package.zip"'})

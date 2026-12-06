@@ -1,0 +1,105 @@
+/** Experimental Portal (Step 3): shapes returned by /api/portal. */
+
+export type PortalSource = 'SIMULATION' | 'CSV_IMPORT' | 'LEGACY';
+
+export interface PortalRow {
+  key: string;                       // canonical run id, or the experiment id for a legacy record
+  run_id: string | null;
+  experiment_id: string;
+  title: string;
+  date_utc: string;
+  protocol: { id: string; name: string } | null;
+  source_mode: PortalSource;
+  source_revision: number | null;
+  source_label: string;
+  status: string;
+  legacy: boolean;
+  evidence: { images: number; raman: number };
+  needs_review: boolean;
+}
+
+export interface Annotation {
+  id: number; kind: 'note' | 'flag'; text: string; flag_type: string | null;
+  created_utc: string; resolved_utc: string | null; open: boolean;
+}
+
+export interface PortalStep {
+  index: number; id: string; title: string; status: string; operator_confirmed: boolean;
+  deviations: string; notes: string; elapsed_s: number | null;
+}
+
+export interface ReviewSummary {
+  available: boolean; stored?: boolean; reason?: string;
+  source_revision?: number; n_samples?: number;
+  first_source_timestamp_utc?: string | null; last_source_timestamp_utc?: string | null;
+  rail_temperature_c?: { min: number; max: number } | null; upstream_pressure_bar?: { min: number; max: number } | null;
+}
+
+export interface PortalRecord {
+  key: string;
+  run_id: string | null;
+  experiment_id: string | null;
+  title: string | null;
+  legacy: boolean;
+  header: {
+    source_mode: string | null; source_label: string | null; bound_revision: number | null;
+    run_status: string | null; experiment_status: string | null; status: string | null;
+  };
+  review: { needs_review: boolean; open_flags: number; notes: number };
+  summary: {
+    protocol: {
+      id: string; name: string; version: string | null; summary: string | null; historical_reference: boolean | null;
+      params: Record<string, unknown>; steps: PortalStep[];
+    } | null;
+    setup: {
+      revision: number; mode: string; filename: string | null; pressure_basis: string;
+      timestamp_basis: { kind?: string; unit?: string; stored_as?: string } | null;
+      channel_mapping: unknown; n_samples: number | null; config_hash: string | null;
+      active_revision: number | null; differs_from_current_setup: boolean;
+    } | null;
+    calibration: Record<string, { reference?: string | null; status?: string }>;
+    meta: { gas: string | null; liquid: string | null; capillary: { id?: string; kind?: string; label?: string } | null; operator: string | null };
+    timing: { created_utc: string | null; started_utc: string | null; ended_utc: string | null; paused_total_s: number | null; elapsed_s: number | null };
+    experiment: {
+      id: string; title: string; mode: string; status: string; operator: string; notes: string;
+      sample: Record<string, unknown>; conditions: Record<string, unknown>; data_sources: Record<string, unknown>;
+    } | null;
+    review_summary: ReviewSummary | null;
+  };
+  evidence_counts: { images: number; raman: number };
+  annotations: Annotation[];
+  missing: { item: string; reason: string }[];
+  scope: { hardware_commands: boolean; note: string };
+}
+
+export interface PortalSample {
+  t_s: number | null; t_run_s: number | null; source_timestamp_utc: string | null;
+  rail_temperature_c: number | null; upstream_pressure_bar: number | null; kind: string | null;
+}
+
+export interface PortalTelemetry {
+  run_id: string | null; experiment_id: string | null;
+  available: boolean; reason: string | null;
+  source_mode: string; label: string; bound_revision: number | null; pressure_basis: string;
+  time_basis: { kind: 'elapsed' | 'source_timestamp' | 'unknown'; label: string };
+  units: { rail_temperature: string; upstream_pressure: string };
+  samples: PortalSample[]; n_samples: number;
+  window?: { from_utc: string | null; to_utc: string | null };
+  excluded?: { other_revision: number; outside_window: number };
+}
+
+export interface PortalEvidence {
+  id: string; kind: 'image' | 'raman'; file: string; media: string; size_bytes: number;
+  captured_utc: string | null; t_s: number | null; acquired_utc: string | null; acquisition_timestamp_source: string | null;
+  source: string | null; data_kind: string | null; mode: string | null;
+  requested_by: string | null; synchronization: 'hardware_synchronized' | 'not_hardware_synchronized';
+  clock_basis: string | null; pixel_scale_calibrated: boolean | null;
+  provenance: 'recorded' | 'missing'; provenance_note: string | null;
+}
+
+export interface TimelineItem {
+  ts_utc: string | null; source: 'run' | 'experiment' | 'review'; kind: string; step_index: number | null;
+  detail: Record<string, unknown>;
+}
+
+export interface PortalError { error: string; code: string }

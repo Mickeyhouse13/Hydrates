@@ -518,7 +518,7 @@ function RunLog({ run }: { run: LabRun }) {
           <Anchor component={Link} to="/" size="sm">Overview</Anchor>
           <Anchor component={Link} to="/pt-trajectory" size="sm">P-T Trajectory</Anchor>
           {run.experiment_id ? (
-            <Anchor component={Link} to={`/experiments?highlight=${run.experiment_id}`} size="sm" data-testid="open-portal">
+            <Anchor component={Link} to={`/experiments/${run.run_id}`} size="sm" data-testid="open-portal">
               Experimental Portal record <IconExternalLink size={12} style={{ verticalAlign: 'middle' }} />
             </Anchor>
           ) : <Text size="sm" c="dimmed">No portal record</Text>}
