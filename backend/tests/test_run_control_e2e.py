@@ -243,12 +243,16 @@ def test_5_run_actions_are_refused_in_hardware_mode(tmp_path):
             pg = browser.new_context(viewport={"width": 1440, "height": 1000}).new_page()
             r = pg.request.post(f"{s.url}/api/lab-runs", data={"template_id": "B", "name": "nope"})
             assert r.status == 403 and r.json()["code"] == "hardware_mode_not_supported"
-            pg.goto(s.url + "/protocols")
+            seen = []
+            pg.on("pageerror", lambda e: seen.append(f"pageerror: {e}"))
+            pg.on("console", lambda m: seen.append(f"console.{m.type}: {m.text[:200]}"))
+            pg.on("requestfailed", lambda r: seen.append(f"requestfailed: {r.url}"))
+            resp = pg.goto(s.url + "/protocols")
             try:
                 pg.get_by_test_id("mode-blocked").wait_for(timeout=30000)
             except Exception:
                 raise AssertionError(f"mode-blocked never shown; page text: {pg.inner_text('body')[:1200]!r}; "
-                                     f"/api/mode={pg.request.get(s.url + '/api/mode').text()}")
+                                     f"goto={resp.status if resp else None} html={pg.content()[:400]!r} events={seen[:15]}")
             assert pg.get_by_test_id("create-run").is_disabled()
             assert pg.request.get(s.url + "/api/lab-runs").json()["runs"] == []
             assert json.loads(urllib.request.urlopen(s.url + "/api/experiments").read())["experiments"] == []
