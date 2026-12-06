@@ -240,7 +240,7 @@ def test_5_run_actions_are_refused_in_hardware_mode(tmp_path):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             browser = _launch(pw)
-            pg = browser.new_context(viewport={"width": 1440, "height": 1000}).new_page()
+            pg = browser.new_context(viewport={"width": 1440, "height": 1000}, locale="en-US").new_page()
             r = pg.request.post(f"{s.url}/api/lab-runs", data={"template_id": "B", "name": "nope"})
             assert r.status == 403 and r.json()["code"] == "hardware_mode_not_supported"
             seen = []
