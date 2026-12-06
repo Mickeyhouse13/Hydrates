@@ -307,7 +307,7 @@ def _monitor_link(a: dict, key: str) -> str:
 
 def _annotation_view(a: dict, key: str) -> dict:
     out = {"id": a["id"], "kind": a["kind"], "text": a["text"], "flag_type": a["flag_type"], "created_utc": a["created_utc"],
-           "resolved_utc": a["resolved_utc"], "open": a["kind"] == "flag" and a["resolved_utc"] is None}
+           "resolved_utc": a["resolved_utc"], "open": a["kind"] == "flag" and a["resolved_utc"] is None, "actor": a.get("actor")}
     if a.get("chart"):
         out["monitor"] = {"run_id": a["run_id"], "source_revision": a["source_revision"], "chart": a["chart"], "channel": a["channel"],
                           "time_basis": a["time_basis"], "selection": a["selection"], "x_from": a["x_from"], "x_to": a["x_to"],
@@ -327,7 +327,7 @@ def _timeline(exp, ctx: dict | None, steps: list[dict] | None) -> list[dict]:
     last_ts_for_step: dict[int, str] = {}
     for e in events:
         d = e.get("detail") or {}
-        items.append({"ts_utc": e["ts_utc"], "source": "run", "kind": e["kind"], "step_index": e.get("step_index"), "detail": d})
+        items.append({"ts_utc": e["ts_utc"], "source": "run", "kind": e["kind"], "step_index": e.get("step_index"), "detail": d, "actor": e.get("actor")})
         if e.get("step_index") is not None:
             last_ts_for_step[e["step_index"]] = e["ts_utc"]
     for i, st in enumerate(steps or []):
@@ -343,14 +343,14 @@ def _timeline(exp, ctx: dict | None, steps: list[dict] | None) -> list[dict]:
             items.append({"ts_utc": a["created_utc"], "source": "review",
                           "kind": "review_flag" if a["kind"] == "flag" else "monitor_note" if a.get("monitor") else "review_note",
                           "step_index": None, "detail": {"id": a["id"], "text": a["text"], "flag_type": a["flag_type"], "open": a["open"],
-                                                         "resolved_utc": a["resolved_utc"], "monitor": a.get("monitor")}})
+                                                         "resolved_utc": a["resolved_utc"], "monitor": a.get("monitor")}, "actor": a.get("actor")})
             if a["resolved_utc"]:
                 items.append({"ts_utc": a["resolved_utc"], "source": "review", "kind": "review_flag_resolved", "step_index": None,
                               "detail": {"id": a["id"], "text": a["text"]}})
         for h in _tracking(exp.id)["history"]:
             items.append({"ts_utc": h["created_utc"], "source": "review", "kind": "plan_tracking_started", "step_index": None,
                           "detail": {"plan_name": h["plan_name"], "plan_revision": h["plan_revision"], "tol_t": h["tol_t"], "tol_p": h["tol_p"],
-                                     "origin_kind": h["origin_kind"], "origin_x": h["origin_x"], "time_basis": h["time_basis"]}})
+                                     "origin_kind": h["origin_kind"], "origin_x": h["origin_x"], "time_basis": h["time_basis"]}, "actor": h.get("actor")})
             if h["stopped_utc"]:
                 items.append({"ts_utc": h["stopped_utc"], "source": "review", "kind": "plan_tracking_stopped", "step_index": None,
                               "detail": {"plan_revision": h["plan_revision"]}})
@@ -691,7 +691,7 @@ def _tracking_view(r: dict) -> dict:
     return {"id": r["id"], "run_id": r["run_id"], "plan_revision": r["plan_revision"], "plan_name": r["plan_name"],
             "plan": json.loads(r["plan_json"]), "tol_t": r["tol_t"], "tol_p": r["tol_p"], "time_basis": r["time_basis"],
             "origin_x": r["origin_x"], "origin_kind": r["origin_kind"], "source_revision": r["source_revision"],
-            "created_utc": r["created_utc"], "stopped_utc": r["stopped_utc"], "active": r["stopped_utc"] is None}
+            "created_utc": r["created_utc"], "stopped_utc": r["stopped_utc"], "active": r["stopped_utc"] is None, "actor": r["actor"]}
 
 
 def _tracking(eid: str) -> dict:
@@ -838,7 +838,7 @@ def package_extras(eid: str) -> dict[str, bytes]:
                    {"mode": detail["header"]["source_mode"], "bound_revision": None, "pressure_basis": "unknown"}),
         "time_basis": tele.get("time_basis"),
         "run_status": detail["header"]["run_status"], "timing": detail["summary"]["timing"],
-        "plan_tracking": [{k: h[k] for k in ("plan_revision", "plan_name", "tol_t", "tol_p", "time_basis", "origin_x", "origin_kind", "created_utc", "stopped_utc")}
+        "plan_tracking": [{k: h[k] for k in ("plan_revision", "plan_name", "tol_t", "tol_p", "time_basis", "origin_x", "origin_kind", "created_utc", "stopped_utc", "actor")}
                           for h in _tracking(exp.id)["history"]],
         "monitoring_annotations": [{"id": a["id"], **a["monitor"]} for a in ann if a.get("monitor")],
         "review_summary": detail["summary"]["review_summary"], "needs_review": detail["review"]["needs_review"],

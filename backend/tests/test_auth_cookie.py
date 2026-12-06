@@ -19,7 +19,7 @@ async def test_cookie_login_status_and_logout_without_key_in_urls(client, monkey
     monkeypatch.setenv("MH100_API_KEY", "test-secret")
     unauth = await client.get("/api/auth/status")
     assert unauth.status_code == 200
-    assert unauth.json() == {"required": True, "authenticated": False}
+    assert unauth.json() == {"required": True, "authenticated": False, "user": None, "role": None, "individual_users": False}
     assert (await client.post("/api/auth/login", json={"api_key":"wrong"})).status_code == 401
     response = await client.post("/api/auth/login", json={"api_key":"test-secret"})
     assert response.status_code == 200

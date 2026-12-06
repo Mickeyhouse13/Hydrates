@@ -1,5 +1,6 @@
 /** Save an operator note on the selected chart point or interval. The write goes to the application's own annotation
  * store only (the same one the Experimental Portal reads); it never reaches an instrument. */
+import { useAuth } from '../../hooks/auth';
 import { useRef, useState } from 'react';
 import { Alert, Anchor, Button, Group, SegmentedControl, Stack, Text, Textarea } from '@mantine/core';
 import { Link } from 'react-router-dom';
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export function SelectionNote({ runKey, run, chart, basis, selection, annotations, onSaved, onOpen }: Props) {
+  const { canWrite } = useAuth();
   const [text, setText] = useState('');
   const [channel, setChannel] = useState<MonitorSelection['channel']>('both');
   const [busy, setBusy] = useState(false);
@@ -29,7 +31,7 @@ export function SelectionNote({ runKey, run, chart, basis, selection, annotation
   const reqId = useRef(newId());                                            // kept across retries, renewed after a success
 
   const point = selection && selection.to - selection.from < 1e-6;
-  const can = !!runKey && !!selection && text.trim().length > 0 && !busy;
+  const can = canWrite && !!runKey && !!selection && text.trim().length > 0 && !busy;
   const save = async () => {
     if (!runKey || !selection) return;
     setBusy(true); setMsg(null);

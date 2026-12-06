@@ -20,7 +20,7 @@ export interface PortalRow {
 
 export interface Annotation {
   id: number; kind: 'note' | 'flag'; text: string; flag_type: string | null;
-  created_utc: string; resolved_utc: string | null; open: boolean;
+  created_utc: string; resolved_utc: string | null; open: boolean; actor?: string | null;
   /** present when the note was pinned to a monitoring chart selection */
   monitor?: MonitorSelection;
 }
@@ -108,6 +108,8 @@ export interface PortalEvidence {
 export interface TimelineItem {
   ts_utc: string | null; source: 'run' | 'experiment' | 'review'; kind: string; step_index: number | null;
   detail: Record<string, unknown>;
+  /** the signed-in user who made this change (new records only; null for older records or an open bench) */
+  actor?: string | null;
 }
 
 export interface MonitorSamples extends PortalTelemetry { n_window: number; reduced: boolean }

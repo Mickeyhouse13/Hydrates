@@ -6,6 +6,7 @@
  *
  * PLANNING / MONITORING ONLY. This page never commands the TEC, pumps or back-pressure regulator;
  * "setpoint" here is the plan's target that the operator or the independent controllers pursue. */
+import { useAuth } from '../hooks/auth';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Stack, Title, Text, Card, Group, Badge, Alert, Grid, SimpleGrid, SegmentedControl, Button, NumberInput,
@@ -176,6 +177,7 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const basis: Basis = data.basis;
   // The plan the operator explicitly tracks for this run (server-stored). The rehearsal clock above is separate and local.
   const tracked = usePlanTracking(data.key);
+  const { canWrite } = useAuth();
   const trackCmp = useMemo(() => comparePlan(tracked.tracking, data.points, basis, data.pressureBasis), [tracked.tracking, data.points, basis, data.pressureBasis]);
   const [trackMsg, setTrackMsg] = useState<string | null>(null);
   const importedRun = data.sourceMode === 'CSV_IMPORT';
@@ -386,13 +388,13 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
                           Latest sample · {trackCmp.stepName} · {trackCmp.elapsedMin.toFixed(1)} of {trackCmp.totalMin.toFixed(1)} min — ΔT {trackCmp.dT === null ? 'n/a' : `${trackCmp.dT >= 0 ? '+' : ''}${trackCmp.dT.toFixed(2)} K`}, ΔP {trackCmp.dP === null ? 'n/a' : `${trackCmp.dP >= 0 ? '+' : ''}${trackCmp.dP.toFixed(2)} bar`} from plan.{trackCmp.pressureNote ? ` ${trackCmp.pressureNote}` : ''}
                         </Text>)}
                       {trackCmp?.state === 'unavailable' && <Text size="xs" c="dimmed" data-testid="tracked-unavailable">{trackCmp.reason}</Text>}
-                      <Button size="xs" variant="light" color="gray" onClick={stopTracking} data-testid="plan-track-stop">Stop tracking</Button>
+                      <Button size="xs" variant="light" color="gray" onClick={stopTracking} disabled={!canWrite} data-testid="plan-track-stop">Stop tracking</Button>
                     </>
                   ) : (
                     <>
                       <Text size="xs" data-testid="plan-track-state" data-state="off">Not tracking. Overview raises no plan alert for this run.</Text>
                       {importedRun && <Text size="xs" c="dimmed">Imported run: the plan start is the sample under the time cursor{cur?.x != null ? ` (${cursorLabel})` : ' (none chosen yet)'}.</Text>}
-                      <Button size="xs" onClick={startTracking} data-testid="plan-track-start">{importedRun ? 'Track plan from the cursor' : 'Track this plan for the run'}</Button>
+                      <Button size="xs" onClick={startTracking} disabled={!canWrite} data-testid="plan-track-start">{importedRun ? 'Track plan from the cursor' : 'Track this plan for the run'}</Button>
                     </>)}
                 {trackMsg && <Text size="xs" c="red" data-testid="plan-track-error">{trackMsg}</Text>}
               </Stack>

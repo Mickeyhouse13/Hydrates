@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../../hooks/auth';
 import { Alert, Anchor, Badge, Button, Card, Group, Loader, Stack, Text, Textarea } from '@mantine/core';
 import { IconFlag, IconNote } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
@@ -12,6 +13,7 @@ const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.
 interface Props { recKey: string; rec: PortalRecord; version: number; onChanged: (rec: PortalRecord) => void }
 
 export function LogNotesTab({ recKey, rec, version, onChanged }: Props) {
+  const { canWrite } = useAuth();
   const [items, setItems] = useState<TimelineItem[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -51,8 +53,8 @@ export function LogNotesTab({ recKey, rec, version, onChanged }: Props) {
           <Textarea label="Add note" placeholder="Observation, deviation or review comment" autosize minRows={2} maxLength={4000}
             value={note} onChange={(e) => setNote(e.currentTarget.value)} data-testid="portal-note-input" />
           <Group gap="xs">
-            <Button leftSection={<IconNote size={16} />} disabled={!note.trim() || busy} loading={busy} onClick={() => void submit('note')} data-testid="portal-add-note">Add note</Button>
-            <Button variant="light" color="orange" leftSection={<IconFlag size={16} />} onClick={() => setFlagOpen((o) => !o)} data-testid="portal-flag-open">Flag missing evidence</Button>
+            <Button leftSection={<IconNote size={16} />} disabled={!note.trim() || busy || !canWrite} loading={busy} onClick={() => void submit('note')} data-testid="portal-add-note">Add note</Button>
+            <Button variant="light" color="orange" leftSection={<IconFlag size={16} />} onClick={() => setFlagOpen((o) => !o)} disabled={!canWrite} data-testid="portal-flag-open">Flag missing evidence</Button>
           </Group>
           {flagOpen && (
             <Stack gap="xs">
@@ -71,8 +73,8 @@ export function LogNotesTab({ recKey, rec, version, onChanged }: Props) {
           <Stack gap="xs">
             {openFlags.map((f) => (
               <Group key={f.id} justify="space-between" wrap="nowrap">
-                <Text size="sm"><Badge color="orange" size="sm" mr={6}>Needs review</Badge>{f.text} <Text span size="xs" c="dimmed">({fmtTs(f.created_utc)})</Text></Text>
-                <Button size="compact-xs" variant="light" disabled={busy} onClick={() => void resolve(f.id)}>Resolve</Button>
+                <Text size="sm"><Badge color="orange" size="sm" mr={6}>Needs review</Badge>{f.text} <Text span size="xs" c="dimmed">({fmtTs(f.created_utc)}{f.actor ? `, ${f.actor}` : ''})</Text></Text>
+                <Button size="compact-xs" variant="light" disabled={busy || !canWrite} onClick={() => void resolve(f.id)}>Resolve</Button>
               </Group>
             ))}
           </Stack>
@@ -89,7 +91,7 @@ export function LogNotesTab({ recKey, rec, version, onChanged }: Props) {
               <Group key={n} gap="sm" wrap="nowrap" align="flex-start" data-testid={`log-${i.kind}`}>
                 <Text size="xs" c="dimmed" w={150} style={{ flexShrink: 0 }}>{i.ts_utc ? fmtTs(i.ts_utc) : 'no wall-clock time'}</Text>
                 <Badge size="sm" variant="light" color={d.color} style={{ flexShrink: 0 }}>{d.label}</Badge>
-                <Text size="sm" style={{ minWidth: 0, wordBreak: 'break-word' }}>{d.text}</Text>
+                <Text size="sm" style={{ minWidth: 0, wordBreak: 'break-word' }}>{d.text}{i.actor ? <Text span size="xs" c="dimmed" data-testid="log-actor"> — by {i.actor}</Text> : null}</Text>
                 {d.link && <Anchor component={Link} to={d.link} size="xs" style={{ whiteSpace: 'nowrap', flexShrink: 0 }} data-testid="log-open-chart">Open chart interval</Anchor>}
               </Group>
             );
