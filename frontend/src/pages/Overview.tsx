@@ -4,7 +4,8 @@ import { SampleDisplay } from '../components/SampleDisplay';
 import { TimeChart } from '../components/TimeChart';
 import type { Series } from '../components/TimeChart';
 import type { TelemetryFrame, InstrumentStatus } from '../types';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { framesInRunWindow } from '../utils/runWindow';
 import { get } from '../utils/api';
 import { RunContextBadge } from '../components/RunContextBadge';
 import type { LabRun } from '../types/runControl';
@@ -25,7 +26,9 @@ interface Props {
   run?: LabRun | null;
 }
 
-export function Overview({ frames, run }: Props) {
+export function Overview({ frames: allFrames, run }: Props) {
+  const [windowed, setWindowed] = useState(true);
+  const frames = useMemo(() => (windowed ? framesInRunWindow(allFrames, run) : allFrames), [allFrames, run, windowed]);
   const [instruments, setInstruments] = useState<InstrumentStatus[]>([]);
   const latest = frames.length > 0 ? frames[frames.length - 1] : null;
 
@@ -36,7 +39,15 @@ export function Overview({ frames, run }: Props) {
   return (
     <Stack gap="md">
       <Title order={3}>Overview</Title>
-      <RunContextBadge run={run ?? null} />
+      <RunContextBadge run={run ?? null} windowed={windowed} onWindowedChange={setWindowed} />
+      <Text size="xs" c="dimmed" data-testid="run-window-info" data-count={frames.length}
+        data-revisions={[...new Set(frames.map((f) => f.config_revision ?? 'none'))].sort().join(',')}
+        data-first-ms={frames.length && frames[0].sampled_wall_unix_s != null ? Math.round(frames[0].sampled_wall_unix_s * 1000) : ''}
+        data-last-ms={frames.length && frames[frames.length - 1].sampled_wall_unix_s != null ? Math.round(frames[frames.length - 1].sampled_wall_unix_s! * 1000) : ''}>
+        {windowed && run?.started_utc
+          ? (frames.length === 0 ? `No samples of run ${run.run_id}'s source revision in its window yet.` : `Showing ${frames.length} samples of run ${run.run_id}'s window`)
+          : `Showing ${frames.length} samples (all data)`}
+      </Text>
 
       {/* Key values */}
       <Grid>

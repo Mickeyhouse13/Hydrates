@@ -61,6 +61,11 @@ export interface LabRun {
   scope: { allowed_modes: string[]; hardware_commands: boolean; note: string };
   events: RunEvent[];
   read_only: boolean;
+  /** Imported-data review sessions only: what the reviewed saved revision contains (no new samples are recorded). */
+  review_summary: {
+    source_revision: number; n_samples: number; first_source_timestamp_utc?: string | null; last_source_timestamp_utc?: string | null;
+    rail_temperature_c?: { min: number; max: number } | null; upstream_pressure_bar?: { min: number; max: number } | null;
+  } | null;
 }
 
 export interface RunError { error: string; code: string; missing?: string[] }

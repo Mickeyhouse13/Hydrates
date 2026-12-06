@@ -167,6 +167,17 @@ def test_2_imported_data_review_session(page, stack):
     assert f"revision {rev}" in page.get_by_test_id("run-source-label").inner_text().lower()
     assert page.get_by_test_id("readiness").get_by_text("demo_rail_csv_ts.csv", exact=False).is_visible()
     assert not api(page, stack, "/api/status")["recording"]                                 # imported data is never "recorded live"
+    summary = page.get_by_test_id("review-summary")
+    summary.wait_for(timeout=10000)
+    assert "4 imported samples" in summary.inner_text() and "no new samples are recorded" in summary.inner_text().lower()
+    # P-T Trajectory offers the run-window switch and, with it on, plots only the bound revision's imported samples
+    page.get_by_text("P-T Trajectory", exact=True).first.click()
+    page.get_by_test_id("run-window-toggle").wait_for(timeout=10000)
+    assert page.get_by_test_id("run-window-toggle").is_checked()
+    assert page.request.post(f"{stack.url}/api/lab-runs/{rid}/finish", data={"final_notes": "reviewed"}).status == 200
+    done = api(page, stack, f"/api/lab-runs/{rid}")["run"]
+    assert [e for e in done["events"] if e["kind"] == "finished"][0]["detail"]["review_summary"]["n_samples"] == 4
+    assert done["review_summary"]["n_samples"] == 4
     assert not page.errors
 
 
@@ -259,3 +270,140 @@ def test_5_run_actions_are_refused_in_hardware_mode(tmp_path):
             browser.close()
     finally:
         s.stop()
+
+
+# -- "Only this run's data" on Overview and P-T Trajectory -------------------------------------------------------------
+
+def _info(page, testid):
+    el = page.get_by_test_id(testid)
+    el.wait_for(timeout=15000)
+    g = lambda k: el.get_attribute(f"data-{k}")
+    num = lambda v: int(float(v)) if v not in (None, "") else None
+    return {"count": int(g("count")), "revisions": g("revisions"), "first_ms": num(g("first-ms")), "last_ms": num(g("last-ms")),
+            "first_ts": g("first-source-ts"), "last_ts": g("last-source-ts")}
+
+
+def _set_window(page, on):
+    sw = page.get_by_label("Only this run's data")
+    sw.wait_for(timeout=15000)
+    if sw.is_checked() != on:
+        sw.click()
+        page.wait_for_function("(on) => document.querySelector('[data-testid=run-window-toggle]').checked === on", arg=on)
+
+
+def _live_run_via_api(page, stack, name):
+    r = page.request.post(f"{stack.url}/api/lab-runs", data={"template_id": "B", "name": name, "gas": "CH4", "liquid": "water",
+                          "capillary": {"id": "cap-1"}, "idempotency_key": name})
+    assert r.status == 200, r.text()
+    return r.json()["run"]["run_id"]
+
+
+def _start_via_api(page, stack, rid):
+    for item in ("calibration_reviewed", "configuration_reviewed", "scope_acknowledged"):
+        assert page.request.post(f"{stack.url}/api/lab-runs/{rid}/checklist", data={"item": item, "confirmed": True}).status == 200
+    r = page.request.post(f"{stack.url}/api/lab-runs/{rid}/start")
+    assert r.status == 200, r.text()
+    return r.json()["run"]
+
+
+def test_6_run_window_simulation_excludes_outside_samples_and_other_revisions(page, stack):
+    import time
+    rev1 = save_sim(page)
+    page.wait_for_function("fetch('/api/setup/samples').then(r=>r.json()).then(d=>d.samples.length>=3)", timeout=20000)
+    # P-T Trajectory stays open from before the run exists, so it records pre-run points of the same source
+    page.get_by_text("P-T Trajectory", exact=True).first.click()
+    page.get_by_test_id("pt-data-info").wait_for()
+    time.sleep(3)
+    rid = _live_run_via_api(page, stack, "window-sim")
+    time.sleep(4)                                                            # created, not started: still outside the window
+    run = _start_via_api(page, stack, rid)
+    from datetime import datetime
+    started_ms = int(datetime.fromisoformat(run["started_utc"].replace("Z", "+00:00")).timestamp() * 1000)
+    time.sleep(6)
+    _set_window(page, True)
+    on = _info(page, "pt-data-info")
+    assert on["count"] > 0 and on["revisions"] == str(rev1) and on["first_ms"] >= started_ms - 1
+    _set_window(page, False)
+    off = _info(page, "pt-data-info")
+    assert off["count"] > on["count"] and off["first_ms"] < started_ms        # the switch really removes pre-run / pre-start points
+    _set_window(page, True)
+
+    # Overview, same run, before any source change
+    page.get_by_text("Overview", exact=True).first.click()
+    page.get_by_test_id("run-window-info").wait_for()
+    on_o = _info(page, "run-window-info")
+    assert on_o["count"] > 0 and on_o["revisions"] == str(rev1) and on_o["first_ms"] >= started_ms - 1
+    _set_window(page, False)
+    off_o = _info(page, "run-window-info")
+    assert off_o["count"] > on_o["count"] and off_o["first_ms"] < started_ms
+    _set_window(page, True)
+
+    # a second source revision becomes active while the run is live: its samples never enter the run's view
+    r = page.request.post(f"{stack.url}/api/setup/config", data={"mode": "SIMULATION", "calibration": {"rail_temperature": {"reference": "other", "status": "unknown"}}})
+    assert r.status == 200 and r.json()["revision"] > rev1
+    rev2 = r.json()["revision"]
+    page.wait_for_function("(rev) => fetch('/api/setup/samples').then(r=>r.json()).then(d=>d.active_revision===rev && d.samples.length>=3)", arg=rev2, timeout=20000)
+    time.sleep(3)
+    assert page.get_by_test_id("run-window-toggle").is_checked()
+    on_o2 = _info(page, "run-window-info")
+    assert on_o2["count"] == 0 and on_o2["revisions"] == ""                    # only the other revision is streaming: nothing is attributed
+    _set_window(page, False)
+    off_o2 = _info(page, "run-window-info")
+    assert off_o2["count"] > 0 and off_o2["revisions"] == str(rev2)
+    _set_window(page, True)
+    page.get_by_text("P-T Trajectory", exact=True).first.click()
+    page.get_by_test_id("pt-data-info").wait_for()
+    time.sleep(4)
+    on_p2 = _info(page, "pt-data-info")
+    assert on_p2["count"] == 0 and on_p2["revisions"] == ""
+    _set_window(page, False)
+    off_p2 = _info(page, "pt-data-info")
+    assert off_p2["count"] > 0 and off_p2["revisions"] == str(rev2)
+    assert not page.errors
+
+
+def test_7_run_window_imported_data_uses_bound_revision_and_original_timestamps(page, stack):
+    import time
+    rev1 = save_csv(page)
+    rid = _live_run_via_api(page, stack, "window-csv")
+    _start_via_api(page, stack, rid)
+    page.get_by_text("P-T Trajectory", exact=True).first.click()
+    page.get_by_test_id("pt-data-info").wait_for()
+    _set_window(page, True)
+    on = _info(page, "pt-data-info")
+    assert on["count"] == 4 and on["revisions"] == str(rev1)
+    assert on["first_ts"].startswith("2026-03-02T10:00:00") and on["last_ts"].startswith("2026-03-02T10:01:30")   # not the run time
+    _set_window(page, False)
+    off = _info(page, "pt-data-info")
+    assert off["count"] == 4 and off["first_ts"] == on["first_ts"] and off["last_ts"] == on["last_ts"]
+    _set_window(page, True)
+    page.get_by_text("Overview", exact=True).first.click()
+    page.get_by_test_id("run-window-info").wait_for()
+    o_on = _info(page, "run-window-info")
+    assert o_on["count"] == 4 and o_on["revisions"] == str(rev1)
+
+    # save a different imported revision (same file, gauge basis): the run stays bound to revision 1
+    import pathlib
+    csv = (pathlib.Path(__file__).parent / "fixtures" / "demo_rail_csv_ts.csv").read_text(encoding="utf-8")
+    r = page.request.post(f"{stack.url}/api/setup/config", data={"mode": "CSV_IMPORT", "csv": dict(
+        filename="demo_rail_csv_ts.csv", content=csv, time_column="timestamp", time_kind="timestamp", timezone="UTC",
+        temperature_column="rail_temp_F", temperature_unit="degF", pressure_column="p_up_psi", pressure_unit="psi", pressure_basis="gauge")})
+    assert r.status == 200 and r.json()["revision"] > rev1
+    rev2 = r.json()["revision"]
+    page.reload()
+    page.get_by_test_id("run-window-toggle").wait_for(timeout=15000)
+    time.sleep(2)
+    o2 = _info(page, "run-window-info")
+    assert o2["count"] == 0                                                   # revision 2 samples are not the run's
+    _set_window(page, False)
+    o2off = _info(page, "run-window-info")
+    assert o2off["count"] == 4 and o2off["revisions"] == str(rev2)
+    page.get_by_text("P-T Trajectory", exact=True).first.click()
+    page.get_by_test_id("pt-data-info").wait_for()
+    _set_window(page, True)
+    p2 = _info(page, "pt-data-info")
+    assert p2["count"] == 0
+    _set_window(page, False)
+    p2off = _info(page, "pt-data-info")
+    assert p2off["count"] == 4 and p2off["revisions"] == str(rev2) and p2off["first_ts"].startswith("2026-03-02T10:00:00")
+    assert not page.errors

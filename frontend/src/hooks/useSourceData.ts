@@ -80,14 +80,18 @@ export function useSourceData(frames: TelemetryFrame[], transport: Transport): S
   useEffect(() => {
     const n = last?.normalized;
     if (!n || n.source_mode !== 'SIMULATION') return;
-    if (last.config_revision == null || last.config_revision !== activeRev.current) return;   // late / foreign revision
+    if (last.config_revision == null) return;
+    // A NEWER revision on the stream means the active source was changed elsewhere (another tab, another client):
+    // resync instead of silently showing the old one. An OLDER revision is a late frame and is discarded.
+    if (activeRev.current != null && last.config_revision > activeRev.current) { void reload(); return; }
+    if (last.config_revision !== activeRev.current) return;
     setSamples((cur) => {
       if (cur.length && cur[cur.length - 1].elapsed_s === n.elapsed_s) return cur;
       const next = [...cur, n];
       return next.length > MAX_STREAM_SAMPLES ? next.slice(-MAX_STREAM_SAMPLES) : next;
     });
     setLastArrivalMs(Date.now());
-  }, [last]);
+  }, [last, reload]);
 
   // re-evaluate freshness once a second
   useEffect(() => {

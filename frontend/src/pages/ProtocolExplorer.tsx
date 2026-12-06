@@ -28,6 +28,8 @@ import type {
 interface Props {
   frames: TelemetryFrame[];
   mode: Mode;
+  /** Set when the page hosting the explorer creates bound runs itself: the explorer then cannot create unbound ones. */
+  creationDisabledReason?: string;
 }
 
 const CHEN_SUBCOOLING_OPTIONS = [1, 2, 3, 4].map((k) => ({ value: String(k), label: `${k} K` }));
@@ -60,7 +62,7 @@ function fmtClock(tS: number | null): string {
   return `t=${tS.toFixed(1)}s`;
 }
 
-export function ProtocolExplorer({ frames, mode }: Props) {
+export function ProtocolExplorer({ frames, mode, creationDisabledReason }: Props) {
   const [templates, setTemplates] = useState<ProtocolTemplateMeta[]>([]);
   const [templateId, setTemplateId] = useState<ProtocolId>('B');
   const [pressureBar, setPressureBar] = useState<number>(50.0);
@@ -206,6 +208,9 @@ export function ProtocolExplorer({ frames, mode }: Props) {
           monitoring-only: it records what you observe and confirm — it never commands the pumps, TEC,
           or back-pressure regulator.
         </Text>
+        {creationDisabledReason && (
+          <Alert color="blue" variant="light" data-testid="explorer-creation-disabled">{creationDisabledReason}</Alert>
+        )}
         <Card withBorder p="md">
           <Stack gap="sm">
             <Select
@@ -255,7 +260,7 @@ export function ProtocolExplorer({ frames, mode }: Props) {
               autosize minRows={1}
             />
             <Group justify="flex-end">
-              <Button leftSection={<IconFlask size={16} />} loading={busy} onClick={createRun}>
+              <Button leftSection={<IconFlask size={16} />} loading={busy} onClick={createRun} disabled={!!creationDisabledReason}>
                 Create guided run
               </Button>
             </Group>
