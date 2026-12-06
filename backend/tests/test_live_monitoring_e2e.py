@@ -43,6 +43,12 @@ def attrs(page, testid, *names):
     return {n: el.get_attribute(f"data-{n}") for n in names}
 
 
+def wait_state(page, state):
+    """The state banner starts as 'loading'; wait for the settled state before asserting on it."""
+    page.wait_for_function("(s) => document.querySelector('[data-testid=monitor-state]')?.dataset.state === s", arg=state, timeout=15000)
+    return page.get_by_test_id("monitor-state")
+
+
 def set_only(page, on):
     sw = page.get_by_label("Only this run's data")
     sw.wait_for(timeout=15000)
@@ -337,18 +343,15 @@ def test_e_stale_disconnected_and_no_eligible_sample_states(page, stack):
     assert rows
     path.write_text("".join(json.dumps({**r, "config_revision": r["config_revision"] + 7}) + "\n" for r in rows))   # all of another revision
     page.goto(stack.url + f"/thermal?run={rid}")
-    st = page.get_by_test_id("monitor-state")
-    st.wait_for(timeout=15000)
-    assert st.get_attribute("data-state") == "no-eligible" and "no samples inside its recorded window" in st.inner_text().lower()
+    st = wait_state(page, "no-eligible")
+    assert "no samples inside its recorded window" in st.inner_text().lower()
     assert page.get_by_test_id("chart-temperature").count() == 0 and page.get_by_test_id("cursor-card").count() == 0
     page.get_by_test_id("monitor-link-overview").click()
     page.get_by_test_id("status-availability").wait_for(timeout=15000)
     assert page.get_by_test_id("status-availability").inner_text().lower() == "saved record: no eligible samples"
     path.unlink()
     page.goto(stack.url + f"/thermal?run={rid}")
-    st = page.get_by_test_id("monitor-state")
-    st.wait_for(timeout=15000)
-    assert st.get_attribute("data-state") == "unavailable" and "recorded no samples" in st.inner_text().lower()
+    st = wait_state(page, "unavailable")
+    assert "recorded no samples" in st.inner_text().lower()
     page.goto(stack.url + "/thermal?run=nosuchrun")
-    page.get_by_test_id("monitor-state").wait_for(timeout=15000)
-    assert page.get_by_test_id("monitor-state").get_attribute("data-state") == "unavailable"
+    wait_state(page, "unavailable")
