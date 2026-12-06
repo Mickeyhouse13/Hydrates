@@ -94,8 +94,8 @@ def test_viewer_reviews_and_sees_who_acted_but_cannot_change_anything(page, user
     assert page.request.post(f"{stack.url}/api/lab-runs/{rid}/finish", data={"final_notes": "done"}).status == 200
     ui_login(page, stack, "alice", path=f"/experiments/{rid}?tab=log")
     page.get_by_test_id("auth-badge").wait_for(timeout=20000)
-    assert page.get_by_test_id("auth-badge").get_attribute("data-role") == "operator" and "alice" in page.get_by_test_id("auth-badge").inner_text()
-    page.get_by_label("Note", exact=False).first.fill("checked the seal by hand")
+    assert page.get_by_test_id("auth-badge").get_attribute("data-role") == "operator" and "alice" in page.get_by_test_id("auth-badge").inner_text().lower()
+    page.get_by_test_id("portal-note-input").fill("checked the seal by hand")
     page.get_by_test_id("portal-add-note").click()
     page.get_by_test_id("log-review_note").wait_for(timeout=15000)
     assert "by alice" in page.get_by_test_id("log-review_note").inner_text()
@@ -103,7 +103,7 @@ def test_viewer_reviews_and_sees_who_acted_but_cannot_change_anything(page, user
     # vera (viewer): reviews the same record, sees who did what, controls are off, the server refuses
     ui_login(page, stack, "vera", path=f"/experiments/{rid}?tab=log")
     page.get_by_test_id("auth-badge").wait_for(timeout=20000)
-    assert page.get_by_test_id("auth-badge").get_attribute("data-role") == "viewer" and "vera" in page.get_by_test_id("auth-badge").inner_text()
+    assert page.get_by_test_id("auth-badge").get_attribute("data-role") == "viewer" and "vera" in page.get_by_test_id("auth-badge").inner_text().lower()
     page.get_by_test_id("log-review_note").wait_for(timeout=15000)
     assert "by alice" in page.get_by_test_id("log-review_note").inner_text()
     assert "by alice" in page.get_by_test_id("log-started").inner_text() and "by alice" in page.get_by_test_id("log-finished").inner_text()
