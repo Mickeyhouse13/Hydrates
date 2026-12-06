@@ -114,7 +114,7 @@ describe('Instrument Setup page states', () => {
   });
 });
 
-import { framesForActiveSource } from '../App';
+import { framesForActiveSource } from '../utils/activeFrames';
 describe('legacy pages follow the active source', () => {
   const base = { initialized: true, status: 'loaded', filename: 'run.csv', complete: true, error: null, lastArrivalMs: null, reload: async () => {} } as unknown as SourceData;
   it('shows nothing from the old stream when there is no source', () => {

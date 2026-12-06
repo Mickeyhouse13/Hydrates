@@ -31,7 +31,7 @@ export function MethodComparison() {
     setLoading(false);
   };
 
-  useEffect(() => { refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const id = setTimeout(() => void refresh(), 0); return () => clearTimeout(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Stack gap="md">

@@ -29,9 +29,9 @@ export function Raman() {
   };
 
   useEffect(() => {
-    fetchSpectrum();
+    const first = setTimeout(() => void fetchSpectrum(), 0);
     const id = setInterval(fetchSpectrum, 5000);
-    return () => clearInterval(id);
+    return () => { clearTimeout(first); clearInterval(id); };
   }, []);
 
   // Plot spectrum

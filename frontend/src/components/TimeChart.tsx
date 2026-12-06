@@ -69,7 +69,7 @@ export function TimeChart({ frames, series, height = 260, title, window: win = 3
       u.destroy();
       chartRef.current = null;
     };
-  }, [series.length, height, title]);
+  }, [series, height, title]);
 
   // Update data when frames change
   useEffect(() => {

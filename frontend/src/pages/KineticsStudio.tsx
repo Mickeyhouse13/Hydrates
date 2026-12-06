@@ -117,7 +117,7 @@ export function KineticsStudio() {
     setLoading(false);
   };
 
-  useEffect(() => { refresh(); }, [figId, pressureBar, subcoolingK]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const id = setTimeout(() => void refresh(), 0); return () => clearTimeout(id); }, [figId, pressureBar, subcoolingK]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [fit, setFit] = useState<MH100FitResult | null>(null);
   const [fitError, setFitError] = useState<string | null>(null);
