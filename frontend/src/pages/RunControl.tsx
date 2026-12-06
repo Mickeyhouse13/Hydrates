@@ -132,9 +132,9 @@ function RunBody({ ctx, source, mode }: { ctx: RunContext; source: SourceData; m
 // ---------------------------------------------------------------------------
 
 function RunHeader({ run, fetchedAtMs, onNew }: { run: LabRun; fetchedAtMs: number; onNew: () => void }) {
-  const [, tick] = useState(0);
-  useEffect(() => { const id = setInterval(() => tick((t) => t + 1), 1000); return () => clearInterval(id); }, []);
-  const elapsed = run.elapsed_s === null ? null : run.elapsed_s + (run.status === 'running' ? (Date.now() - fetchedAtMs) / 1000 : 0);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const elapsed = run.elapsed_s === null ? null : run.elapsed_s + (run.status === 'running' ? Math.max(0, now - fetchedAtMs) / 1000 : 0);
   const idx = run.current_index ?? 0;
   const step = run.protocol?.steps[idx];
   return (
@@ -448,7 +448,10 @@ function CurrentStepCard({ ctx, run }: { ctx: RunContext; run: LabRun }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const noteKey = useRef(newId());
-  useEffect(() => { setChecked({}); setNotes(''); }, [idx, run.run_id]);
+  // Evidence ticks and step notes belong to one step of one run: clear them when either changes (derived during render).
+  const stepKey = `${run.run_id}:${idx}`;
+  const [seenKey, setSeenKey] = useState(stepKey);
+  if (seenKey !== stepKey) { setSeenKey(stepKey); setChecked({}); setNotes(''); }
   if (!step) return null;
 
   const act = async (fn: () => Promise<RunResult>, after?: () => void) => {

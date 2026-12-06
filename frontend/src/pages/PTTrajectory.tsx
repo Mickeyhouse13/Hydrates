@@ -43,6 +43,8 @@ interface Rec {
   spP: number | null;
   stepName: string;
   runId: string | null;
+  /** source configuration revision the sample belongs to (never mix revisions inside a run's view) */
+  rev?: number | null;
 }
 
 const STATUS_COLOR: Record<TrackStatus, string> = { 'on-track': 'green', warning: 'yellow', out: 'red' };
@@ -84,7 +86,7 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
     const e = (x.elapsed_s ?? 0) / 60;
     const spn = setpointAt(plan, e);
     return { wall: x.source_timestamp_utc ? Date.parse(x.source_timestamp_utc) : 0, elapsedMin: e, running: true, tC: x.rail_temperature_c,
-      pBar: x.upstream_pressure_bar, spT: spn?.tC ?? null, spP: spn?.pBar ?? null, stepName: spn ? plan[spn.stepIndex].name : '', runId: null };
+      pBar: x.upstream_pressure_bar, spT: spn?.tC ?? null, spP: spn?.pBar ?? null, stepName: spn ? plan[spn.stepIndex].name : '', runId: null, rev: x.config_revision };
   }) : []), [isCsv, windowSamples, plan]);
   const planRef = useRef(plan);
   planRef.current = plan;
@@ -103,7 +105,7 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
       setRec((r) => {
         const e = running ? Math.min((r.at(-1)?.elapsedMin ?? 0) + dtMin, totalMinutes(planRef.current)) : (r.at(-1)?.elapsedMin ?? 0);
         const sp = setpointAt(planRef.current, e);
-        const next = [...r, { wall: Date.now(), elapsedMin: e, running, tC, pBar, spT: sp?.tC ?? null, spP: sp?.pBar ?? null, stepName: sp ? planRef.current[sp.stepIndex].name : '', runId }];
+        const next = [...r, { wall: Date.now(), elapsedMin: e, running, tC, pBar, spT: sp?.tC ?? null, spP: sp?.pBar ?? null, stepName: sp ? planRef.current[sp.stepIndex].name : '', runId, rev: f.config_revision }];
         return next.length > MAX_REC ? next.slice(next.length - MAX_REC) : next;
       });
     }, 1000);
@@ -137,7 +139,7 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
     return { x, y };
   }, [plan]);
 
-  const recView = useMemo(() => (windowed && run?.started_utc ? rec.filter((r) => r.runId === runId && inRunWindowMs(r.wall, run)) : rec), [rec, windowed, run, runId]);
+  const recView = useMemo(() => (windowed && run?.started_utc ? rec.filter((r) => r.runId === runId && r.rev === run.source.bound_revision && inRunWindowMs(r.wall, run)) : rec), [rec, windowed, run, runId]);
   const series = isCsv ? csvRec : recView;
   const trace = series.slice(-1500);
   const runRec = isCsv ? csvRec : recView.filter((r) => r.running || r.elapsedMin > 0);
@@ -205,6 +207,13 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
         Deviations show how far the instrument is from the plan. The equilibrium curve is an indicative fit (≈273–286 K), not the repository's validated model.
       </Alert>
       <RunContextBadge run={run} windowed={windowed} onWindowedChange={setWindowed} />
+      <Text size="xs" c="dimmed" data-testid="pt-data-info" data-count={series.length}
+        data-revisions={[...new Set(series.map((r) => r.rev ?? 'none'))].sort().join(',')}
+        data-first-ms={series.length ? series[0].wall : ''} data-last-ms={series.length ? series[series.length - 1].wall : ''}
+        data-first-source-ts={isCsv ? (windowSamples[0]?.source_timestamp_utc ?? '') : ''}
+        data-last-source-ts={isCsv ? (windowSamples[windowSamples.length - 1]?.source_timestamp_utc ?? '') : ''}>
+        {windowed && run?.started_utc ? `Showing ${series.length} samples of run ${run.run_id}'s window` : `Showing ${series.length} samples (all data)`}
+      </Text>
       {run && run.source.mismatch && run.status !== 'ended' && (
         <Alert color="orange" variant="light" title="Source differs from this run's bound revision" data-testid="pt-run-mismatch">
           Run {run.run_id} is bound to source revision {run.source.bound_revision}, but revision {run.source.active_revision ?? 'none'} is active.
