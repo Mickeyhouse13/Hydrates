@@ -14,7 +14,9 @@ import type { Transport } from '../types/setup';
 import { useMonitorData, useMonitorParams } from '../hooks/useMonitorData';
 import { MonitorBar } from '../components/monitor/MonitorBar';
 import { MonitorChart } from '../components/monitor/MonitorChart';
-import { deriveAlerts, detectGaps, formatX, readPlan } from '../utils/monitor';
+import { usePlanTracking } from '../hooks/usePlanTracking';
+import { comparePlan } from '../utils/planTracking';
+import { deriveAlerts, detectGaps, formatX } from '../utils/monitor';
 
 const TEMP_SERIES: Series[] = [
   { label: 'T rail', unit: '°C', color: '#e03131', channel: 't_rail_c' },
@@ -51,8 +53,10 @@ export function Overview({ frames: allFrames, run: ctxRun, source, transport }: 
     return () => clearInterval(id);
   }, []);
   const gaps = useMemo(() => detectGaps(data.points), [data.points]);
-  const alerts = useMemo(() => deriveAlerts({ run, points: data.points, basis: data.basis, transport, sourceStatus: source.status, plan: readPlan(), nowMs }),
-    [run, data.points, data.basis, transport, source.status, nowMs]);
+  const tracked = usePlanTracking(data.key);
+  const planCmp = useMemo(() => comparePlan(tracked.tracking, data.points, data.basis, data.pressureBasis), [tracked.tracking, data.points, data.basis, data.pressureBasis]);
+  const alerts = useMemo(() => deriveAlerts({ run, points: data.points, basis: data.basis, transport, sourceStatus: source.status, plan: planCmp, nowMs }),
+    [run, data.points, data.basis, transport, source.status, planCmp, nowMs]);
   const lastPoint = data.points.at(-1) ?? null;
   const step = run?.protocol ? run.protocol.steps[run.protocol.current_index] : null;
   const imported = (data.review ? data.sourceMode : source.mode) === 'CSV_IMPORT';
@@ -90,6 +94,19 @@ export function Overview({ frames: allFrames, run: ctxRun, source, transport }: 
           </Text>
         </Group>
       </Card>
+
+      {planCmp && (
+        <Card withBorder p="sm" data-testid="plan-compare" data-state={planCmp.state} data-plan-revision={planCmp.planRevision}>
+          <Text fw={600} size="sm" mb={4}>Plan comparison <Text span size="xs" c="dimmed">(plan tracked for this run; a comparison, not a safety limit)</Text></Text>
+          {planCmp.state === 'ok' ? (
+            <Text size="xs" data-testid="plan-compare-values" data-dt={planCmp.dT?.toFixed(3) ?? ''} data-dp={planCmp.dP?.toFixed(3) ?? ''} data-step={planCmp.stepName}>
+              {planCmp.stepName} · {planCmp.elapsedMin.toFixed(1)} of {planCmp.totalMin.toFixed(1)} min — rail temperature {planCmp.dT === null ? 'n/a' : `${planCmp.dT >= 0 ? '+' : ''}${planCmp.dT.toFixed(2)} K`} from plan (±{planCmp.tolT} K),
+              upstream pressure {planCmp.dP === null ? 'n/a' : `${planCmp.dP >= 0 ? '+' : ''}${planCmp.dP.toFixed(2)} bar`} from plan (±{planCmp.tolP} bar).
+              {planCmp.pressureNote ? ` ${planCmp.pressureNote}` : ''}
+            </Text>
+          ) : <Text size="xs" c="dimmed" data-testid="plan-compare-unavailable">{planCmp.reason}</Text>}
+        </Card>
+      )}
 
       <Card withBorder p="sm" data-testid="alerts-panel">
         <Text fw={600} size="sm" mb={4}>Alerts</Text>

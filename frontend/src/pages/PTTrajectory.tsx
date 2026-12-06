@@ -19,7 +19,10 @@ import type { Mode } from '../types';
 import type { SourceData } from '../hooks/useSourceData';
 import { MonitorBar } from '../components/monitor/MonitorBar';
 import { useMonitorData, useMonitorParams } from '../hooks/useMonitorData';
-import { formatX, pointsFromSamples, publishPlan, type Basis, type PlanSnapshot } from '../utils/monitor';
+import { formatX, pointsFromSamples, type Basis } from '../utils/monitor';
+import { usePlanTracking } from '../hooks/usePlanTracking';
+import { comparePlan } from '../utils/planTracking';
+import { portalApi } from '../utils/portalApi';
 import { inRunWindowMs, samplesInRunWindow } from '../utils/runWindow';
 import type { LabRun } from '../types/runControl';
 import {
@@ -171,17 +174,26 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const sub = eqOk && tC !== null && pBar !== null ? subcoolingK(tC, pBar) : null;
   const inZone = eqOk && tC !== null && pBar !== null ? pBar > peqBar(tC) : null;
   const basis: Basis = data.basis;
-  // Publish the live comparison with the plan (latest sample, never the cursor) so Overview can flag a deviation.
-  const snap = useRef<PlanSnapshot | null>(null);
-  useEffect(() => {
-    const dTl = latestT !== null && sp ? latestT - sp.tC : null, dPl = latestP !== null && sp ? latestP - sp.pBar : null;
-    snap.current = { runId: run?.run_id ?? null, savedMs: 0, elapsedMin, stepName: sp ? plan[sp.stepIndex].name : '', tolT, tolP, dT: dTl, dP: dPl,
-      setT: sp?.tC ?? null, setP: sp?.pBar ?? null, atX: runRec.at(-1)?.x ?? null };
-  });
-  useEffect(() => {
-    const id = setInterval(() => { if (snap.current && !reviewRef.current) publishPlan({ ...snap.current, savedMs: Date.now() }); }, 2000);
-    return () => clearInterval(id);
-  }, []);
+  // The plan the operator explicitly tracks for this run (server-stored). The rehearsal clock above is separate and local.
+  const tracked = usePlanTracking(data.key);
+  const trackCmp = useMemo(() => comparePlan(tracked.tracking, data.points, basis, data.pressureBasis), [tracked.tracking, data.points, basis, data.pressureBasis]);
+  const [trackMsg, setTrackMsg] = useState<string | null>(null);
+  const importedRun = data.sourceMode === 'CSV_IMPORT';
+  const startTracking = async () => {
+    if (!data.key) return;
+    const origin = importedRun ? (cur?.x ?? null) : null;
+    if (importedRun && origin === null) { setTrackMsg('Choose the sample that is the plan start with the time cursor first; imported times are never guessed.'); return; }
+    const r = await portalApi.startPlanTracking(data.key, { request_id: `plan-${data.key}-${Date.now()}`, plan, plan_name: preset, tol_t: tolT, tol_p: tolP,
+      time_basis: basis, ...(origin !== null ? { origin_x: origin } : {}), source_revision: run?.source.bound_revision ?? null });
+    setTrackMsg(r.ok ? null : r.error.error);
+    if (r.ok) tracked.reload();
+  };
+  const stopTracking = async () => {
+    if (!data.key) return;
+    const r = await portalApi.stopPlanTracking(data.key);
+    setTrackMsg(r.ok ? null : r.error.error);
+    tracked.reload();
+  };
   const cursorLabel = cur && cur.x != null ? formatX(cur.x, basis) : null;
 
   const curve = useMemo(() => equilibriumCurve(0, 18), []);
@@ -357,6 +369,33 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
                 <Text size="xs" c="dimmed">{step?.note}</Text>
                 <Progress value={total > 0 ? (elapsedMin / total) * 100 : 0} />
                 <Text size="xs" c="dimmed" data-testid="plan-clock" data-elapsed-min={elapsedMin.toFixed(3)}>{fmtDur(elapsedMin)} of {fmtDur(total)} plan time</Text>
+              </Stack>
+            </Card>
+            <Card withBorder data-testid="plan-track-card">
+              <Stack gap="xs">
+                <Text fw={600}>Track this plan for the run</Text>
+                <Text size="xs" c="dimmed">Saves this plan, its tolerances and a time origin with the run, so Overview and this page compare the run&apos;s own samples with the same target. The rehearsal clock is never used.</Text>
+                {!data.key ? <Text size="xs" data-testid="plan-track-state" data-state="no-run">Select or start a run to track a plan.</Text>
+                  : tracked.tracking ? (
+                    <>
+                      <Text size="xs" data-testid="plan-track-state" data-state="tracking" data-plan-revision={tracked.tracking.plan_revision}>
+                        Tracking <b>{tracked.tracking.plan_name ?? 'plan'}</b> (rev {tracked.tracking.plan_revision}), ±{tracked.tracking.tol_t} K / ±{tracked.tracking.tol_p} bar; plan start{' '}
+                        {tracked.tracking.origin_kind === 'run_start' ? 'is the run start' : `aligned by the operator at ${formatX(tracked.tracking.origin_x, tracked.tracking.time_basis === 'source_timestamp' ? 'timestamp' : 'elapsed')}`}.
+                      </Text>
+                      {trackCmp?.state === 'ok' && (
+                        <Text size="xs" data-testid="tracked-compare" data-dt={trackCmp.dT?.toFixed(3) ?? ''} data-dp={trackCmp.dP?.toFixed(3) ?? ''} data-step={trackCmp.stepName}>
+                          Latest sample · {trackCmp.stepName} · {trackCmp.elapsedMin.toFixed(1)} of {trackCmp.totalMin.toFixed(1)} min — ΔT {trackCmp.dT === null ? 'n/a' : `${trackCmp.dT >= 0 ? '+' : ''}${trackCmp.dT.toFixed(2)} K`}, ΔP {trackCmp.dP === null ? 'n/a' : `${trackCmp.dP >= 0 ? '+' : ''}${trackCmp.dP.toFixed(2)} bar`} from plan.{trackCmp.pressureNote ? ` ${trackCmp.pressureNote}` : ''}
+                        </Text>)}
+                      {trackCmp?.state === 'unavailable' && <Text size="xs" c="dimmed" data-testid="tracked-unavailable">{trackCmp.reason}</Text>}
+                      <Button size="xs" variant="light" color="gray" onClick={stopTracking} data-testid="plan-track-stop">Stop tracking</Button>
+                    </>
+                  ) : (
+                    <>
+                      <Text size="xs" data-testid="plan-track-state" data-state="off">Not tracking. Overview raises no plan alert for this run.</Text>
+                      {importedRun && <Text size="xs" c="dimmed">Imported run: the plan start is the sample under the time cursor{cur?.x != null ? ` (${cursorLabel})` : ' (none chosen yet)'}.</Text>}
+                      <Button size="xs" onClick={startTracking} data-testid="plan-track-start">{importedRun ? 'Track plan from the cursor' : 'Track this plan for the run'}</Button>
+                    </>)}
+                {trackMsg && <Text size="xs" c="red" data-testid="plan-track-error">{trackMsg}</Text>}
               </Stack>
             </Card>
           </Stack>

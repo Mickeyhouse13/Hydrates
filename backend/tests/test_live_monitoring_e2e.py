@@ -371,3 +371,108 @@ def test_f_real_server_loss_reports_disconnected(page, stack):
     page.get_by_test_id("alert-transport").wait_for(timeout=40000)
     assert page.get_by_test_id("status-transport").inner_text().lower() == "stream: disconnected"
     assert page.get_by_test_id("alert-transport").get_attribute("data-level") == "error"
+
+
+def _compare_attrs(page, testid):
+    el = page.get_by_test_id(testid)
+    el.wait_for(timeout=20000)
+    return {n: el.get_attribute(f"data-{n}") for n in ("dt", "dp", "step")}
+
+
+def test_g_tracked_plan_is_run_level_not_a_page_local_rehearsal(page, stack):
+    """Explicit plan tracking: Overview compares the run's own samples with the stored plan even with P-T closed; a rehearsal
+    alone never makes an Overview alert; unavailable states say why; the values agree after closing and reloading both pages."""
+    save_sim(page)
+    rid = _live_run_via_api(page, stack, "mon-plan")
+    _start_via_api(page, stack, rid)
+    time.sleep(4)
+
+    # 1. a rehearsal alone (plan clock running, nothing tracked) never creates an Overview alert or comparison
+    page.goto(stack.url + f"/pt-trajectory?run={rid}")
+    page.get_by_test_id("plan-track-state").wait_for(timeout=20000)
+    assert page.get_by_test_id("plan-track-state").get_attribute("data-state") == "off"
+    page.get_by_role("button", name="Start", exact=True).click()
+    page.get_by_label("T tolerance (K)").fill("0.05")
+    time.sleep(2)
+    page.goto(stack.url + f"/?run={rid}")
+    page.get_by_test_id("run-status-panel").wait_for(timeout=20000)
+    time.sleep(2)
+    assert page.get_by_test_id("plan-compare").count() == 0 and page.get_by_test_id("alert-plan").count() == 0
+
+    # 2. track the plan explicitly (a very tight temperature tolerance guarantees a known deviation from the demo plan)
+    page.goto(stack.url + f"/pt-trajectory?run={rid}")
+    page.get_by_label("T tolerance (K)").fill("0.05")
+    page.get_by_test_id("plan-track-start").click()
+    page.wait_for_function("document.querySelector('[data-testid=plan-track-state]')?.dataset.state === 'tracking'", timeout=15000)
+    page.get_by_test_id("tracked-compare").wait_for(timeout=20000)
+
+    # 3. close P-T entirely: Overview still shows the comparison and the tolerance alert, labelled as a comparison
+    page.goto(stack.url + f"/?run={rid}")
+    page.get_by_test_id("plan-compare-values").wait_for(timeout=20000)
+    page.get_by_test_id("alert-plan").wait_for(timeout=20000)
+    assert "not a safety limit" in page.get_by_test_id("alert-plan").inner_text()
+    assert page.get_by_test_id("alert-plan").get_attribute("data-level") == "warning"
+
+    # 4. finish the run so the latest sample is fixed, then both pages (reloaded) show the same numbers
+    assert page.request.post(f"{stack.url}/api/lab-runs/{rid}/finish", data={"final_notes": "x"}).status == 200
+    page.goto(stack.url + f"/?run={rid}")
+    ov = _compare_attrs(page, "plan-compare-values")
+    page.goto(stack.url + f"/pt-trajectory?run={rid}")
+    pt = _compare_attrs(page, "tracked-compare")
+    assert ov == pt and ov["dt"] not in ("", None)
+    page.reload()
+    assert _compare_attrs(page, "tracked-compare") == pt
+    page.goto(stack.url + f"/?run={rid}")
+    assert _compare_attrs(page, "plan-compare-values") == ov
+
+    # 5. the saved record lists it; stopping removes the comparison and the alert
+    tl = api(page, stack, f"/api/portal/runs/{rid}/timeline")["timeline"]
+    assert [i["kind"] for i in tl if i["kind"].startswith("plan_tracking")] == ["plan_tracking_started"]
+    page.goto(stack.url + f"/pt-trajectory?run={rid}")
+    page.get_by_test_id("plan-track-stop").click()
+    page.wait_for_function("document.querySelector('[data-testid=plan-track-state]')?.dataset.state === 'off'", timeout=15000)
+    page.goto(stack.url + f"/?run={rid}")
+    page.get_by_test_id("run-status-panel").wait_for(timeout=15000)
+    time.sleep(1.5)
+    assert page.get_by_test_id("plan-compare").count() == 0 and page.get_by_test_id("alert-plan").count() == 0
+
+
+def test_h_plan_comparison_unavailable_states_name_the_reason(page, stack):
+    save_sim(page)
+    rid = _live_run_via_api(page, stack, "mon-plan-na")
+    _start_via_api(page, stack, rid)
+    time.sleep(5)
+    short = [{"id": "s", "name": "Tiny", "t0C": 8, "t1C": 4, "p0Bar": 60, "p1Bar": 60, "minutes": 0.01}]     # 0.6 s plan window
+    r = page.request.post(f"{stack.url}/api/portal/runs/{rid}/plan-tracking",
+                          data={"request_id": "na1", "plan": short, "tol_t": 0.5, "tol_p": 2, "time_basis": "elapsed"})
+    assert r.status == 200, r.text()
+    page.goto(stack.url + f"/?run={rid}")
+    na = page.get_by_test_id("plan-compare-unavailable")
+    na.wait_for(timeout=20000)
+    assert "Plan comparison unavailable" in na.inner_text() and "outside the plan window" in na.inner_text()
+    time.sleep(1.5)
+    assert page.get_by_test_id("alert-plan").count() == 0                       # unavailable never alerts
+    # an imported-style origin is never guessed: a run on an elapsed axis accepts the explicit origin only when it lies in the data
+    bad = page.request.post(f"{stack.url}/api/portal/runs/{rid}/plan-tracking",
+                            data={"request_id": "na2", "plan": short, "tol_t": 0.5, "tol_p": 2, "time_basis": "elapsed", "origin_x": 1e7})
+    assert bad.status == 422 and bad.json()["code"] == "origin_outside_data"
+
+
+def test_i_imported_run_plan_origin_is_operator_aligned_never_guessed(page, stack):
+    save_fixture_csv(page, basis="Absolute")                                    # a known absolute basis: pressure is compared too
+    rid = start_review_run(page, "imported plan")
+    assert page.request.post(f"{stack.url}/api/lab-runs/{rid}/finish", data={"final_notes": "r"}).status == 200
+    page.goto(stack.url + f"/pt-trajectory?run={rid}&basis=timestamp")
+    page.get_by_test_id("plan-track-start").wait_for(timeout=20000)
+    page.get_by_test_id("plan-track-start").click()                              # no cursor chosen: refused, nothing saved
+    assert "never guessed" in page.get_by_test_id("plan-track-error").inner_text()
+    assert api(page, stack, f"/api/portal/runs/{rid}/plan-tracking")["tracking"] is None
+    page.goto(stack.url + f"/pt-trajectory?run={rid}&basis=timestamp&at={T0 + 60}")
+    page.get_by_test_id("plan-track-start").click()
+    page.wait_for_function("document.querySelector('[data-testid=plan-track-state]')?.dataset.state === 'tracking'", timeout=15000)
+    assert "aligned by the operator" in page.get_by_test_id("plan-track-state").inner_text()
+    saved = api(page, stack, f"/api/portal/runs/{rid}/plan-tracking")["tracking"]
+    assert saved["origin_kind"] == "operator_aligned" and saved["origin_x"] == T0 + 60 and saved["time_basis"] == "source_timestamp"
+    pt = _compare_attrs(page, "tracked-compare")
+    page.goto(stack.url + f"/?run={rid}&basis=timestamp")
+    assert _compare_attrs(page, "plan-compare-values") == pt

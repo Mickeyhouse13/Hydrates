@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import io
+import hashlib
 import json
 import urllib.parse
 import logging
@@ -346,6 +347,13 @@ def _timeline(exp, ctx: dict | None, steps: list[dict] | None) -> list[dict]:
             if a["resolved_utc"]:
                 items.append({"ts_utc": a["resolved_utc"], "source": "review", "kind": "review_flag_resolved", "step_index": None,
                               "detail": {"id": a["id"], "text": a["text"]}})
+        for h in _tracking(exp.id)["history"]:
+            items.append({"ts_utc": h["created_utc"], "source": "review", "kind": "plan_tracking_started", "step_index": None,
+                          "detail": {"plan_name": h["plan_name"], "plan_revision": h["plan_revision"], "tol_t": h["tol_t"], "tol_p": h["tol_p"],
+                                     "origin_kind": h["origin_kind"], "origin_x": h["origin_x"], "time_basis": h["time_basis"]}})
+            if h["stopped_utc"]:
+                items.append({"ts_utc": h["stopped_utc"], "source": "review", "kind": "plan_tracking_stopped", "step_index": None,
+                              "detail": {"plan_revision": h["plan_revision"]}})
     # chronological; entries with no wall timestamp (legacy experiment events) keep their recorded order after dated ones
     dated = sorted((i for i in items if i["ts_utc"]), key=lambda i: i["ts_utc"])
     return dated + [i for i in items if not i["ts_utc"]]
@@ -676,6 +684,104 @@ async def add_monitoring_annotation(key: str, body: dict = Body(...)):
 
 
 # ---------------------------------------------------------------------------
+# Plan tracking: an explicit, stored comparison target for a run (never an instrument command)
+# ---------------------------------------------------------------------------
+
+def _tracking_view(r: dict) -> dict:
+    return {"id": r["id"], "run_id": r["run_id"], "plan_revision": r["plan_revision"], "plan_name": r["plan_name"],
+            "plan": json.loads(r["plan_json"]), "tol_t": r["tol_t"], "tol_p": r["tol_p"], "time_basis": r["time_basis"],
+            "origin_x": r["origin_x"], "origin_kind": r["origin_kind"], "source_revision": r["source_revision"],
+            "created_utc": r["created_utc"], "stopped_utc": r["stopped_utc"], "active": r["stopped_utc"] is None}
+
+
+def _tracking(eid: str) -> dict:
+    hist = [_tracking_view(r) for r in _st().plan_tracking_history(eid)]
+    cur = next((h for h in reversed(hist) if h["active"]), None)
+    return {"tracking": cur, "history": hist}
+
+
+def _clean_plan(raw) -> list[dict] | None:
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 60:
+        return None
+    out = []
+    for i, st in enumerate(raw):
+        if not isinstance(st, dict):
+            return None
+        try:
+            v = {k: float(st[k]) for k in ("t0C", "t1C", "p0Bar", "p1Bar", "minutes")}
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not all(x == x and abs(x) < 1e6 for x in v.values()) or v["minutes"] <= 0:
+            return None
+        out.append({"id": str(st.get("id") or f"s{i + 1}")[:40], "name": str(st.get("name") or f"Step {i + 1}")[:80], **v})
+    return out
+
+
+@router.get("/runs/{key}/plan-tracking")
+async def get_plan_tracking(key: str):
+    exp, _ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    return _tracking(exp.id)
+
+
+@router.post("/runs/{key}/plan-tracking")
+async def start_plan_tracking(key: str, body: dict = Body(...)):
+    """Operator explicitly tracks a plan for this run. Simulated runs use the run start as the plan origin; any run whose
+    time axis comes from imported data needs an origin the operator aligned explicitly. Application database only."""
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    plan = _clean_plan(body.get("plan"))
+    if plan is None:
+        return _err("invalid_plan", "The plan needs 1-60 steps with numeric temperatures, pressures and a positive duration.", 422)
+    try:
+        tol_t, tol_p = float(body.get("tol_t")), float(body.get("tol_p"))
+    except (TypeError, ValueError):
+        return _err("invalid_tolerance", "Tolerances must be numbers.", 422)
+    if not (0 < tol_t < 100 and 0 < tol_p < 1000):
+        return _err("invalid_tolerance", "Tolerances must be positive and plausible.", 422)
+    tele = _telemetry(exp, ctx)
+    if not tele["available"] or tele["n_samples"] == 0:
+        return _err("no_samples", "This run has no samples to compare with a plan.", 409)
+    kind = tele["time_basis"]["kind"]
+    basis = "source_timestamp" if body.get("time_basis") in ("source_timestamp", "timestamp") else "elapsed"
+    if basis != kind:
+        return _err("time_basis_mismatch", f"This run's time axis is '{kind}'; the plan origin used '{basis}'.", 422)
+    if ctx is not None and body.get("source_revision") not in (None, ctx["source_revision"]):
+        return _err("revision_mismatch", f"This run is bound to source revision {ctx['source_revision']}.", 422)
+    simulated = tele.get("source_mode") == "SIMULATION" and kind == "elapsed"
+    if body.get("origin_x") is None:
+        if not simulated:
+            return _err("origin_required", "This run's time comes from imported data: align the plan start to a recorded time first.", 422)
+        origin, okind = 0.0, "run_start"
+    else:
+        try:
+            origin = float(body["origin_x"])
+        except (TypeError, ValueError):
+            return _err("invalid_origin", "origin_x must be a number.", 422)
+        xs = [x for x in (_x_of(s, kind) for s in tele["samples"]) if x is not None]
+        if not xs or not (min(xs) - 0.5 <= origin <= max(xs) + 0.5):
+            return _err("origin_outside_data", "The plan start must lie inside the run's recorded data.", 422)
+        okind = "operator_aligned"
+    canon = json.dumps({"plan": plan, "tol_t": tol_t, "tol_p": tol_p, "origin": origin, "basis": basis}, sort_keys=True)
+    rec = {"plan_revision": hashlib.sha256(canon.encode()).hexdigest()[:10], "plan_name": str(body.get("plan_name") or "")[:80] or None,
+           "plan_json": json.dumps(plan), "tol_t": tol_t, "tol_p": tol_p, "time_basis": basis, "origin_x": origin, "origin_kind": okind,
+           "source_revision": tele["bound_revision"]}
+    row, created = _st().start_plan_tracking(exp.id, ctx["run_id"] if ctx else None, rec, str(body.get("request_id") or "") or None)
+    return {"tracking": _tracking_view(row), "duplicate": not created, **_tracking(exp.id)}
+
+
+@router.delete("/runs/{key}/plan-tracking")
+async def stop_plan_tracking(key: str):
+    exp, _ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    _st().stop_plan_tracking(exp.id)
+    return _tracking(exp.id)
+
+
+# ---------------------------------------------------------------------------
 # Run package (extends the existing evidence archive)
 # ---------------------------------------------------------------------------
 
@@ -697,6 +803,8 @@ def package_extras(eid: str) -> dict[str, bytes]:
     add("run/run.json", "run_record", json.dumps(detail, indent=2, sort_keys=True, default=str).encode())
     add("run/timeline.json", "timeline", json.dumps(timeline, indent=2, default=str).encode())
     add("run/notes.json", "notes_and_flags", json.dumps(ann, indent=2).encode())
+    if _tracking(exp.id)["history"]:
+        add("run/plan_tracking.json", "plan_tracking", json.dumps(_tracking(exp.id)["history"], indent=2).encode())
     if tele["available"]:
         buf = io.StringIO()
         w = csv.writer(buf)
@@ -730,6 +838,8 @@ def package_extras(eid: str) -> dict[str, bytes]:
                    {"mode": detail["header"]["source_mode"], "bound_revision": None, "pressure_basis": "unknown"}),
         "time_basis": tele.get("time_basis"),
         "run_status": detail["header"]["run_status"], "timing": detail["summary"]["timing"],
+        "plan_tracking": [{k: h[k] for k in ("plan_revision", "plan_name", "tol_t", "tol_p", "time_basis", "origin_x", "origin_kind", "created_utc", "stopped_utc")}
+                          for h in _tracking(exp.id)["history"]],
         "monitoring_annotations": [{"id": a["id"], **a["monitor"]} for a in ann if a.get("monitor")],
         "review_summary": detail["summary"]["review_summary"], "needs_review": detail["review"]["needs_review"],
         "included_artifacts": included, "missing_artifacts": missing,

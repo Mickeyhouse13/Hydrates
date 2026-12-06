@@ -113,3 +113,11 @@ export interface TimelineItem {
 export interface MonitorSamples extends PortalTelemetry { n_window: number; reduced: boolean }
 
 export interface PortalError { error: string; code: string }
+
+/** A plan the operator explicitly tracks for a run (stored server-side; the P-T rehearsal clock is never stored). */
+export interface PlanTracking {
+  id: number; run_id: string | null; plan_revision: string; plan_name: string | null;
+  plan: { id: string; name: string; t0C: number; t1C: number; p0Bar: number; p1Bar: number; minutes: number; note?: string }[];
+  tol_t: number; tol_p: number; time_basis: 'elapsed' | 'source_timestamp'; origin_x: number; origin_kind: 'run_start' | 'operator_aligned';
+  source_revision: number | null; created_utc: string; stopped_utc: string | null; active: boolean;
+}

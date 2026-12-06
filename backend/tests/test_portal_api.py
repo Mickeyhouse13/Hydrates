@@ -440,3 +440,56 @@ async def test_large_record_is_paged_and_reduced_for_the_chart_but_the_package_k
     z = zipfile.ZipFile(io.BytesIO((await client.get(f"/api/portal/runs/{rid}/package")).content))
     csv_rows = z.read("run/samples.csv").decode().strip().splitlines()
     assert len(csv_rows) == n + 1                                               # header + every sample, no cap
+
+
+STEPS = [{"id": "a", "name": "Cool", "t0C": 8, "t1C": 4, "p0Bar": 60, "p1Bar": 60, "minutes": 1.0},
+         {"id": "b", "name": "Hold", "t0C": 4, "t1C": 4, "p0Bar": 60, "p1Bar": 70, "minutes": 2.0}]
+
+
+@pytest.mark.asyncio
+async def test_plan_tracking_is_explicit_validated_idempotent_and_listed_everywhere(client, bus, storage):
+    rid, eid, rev, _ = await finished_sim_run(client, bus)
+    base = f"/api/portal/runs/{rid}/plan-tracking"
+    assert (await client.get(base)).json() == {"tracking": None, "history": []}            # nothing tracked until the operator asks
+    body = {"request_id": "t1", "plan": STEPS, "plan_name": "demo", "tol_t": 0.5, "tol_p": 2, "time_basis": "elapsed", "source_revision": rev}
+    r = (await client.post(base, json=body)).json()
+    t = r["tracking"]
+    assert t["active"] and t["origin_kind"] == "run_start" and t["origin_x"] == 0 and t["source_revision"] == rev and len(t["plan"]) == 2
+    again = (await client.post(base, json={**body, "tol_t": 3})).json()
+    assert again["duplicate"] is True and again["tracking"]["id"] == t["id"] and again["tracking"]["tol_t"] == 0.5
+    assert (await client.get(base)).json()["tracking"]["plan_revision"] == t["plan_revision"]
+    # rejected inputs
+    bad = lambda **o: client.post(base, json={**body, "request_id": "x" + str(len(o)) + next(iter(o)), **o})
+    assert (await bad(plan=[])).json()["code"] == "invalid_plan"
+    assert (await bad(plan=[{**STEPS[0], "minutes": 0}])).json()["code"] == "invalid_plan"
+    assert (await bad(tol_t=0)).json()["code"] == "invalid_tolerance"
+    assert (await bad(time_basis="timestamp")).json()["code"] == "time_basis_mismatch"
+    assert (await bad(source_revision=rev + 9)).json()["code"] == "revision_mismatch"
+    assert (await bad(origin_x=1e9)).json()["code"] == "origin_outside_data"
+    # a new tracking closes the old one; stopping keeps the history
+    new = (await client.post(base, json={**body, "request_id": "t2", "tol_t": 1.0, "origin_x": 0.2})).json()
+    assert new["tracking"]["origin_kind"] == "operator_aligned" and new["tracking"]["id"] != t["id"]
+    assert [h["active"] for h in new["history"]] == [False, True]
+    stopped = (await client.delete(base)).json()
+    assert stopped["tracking"] is None and len(stopped["history"]) == 2
+    kinds = [i["kind"] for i in (await client.get(f"/api/portal/runs/{rid}/timeline")).json()["timeline"]]
+    assert kinds.count("plan_tracking_started") == 2 and kinds.count("plan_tracking_stopped") == 2
+    z = zipfile.ZipFile(io.BytesIO((await client.get(f"/api/portal/runs/{rid}/package")).content))
+    assert len(json.loads(z.read("run/plan_tracking.json"))) == 2
+    assert len(json.loads(z.read("run/MH100_RUN_PACKAGE_MANIFEST.json"))["plan_tracking"]) == 2
+    assert (await client.get("/api/portal/runs/nosuch/plan-tracking")).json()["code"] == "record_not_found"
+
+
+@pytest.mark.asyncio
+async def test_plan_tracking_for_an_imported_run_needs_an_operator_aligned_origin(client, bus, storage):
+    await save_source(client, CSV)
+    rid = await ready_run(client)
+    await client.post(f"/api/lab-runs/{rid}/start")
+    await client.post(f"/api/lab-runs/{rid}/finish", json={"final_notes": "r"})
+    t0 = 1772445600.0
+    base = f"/api/portal/runs/{rid}/plan-tracking"
+    body = {"request_id": "i1", "plan": STEPS, "tol_t": 0.5, "tol_p": 2, "time_basis": "timestamp"}
+    assert (await client.post(base, json=body)).json()["code"] == "origin_required"          # never guessed for imported data
+    assert (await client.post(base, json={**body, "request_id": "i2", "origin_x": t0 - 7200})).json()["code"] == "origin_outside_data"
+    ok = (await client.post(base, json={**body, "request_id": "i3", "origin_x": t0 + 30})).json()["tracking"]
+    assert ok["origin_kind"] == "operator_aligned" and ok["origin_x"] == t0 + 30 and ok["time_basis"] == "source_timestamp"

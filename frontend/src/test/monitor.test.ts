@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildSearch, deriveAlerts, detectGaps, formatX, monitorLink, nearestIndex, parseParams, pointsFromSamples, pointsFromTelemetry, type MonPoint, type PlanSnapshot } from '../utils/monitor';
+import { buildSearch, deriveAlerts, detectGaps, formatX, monitorLink, nearestIndex, parseParams, pointsFromSamples, pointsFromTelemetry, type MonPoint } from '../utils/monitor';
+import type { PlanComparison } from '../utils/planTracking';
 import type { NormalizedSample } from '../types/setup';
 import type { LabRun } from '../types/runControl';
 import type { PortalTelemetry } from '../types/portal';
@@ -11,7 +12,7 @@ const run = (over: Partial<LabRun['source']> = {}, status = 'running'): LabRun =
   source: { bound_revision: 3, active_revision: 3, mismatch: false, mode: 'SIMULATION', label: 'Simulation', pressure_basis: 'absolute', ...over },
 }) as unknown as LabRun;
 const base = { run: run(), points: [pt(0), pt(1)], basis: 'elapsed' as const, transport: 'connected' as const, sourceStatus: 'receiving', plan: null, nowMs: 100000 };
-const plan = (over: Partial<PlanSnapshot> = {}): PlanSnapshot => ({ runId: 'abc12345', savedMs: 99000, elapsedMin: 3, stepName: 'Step 2', tolT: 0.5, tolP: 2, dT: 1.2, dP: 0.4, setT: 4, setP: 50, atX: 77, ...over });
+const plan = (over: Record<string, unknown> = {}): PlanComparison => ({ state: 'ok', stepName: 'Step 2', elapsedMin: 3, totalMin: 10, tolT: 0.5, tolP: 2, dT: 1.2, dP: 0.4, setT: 4, setP: 50, atX: 77, pressureNote: null, planRevision: 'r1', ...over }) as PlanComparison;
 
 describe('monitoring URL state', () => {
   it('round-trips the run, window, basis and cursor', () => {
@@ -109,14 +110,14 @@ describe('overview alerts', () => {
     expect(g.detail).toMatch(/180 s/);
     expect(g.to).toBe('/thermal?run=abc12345&basis=elapsed&from=-120&to=420');
   });
-  it('labels a tolerance deviation as a comparison with the plan, and ignores stale or foreign plan data', () => {
+  it('labels a tolerance deviation as a comparison with the plan, and never alerts without tracked, usable data', () => {
     const a = deriveAlerts({ ...base, plan: plan() }).find((x) => x.id === 'plan')!;
     expect(a.title).toMatch(/plan tolerance/i);
     expect(a.detail).toMatch(/from the plan/);
     expect(a.detail).toMatch(/not a safety limit/);
     expect(a.to).toBe('/pt-trajectory?run=abc12345&basis=elapsed&at=77');
     expect(deriveAlerts({ ...base, plan: plan({ dT: 0.2, dP: 1 }) }).some((x) => x.id === 'plan')).toBe(false);          // within tolerance
-    expect(deriveAlerts({ ...base, plan: plan({ savedMs: 1000 }) }).some((x) => x.id === 'plan')).toBe(false);           // not fresh: input unavailable
-    expect(deriveAlerts({ ...base, plan: plan({ runId: 'other' }) }).some((x) => x.id === 'plan')).toBe(false);          // another run's plan
+    expect(deriveAlerts({ ...base, plan: { state: 'unavailable', reason: 'x', planRevision: 'r1' } }).some((x) => x.id === 'plan')).toBe(false);   // unavailable never alerts
+    expect(deriveAlerts({ ...base, plan: null }).some((x) => x.id === 'plan')).toBe(false);                                   // no tracking, no plan alert
   });
 });

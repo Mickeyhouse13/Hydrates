@@ -1,11 +1,11 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
-import type { PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection } from '../types/portal';
+import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection } from '../types/portal';
 
 const BASE = import.meta.env.VITE_API_URL || '';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; status: number; error: PortalError };
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Result<T>> {
+async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Result<T>> {
   let r: Response;
   try {
     r = await fetch(`${BASE}/api/portal${path}`, {
@@ -47,6 +47,11 @@ export const portalApi = {
   addMonitoringNote: (key: string, body: { text: string; request_id: string; chart: MonitorSelection['chart']; channel: MonitorSelection['channel'];
     time_basis: 'elapsed' | 'timestamp'; x_from: number; x_to: number; source_revision?: number | null }) =>
     call<{ annotation: Annotation; record: PortalRecord; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/monitoring-annotations`, body),
+  planTracking: (key: string) => call<{ tracking: PlanTracking | null; history: PlanTracking[] }>('GET', `/runs/${encodeURIComponent(key)}/plan-tracking`),
+  startPlanTracking: (key: string, body: { request_id: string; plan: unknown[]; plan_name?: string; tol_t: number; tol_p: number;
+    time_basis: 'elapsed' | 'timestamp'; origin_x?: number; source_revision?: number | null }) =>
+    call<{ tracking: PlanTracking; duplicate: boolean; history: PlanTracking[] }>('POST', `/runs/${encodeURIComponent(key)}/plan-tracking`, body),
+  stopPlanTracking: (key: string) => call<{ tracking: PlanTracking | null; history: PlanTracking[] }>('DELETE', `/runs/${encodeURIComponent(key)}/plan-tracking`),
   evidenceUrl: (key: string, path: string) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/evidence/file?path=${encodeURIComponent(path)}`,
   packageUrl: (key: string) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/package`,
 };
