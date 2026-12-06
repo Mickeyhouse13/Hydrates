@@ -321,3 +321,63 @@ async def test_portal_works_with_no_instrument_connection(client, bus, storage):
     assert (await client.post(f"/api/portal/runs/{rid}/notes", json={"text": "ok"})).status_code == 200
     assert Dead.touched == []
     bus.camera, bus.raman = real
+
+
+# --- Step 4: monitoring annotations -------------------------------------------------------------------------
+
+async def _mon(client, rid, **over):
+    body = {"request_id": "r1", "chart": "thermal", "channel": "both", "time_basis": "elapsed", "x_from": 0.1, "x_to": 0.3, "text": "excursion"}
+    return await client.post(f"/api/portal/runs/{rid}/monitoring-annotations", json={**body, **over})
+
+
+@pytest.mark.asyncio
+async def test_monitoring_annotation_is_validated_against_the_runs_data_and_idempotent(client, bus, storage):
+    rid, eid, rev, _ = await finished_sim_run(client, bus)
+    tele = (await client.get(f"/api/portal/runs/{rid}/telemetry")).json()
+    hi = max(s["t_run_s"] for s in tele["samples"])
+    r = await _mon(client, rid, x_from=0.1, x_to=min(hi, 0.5), source_revision=rev)
+    assert r.status_code == 200
+    a = r.json()["annotation"]
+    assert a["kind"] == "note" and a["monitor"]["run_id"] == rid and a["monitor"]["source_revision"] == rev
+    assert a["monitor"]["chart"] == "thermal" and a["monitor"]["time_basis"] == "elapsed" and a["monitor"]["selection"] in ("interval", "point")
+    assert a["created_utc"] and a["monitor"]["link"].startswith("/thermal?") and f"run={rid}" in a["monitor"]["link"] and "from=0.100" in a["monitor"]["link"]
+    again = (await _mon(client, rid, x_from=0.1, x_to=0.2, text="changed on retry")).json()
+    assert again["duplicate"] is True and again["annotation"]["id"] == a["id"] and again["annotation"]["text"] == "excursion"
+    assert len([x for x in _annotations_of(storage, eid)]) == 1
+    point = (await _mon(client, rid, request_id="r2", x_from=0.2, x_to=0.2)).json()["annotation"]["monitor"]
+    assert point["selection"] == "point"
+    # rejected: outside the data, backwards, wrong basis, wrong revision, bad chart, empty text
+    assert (await _mon(client, rid, request_id="r3", x_from=hi + 100, x_to=hi + 101)).json()["code"] == "selection_outside_data"
+    assert (await _mon(client, rid, request_id="r4", x_from=0.3, x_to=0.1)).json()["code"] == "invalid_selection"
+    assert (await _mon(client, rid, request_id="r5", time_basis="timestamp")).json()["code"] == "time_basis_mismatch"
+    assert (await _mon(client, rid, request_id="r6", source_revision=rev + 9)).json()["code"] == "revision_mismatch"
+    assert (await _mon(client, rid, request_id="r7", chart="nope")).status_code == 422
+    assert (await _mon(client, rid, request_id="r8", text="  ")).status_code == 422
+    assert len(_annotations_of(storage, eid)) == 2
+    # the timeline and the package carry it, with the link that reopens the interval
+    tl = (await client.get(f"/api/portal/runs/{rid}/timeline")).json()["timeline"]
+    item = [i for i in tl if i["kind"] == "monitor_note"]
+    assert len(item) == 2 and item[0]["detail"]["monitor"]["link"].startswith("/thermal?")
+    z = zipfile.ZipFile(io.BytesIO((await client.get(f"/api/portal/runs/{rid}/package")).content))
+    notes = json.loads(z.read("run/notes.json"))
+    assert [n["monitor"]["x_from"] for n in notes] == [0.1, 0.2]
+    man = json.loads(z.read("run/MH100_RUN_PACKAGE_MANIFEST.json"))
+    assert [m["id"] for m in man["monitoring_annotations"]] == [n["id"] for n in notes]
+
+
+def _annotations_of(storage, eid):
+    return storage.list_annotations(eid)
+
+
+@pytest.mark.asyncio
+async def test_imported_review_annotations_use_source_timestamps(client, bus, storage):
+    await save_source(client, CSV)
+    rid = await ready_run(client)
+    await client.post(f"/api/lab-runs/{rid}/start")
+    await client.post(f"/api/lab-runs/{rid}/finish", json={"final_notes": "r"})
+    t0 = 1772445600.0                                               # 2026-03-02T10:00:00Z
+    ok = await _mon(client, rid, time_basis="timestamp", x_from=t0 + 30, x_to=t0 + 60)
+    assert ok.status_code == 200 and ok.json()["annotation"]["monitor"]["time_basis"] == "source_timestamp"
+    assert "basis=timestamp" in ok.json()["annotation"]["monitor"]["link"]
+    assert (await _mon(client, rid, request_id="x", time_basis="elapsed", x_from=0, x_to=1)).json()["code"] == "time_basis_mismatch"
+    assert (await _mon(client, rid, request_id="y", time_basis="timestamp", x_from=t0 - 3600, x_to=t0 - 3000)).json()["code"] == "selection_outside_data"

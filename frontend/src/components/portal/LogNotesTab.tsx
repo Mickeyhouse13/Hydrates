@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Textarea } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, Group, Loader, Stack, Text, Textarea } from '@mantine/core';
 import { IconFlag, IconNote } from '@tabler/icons-react';
+import { Link } from 'react-router-dom';
 import { portalApi } from '../../utils/portalApi';
 import type { PortalRecord, TimelineItem } from '../../types/portal';
 import { fmtTs } from './format';
@@ -89,6 +90,7 @@ export function LogNotesTab({ recKey, rec, version, onChanged }: Props) {
                 <Text size="xs" c="dimmed" w={150} style={{ flexShrink: 0 }}>{i.ts_utc ? fmtTs(i.ts_utc) : 'no wall-clock time'}</Text>
                 <Badge size="sm" variant="light" color={d.color} style={{ flexShrink: 0 }}>{d.label}</Badge>
                 <Text size="sm" style={{ minWidth: 0, wordBreak: 'break-word' }}>{d.text}</Text>
+                {d.link && <Anchor component={Link} to={d.link} size="xs" style={{ whiteSpace: 'nowrap', flexShrink: 0 }} data-testid="log-open-chart">Open chart interval</Anchor>}
               </Group>
             );
           })}

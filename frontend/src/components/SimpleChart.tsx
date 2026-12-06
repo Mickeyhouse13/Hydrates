@@ -22,6 +22,8 @@ interface Props {
   xMin?: number;
   xMax?: number;
   title?: string;
+  /** a vertical time cursor (x in the chart's own x units) with an optional caption */
+  cursor?: { x: number; label?: string } | null;
 }
 
 function niceTicks(lo: number, hi: number, n = 5): number[] {
@@ -36,7 +38,7 @@ function niceTicks(lo: number, hi: number, n = 5): number[] {
 
 let chartCounter = 0;
 
-export function SimpleChart({ series, xLabel, yLabel, height = 280, yMin, yMax, xMin, xMax, title }: Props) {
+export function SimpleChart({ series, xLabel, yLabel, height = 280, yMin, yMax, xMin, xMax, title, cursor }: Props) {
   const clipId = useMemo(() => `sc-clip-${++chartCounter}`, []);
   const legendRows = Math.ceil(series.length / 3);
   const W = 640, H = height, M = { l: 52, r: 14, t: (title ? 26 : 8) + legendRows * 15, b: 40 };
@@ -87,6 +89,12 @@ export function SimpleChart({ series, xLabel, yLabel, height = 280, yMin, yMax, 
             points={s.x.map((x, i) => `${px(x).toFixed(1)},${py(s.y[i]).toFixed(1)}`).join(' ')}
           />
         ),
+      )}
+      {cursor && cursor.x >= x0 && cursor.x <= x1 && (
+        <g data-testid="chart-cursor" data-x={cursor.x}>
+          <line x1={px(cursor.x)} x2={px(cursor.x)} y1={M.t} y2={H - M.b} stroke="#212529" strokeWidth={1.5} strokeDasharray="3 3" />
+          {cursor.label && <text x={Math.min(px(cursor.x) + 4, W - 80)} y={M.t + 11} fontSize={10} fill="currentColor">{cursor.label}</text>}
+        </g>
       )}
       </g>
       {series.map((s, i) => (

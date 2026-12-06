@@ -81,12 +81,12 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<Layout mode={mode} connected={connected} transport={transport} source={source} />}>
-            <Route index element={<Overview frames={legacyFrames} mode={mode} run={runCtx.run} />} />
+            <Route index element={<Overview frames={legacyFrames} mode={mode} run={runCtx.run} source={source} transport={transport} />} />
             <Route path="/imaging" element={<LiveImaging mode={mode} />} />
             <Route path="/raman" element={<Raman />} />
             <Route path="/hydrodynamics" element={<Hydrodynamics frames={legacyFrames} />} />
             <Route path="/hydrate" element={<HydrateGrowth frames={legacyFrames} />} />
-            <Route path="/thermal" element={<ThermalPressure frames={legacyFrames} />} />
+            <Route path="/thermal" element={<ThermalPressure frames={legacyFrames} source={source} run={runCtx.run} />} />
             <Route path="/experiments" element={<Experiments />} />
             <Route path="/experiments/:key" element={<Experiments />} />
             <Route path="/protocols" element={<RunControl ctx={runCtx} source={source} frames={legacyFrames} mode={mode} />} />

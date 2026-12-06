@@ -21,6 +21,13 @@ export interface PortalRow {
 export interface Annotation {
   id: number; kind: 'note' | 'flag'; text: string; flag_type: string | null;
   created_utc: string; resolved_utc: string | null; open: boolean;
+  /** present when the note was pinned to a monitoring chart selection */
+  monitor?: MonitorSelection;
+}
+
+export interface MonitorSelection {
+  run_id: string | null; source_revision: number | null; chart: 'thermal' | 'pt' | 'overview'; channel: 'temperature' | 'pressure' | 'both';
+  time_basis: 'elapsed' | 'source_timestamp'; selection: 'point' | 'interval'; x_from: number; x_to: number; link: string;
 }
 
 export interface PortalStep {
@@ -101,5 +108,7 @@ export interface TimelineItem {
   ts_utc: string | null; source: 'run' | 'experiment' | 'review'; kind: string; step_index: number | null;
   detail: Record<string, unknown>;
 }
+
+export interface MonitorSamples extends PortalTelemetry { n_window: number; reduced: boolean }
 
 export interface PortalError { error: string; code: string }

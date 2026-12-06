@@ -1,7 +1,12 @@
 /** Pure helpers of the Experimental Portal (kept out of the component files so they can be unit tested). */
 import type { PortalSample, PortalTelemetry, TimelineItem } from '../../types/portal';
 
-export function describe(i: TimelineItem): { label: string; text: string; color: string } {
+const PAGE_NAME: Record<string, string> = { thermal: 'Thermal & Pressure', pt: 'P-T Trajectory', overview: 'Overview' };
+function fmtMonitorX(x: number, basis: string): string {
+  return basis === 'source_timestamp' ? new Date(x * 1000).toISOString().replace('.000Z', 'Z') : `${+x.toFixed(1)} s`;
+}
+
+export function describe(i: TimelineItem): { label: string; text: string; color: string; link?: string } {
   const d = i.detail as Record<string, unknown>;
   const s = (k: string) => (d[k] === undefined || d[k] === null ? '' : String(d[k]));
   switch (i.kind) {
@@ -17,6 +22,12 @@ export function describe(i: TimelineItem): { label: string; text: string; color:
     case 'finished': return { label: 'Run finished', text: s('final_notes'), color: 'blue' };
     case 'interrupted': return { label: 'Run interrupted', text: s('reason'), color: 'red' };
     case 'deviation': return { label: `Deviation (step ${(i.step_index ?? 0) + 1})`, text: `${s('title')}: ${s('deviation')}`, color: 'orange' };
+    case 'monitor_note': {
+      const m = d.monitor as { chart: string; channel: string; time_basis: string; selection: string; x_from: number; x_to: number; link: string; source_revision: number | null } | null;
+      if (!m) return { label: 'Chart note', text: s('text'), color: 'indigo' };
+      const when = m.selection === 'point' ? `at ${fmtMonitorX(m.x_from, m.time_basis)}` : `${fmtMonitorX(m.x_from, m.time_basis)} → ${fmtMonitorX(m.x_to, m.time_basis)}`;
+      return { label: 'Chart note', text: `${s('text')} — ${PAGE_NAME[m.chart] ?? m.chart}, ${m.channel === 'both' ? 'temperature and pressure' : m.channel}, ${when}, source revision ${m.source_revision ?? '—'}`, color: 'indigo', link: m.link };
+    }
     case 'review_note': return { label: 'Review note', text: s('text'), color: 'indigo' };
     case 'review_flag': return { label: 'Flagged for review', text: s('text'), color: 'orange' };
     case 'review_flag_resolved': return { label: 'Flag resolved', text: s('text'), color: 'green' };

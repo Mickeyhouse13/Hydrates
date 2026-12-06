@@ -12,11 +12,14 @@ import {
   Table, Progress, TextInput, ActionIcon, Tooltip,
 } from '@mantine/core';
 import { Link } from 'react-router-dom';
+import { Slider } from '@mantine/core';
 import { IconAlertTriangle, IconPlayerPlay, IconPlayerPause, IconRefresh, IconDownload, IconPlus, IconTrash } from '@tabler/icons-react';
 import { SimpleChart, type ChartSeries } from '../components/SimpleChart';
 import type { Mode } from '../types';
 import type { SourceData } from '../hooks/useSourceData';
-import { RunContextBadge } from '../components/RunContextBadge';
+import { MonitorBar } from '../components/monitor/MonitorBar';
+import { useMonitorData, useMonitorParams } from '../hooks/useMonitorData';
+import { formatX, pointsFromSamples, publishPlan, type Basis, type PlanSnapshot } from '../utils/monitor';
 import { inRunWindowMs, samplesInRunWindow } from '../utils/runWindow';
 import type { LabRun } from '../types/runControl';
 import {
@@ -45,6 +48,9 @@ interface Rec {
   runId: string | null;
   /** source configuration revision the sample belongs to (never mix revisions inside a run's view) */
   rev?: number | null;
+  /** the sample's own observation time on the shared monitoring axis (see utils/monitor): never the plan clock */
+  x?: number | null;
+  obsMs?: number | null;
 }
 
 const STATUS_COLOR: Record<TrackStatus, string> = { 'on-track': 'green', warning: 'yellow', out: 'red' };
@@ -54,7 +60,7 @@ const fmt = (v: number | null, d = 2) => (v === null || !Number.isFinite(v) ? '�
 
 function Kpi({ label, value, unit, sub, badge }: { label: string; value: string; unit?: string; sub?: string; badge?: { text: string; color: string } }) {
   return (
-    <Card withBorder p="sm">
+    <Card withBorder p="sm" data-testid={`kpi-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`}>
       <Text size="xs" c="dimmed" tt="uppercase" fw={600}>{label}</Text>
       <Group gap={4} align="baseline">
         <Text size="xl" fw={700}>{value}</Text>
@@ -65,7 +71,10 @@ function Kpi({ label, value, unit, sub, badge }: { label: string; value: string;
   );
 }
 
-export function PTTrajectory({ source, runId, mode, run = null }: Props) {
+export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props) {
+  const [params, updateParams] = useMonitorParams();
+  const data = useMonitorData(source, ctxRun, params);
+  const run = data.run;
   const [preset, setPreset] = useState<string>('paper');
   const [plan, setPlan] = useState<PlanStep[]>(PAPER_PLAN);
   const [running, setRunning] = useState(false);
@@ -74,22 +83,41 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
   const [tolT, setTolT] = useState<number>(0.5);
   const [tolP, setTolP] = useState<number>(2);
   const [rec, setRec] = useState<Rec[]>([]);
-  const [windowed, setWindowed] = useState(true);
+  const windowed = params.only;
 
   const latest = source.latest;
   const isCsv = source.mode === 'CSV_IMPORT';
-  const eqOk = source.active?.config.equilibrium_gate.usable ?? false;   // equilibrium needs a known absolute basis
+  const review = data.review;
+  const isStatic = isCsv || review;
+  const eqOk = review ? data.pressureBasis === 'absolute' : (source.active?.config.equilibrium_gate.usable ?? false);   // equilibrium needs a known absolute basis
+  const eqReason = review ? `The saved run's pressure basis is ${data.pressureBasis ?? 'unknown'}; the equilibrium curve needs a known absolute pressure.` : (source.active?.config.equilibrium_gate.reason ?? '');
   const latestRef = useRef(latest);
   latestRef.current = latest;
   const windowSamples = useMemo(() => (windowed ? samplesInRunWindow(source.samples, run) : source.samples), [windowed, source.samples, run]);
-  const csvRec = useMemo<Rec[]>(() => (isCsv ? windowSamples.map((x) => {
-    const e = (x.elapsed_s ?? 0) / 60;
-    const spn = setpointAt(plan, e);
-    return { wall: x.source_timestamp_utc ? Date.parse(x.source_timestamp_utc) : 0, elapsedMin: e, running: true, tC: x.rail_temperature_c,
-      pBar: x.upstream_pressure_bar, spT: spn?.tC ?? null, spP: spn?.pBar ?? null, stepName: spn ? plan[spn.stepIndex].name : '', runId: null, rev: x.config_revision };
-  }) : []), [isCsv, windowSamples, plan]);
+  const csvRec = useMemo<Rec[]>(() => {
+    if (review) {                                                  // a saved run opened from the portal: its own record, not the active source
+      return data.points.filter((pt) => pt.tC !== null && pt.pBar !== null).map((pt) => {
+        const e = (pt.elapsedS ?? 0) / 60;
+        const spn = setpointAt(plan, e);
+        return { wall: pt.obsMs ?? 0, elapsedMin: e, running: true, tC: pt.tC!, pBar: pt.pBar!, spT: spn?.tC ?? null, spP: spn?.pBar ?? null,
+          stepName: spn ? plan[spn.stepIndex].name : '', runId: run?.run_id ?? null, rev: pt.rev, x: pt.x, obsMs: pt.obsMs };
+      });
+    }
+    if (!isCsv) return [];
+    const xs = pointsFromSamples(windowSamples, run).points;
+    return windowSamples.map((x, i) => {
+      const e = (x.elapsed_s ?? 0) / 60;
+      const spn = setpointAt(plan, e);
+      return { wall: x.source_timestamp_utc ? Date.parse(x.source_timestamp_utc) : 0, elapsedMin: e, running: true, tC: x.rail_temperature_c,
+        pBar: x.upstream_pressure_bar, spT: spn?.tC ?? null, spP: spn?.pBar ?? null, stepName: spn ? plan[spn.stepIndex].name : '', runId: null, rev: x.config_revision,
+        x: xs[i]?.x ?? null, obsMs: xs[i]?.obsMs ?? null };
+    });
+  }, [review, isCsv, data.points, windowSamples, plan, run]);
   const planRef = useRef(plan);
   planRef.current = plan;
+  const reviewRef = useRef(review);
+  const runRef = useRef(run);
+  useEffect(() => { reviewRef.current = review; runRef.current = run; });
   const lastTick = useRef<number>(performance.now());
 
   // 1 Hz clock: advance plan time (when running) and record the trajectory
@@ -100,12 +128,13 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
       lastTick.current = now;
       setElapsedMin((e) => (running ? Math.min(e + dtMin, totalMinutes(planRef.current)) : e));
       const f = latestRef.current;
-      if (!f || isCsv) return;
+      if (!f || isCsv || reviewRef.current) return;
       const tC = f.rail_temperature_c, pBar = f.upstream_pressure_bar;
+      const px = pointsFromSamples([f], runRef.current).points[0];
       setRec((r) => {
         const e = running ? Math.min((r.at(-1)?.elapsedMin ?? 0) + dtMin, totalMinutes(planRef.current)) : (r.at(-1)?.elapsedMin ?? 0);
         const sp = setpointAt(planRef.current, e);
-        const next = [...r, { wall: Date.now(), elapsedMin: e, running, tC, pBar, spT: sp?.tC ?? null, spP: sp?.pBar ?? null, stepName: sp ? planRef.current[sp.stepIndex].name : '', runId, rev: f.config_revision }];
+        const next = [...r, { wall: Date.now(), elapsedMin: e, running, tC, pBar, spT: sp?.tC ?? null, spP: sp?.pBar ?? null, stepName: sp ? planRef.current[sp.stepIndex].name : '', runId, rev: f.config_revision, x: px?.x ?? null, obsMs: px?.obsMs ?? null }];
         return next.length > MAX_REC ? next.slice(next.length - MAX_REC) : next;
       });
     }, 1000);
@@ -113,14 +142,46 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
   }, [running, speed, isCsv, runId]);
 
   const total = totalMinutes(plan);
-  const sp = setpointAt(plan, isCsv ? (latest?.elapsed_s ?? 0) / 60 : elapsedMin);
-  const tC = latest ? latest.rail_temperature_c : null;
-  const pBar = latest ? latest.upstream_pressure_bar : null;
-  const dT = tC !== null && sp ? tC - sp.tC : null;
-  const dP = pBar !== null && sp ? pBar - sp.pBar : null;
+  const recView = useMemo(() => (windowed && run?.started_utc ? rec.filter((r) => r.runId === runId && r.rev === run.source.bound_revision && inRunWindowMs(r.wall, run)) : rec), [rec, windowed, run, runId]);
+  const series = isStatic ? csvRec : recView;
+  const runRec = isStatic ? csvRec : recView.filter((r) => r.running || r.elapsedMin > 0);
+  const lastRec = review ? (csvRec.at(-1) ?? null) : null;
+
+  // The plan clock and the current step follow the clock (or the latest sample for a static record), never the time cursor.
+  const sp = setpointAt(plan, review ? (lastRec?.elapsedMin ?? 0) : isCsv ? (latest?.elapsed_s ?? 0) / 60 : elapsedMin);
+  const latestT = review ? (lastRec?.tC ?? null) : latest ? latest.rail_temperature_c : null;
+  const latestP = review ? (lastRec?.pBar ?? null) : latest ? latest.upstream_pressure_bar : null;
+
+  // Time cursor: inspect one recorded sample. Only the measured values below follow it.
+  const cursorX = params.at;
+  let ci = -1;
+  if (cursorX !== null) {
+    let best = Infinity;
+    runRec.forEach((r, i) => { if (r.x != null && Math.abs(r.x - cursorX) < best) { best = Math.abs(r.x - cursorX); ci = i; } });
+  }
+  const cur = ci >= 0 ? runRec[ci] : null;
+  const tC = cur ? cur.tC : latestT;
+  const pBar = cur ? cur.pBar : latestP;
+  const spT = cur ? cur.spT : sp?.tC ?? null;
+  const spP = cur ? cur.spP : sp?.pBar ?? null;
+  const dT = tC !== null && spT !== null ? tC - spT : null;
+  const dP = pBar !== null && spP !== null ? pBar - spP : null;
   const stT = trackStatus(dT, tolT), stP = trackStatus(dP, tolP);
   const sub = eqOk && tC !== null && pBar !== null ? subcoolingK(tC, pBar) : null;
   const inZone = eqOk && tC !== null && pBar !== null ? pBar > peqBar(tC) : null;
+  const basis: Basis = data.basis;
+  // Publish the live comparison with the plan (latest sample, never the cursor) so Overview can flag a deviation.
+  const snap = useRef<PlanSnapshot | null>(null);
+  useEffect(() => {
+    const dTl = latestT !== null && sp ? latestT - sp.tC : null, dPl = latestP !== null && sp ? latestP - sp.pBar : null;
+    snap.current = { runId: run?.run_id ?? null, savedMs: 0, elapsedMin, stepName: sp ? plan[sp.stepIndex].name : '', tolT, tolP, dT: dTl, dP: dPl,
+      setT: sp?.tC ?? null, setP: sp?.pBar ?? null, atX: runRec.at(-1)?.x ?? null };
+  });
+  useEffect(() => {
+    const id = setInterval(() => { if (snap.current && !reviewRef.current) publishPlan({ ...snap.current, savedMs: Date.now() }); }, 2000);
+    return () => clearInterval(id);
+  }, []);
+  const cursorLabel = cur && cur.x != null ? formatX(cur.x, basis) : null;
 
   const curve = useMemo(() => equilibriumCurve(0, 18), []);
   const prof = useMemo(() => samplePlan(plan, 300), [plan]);
@@ -139,10 +200,7 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
     return { x, y };
   }, [plan]);
 
-  const recView = useMemo(() => (windowed && run?.started_utc ? rec.filter((r) => r.runId === runId && r.rev === run.source.bound_revision && inRunWindowMs(r.wall, run)) : rec), [rec, windowed, run, runId]);
-  const series = isCsv ? csvRec : recView;
   const trace = series.slice(-1500);
-  const runRec = isCsv ? csvRec : recView.filter((r) => r.running || r.elapsedMin > 0);
   const diagram: ChartSeries[] = [
     ...(eqOk ? [
       { label: 'Hydrate-stable region', x: curve.tC, y: curve.pBar, color: '#1c7ed6', style: 'area' as const },
@@ -152,7 +210,7 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
     { label: 'Measured trace', x: trace.map((r) => r.tC), y: trace.map((r) => r.pBar), color: '#e03131' },
   ];
   if (sp) diagram.push({ label: 'Setpoint now', x: [sp.tC], y: [sp.pBar], color: '#1c7ed6', style: 'points' });
-  if (tC !== null && pBar !== null) diagram.push({ label: 'Measured now', x: [tC], y: [pBar], color: '#e03131', style: 'points' });
+  if (tC !== null && pBar !== null) diagram.push({ label: cur ? 'Measured at cursor' : 'Measured now', x: [tC], y: [pBar], color: '#e03131', style: 'points' });
   const allT = [...(eqOk ? curve.tC : []), ...planPath.x, ...trace.map((r) => r.tC)];
   const allP = [...planPath.y, ...trace.map((r) => r.pBar)];
 
@@ -206,44 +264,67 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
         The plan is a target path. It is never sent to the TEC controller, pumps or back-pressure regulator, which run independently with their own interlocks.
         Deviations show how far the instrument is from the plan. The equilibrium curve is an indicative fit (≈273–286 K), not the repository's validated model.
       </Alert>
-      <RunContextBadge run={run} windowed={windowed} onWindowedChange={setWindowed} />
+      <MonitorBar data={data} params={params} onOnly={(v) => updateParams({ only: v })} here="/pt-trajectory" />
       <Text size="xs" c="dimmed" data-testid="pt-data-info" data-count={series.length}
         data-revisions={[...new Set(series.map((r) => r.rev ?? 'none'))].sort().join(',')}
         data-first-ms={series.length ? series[0].wall : ''} data-last-ms={series.length ? series[series.length - 1].wall : ''}
-        data-first-source-ts={isCsv ? (windowSamples[0]?.source_timestamp_utc ?? '') : ''}
-        data-last-source-ts={isCsv ? (windowSamples[windowSamples.length - 1]?.source_timestamp_utc ?? '') : ''}>
-        {windowed && run?.started_utc ? `Showing ${series.length} samples of run ${run.run_id}'s window` : `Showing ${series.length} samples (all data)`}
+        data-first-source-ts={isCsv ? (windowSamples[0]?.source_timestamp_utc ?? '') : review && basis === 'timestamp' && series[0]?.obsMs ? new Date(series[0].obsMs).toISOString() : ''}
+        data-last-source-ts={isCsv ? (windowSamples[windowSamples.length - 1]?.source_timestamp_utc ?? '') : review && basis === 'timestamp' && series.at(-1)?.obsMs ? new Date(series.at(-1)!.obsMs!).toISOString() : ''}
+        data-review={String(review)}>
+        {review ? `Showing ${series.length} samples of the saved record${run ? ` of run ${run.run_id}` : ''}` : windowed && run?.started_utc ? `Showing ${series.length} samples of run ${run.run_id}'s window` : `Showing ${series.length} samples (all data)`}
       </Text>
-      {run && run.source.mismatch && run.status !== 'ended' && (
+      {run && !review && run.source.mismatch && run.status !== 'ended' && (
         <Alert color="orange" variant="light" title="Source differs from this run's bound revision" data-testid="pt-run-mismatch">
           Run {run.run_id} is bound to source revision {run.source.bound_revision}, but revision {run.source.active_revision ?? 'none'} is active.
           The data below comes from the active source and is not attributed to the run.
         </Alert>
       )}
-      {source.status === 'no-source' && (
+      {source.status === 'no-source' && !review && (
         <Alert color="blue" variant="light" title="No source is active" data-testid="pt-no-source">
           Measured values come from the active configuration. <Link to="/setup">Open Instrument Setup</Link> to choose a source.
         </Alert>
       )}
-      {source.active && !eqOk && (
+      {(review || source.active) && !eqOk && data.state !== 'loading' && (
         <Alert color="yellow" variant="light" title="Equilibrium hidden" data-testid="pt-no-eq">
-          {source.active.config.equilibrium_gate.reason}
+          {eqReason}
         </Alert>
       )}
 
       <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }}>
-        <Kpi label="T rail" value={fmt(tC)} unit="°C" sub={`setpoint ${fmt(sp?.tC ?? null)} °C`} />
+        <Kpi label="T rail" value={fmt(tC)} unit="°C" sub={`setpoint ${fmt(spT)} °C`} />
         <Kpi label="ΔT vs plan" value={fmt(dT)} unit="K" badge={stT ? { text: `${stT} (±${tolT} K)`, color: STATUS_COLOR[stT] } : undefined} />
-        <Kpi label="P upstream" value={fmt(pBar)} unit="bar" sub={`setpoint ${fmt(sp?.pBar ?? null, 1)} bar`} />
+        <Kpi label="P upstream" value={fmt(pBar)} unit="bar" sub={`setpoint ${fmt(spP, 1)} bar`} />
         <Kpi label="ΔP vs plan" value={fmt(dP)} unit="bar" badge={stP ? { text: `${stP} (±${tolP} bar)`, color: STATUS_COLOR[stP] } : undefined} />
         <Kpi label="Subcooling" value={fmt(sub)} unit="K" sub={pBar !== null ? `T_eq ${fmt(equilibriumTempC(pBar))} °C @ P` : ' '} />
         <Kpi label="Phase region" value={inZone === null ? '—' : inZone ? 'Stable' : 'Outside'} sub={eqOk ? 'hydrate stability' : 'needs absolute pressure basis'}
           badge={inZone === null ? undefined : { text: inZone ? 'hydrate-stable' : 'no hydrate', color: inZone ? 'blue' : 'gray' }} />
       </SimpleGrid>
 
+      <Card withBorder p="sm" data-testid="pt-cursor-card">
+        <Group justify="space-between" mb={4}>
+          <Text fw={600} size="sm">Time cursor</Text>
+          <Group gap="xs">
+            <Button size="compact-xs" variant="light" aria-label="Previous sample" data-testid="pt-cursor-prev" disabled={runRec.length === 0}
+              onClick={() => { const i = Math.max(0, (ci < 0 ? runRec.length : ci) - 1); if (runRec[i]?.x != null) updateParams({ at: runRec[i].x, basis }); }}>‹ Prev</Button>
+            <Button size="compact-xs" variant="light" aria-label="Next sample" data-testid="pt-cursor-next" disabled={runRec.length === 0 || ci < 0}
+              onClick={() => { const i = Math.min(runRec.length - 1, ci + 1); if (runRec[i]?.x != null) updateParams({ at: runRec[i].x, basis }); }}>Next ›</Button>
+            <Button size="compact-xs" variant="subtle" disabled={cur === null} onClick={() => updateParams({ at: null })} data-testid="pt-cursor-latest">Return to latest</Button>
+          </Group>
+        </Group>
+        {runRec.length > 1 && (
+          <Slider size="sm" min={0} max={runRec.length - 1} step={1} value={Math.max(ci, 0)} label={null} aria-label="Scrub through recorded samples" data-testid="pt-cursor-slider"
+            onChange={(i) => { if (runRec[i]?.x != null) updateParams({ at: runRec[i].x, basis }); }} />
+        )}
+        <Text size="xs" mt={4} data-testid="pt-cursor" data-active={String(cur !== null)} data-x={cur?.x ?? ''} data-t={cur?.tC ?? ''} data-p={cur?.pBar ?? ''} data-index={ci}
+          data-obs-ms={cur?.obsMs ?? ''}>
+          {cur ? `Inspecting the sample observed ${cursorLabel}${cur.obsMs ? ` (${new Date(cur.obsMs).toISOString()})` : ''}: ${fmt(cur.tC)} °C, ${fmt(cur.pBar)} bar. These values are not the latest; the plan clock and step are unchanged.`
+            : 'Showing the latest sample. Move the slider or use Prev / Next to inspect an earlier one.'}
+        </Text>
+      </Card>
+
       <Grid>
         <Grid.Col span={{ base: 12, lg: 8 }}>
-          <Card withBorder>
+          <Card withBorder data-testid="pt-diagram" data-point-kind={cur ? 'cursor' : 'latest'} data-point-t={tC ?? ''} data-point-p={pBar ?? ''}>
             <SimpleChart title="P-T phase diagram" series={diagram} xLabel="Temperature (°C)" yLabel="Pressure (bar)"
               xMin={Math.min(0, ...allT)} xMax={Math.max(18, ...allT)} yMin={0} yMax={Math.max(120, ...allP) * 1.05} height={380} />
             <Text size="xs" c="dimmed">
@@ -271,22 +352,22 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
                   <NumberInput size="xs" label="T tolerance (K)" value={tolT} onChange={(v) => setTolT(Number(v) || 0.5)} min={0.05} step={0.1} decimalScale={2} />
                   <NumberInput size="xs" label="P tolerance (bar)" value={tolP} onChange={(v) => setTolP(Number(v) || 2)} min={0.1} step={0.5} decimalScale={1} />
                 </Group>
-                <Text size="sm" fw={600}>{step ? step.name : '—'}{sp?.finished ? ' (plan finished)' : ''}</Text>
+                <Text size="sm" fw={600} data-testid="plan-step" data-step-index={sp?.stepIndex ?? ''}>{step ? step.name : '—'}{sp?.finished ? ' (plan finished)' : ''}</Text>
                 <Text size="xs" c="dimmed">{step?.note}</Text>
                 <Progress value={total > 0 ? (elapsedMin / total) * 100 : 0} />
-                <Text size="xs" c="dimmed">{fmtDur(elapsedMin)} of {fmtDur(total)} plan time</Text>
+                <Text size="xs" c="dimmed" data-testid="plan-clock" data-elapsed-min={elapsedMin.toFixed(3)}>{fmtDur(elapsedMin)} of {fmtDur(total)} plan time</Text>
               </Stack>
             </Card>
           </Stack>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
           <Card withBorder>
-            <SimpleChart title="Temperature vs plan time" series={tSeries} xLabel="Plan time (min)" yLabel="T rail (°C)" height={260} xMin={0} xMax={Math.max(total, 1)} />
+            <SimpleChart title="Temperature vs plan time" cursor={cur ? { x: cur.elapsedMin, label: cursorLabel ?? undefined } : null} series={tSeries} xLabel="Plan time (min)" yLabel="T rail (°C)" height={260} xMin={0} xMax={Math.max(total, 1)} />
           </Card>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
           <Card withBorder>
-            <SimpleChart title="Pressure vs plan time" series={pSeries} xLabel="Plan time (min)" yLabel="P upstream (bar)" height={260} xMin={0} xMax={Math.max(total, 1)} />
+            <SimpleChart title="Pressure vs plan time" cursor={cur ? { x: cur.elapsedMin, label: cursorLabel ?? undefined } : null} series={pSeries} xLabel="Plan time (min)" yLabel="P upstream (bar)" height={260} xMin={0} xMax={Math.max(total, 1)} />
           </Card>
         </Grid.Col>
       </Grid>
