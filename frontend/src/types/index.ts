@@ -59,6 +59,7 @@ export interface Experiment {
   created_utc: string;
   started_t_s: number | null;
   stopped_t_s: number | null;
+  conditions?: Record<string, unknown>;
 }
 
 export interface RamanSpectrum {

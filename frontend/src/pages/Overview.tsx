@@ -6,6 +6,8 @@ import type { Series } from '../components/TimeChart';
 import type { TelemetryFrame, InstrumentStatus } from '../types';
 import { useEffect, useState } from 'react';
 import { get } from '../utils/api';
+import { RunContextBadge } from '../components/RunContextBadge';
+import type { LabRun } from '../types/runControl';
 
 const TEMP_SERIES: Series[] = [
   { label: 'T rail', unit: '°C', color: '#e03131', channel: 't_rail_c' },
@@ -19,9 +21,11 @@ const PRESSURE_SERIES: Series[] = [
 interface Props {
   frames: TelemetryFrame[];
   mode: string;
+  /** shared run context (Protocols & Run Control) */
+  run?: LabRun | null;
 }
 
-export function Overview({ frames }: Props) {
+export function Overview({ frames, run }: Props) {
   const [instruments, setInstruments] = useState<InstrumentStatus[]>([]);
   const latest = frames.length > 0 ? frames[frames.length - 1] : null;
 
@@ -32,6 +36,7 @@ export function Overview({ frames }: Props) {
   return (
     <Stack gap="md">
       <Title order={3}>Overview</Title>
+      <RunContextBadge run={run ?? null} />
 
       {/* Key values */}
       <Grid>

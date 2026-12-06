@@ -22,7 +22,8 @@ import { ThermalPressure } from './pages/ThermalPressure';
 import { Experiments } from './pages/Experiments';
 import { InstrumentSetup } from './pages/InstrumentSetup';
 import { SystemStatus } from './pages/SystemStatus';
-import { ProtocolExplorer } from './pages/ProtocolExplorer';
+import { RunControl } from './pages/RunControl';
+import { useRunContext } from './hooks/useRunContext';
 import { MethodComparison } from './pages/MethodComparison';
 import { KineticsStudio } from './pages/KineticsStudio';
 import { StageFiles } from './pages/StageFiles';
@@ -55,6 +56,7 @@ const theme = createTheme({
 export default function App() {
   const { history: frames, connected, transport, mode: wsMode } = useTelemetry();
   const source = useSourceData(frames, transport);
+  const runCtx = useRunContext();
   const [mode, setMode] = useState<Mode>('SIMULATION');
   const legacyFrames = useMemo(() => framesForActiveSource(frames, source), [frames, source]);
 
@@ -62,8 +64,14 @@ export default function App() {
     if (wsMode !== mode) setMode(wsMode);
   }, [wsMode]);
 
+  // The server owns the application mode. Re-read it periodically so a failed or early first request (or a
+  // WebSocket that has not reported yet) can never leave the UI on the SIMULATION default.
   useEffect(() => {
-    get<{ mode: Mode }>('/api/mode').then((r) => setMode(r.mode)).catch(() => {});
+    let alive = true;
+    const read = () => get<{ mode: Mode }>('/api/mode').then((r) => { if (alive) setMode(r.mode); }).catch(() => {});
+    read();
+    const id = setInterval(read, 5000);
+    return () => { alive = false; clearInterval(id); };
   }, []);
 
   return (
@@ -73,17 +81,17 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<Layout mode={mode} connected={connected} transport={transport} source={source} />}>
-            <Route index element={<Overview frames={legacyFrames} mode={mode} />} />
+            <Route index element={<Overview frames={legacyFrames} mode={mode} run={runCtx.run} />} />
             <Route path="/imaging" element={<LiveImaging mode={mode} />} />
             <Route path="/raman" element={<Raman />} />
             <Route path="/hydrodynamics" element={<Hydrodynamics frames={legacyFrames} />} />
             <Route path="/hydrate" element={<HydrateGrowth frames={legacyFrames} />} />
             <Route path="/thermal" element={<ThermalPressure frames={legacyFrames} />} />
             <Route path="/experiments" element={<Experiments />} />
-            <Route path="/protocols" element={<ProtocolExplorer frames={legacyFrames} mode={mode} />} />
+            <Route path="/protocols" element={<RunControl ctx={runCtx} source={source} frames={legacyFrames} mode={mode} />} />
             <Route path="/comparison" element={<MethodComparison />} />
             <Route path="/kinetics" element={<KineticsStudio />} />
-            <Route path="/pt-trajectory" element={<PTTrajectory source={source} runId={frames.length ? frames[frames.length - 1].experiment_id : null} mode={mode} />} />
+            <Route path="/pt-trajectory" element={<PTTrajectory source={source} runId={runCtx.run?.run_id ?? null} run={runCtx.run} mode={mode} />} />
             <Route path="/formation" element={<FormationKinetics />} />
             <Route path="/reactor-map" element={<ReactorMap />} />
             <Route path="/stage" element={<StageFiles />} />
