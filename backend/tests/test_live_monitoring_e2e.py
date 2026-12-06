@@ -355,3 +355,19 @@ def test_e_stale_disconnected_and_no_eligible_sample_states(page, stack):
     assert "recorded no samples" in st.inner_text().lower()
     page.goto(stack.url + "/thermal?run=nosuchrun")
     wait_state(page, "unavailable")
+
+
+def test_f_real_server_loss_reports_disconnected(page, stack):
+    """A real network fault (the server process is killed), not a mocked socket: the stream is reported disconnected."""
+    save_sim(page)
+    rid = _live_run_via_api(page, stack, "mon-fault")
+    _start_via_api(page, stack, rid)
+    page.goto(stack.url + f"/?run={rid}")
+    page.get_by_test_id("run-status-panel").wait_for(timeout=20000)
+    page.wait_for_function("document.querySelector('[data-testid=status-freshness]')?.textContent.toLowerCase().includes('receiving')", timeout=20000)
+    stack.proc.kill()
+    stack.proc.wait(10)
+    stack.proc = None
+    page.get_by_test_id("alert-transport").wait_for(timeout=40000)
+    assert page.get_by_test_id("status-transport").inner_text().lower() == "stream: disconnected"
+    assert page.get_by_test_id("alert-transport").get_attribute("data-level") == "error"
