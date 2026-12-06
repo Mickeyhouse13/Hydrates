@@ -28,7 +28,7 @@ export const portalApi = {
     return call<{ runs: PortalRow[]; total: number }>('GET', `/runs${qs ? `?${qs}` : ''}`);
   },
   record: (key: string) => call<{ record: PortalRecord }>('GET', `/runs/${encodeURIComponent(key)}`),
-  telemetry: (key: string) => call<PortalTelemetry>('GET', `/runs/${encodeURIComponent(key)}/telemetry`),
+  telemetry: (key: string, offset = 0, limit = 500) => call<PortalTelemetry>('GET', `/runs/${encodeURIComponent(key)}/telemetry?offset=${offset}&limit=${limit}`),
   evidence: (key: string) => call<{ evidence: PortalEvidence[] }>('GET', `/runs/${encodeURIComponent(key)}/evidence`),
   timeline: (key: string) => call<{ timeline: TimelineItem[] }>('GET', `/runs/${encodeURIComponent(key)}/timeline`),
   addNote: (key: string, text: string, request_id: string) =>

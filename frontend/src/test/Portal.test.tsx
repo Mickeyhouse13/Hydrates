@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import type { PortalTelemetry } from '../types/portal';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Experiments } from '../pages/Experiments';
@@ -45,9 +46,40 @@ function stubFetch(rows: PortalRow[], record: PortalRecord | null, calls: string
   }));
 }
 
+vi.mock('../components/portal/PortalChart', () => ({ PortalChart: ({ telemetry }: { telemetry: { samples: unknown[] } }) => <div data-testid="chart-points">{telemetry.samples.length}</div> }));
+
+const smp = (i: number) => ({ t_s: i, t_run_s: i, source_timestamp_utc: null, rail_temperature_c: 5, upstream_pressure_bar: 50, kind: 'simulated' });
+const tele = (offset: number, count: number, total: number): PortalTelemetry => ({
+  run_id: 'run12345', experiment_id: 'exp99999', available: true, reason: null, source_mode: 'SIMULATION', label: 'Simulation', bound_revision: 3,
+  pressure_basis: 'absolute', time_basis: { kind: 'elapsed', label: 'Elapsed' }, units: { rail_temperature: '°C', upstream_pressure: 'bar' },
+  samples: Array.from({ length: count }, (_, i) => smp(offset + i)), n_samples: total, offset,
+  chart: Array.from({ length: 40 }, (_, i) => smp(i)), downsampled: true, chart_points: 40,
+});
+
 describe('Experimental Portal', () => {
   afterEach(() => vi.unstubAllGlobals());
   beforeEach(() => vi.stubGlobal('fetch', vi.fn()));
+
+  it('draws the reduced chart series, pages the table, and loads more rows on request', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? 'GET'} ${url}`);
+      const u = String(url);
+      const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
+      if (u.includes('/telemetry')) { const off = Number(/offset=(\d+)/.exec(u)?.[1] ?? 0); return json(off === 0 ? tele(0, 500, 1200) : tele(off, 500, 1200)); }
+      if (u.includes('/api/portal/runs?') || u.endsWith('/api/portal/runs')) return json({ runs: [row()], total: 1 });
+      if (/\/api\/portal\/runs\/[^/?]+$/.test(u)) return json({ record: rec() });
+      return json({ timeline: [] });
+    }));
+    mount('/experiments/run12345?tab=telemetry');
+    expect(await screen.findByTestId('chart-points')).toHaveTextContent('40');
+    expect(screen.getByTestId('telemetry-count')).toHaveTextContent(/1200 samples.*reduced to 40 points.*every sample/);
+    expect(screen.getByTestId('telemetry-rows-shown')).toHaveTextContent('Showing 500 of 1200');
+    fireEvent.click(screen.getByTestId('telemetry-load-more'));
+    await waitFor(() => expect(screen.getByTestId('telemetry-rows-shown')).toHaveTextContent('Showing 1000 of 1200'));
+    expect(calls.some((c) => c.includes('offset=500'))).toBe(true);
+    expect(calls.filter((c) => !c.startsWith('GET'))).toEqual([]);              // only reads: no instrument or write calls
+  });
 
   it('lists runs with run id, source, revision, status and evidence; no hardware control in the row', async () => {
     stubFetch([row()], null);

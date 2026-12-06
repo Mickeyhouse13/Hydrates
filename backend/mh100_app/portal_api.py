@@ -33,7 +33,9 @@ router = APIRouter(prefix="/api/portal")
 _storage: "Storage | None" = None
 _bus: "TelemetryBus | None" = None
 
-MAX_TELEMETRY_POINTS = 20000
+PAGE_DEFAULT = 500          # table rows per page
+PAGE_MAX = 5000
+CHART_POINTS = 2000         # drawn points; longer records are reduced with a min/max envelope per bucket
 EVIDENCE_DIRS = {"images": "image", "raman": "raman"}
 
 
@@ -156,7 +158,8 @@ def _read_jsonl(path: pathlib.Path) -> list[dict]:
     return rows
 
 
-def _telemetry(exp, ctx: dict | None, limit: int = MAX_TELEMETRY_POINTS) -> dict:
+def _telemetry(exp, ctx: dict | None) -> dict:
+    """Every sample of the record at full resolution (callers page or reduce it; the package keeps all of it)."""
     base = {"run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id if exp else None,
             "units": {"rail_temperature": "°C", "upstream_pressure": "bar"}, "samples": [], "n_samples": 0}
     if ctx is None:
@@ -175,7 +178,7 @@ def _telemetry(exp, ctx: dict | None, limit: int = MAX_TELEMETRY_POINTS) -> dict
                 continue
             samples.append({"t_s": f.get("t_s"), "t_run_s": None, "source_timestamp_utc": None,
                             "rail_temperature_c": t["value"], "upstream_pressure_bar": p["value"], "kind": t.get("kind")})
-        return {**base, "available": True, "samples": samples[-limit:], "n_samples": len(samples), "reason": None}
+        return {**base, "available": True, "samples": samples, "n_samples": len(samples), "reason": None}
 
     cfg = ctx["source_snapshot"]["config"]
     basis = cfg.get("pressure_basis") or "unknown"
@@ -195,7 +198,7 @@ def _telemetry(exp, ctx: dict | None, limit: int = MAX_TELEMETRY_POINTS) -> dict
                     "kind": r.get("kind") or "imported"} for r in rows]
         tb = ({"kind": "source_timestamp", "label": "Original source timestamps from the imported file (UTC); preserved unchanged"} if has_ts else
               {"kind": "elapsed", "label": "Elapsed time from the imported file's own time column; the file carries no absolute timestamps"})
-        return {**base, "available": True, "samples": samples[-limit:], "n_samples": len(samples), "reason": None, "time_basis": tb,
+        return {**base, "available": True, "samples": samples, "n_samples": len(samples), "reason": None, "time_basis": tb,
                 "review": True}
 
     # Simulation: only samples the run recorded, of its bound revision, inside its recorded window.
@@ -224,8 +227,49 @@ def _telemetry(exp, ctx: dict | None, limit: int = MAX_TELEMETRY_POINTS) -> dict
             continue
         samples.append({"t_s": f.get("t_s"), "t_run_s": (ms - start_ms) / 1000 if ms is not None and start_ms is not None else None,
                         "source_timestamp_utc": None, "rail_temperature_c": t, "upstream_pressure_bar": p, "kind": n.get("kind") or "simulated"})
-    return {**base, "available": True, "samples": samples[-limit:], "n_samples": len(samples), "reason": None, "time_basis": tb,
+    return {**base, "available": True, "samples": samples, "n_samples": len(samples), "reason": None, "time_basis": tb,
             "window": window, "excluded": {"other_revision": other_rev, "outside_window": outside}}
+
+
+def _reduce(samples: list[dict], max_points: int) -> list[dict]:
+    """Chart reduction that keeps what matters: per bucket the first sample plus the min and max of each channel, in time order.
+    The table and the package always use the full-resolution samples; nothing here is stored or exported."""
+    n = len(samples)
+    if n <= max_points:
+        return samples
+    buckets = max(1, max_points // 5)
+    size = -(-n // buckets)
+    keep: set[int] = set()
+    for b in range(0, n, size):
+        idx = range(b, min(b + size, n))
+        keep.add(b)
+        for field in ("rail_temperature_c", "upstream_pressure_bar"):
+            vals = [(samples[i][field], i) for i in idx if samples[i][field] is not None]
+            if vals:
+                keep.add(min(vals)[1])
+                keep.add(max(vals)[1])
+    return [samples[i] for i in sorted(keep)]
+
+
+def _telemetry_page(exp, ctx: dict | None, offset: int, limit: int, chart_points: int) -> dict:
+    t = _telemetry(exp, ctx)
+    allv = t["samples"]
+    chart = _reduce(allv, chart_points)
+    return {**t, "samples": allv[offset:offset + limit], "offset": offset, "chart": chart,
+            "downsampled": len(chart) < len(allv), "chart_points": len(chart)}
+
+
+def _telemetry_status(exp, ctx: dict | None) -> str | None:
+    """None when the record's samples exist on disk, else the reason they cannot be shown. Reads no sample data."""
+    if ctx is None:
+        return None if (_st()._exp_dir(exp.id) / "telemetry_samples.jsonl").is_file() else "No telemetry was recorded for this experiment."
+    if ctx["source_mode"] == "CSV_IMPORT":
+        rev = ctx["source_revision"]
+        return None if (_st()._source_dir(rev) / "samples.json").is_file() else \
+            f"The saved files of source revision {rev} are missing, so its samples cannot be shown."
+    eid = ctx.get("experiment_id")
+    path = _st()._exp_dir(eid) / "telemetry_samples.jsonl" if eid else None
+    return None if path is not None and path.is_file() else "This run recorded no samples (it was never started, or recording produced none)."
 
 
 # ---------------------------------------------------------------------------
@@ -302,8 +346,13 @@ def _protocol_steps(ctx: dict | None) -> list[dict]:
 
 
 def _evidence_counts(eid: str) -> dict:
-    ev = _evidence(eid)
-    return {"images": sum(1 for e in ev if e["kind"] == "image"), "raman": sum(1 for e in ev if e["kind"] == "raman")}
+    """Counts by file name only (no sidecar is parsed), so listing many records stays cheap."""
+    root = _st()._exp_dir(eid)
+
+    def n(sub: str, suffix: str) -> int:
+        d = root / sub
+        return sum(1 for p in d.iterdir() if p.suffix == suffix and p.is_file() and not p.is_symlink()) if d.is_dir() else 0
+    return {"images": n("images", ".png"), "raman": n("raman", ".csv")}
 
 
 def _detail(exp, ctx: dict | None) -> dict:
@@ -322,9 +371,9 @@ def _detail(exp, ctx: dict | None) -> dict:
         missing.append({"item": "run_context", "reason": "Legacy record: it has no Run Control linkage, so the protocol snapshot, bound source revision and run timing were never saved."})
     if exp is None:
         missing.append({"item": "experiment_record", "reason": "The linked experiment record no longer exists."})
-    tele = _telemetry(exp, ctx, limit=1) if exp is not None else None
-    if tele is not None and not tele["available"]:
-        missing.append({"item": "telemetry", "reason": tele["reason"]})
+    why_no_telemetry = _telemetry_status(exp, ctx) if exp is not None else None
+    if why_no_telemetry:
+        missing.append({"item": "telemetry", "reason": why_no_telemetry})
     if not ev:
         missing.append({"item": "evidence", "reason": "No microscope images or Raman spectra are saved with this record."})
     for e in ev:
@@ -422,11 +471,13 @@ async def get_record(key: str):
 
 
 @router.get("/runs/{key}/telemetry")
-async def get_telemetry(key: str, limit: int = Query(MAX_TELEMETRY_POINTS, ge=1, le=MAX_TELEMETRY_POINTS)):
+async def get_telemetry(key: str, offset: int = Query(0, ge=0), limit: int = Query(PAGE_DEFAULT, ge=1, le=PAGE_MAX),
+                        chart_points: int = Query(CHART_POINTS, ge=50, le=10000)):
+    """One page of full-resolution samples (table) plus a reduced series for the chart; n_samples is the full count."""
     exp, ctx = _resolve(key)
     if exp is None:
         return _not_found(key)
-    return _telemetry(exp, ctx, limit)
+    return _telemetry_page(exp, ctx, offset, limit, chart_points)
 
 
 @router.get("/runs/{key}/evidence")

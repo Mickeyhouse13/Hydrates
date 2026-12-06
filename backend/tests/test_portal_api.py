@@ -321,3 +321,30 @@ async def test_portal_works_with_no_instrument_connection(client, bus, storage):
     assert (await client.post(f"/api/portal/runs/{rid}/notes", json={"text": "ok"})).status_code == 200
     assert Dead.touched == []
     bus.camera, bus.raman = real
+
+
+@pytest.mark.asyncio
+async def test_large_record_is_paged_and_reduced_for_the_chart_but_the_package_keeps_every_sample(client, bus, storage):
+    rid, eid, rev, _ = await finished_sim_run(client, bus)
+    d = storage._exp_dir(eid) / "telemetry_samples.jsonl"
+    base = json.loads(d.read_text().splitlines()[0])
+    n = 30000
+    with d.open("w") as f:
+        for i in range(n):
+            norm = {**base["normalized"], "seq": i, "rail_temperature_c": 5.0 + (i % 7) * 0.01 + (40.0 if i == 12345 else 0.0)}
+            f.write(json.dumps({**base, "normalized": norm}) + "\n")
+    t = (await client.get(f"/api/portal/runs/{rid}/telemetry?limit=100")).json()
+    assert t["n_samples"] == n and len(t["samples"]) == 100 and t["offset"] == 0
+    assert t["downsampled"] is True and len(t["chart"]) < n and len(t["chart"]) <= 2500
+    assert max(s["rail_temperature_c"] for s in t["chart"]) > 45.0            # the one spike survives the reduction
+    nxt = (await client.get(f"/api/portal/runs/{rid}/telemetry?offset=100&limit=100")).json()
+    assert nxt["offset"] == 100 and abs(nxt["samples"][0]["rail_temperature_c"] - (5.0 + (100 % 7) * 0.01)) < 1e-9 and abs(t["samples"][-1]["rail_temperature_c"] - (5.0 + (99 % 7) * 0.01)) < 1e-9
+    tail = (await client.get(f"/api/portal/runs/{rid}/telemetry?offset={n - 10}&limit=500")).json()
+    assert len(tail["samples"]) == 10 and abs(tail["samples"][-1]["rail_temperature_c"] - (5.0 + ((n - 1) % 7) * 0.01)) < 1e-9
+    assert (await client.get(f"/api/portal/runs/{rid}/telemetry?limit=999999")).status_code == 422
+    # the list and detail do not parse the samples to answer availability
+    assert (await client.get(f"/api/portal/runs/{rid}")).json()["record"]["missing"] == [
+        {"item": "evidence", "reason": "No microscope images or Raman spectra are saved with this record."}]   # telemetry is present
+    z = zipfile.ZipFile(io.BytesIO((await client.get(f"/api/portal/runs/{rid}/package")).content))
+    csv_rows = z.read("run/samples.csv").decode().strip().splitlines()
+    assert len(csv_rows) == n + 1                                               # header + every sample, no cap
