@@ -1,0 +1,39 @@
+/** Pure helpers of the Experimental Portal (kept out of the component files so they can be unit tested). */
+import type { PortalSample, PortalTelemetry, TimelineItem } from '../../types/portal';
+
+export function describe(i: TimelineItem): { label: string; text: string; color: string } {
+  const d = i.detail as Record<string, unknown>;
+  const s = (k: string) => (d[k] === undefined || d[k] === null ? '' : String(d[k]));
+  switch (i.kind) {
+    case 'created': return { label: 'Run created', text: `Protocol ${s('template')}, source revision ${s('source_revision')} (${s('source_mode')})`, color: 'gray' };
+    case 'checklist': return { label: d.confirmed ? 'Checklist confirmed' : 'Checklist unconfirmed', text: s('label'), color: 'gray' };
+    case 'started': return { label: d.review_session ? 'Review started' : 'Run started', text: d.review_session ? 'Imported data (review session)' : 'Simulation', color: 'green' };
+    case 'paused': return { label: 'Workflow paused', text: 'Connection and samples unaffected', color: 'orange' };
+    case 'resumed': return { label: 'Workflow resumed', text: '', color: 'green' };
+    case 'step_confirmed': return { label: `Step ${(i.step_index ?? 0) + 1} confirmed`, text: `${s('title')}${d.notes ? ` — ${s('notes')}` : ''}`, color: 'teal' };
+    case 'step_skipped': return { label: `Step ${(i.step_index ?? 0) + 1} skipped`, text: s('reason'), color: 'orange' };
+    case 'step_changed': return { label: 'Step changed', text: `Moved to step ${Number(d.to) + 1}`, color: 'gray' };
+    case 'note': return { label: 'Run note', text: s('note'), color: 'blue' };
+    case 'finished': return { label: 'Run finished', text: s('final_notes'), color: 'blue' };
+    case 'interrupted': return { label: 'Run interrupted', text: s('reason'), color: 'red' };
+    case 'deviation': return { label: `Deviation (step ${(i.step_index ?? 0) + 1})`, text: `${s('title')}: ${s('deviation')}`, color: 'orange' };
+    case 'review_note': return { label: 'Review note', text: s('text'), color: 'indigo' };
+    case 'review_flag': return { label: 'Flagged for review', text: s('text'), color: 'orange' };
+    case 'review_flag_resolved': return { label: 'Flag resolved', text: s('text'), color: 'green' };
+    case 'experiment_event': return { label: s('label') || 'Experiment event', text: s('detail'), color: 'gray' };
+    default: return { label: i.kind.replace(/_/g, ' '), text: '', color: 'gray' };
+  }
+}
+
+export function parseSpectrum(csv: string): { x: number; y: number }[] {
+  return csv.split(/\r?\n/).slice(1).map((l) => l.split(',')).map(([a, b]) => ({ x: Number(a), y: Number(b) })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+}
+
+export function xOf(s: PortalSample, kind: PortalTelemetry['time_basis']['kind']): number | null {
+  if (kind === 'source_timestamp') {
+    const ms = s.source_timestamp_utc ? Date.parse(s.source_timestamp_utc) : NaN;
+    return Number.isFinite(ms) ? ms / 1000 : null;
+  }
+  return s.t_run_s ?? s.t_s;
+}
+

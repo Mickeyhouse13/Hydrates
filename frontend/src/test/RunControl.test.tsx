@@ -103,7 +103,7 @@ describe('Protocols & Run Control states', () => {
     page(ctx(run({ status: 'ended', read_only: true })), source(active()));
     const links = screen.getByTestId('run-links');
     expect(links).toHaveTextContent('Overview');
-    expect(screen.getByTestId('open-portal')).toHaveAttribute('href', '/experiments?highlight=exp99999');
+    expect(screen.getByTestId('open-portal')).toHaveAttribute('href', '/experiments/abc12345');
   });
   it('the shared badge shows the same run id and revision', () => {
     renderWithMantine(<MemoryRouter><RunContextBadge run={run({ status: 'running' })} /></MemoryRouter>);
