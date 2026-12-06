@@ -114,6 +114,26 @@ def _db(base: pathlib.Path) -> sqlite3.Connection:
                      ("selection", "TEXT"), ("x_from", "REAL"), ("x_to", "REAL")):
         if col not in have:
             db.execute(f"ALTER TABLE run_annotations ADD COLUMN {col} {ddl}")
+    # Live Monitoring follow-up: a plan the operator explicitly tracks for a run (steps, tolerances, time origin). The P-T
+    # rehearsal clock is never stored; Overview and P-T compare the same run samples with this stored plan.
+    db.execute("""CREATE TABLE IF NOT EXISTS run_plan_tracking (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        experiment_id TEXT NOT NULL,
+        run_id TEXT,
+        plan_revision TEXT NOT NULL,
+        plan_name TEXT,
+        plan_json TEXT NOT NULL,
+        tol_t REAL NOT NULL,
+        tol_p REAL NOT NULL,
+        time_basis TEXT NOT NULL,
+        origin_x REAL NOT NULL,
+        origin_kind TEXT NOT NULL,
+        source_revision INTEGER,
+        created_utc TEXT NOT NULL,
+        stopped_utc TEXT,
+        request_id TEXT,
+        UNIQUE (experiment_id, request_id)
+    )""")
     # Instrument Setup: immutable configuration revisions + a single active pointer.
     db.execute("""CREATE TABLE IF NOT EXISTS source_config_revisions (
         revision INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -299,6 +319,33 @@ class Storage:
         else:
             r = self.db.execute("SELECT * FROM run_annotations WHERE experiment_id=? AND request_id=?", (eid, request_id)).fetchone()
         return dict(r), created
+
+    # -- plan tracking (explicit, per run) ---------------------------------------
+
+    def start_plan_tracking(self, eid: str, run_id: str | None, rec: dict, request_id: str | None) -> tuple[dict, bool]:
+        """Track a plan for the run; the previous tracking (if any) is closed. A repeated request_id returns the first row."""
+        now = datetime.now(timezone.utc).isoformat()
+        with self.db:
+            if request_id:
+                dup = self.db.execute("SELECT * FROM run_plan_tracking WHERE experiment_id=? AND request_id=?", (eid, request_id)).fetchone()
+                if dup:
+                    return dict(dup), False
+            self.db.execute("UPDATE run_plan_tracking SET stopped_utc=? WHERE experiment_id=? AND stopped_utc IS NULL", (now, eid))
+            cur = self.db.execute(
+                "INSERT INTO run_plan_tracking (experiment_id,run_id,plan_revision,plan_name,plan_json,tol_t,tol_p,time_basis,origin_x,"
+                "origin_kind,source_revision,created_utc,request_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (eid, run_id, rec["plan_revision"], rec.get("plan_name"), rec["plan_json"], rec["tol_t"], rec["tol_p"], rec["time_basis"],
+                 rec["origin_x"], rec["origin_kind"], rec.get("source_revision"), now, request_id))
+        return dict(self.db.execute("SELECT * FROM run_plan_tracking WHERE id=?", (cur.lastrowid,)).fetchone()), True
+
+    def stop_plan_tracking(self, eid: str) -> bool:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.db:
+            cur = self.db.execute("UPDATE run_plan_tracking SET stopped_utc=? WHERE experiment_id=? AND stopped_utc IS NULL", (now, eid))
+        return cur.rowcount > 0
+
+    def plan_tracking_history(self, eid: str) -> list[dict]:
+        return [dict(r) for r in self.db.execute("SELECT * FROM run_plan_tracking WHERE experiment_id=? ORDER BY id", (eid,)).fetchall()]
 
     def list_annotations(self, eid: str) -> list[dict]:
         return [dict(r) for r in self.db.execute("SELECT * FROM run_annotations WHERE experiment_id=? ORDER BY id", (eid,)).fetchall()]

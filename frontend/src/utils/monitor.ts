@@ -10,6 +10,7 @@
 import type { NormalizedSample } from '../types/setup';
 import type { LabRun } from '../types/runControl';
 import type { PortalTelemetry } from '../types/portal';
+import type { PlanComparison } from './planTracking';
 import { runWindow } from './runWindow';
 
 export type Basis = 'elapsed' | 'timestamp';
@@ -127,16 +128,14 @@ export const monitorLink = (path: string, p: Partial<MonitorParams>) => path + b
 
 export interface MonitorAlert { id: string; level: 'info' | 'warning' | 'error'; title: string; detail: string; to: string }
 
-export interface PlanSnapshot { runId: string | null; savedMs: number; elapsedMin: number; stepName: string; tolT: number; tolP: number;
-  dT: number | null; dP: number | null; setT: number | null; setP: number | null; atX: number | null }
-
 export interface AlertInput {
   run: LabRun | null;
   points: MonPoint[];
   basis: Basis;
   transport: 'connecting' | 'connected' | 'disconnected';
   sourceStatus: string;
-  plan: PlanSnapshot | null;
+  /** the tracked-plan comparison of the run's own latest sample, or null when the operator tracks no plan */
+  plan: PlanComparison | null;
   nowMs: number;
 }
 
@@ -165,22 +164,15 @@ export function deriveAlerts(i: AlertInput): MonitorAlert[] {
       to: monitorLink('/thermal', { run: key, basis: i.basis, from: g.fromX - g.seconds, to: g.toX + g.seconds }) });
   }
   const p = i.plan;
-  if (p && key && p.runId === key && i.nowMs - p.savedMs < 15000) {
+  if (p && p.state === 'ok' && key) {
     const over = (d: number | null, tol: number) => d !== null && Math.abs(d) > tol;
     if (over(p.dT, p.tolT) || over(p.dP, p.tolP)) {
       const parts = [over(p.dT, p.tolT) ? `rail temperature ${p.dT!.toFixed(2)} K from the plan (±${p.tolT} K)` : '',
         over(p.dP, p.tolP) ? `upstream pressure ${p.dP!.toFixed(2)} bar from the plan (±${p.tolP} bar)` : ''].filter(Boolean).join('; ');
       out.push({ id: 'plan', level: 'warning', title: `Outside plan tolerance — ${p.stepName}`,
-        detail: `${parts}. This compares the measurement with the P-T plan; it is not a safety limit.`,
-        to: monitorLink('/pt-trajectory', { run: key, basis: i.basis, at: p.atX ?? last }) });
+        detail: `${parts}. This compares the measurement with the plan tracked for this run; it is not a safety limit.`,
+        to: monitorLink('/pt-trajectory', { run: key, basis: i.basis, at: p.atX }) });
     }
   }
   return out;
-}
-
-// P-T publishes its plan comparison so Overview can show tolerance deviations (read-only, per tab).
-const PLAN_KEY = 'mh100.planSnapshot';
-export function publishPlan(s: PlanSnapshot) { try { sessionStorage.setItem(PLAN_KEY, JSON.stringify(s)); } catch { /* unavailable */ } }
-export function readPlan(): PlanSnapshot | null {
-  try { const v = sessionStorage.getItem(PLAN_KEY); return v ? (JSON.parse(v) as PlanSnapshot) : null; } catch { return null; }
 }
