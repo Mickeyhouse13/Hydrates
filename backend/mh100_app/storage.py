@@ -108,6 +108,12 @@ def _db(base: pathlib.Path) -> sqlite3.Connection:
         request_id TEXT,
         UNIQUE (experiment_id, request_id)
     )""")
+    # Live Monitoring (Step 4): operator notes pinned to a chart point or interval. Added in place so existing databases migrate.
+    have = {r[1] for r in db.execute("PRAGMA table_info(run_annotations)").fetchall()}
+    for col, ddl in (("source_revision", "INTEGER"), ("chart", "TEXT"), ("channel", "TEXT"), ("time_basis", "TEXT"),
+                     ("selection", "TEXT"), ("x_from", "REAL"), ("x_to", "REAL")):
+        if col not in have:
+            db.execute(f"ALTER TABLE run_annotations ADD COLUMN {col} {ddl}")
     # Instrument Setup: immutable configuration revisions + a single active pointer.
     db.execute("""CREATE TABLE IF NOT EXISTS source_config_revisions (
         revision INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -276,13 +282,17 @@ class Storage:
     # -- portal annotations (notes / review flags) ---------------------------------
 
     def add_annotation(self, eid: str, run_id: str | None, kind: str, text: str, flag_type: str | None,
-                       request_id: str | None) -> tuple[dict, bool]:
-        """Insert with a SERVER timestamp. Returns (row, created); a repeated request_id returns the first row."""
+                       request_id: str | None, monitor: dict | None = None) -> tuple[dict, bool]:
+        """Insert with a SERVER timestamp. Returns (row, created); a repeated request_id returns the first row.
+        `monitor` pins the note to a chart selection: source_revision, chart, channel, time_basis, selection, x_from, x_to."""
         now = datetime.now(timezone.utc).isoformat()
+        m = monitor or {}
         with self.db:
             cur = self.db.execute(
-                "INSERT OR IGNORE INTO run_annotations (experiment_id,run_id,kind,text,flag_type,created_utc,request_id) VALUES (?,?,?,?,?,?,?)",
-                (eid, run_id, kind, text, flag_type, now, request_id))
+                "INSERT OR IGNORE INTO run_annotations (experiment_id,run_id,kind,text,flag_type,created_utc,request_id,"
+                "source_revision,chart,channel,time_basis,selection,x_from,x_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (eid, run_id, kind, text, flag_type, now, request_id, m.get("source_revision"), m.get("chart"), m.get("channel"),
+                 m.get("time_basis"), m.get("selection"), m.get("x_from"), m.get("x_to")))
             created = cur.rowcount == 1
         if created:
             r = self.db.execute("SELECT * FROM run_annotations WHERE id=?", (cur.lastrowid,)).fetchone()

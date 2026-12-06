@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Anchor, Badge, Button, Card, Group, Loader, Stack, Tabs, Text, Title } from '@mantine/core';
 import { IconDownload } from '@tabler/icons-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { monitorLink } from '../../utils/monitor';
 import { portalApi } from '../../utils/portalApi';
 import type { PortalRecord } from '../../types/portal';
 import { SummaryTab } from './SummaryTab';
@@ -65,9 +66,17 @@ export function RunDetail({ recKey, onChanged }: { recKey: string; onChanged?: (
               {rec.review.needs_review && <Badge color="orange" variant="filled" data-testid="portal-needs-review">Needs review</Badge>}
             </Group>
           </Stack>
+          <Stack gap="xs" align="flex-end">
           <Button component="a" href={portalApi.packageUrl(rec.key)} leftSection={<IconDownload size={16} />} variant="light" data-testid="download-package">
             Download run package
           </Button>
+          <Group gap="sm" data-testid="open-monitoring">
+            <Text size="xs" c="dimmed">Open in</Text>
+            <Anchor component={Link} to={monitorLink('/', { run: rec.key })} size="xs" data-testid="open-overview">Overview</Anchor>
+            <Anchor component={Link} to={monitorLink('/pt-trajectory', { run: rec.key })} size="xs" data-testid="open-pt">P-T Trajectory</Anchor>
+            <Anchor component={Link} to={monitorLink('/thermal', { run: rec.key })} size="xs" data-testid="open-thermal">Thermal &amp; Pressure</Anchor>
+          </Group>
+          </Stack>
         </Group>
       </Card>
       <Tabs value={tab} onChange={(v) => { const p = new URLSearchParams(params); p.set('tab', v ?? 'summary'); setParams(p, { replace: true }); }} keepMounted={false}>

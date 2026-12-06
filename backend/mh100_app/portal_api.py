@@ -13,6 +13,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import urllib.parse
 import logging
 import pathlib
 from datetime import datetime, timezone
@@ -251,12 +252,28 @@ def _review_summary(ctx: dict | None, events: list[dict]) -> dict | None:
 # Timeline and annotations
 # ---------------------------------------------------------------------------
 
-def _annotations(eid: str) -> list[dict]:
-    out = []
-    for a in _st().list_annotations(eid):
-        out.append({"id": a["id"], "kind": a["kind"], "text": a["text"], "flag_type": a["flag_type"], "created_utc": a["created_utc"],
-                    "resolved_utc": a["resolved_utc"], "open": a["kind"] == "flag" and a["resolved_utc"] is None})
+def _monitor_link(a: dict, key: str) -> str:
+    """App route that reopens the chart interval the annotation was made on (same run, basis and window)."""
+    q = {"run": key, "basis": "timestamp" if a["time_basis"] == "source_timestamp" else "elapsed",
+         "from": f"{a['x_from']:.3f}", "to": f"{a['x_to']:.3f}", "note": str(a["id"])}
+    path = {"pt": "/pt-trajectory", "overview": "/"}.get(a["chart"], "/thermal")
+    return path + "?" + urllib.parse.urlencode(q)
+
+
+def _annotation_view(a: dict, key: str) -> dict:
+    out = {"id": a["id"], "kind": a["kind"], "text": a["text"], "flag_type": a["flag_type"], "created_utc": a["created_utc"],
+           "resolved_utc": a["resolved_utc"], "open": a["kind"] == "flag" and a["resolved_utc"] is None}
+    if a.get("chart"):
+        out["monitor"] = {"run_id": a["run_id"], "source_revision": a["source_revision"], "chart": a["chart"], "channel": a["channel"],
+                          "time_basis": a["time_basis"], "selection": a["selection"], "x_from": a["x_from"], "x_to": a["x_to"],
+                          "link": _monitor_link(a, key)}
     return out
+
+
+def _annotations(eid: str) -> list[dict]:
+    exp, ctx = _resolve(eid)
+    key = ctx["run_id"] if ctx else eid
+    return [_annotation_view(a, key) for a in _st().list_annotations(eid)]
 
 
 def _timeline(exp, ctx: dict | None, steps: list[dict] | None) -> list[dict]:
@@ -278,9 +295,10 @@ def _timeline(exp, ctx: dict | None, steps: list[dict] | None) -> list[dict]:
             items.append({"ts_utc": None, "source": "experiment", "kind": "experiment_event", "step_index": None,
                           "detail": {"label": r["label"], "detail": r["detail"], "channel": r["channel"], "t_s": r["t_s"]}})
         for a in _annotations(exp.id):
-            items.append({"ts_utc": a["created_utc"], "source": "review", "kind": "review_flag" if a["kind"] == "flag" else "review_note",
+            items.append({"ts_utc": a["created_utc"], "source": "review",
+                          "kind": "review_flag" if a["kind"] == "flag" else "monitor_note" if a.get("monitor") else "review_note",
                           "step_index": None, "detail": {"id": a["id"], "text": a["text"], "flag_type": a["flag_type"], "open": a["open"],
-                                                         "resolved_utc": a["resolved_utc"]}})
+                                                         "resolved_utc": a["resolved_utc"], "monitor": a.get("monitor")}})
             if a["resolved_utc"]:
                 items.append({"ts_utc": a["resolved_utc"], "source": "review", "kind": "review_flag_resolved", "step_index": None,
                               "detail": {"id": a["id"], "text": a["text"]}})
@@ -508,9 +526,102 @@ async def resolve_flag(key: str, flag_id: int):
     return {"annotation": _annotations_row(row), "record": _detail(exp, ctx)}
 
 
+def _monitor_reduce(rows: list[tuple[float, dict]], max_points: int) -> list[tuple[float, dict]]:
+    """Window reduction for monitoring charts: per bucket keep the first sample and the min and max of each channel."""
+    n = len(rows)
+    if n <= max_points:
+        return rows
+    size = -(-n // max(1, max_points // 5))
+    keep: set[int] = set()
+    for b in range(0, n, size):
+        keep.add(b)
+        for f in ("rail_temperature_c", "upstream_pressure_bar"):
+            v = [(rows[i][1][f], i) for i in range(b, min(b + size, n)) if rows[i][1][f] is not None]
+            if v:
+                keep.update((min(v)[1], max(v)[1]))
+    return [rows[i] for i in sorted(keep)]
+
+
+@router.get("/runs/{key}/monitor-samples")
+async def monitor_samples(key: str, x_from: float | None = Query(None, alias="from"), x_to: float | None = Query(None, alias="to"),
+                          max_points: int = Query(6000, ge=100, le=20000)):
+    """The run's own samples (bound revision, recorded window) for the monitoring pages, optionally limited to an x window
+    (the same x the pages and annotations use) and reduced with a min/max envelope. Read-only."""
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    t = _telemetry(exp, ctx)
+    if not t["available"]:
+        return {**t, "samples": [], "n_window": 0, "reduced": False}
+    kind = t["time_basis"]["kind"]
+    rows = [(x, s) for s in t["samples"] if (x := _x_of(s, kind)) is not None]
+    if x_from is not None:
+        rows = [r for r in rows if r[0] >= x_from]
+    if x_to is not None:
+        rows = [r for r in rows if r[0] <= x_to]
+    reduced = _monitor_reduce(rows, max_points)
+    return {**t, "samples": [r[1] for r in reduced], "n_window": len(rows), "reduced": len(reduced) < len(rows)}
+
+
 def _annotations_row(a: dict) -> dict:
-    return {"id": a["id"], "kind": a["kind"], "text": a["text"], "flag_type": a["flag_type"], "created_utc": a["created_utc"],
-            "resolved_utc": a["resolved_utc"], "open": a["kind"] == "flag" and a["resolved_utc"] is None}
+    exp, ctx = _resolve(a["experiment_id"])
+    return _annotation_view(a, ctx["run_id"] if ctx else a["experiment_id"])
+
+
+def _x_of(s: dict, kind: str) -> float | None:
+    """Position of a sample on the record's time axis: epoch seconds for source timestamps, else seconds since run start."""
+    if kind == "source_timestamp":
+        ts = s.get("source_timestamp_utc")
+        if not ts:
+            return None
+        try:
+            return datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+    v = s.get("t_run_s") if s.get("t_run_s") is not None else s.get("t_s")
+    return float(v) if isinstance(v, (int, float)) else None
+
+
+@router.post("/runs/{key}/monitoring-annotations")
+async def add_monitoring_annotation(key: str, body: dict = Body(...)):
+    """Operator note pinned to a point or interval of a monitoring chart. The selection is checked against the run's own
+    samples (its bound revision and window); a repeated request_id returns the first write. Writes only to the app database."""
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    text = _text(body, "text")
+    if text is None:
+        return _err("invalid_note", "A note needs some text (at most 4000 characters).", 422)
+    chart, channel = str(body.get("chart") or ""), str(body.get("channel") or "")
+    if chart not in ("thermal", "pt", "overview") or channel not in ("temperature", "pressure", "both"):
+        return _err("invalid_selection", "chart must be thermal, pt or overview and channel temperature, pressure or both.", 422)
+    tele = _telemetry(exp, ctx)
+    if not tele["available"] or tele["n_samples"] == 0:
+        return _err("no_samples", "This run has no samples to annotate.", 409)
+    kind = tele["time_basis"]["kind"]
+    basis = "source_timestamp" if body.get("time_basis") in ("source_timestamp", "timestamp") else "elapsed"
+    if basis != kind:
+        return _err("time_basis_mismatch", f"This run's time axis is '{kind}'; the selection used '{basis}'.", 422)
+    if ctx is not None and body.get("source_revision") not in (None, ctx["source_revision"]):
+        return _err("revision_mismatch", f"This run is bound to source revision {ctx['source_revision']}.", 422)
+    try:
+        x0 = float(body.get("x_from"))
+        x1 = float(body.get("x_to", body.get("x_from")))
+    except (TypeError, ValueError):
+        return _err("invalid_selection", "x_from and x_to must be numbers.", 422)
+    if not (x0 == x0 and x1 == x1) or x1 < x0:
+        return _err("invalid_selection", "The interval must run forward in time.", 422)
+    xs = [x for x in (_x_of(s, kind) for s in tele["samples"]) if x is not None]
+    if not xs:
+        return _err("no_samples", "This run's samples carry no usable time.", 409)
+    tol = 0.5
+    if x0 < min(xs) - tol or x1 > max(xs) + tol:
+        return _err("selection_outside_data", "The selection lies outside this run's recorded data.", 422)
+    monitor = {"source_revision": tele["bound_revision"], "chart": chart, "channel": channel, "time_basis": basis,
+               "selection": "point" if x0 == x1 else "interval", "x_from": x0, "x_to": x1}
+    row, created = _st().add_annotation(exp.id, ctx["run_id"] if ctx else None, "note", text, None,
+                                        str(body.get("request_id") or "") or None, monitor=monitor)
+    return {"annotation": _annotations_row(row), "duplicate": not created, "record": _detail(exp, ctx)}
 
 
 # ---------------------------------------------------------------------------
@@ -568,6 +679,7 @@ def package_extras(eid: str) -> dict[str, bytes]:
                    {"mode": detail["header"]["source_mode"], "bound_revision": None, "pressure_basis": "unknown"}),
         "time_basis": tele.get("time_basis"),
         "run_status": detail["header"]["run_status"], "timing": detail["summary"]["timing"],
+        "monitoring_annotations": [{"id": a["id"], **a["monitor"]} for a in ann if a.get("monitor")],
         "review_summary": detail["summary"]["review_summary"], "needs_review": detail["review"]["needs_review"],
         "included_artifacts": included, "missing_artifacts": missing,
         "hardware_commands_issued": False,

@@ -1,5 +1,5 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
-import type { PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation } from '../types/portal';
+import type { PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection } from '../types/portal';
 
 const BASE = import.meta.env.VITE_API_URL || '';
 
@@ -37,6 +37,16 @@ export const portalApi = {
     call<{ annotation: Annotation; record: PortalRecord; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/flags`, { text, flag_type, request_id }),
   resolveFlag: (key: string, id: number) =>
     call<{ annotation: Annotation; record: PortalRecord }>('POST', `/runs/${encodeURIComponent(key)}/flags/${id}/resolve`),
+  monitorSamples: (key: string, from?: number | null, to?: number | null) => {
+    const q = new URLSearchParams();
+    if (from != null) q.set('from', String(from));
+    if (to != null) q.set('to', String(to));
+    const qs = q.toString();
+    return call<MonitorSamples>('GET', `/runs/${encodeURIComponent(key)}/monitor-samples${qs ? `?${qs}` : ''}`);
+  },
+  addMonitoringNote: (key: string, body: { text: string; request_id: string; chart: MonitorSelection['chart']; channel: MonitorSelection['channel'];
+    time_basis: 'elapsed' | 'timestamp'; x_from: number; x_to: number; source_revision?: number | null }) =>
+    call<{ annotation: Annotation; record: PortalRecord; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/monitoring-annotations`, body),
   evidenceUrl: (key: string, path: string) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/evidence/file?path=${encodeURIComponent(path)}`,
   packageUrl: (key: string) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/package`,
 };
