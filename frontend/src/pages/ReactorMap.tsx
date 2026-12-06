@@ -23,22 +23,22 @@ export function ReactorMap() {
   const [snap, setSnap] = useState<number>(0);
   const [result, setResult] = useState<MapResult | null>(null);
   const [busy, setBusy] = useState<boolean>(true);
-  const [runKey, setRunKey] = useState<number>(0);
+  // the inputs of the simulation that was last asked for; editing the fields alone does not re-run it
+  const [runSpec, setRunSpec] = useState(() => ({ fa, kEff, hours }));
 
   // Run the simulation off the first paint so the page shows a spinner instead of freezing.
   useEffect(() => {
-    setBusy(true);
     const id = setTimeout(() => {
       const r = simulateMap({
-        kin: { ...PAPER_STEP_F1, fa }, p0_pa: 9.5e6, t0_k: 288.2, sA_top: 0.3, sA_bottom: 0.6,
-        sH0: 1e-3, k_eff: kEff, duration_h: hours,
+        kin: { ...PAPER_STEP_F1, fa: runSpec.fa }, p0_pa: 9.5e6, t0_k: 288.2, sA_top: 0.3, sA_bottom: 0.6,
+        sH0: 1e-3, k_eff: runSpec.kEff, duration_h: runSpec.hours,
       });
       setResult(r);
       setSnap(r.snaps.length - 1);
       setBusy(false);
     }, 20);
     return () => clearTimeout(id);
-  }, [runKey]);
+  }, [runSpec]);
 
   const s = result?.snaps[Math.min(snap, (result?.snaps.length ?? 1) - 1)];
   const range = useMemo(() => {
@@ -68,7 +68,7 @@ export function ReactorMap() {
               <NumberInput label="F_A (area adjustment)" value={fa} onChange={(v) => setFa(Number(v) || 0.01)} min={0.01} step={0.1} decimalScale={2} />
               <NumberInput label="Effective conductivity (W/m·K)" description="paper fitted 2.5" value={kEff} onChange={(v) => setKEff(Number(v) || 2.5)} min={0.3} max={5} step={0.1} />
               <NumberInput label="Duration (h)" value={hours} onChange={(v) => setHours(Math.min(Math.max(Number(v) || 6, 1), 12))} min={1} max={12} />
-              <Button onClick={() => setRunKey((k) => k + 1)} loading={busy}>Run simulation</Button>
+              <Button onClick={() => { setBusy(true); setRunSpec({ fa, kEff, hours }); }} loading={busy}>Run simulation</Button>
               <Text size="xs" c="dimmed">Initial: 9.5 MPa, 288.2 K, water saturation 0.30 (top) to 0.60 (bottom) after stabilization, as in the paper's Fig. 10.</Text>
             </Stack>
           </Card>

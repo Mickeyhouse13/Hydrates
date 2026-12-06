@@ -87,12 +87,15 @@ describe('HydrateGrowth', () => {
 });
 
 describe('ReactorMap', () => {
-  it('re-runs the simulation only when asked', async () => {
+  it('re-runs the simulation only when asked, with the inputs that were set', async () => {
     renderWithMantine(<ReactorMap />);
+    const range = () => screen.getByText(/Final hydrate saturation range/).textContent;
     await waitFor(() => expect(screen.getByText(/Final hydrate saturation range/)).toBeInTheDocument(), { timeout: 20000 });
-    const first = screen.getByText(/Final hydrate saturation range/).textContent;
+    const first = range();
+    fireEvent.change(screen.getByLabelText('Duration (h)'), { target: { value: '2' } });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(range()).toBe(first);                                               // editing alone does not re-run
     fireEvent.click(screen.getByRole('button', { name: /Run simulation/ }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Run simulation/ })).not.toHaveAttribute('data-loading'), { timeout: 20000 });
-    expect(screen.getByText(/Final hydrate saturation range/).textContent).toBe(first);
-  }, 40000);
+    await waitFor(() => expect(range()).not.toBe(first), { timeout: 20000 });  // the new duration was used
+  }, 60000);
 });

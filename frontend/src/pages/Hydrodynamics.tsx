@@ -38,29 +38,38 @@ interface Props {
   frames: TelemetryFrame[];
 }
 
+const INITIAL_QG = 1.84;
+const INITIAL_QL = 1.0;
+
+async function requestHydro(qg: number, ql: number): Promise<HydroResult | null> {
+  try { return (await get<{ hydro: HydroResult }>(`/api/analysis/hydro?q_g_ul_min=${qg}&q_l_ul_min=${ql}`)).hydro; } catch { return null; }
+}
+async function requestRestriction(): Promise<RestrictionResponse | null> {
+  try { return await get<RestrictionResponse>('/api/analysis/restriction'); } catch { return null; }
+}
+
 export function Hydrodynamics({ frames }: Props) {
   const [hydro, setHydro] = useState<HydroResult | null>(null);
   const [restriction, setRestriction] = useState<RestrictionResponse | null>(null);
-  const [qg, setQg] = useState<number>(1.84);
-  const [ql, setQl] = useState<number>(1.0);
+  const [qg, setQg] = useState<number>(INITIAL_QG);
+  const [ql, setQl] = useState<number>(INITIAL_QL);
 
   const fetchHydro = async () => {
-    try {
-      const r = await get<{ hydro: HydroResult }>(`/api/analysis/hydro?q_g_ul_min=${qg}&q_l_ul_min=${ql}`);
-      setHydro(r.hydro);
-    } catch { /* ignore */ }
+    const r = await requestHydro(qg, ql);
+    if (r) setHydro(r);
   };
 
   const fetchRestriction = async () => {
-    try {
-      const r = await get<RestrictionResponse>('/api/analysis/restriction');
-      setRestriction(r);
-    } catch { /* ignore */ }
+    const r = await requestRestriction();
+    if (r) setRestriction(r);
   };
 
+  // Loaded once when the page opens (with the initial flow rates); afterwards only the buttons request again.
   useEffect(() => {
-    fetchHydro();
-    fetchRestriction();
+    let alive = true;
+    void requestHydro(INITIAL_QG, INITIAL_QL).then((r) => { if (alive && r) setHydro(r); });
+    void requestRestriction().then((r) => { if (alive && r) setRestriction(r); });
+    return () => { alive = false; };
   }, []);
 
   return (

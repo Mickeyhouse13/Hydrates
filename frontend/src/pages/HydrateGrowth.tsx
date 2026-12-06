@@ -49,64 +49,72 @@ interface Props {
   frames: TelemetryFrame[];
 }
 
+const INITIAL_PRESSURE = 80;
+const INITIAL_SUBCOOL = 2;
+
+async function requestCalculator(pressure: number, subcoolK: number) {
+  const out: { eq: EqResult | null; sol: SolubilityResult | null; nucl: NucleationResult | null } = { eq: null, sol: null, nucl: null };
+  try { out.eq = await get<EqResult>(`/api/analysis/equilibrium?p_bar=${pressure}`); } catch { /* ignore */ }
+  try { out.sol = await get<SolubilityResult>(`/api/analysis/solubility?p_bar=${pressure}`); } catch { /* ignore */ }
+  try { out.nucl = await get<NucleationResult>(`/api/analysis/nucleation?p_bar=${pressure}&subcooling_k=${subcoolK}`); } catch { /* ignore */ }
+  return out;
+}
+
 export function HydrateGrowth({ frames }: Props) {
   const [eq, setEq] = useState<EqResult | null>(null);
-  const [eqLive, setEqLive] = useState<EqResult | null>(null);
+  const [eqLiveRes, setEqLiveRes] = useState<EqResult | null>(null);
   const [fluid, setFluid] = useState<FluidResult | null>(null);
   const [sol, setSol] = useState<SolubilityResult | null>(null);
   const [nucl, setNucl] = useState<NucleationResult | null>(null);
-  const [subcoolK, setSubcoolK] = useState<number>(2);
-  const [pressure, setPressure] = useState<number>(80);
+  const [subcoolK, setSubcoolK] = useState<number>(INITIAL_SUBCOOL);
+  const [pressure, setPressure] = useState<number>(INITIAL_PRESSURE);
   const latest = frames.length > 0 ? frames[frames.length - 1] : null;
   const pUp = latest?.values["p_up_bar"]?.value ?? null;
   const livePressureBin = pUp != null ? Math.round(pUp * 2) / 2 : null;
 
   const fetchEq = async () => {
-    try {
-      const r = await get<EqResult>(`/api/analysis/equilibrium?p_bar=${pressure}`);
-      setEq(r);
-    } catch { /* ignore */ }
-    try {
-      const s = await get<SolubilityResult>(`/api/analysis/solubility?p_bar=${pressure}`);
-      setSol(s);
-    } catch { /* ignore */ }
-    try {
-      const n = await get<NucleationResult>(`/api/analysis/nucleation?p_bar=${pressure}&subcooling_k=${subcoolK}`);
-      setNucl(n);
-    } catch { /* ignore */ }
+    const r = await requestCalculator(pressure, subcoolK);
+    if (r.eq) setEq(r.eq);
+    if (r.sol) setSol(r.sol);
+    if (r.nucl) setNucl(r.nucl);
   };
 
-  const fetchFluid = async () => {
-    if (!latest) return;
-    const tRail = latest.values['t_rail_c']?.value;
-    if (tRail == null) return;
-    try {
-      const r = await get<FluidResult>(`/api/analysis/fluid_temperature?t_rail_c=${tRail}`);
-      setFluid(r);
-    } catch { /* ignore */ }
-  };
-
+  // The calculator runs once when the page opens (initial inputs); afterwards only its Calculate button runs it again.
   useEffect(() => {
-    fetchEq();
+    let alive = true;
+    void requestCalculator(INITIAL_PRESSURE, INITIAL_SUBCOOL).then((r) => {
+      if (!alive) return;
+      if (r.eq) setEq(r.eq);
+      if (r.sol) setSol(r.sol);
+      if (r.nucl) setNucl(r.nucl);
+    });
+    return () => { alive = false; };
   }, []);
 
   // A standalone calculator pressure is NOT the pressure of the current experiment.
   // Derive on-screen subcooling only from measured p_up + the modeled fluid estimate.
+  const liveValid = livePressureBin != null && livePressureBin > 0;
   useEffect(() => {
     let cancelled = false;
-    if (livePressureBin == null || livePressureBin <= 0) {
-      setEqLive(null);
-      return;
-    }
+    if (livePressureBin == null || livePressureBin <= 0) return;
     get<EqResult>(`/api/analysis/equilibrium?p_bar=${livePressureBin}`)
-      .then((model) => { if (!cancelled) setEqLive(model); })
-      .catch(() => { if (!cancelled) setEqLive(null); });
+      .then((model) => { if (!cancelled) setEqLiveRes(model); })
+      .catch(() => { if (!cancelled) setEqLiveRes(null); });
     return () => { cancelled = true; };
   }, [livePressureBin]);
+  const eqLive = liveValid ? eqLiveRes : null;
 
+  // The modeled fluid temperature follows each new sample.
+  const latestTs = latest?.t_s;
+  const tRailNow = latest?.values['t_rail_c']?.value ?? null;
   useEffect(() => {
-    fetchFluid();
-  }, [latest?.t_s]);
+    if (latestTs === undefined || tRailNow === null) return;
+    let alive = true;
+    get<FluidResult>(`/api/analysis/fluid_temperature?t_rail_c=${tRailNow}`)
+      .then((r) => { if (alive) setFluid(r); })
+      .catch(() => { /* keep the last estimate */ });
+    return () => { alive = false; };
+  }, [latestTs, tRailNow]);
 
   const tRailSample = latest?.values['t_rail_c'] ?? null;
   const fluidTemp = fluid?.t_fluid_c ?? null;
