@@ -2,7 +2,7 @@
  *
  * - A run that is open (not started / running / paused) and bound to the ACTIVE source reads the live normalized samples,
  *   filtered to the run's window when "Only this run's data" is on.
- * - A finished run, or one whose bound source is no longer the active one, is read from its own saved record
+ * - A finished run is read from its own saved record
  *   (bound revision, recorded window, original timestamps) so it opens the same way whatever source is active now.
  * Nothing here writes anything. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -61,7 +61,7 @@ export function useMonitorData(source: SourceData, ctxRun: LabRun | null, params
   const finished = !!run && (run.status === 'ended' || run.status === 'interrupted');
   // a requested id that is not a lab run may still be a saved record (a legacy experiment): read it from the portal
   const legacyKey = external && !runPending && !run ? wantId : null;
-  const reviewKey = run ? (finished || run.source.mismatch ? run.run_id : null) : legacyKey;
+  const reviewKey = run ? (finished ? run.run_id : null) : legacyKey;
   const review = reviewKey !== null;
   const fixed = !params.follow && params.from !== null && params.to !== null;
 
