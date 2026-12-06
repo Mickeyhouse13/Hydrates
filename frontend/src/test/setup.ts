@@ -33,7 +33,7 @@ if (typeof HTMLCanvasElement !== 'undefined') {
     beginPath: () => {}, closePath: () => {}, moveTo: () => {}, lineTo: () => {},
     stroke: () => {}, fill: () => {}, arc: () => {}, save: () => {}, restore: () => {},
     translate: () => {}, scale: () => {}, rect: () => {}, clip: () => {},
-    measureText: () => ({ width: 0 }), setLineDash: () => {}, createLinearGradient: () => ({ addColorStop: () => {} }),
+    measureText: () => ({ width: 0 }), fillText: () => {}, strokeText: () => {}, setLineDash: () => {}, createLinearGradient: () => ({ addColorStop: () => {} }),
   });
 }
 
@@ -51,3 +51,8 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: () => false,
   }),
 });
+
+// uPlot draws series with Path2D, which jsdom does not provide.
+if (typeof (globalThis as any).Path2D === 'undefined') {
+  (globalThis as any).Path2D = class { moveTo() {} lineTo() {} rect() {} arc() {} closePath() {} bezierCurveTo() {} addPath() {} };
+}
