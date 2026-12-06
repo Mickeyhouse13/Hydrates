@@ -45,6 +45,7 @@ export function ThermalPressure({ frames, source, run: ctxRun = null }: Props) {
   const { points, basis } = data;
   const [trail, setTrail] = useState('300');
   const [localSel, setLocalSel] = useState<{ from: number; to: number } | null>(null);
+  const [pend, setPend] = useState<number | null>(null);
   const [anchor, setAnchor] = useState<number | null>(null);
 
   const gaps = useMemo(() => detectGaps(points), [points]);
@@ -54,7 +55,7 @@ export function ThermalPressure({ frames, source, run: ctxRun = null }: Props) {
 
   let xRange: [number, number] | null = null;
   if (!params.follow && params.from !== null && params.to !== null) {
-    const pad = noteSel ? Math.max((params.to - params.from) * 0.5, basis === 'timestamp' ? 30 : 15) : 0;
+    const pad = noteSel ? Math.max((params.to - params.from) * 2, 60) : 0;
     xRange = [params.from - pad, params.to + pad];
   } else if (last !== null && first !== null && Number(trail) > 0) xRange = [Math.max(first, last - Number(trail)), last];
 
@@ -129,12 +130,12 @@ export function ThermalPressure({ frames, source, run: ctxRun = null }: Props) {
                       <Button size="compact-xs" variant="light" onClick={() => step(1)} aria-label="Next sample" data-testid="cursor-next">Next ›</Button>
                       <Button size="compact-xs" variant="light" disabled={!cp} onClick={() => { if (cp) { setAnchor(cp.x); setLocalSel({ from: cp.x, to: cp.x }); } }} data-testid="mark-start">Mark start</Button>
                       <Button size="compact-xs" variant="light" disabled={!cp || anchor === null} onClick={() => { if (cp && anchor !== null) setLocalSel({ from: Math.min(anchor, cp.x), to: Math.max(anchor, cp.x) }); }} data-testid="mark-end">Mark end</Button>
-                      <Button size="compact-xs" variant="subtle" onClick={() => { setLocalSel(null); setAnchor(null); update({ at: null, follow: true, from: null, to: null, note: null }); }} data-testid="cursor-latest">Latest</Button>
+                      <Button size="compact-xs" variant="subtle" onClick={() => { setPend(null); setLocalSel(null); setAnchor(null); update({ at: null, follow: true, from: null, to: null, note: null }); }} data-testid="cursor-latest">Latest</Button>
                     </Group>
                   </Group>
                   {points.length > 1 && (
-                    <Slider size="sm" min={0} max={points.length - 1} step={1} value={Math.max(ci, 0)} label={null} aria-label="Scrub through samples" data-testid="cursor-slider"
-                      onChange={(i) => { update({ at: points[i].x, basis }); setLocalSel({ from: points[i].x, to: points[i].x }); }} />
+                    <Slider size="sm" min={0} max={points.length - 1} step={1} value={pend !== null && points[pend]?.x !== cursorX ? pend : Math.max(ci, 0)} label={null} thumbLabel="Scrub through samples" data-testid="cursor-slider"
+                      onChange={(i) => { setPend(i); update({ at: points[i].x, basis }); setLocalSel({ from: points[i].x, to: points[i].x }); }} />
                   )}
                   {cp ? (
                     <Table fz="xs" data-testid="cursor-readout" data-x={cp.x}>

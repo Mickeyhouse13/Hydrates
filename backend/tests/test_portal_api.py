@@ -381,3 +381,36 @@ async def test_imported_review_annotations_use_source_timestamps(client, bus, st
     assert "basis=timestamp" in ok.json()["annotation"]["monitor"]["link"]
     assert (await _mon(client, rid, request_id="x", time_basis="elapsed", x_from=0, x_to=1)).json()["code"] == "time_basis_mismatch"
     assert (await _mon(client, rid, request_id="y", time_basis="timestamp", x_from=t0 - 3600, x_to=t0 - 3000)).json()["code"] == "selection_outside_data"
+
+
+@pytest.mark.asyncio
+async def test_monitoring_annotation_requires_the_api_key_when_one_is_configured(client, bus, storage, monkeypatch):
+    rid, eid, rev, _ = await finished_sim_run(client, bus)
+    monkeypatch.setenv("MH100_API_KEY", "test-secret")
+    denied = await _mon(client, rid, request_id="auth1")
+    assert denied.status_code == 401
+    assert (await client.get(f"/api/portal/runs/{rid}/monitor-samples")).status_code == 401
+    assert storage.list_annotations(eid) == []                                  # nothing was written
+    ok = await client.post(f"/api/portal/runs/{rid}/monitoring-annotations", headers={"X-API-Key": "test-secret"},
+                           json={"request_id": "auth2", "chart": "thermal", "channel": "both", "time_basis": "elapsed", "x_from": 0.1, "x_to": 0.2, "text": "ok"})
+    assert ok.status_code == 200, ok.text
+
+
+@pytest.mark.asyncio
+async def test_monitor_samples_window_and_envelope_reduction(client, bus, storage):
+    rid, eid, rev, _ = await finished_sim_run(client, bus)
+    d = storage._exp_dir(eid) / "telemetry_samples.jsonl"
+    base = json.loads(d.read_text().splitlines()[0])
+    n = 9000
+    with d.open("w") as f:
+        for i in range(n):
+            norm = {**base["normalized"], "rail_temperature_c": 5.0 + (i % 7) * 0.01 + (40.0 if i == 4321 else 0.0)}
+            f.write(json.dumps({**base, "normalized": norm}) + "\n")
+    full = (await client.get(f"/api/portal/runs/{rid}/monitor-samples?max_points=1000")).json()
+    assert full["n_window"] == n and full["reduced"] is True and len(full["samples"]) <= 1500
+    assert max(s["rail_temperature_c"] for s in full["samples"]) > 45.0                  # the spike survives the envelope
+    small = (await client.get(f"/api/portal/runs/{rid}/monitor-samples?max_points=20000")).json()
+    assert small["reduced"] is False and len(small["samples"]) == n
+    none = (await client.get(f"/api/portal/runs/{rid}/monitor-samples?from=99999&to=100000")).json()
+    assert none["n_window"] == 0 and none["samples"] == [] and none["available"] is True
+    assert (await client.get("/api/portal/runs/nosuch/monitor-samples")).json()["code"] == "record_not_found"

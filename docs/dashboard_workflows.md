@@ -22,6 +22,18 @@ The dashboard follows one experimental run from setup through analysis. Start wi
 | **Raman** | Import spectra from LabSpec, attach acquisition timestamps and sample locations, inspect the raw spectra, then apply and record any baseline correction or peak fitting. Compare with the reference spectrum. | Raw and processed spectra, peak locations, and acquisition metadata linked to the run. |
 | **Hydrodynamics** | Review inlet flow readings where available, label the observed flow pattern from imaging, and calculate residence time using the entered geometry and flow assumptions. | A flow-regime record and a residence-time estimate with its assumptions. |
 
+### Live monitoring and the run timeline
+
+Overview, P-T Trajectory and Thermal & Pressure share one run, one bound source revision and one time axis. The run, the time basis (`basis=elapsed` or `timestamp`), the window (`from`/`to`, in seconds) and the time cursor (`at`) are part of the page address, so they survive a reload and travel through the links between the three pages and the Experimental Portal.
+
+- **Three times, kept apart.** *Observed* time is when the source says the sample was taken: seconds since the run start for a simulation, the file's own timestamps (UTC, unchanged) for imported data, or its elapsed offsets when it has none. *Received* time is when the application got the sample (imported files have none). *Plan time* is the P-T plan clock, a separate rehearsal clock that is never an x axis of recorded data.
+- **Finished runs and other sources.** A finished run, or one whose bound source is no longer active, opens from its own saved record, so it reads the same whatever source is active now. "Only this run's data" applies to a run that is still open.
+- **Overview** shows the run ID, state, protocol step, bound revision, latest temperature and pressure, and keeps stream connection, sample freshness and imported-data availability as separate badges. Alerts (source mismatch, no samples, stale or disconnected stream, data gaps, and deviations from the P-T plan) each link to the matching chart window. A deviation is a comparison with the plan, not a safety limit.
+- **P-T Trajectory** has a time cursor (slider, Prev/Next, "Return to latest"). Inspected values are labelled with their sample time; the plan clock and current step do not move. Equilibrium results stay hidden unless the pressure basis is known to be absolute.
+- **Thermal & Pressure** shows aligned temperature and pressure charts with follow-latest and fixed-window modes, a shared cursor, shaded data gaps, and a note on a point or interval (drag, or Mark start / Mark end with the keyboard). Notes are saved to the run record only (`POST /api/portal/runs/{run}/monitoring-annotations`; validated against the run's own samples, idempotent on `request_id`). They appear in the portal timeline with an "Open chart interval" link and in the run package (`run/notes.json`, `monitoring_annotations` in the manifest).
+
+These pages read instruments and write nothing but those notes.
+
 ## Experiment
 
 | Section | What the lab user does | What the section produces |

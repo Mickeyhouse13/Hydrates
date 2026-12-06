@@ -83,6 +83,7 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const [tolT, setTolT] = useState<number>(0.5);
   const [tolP, setTolP] = useState<number>(2);
   const [rec, setRec] = useState<Rec[]>([]);
+  const [pend, setPend] = useState<number | null>(null);   // slider position while the address catches up
   const windowed = params.only;
 
   const latest = source.latest;
@@ -305,15 +306,15 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
           <Text fw={600} size="sm">Time cursor</Text>
           <Group gap="xs">
             <Button size="compact-xs" variant="light" aria-label="Previous sample" data-testid="pt-cursor-prev" disabled={runRec.length === 0}
-              onClick={() => { const i = Math.max(0, (ci < 0 ? runRec.length : ci) - 1); if (runRec[i]?.x != null) updateParams({ at: runRec[i].x, basis }); }}>‹ Prev</Button>
+              onClick={() => { const i = Math.max(0, (ci < 0 ? runRec.length - 1 : ci) - 1); if (runRec[i]?.x != null) updateParams({ at: runRec[i].x, basis }); }}>‹ Prev</Button>
             <Button size="compact-xs" variant="light" aria-label="Next sample" data-testid="pt-cursor-next" disabled={runRec.length === 0 || ci < 0}
               onClick={() => { const i = Math.min(runRec.length - 1, ci + 1); if (runRec[i]?.x != null) updateParams({ at: runRec[i].x, basis }); }}>Next ›</Button>
-            <Button size="compact-xs" variant="subtle" disabled={cur === null} onClick={() => updateParams({ at: null })} data-testid="pt-cursor-latest">Return to latest</Button>
+            <Button size="compact-xs" variant="subtle" disabled={cur === null} onClick={() => { setPend(null); updateParams({ at: null }); }} data-testid="pt-cursor-latest">Return to latest</Button>
           </Group>
         </Group>
         {runRec.length > 1 && (
-          <Slider size="sm" min={0} max={runRec.length - 1} step={1} value={Math.max(ci, 0)} label={null} aria-label="Scrub through recorded samples" data-testid="pt-cursor-slider"
-            onChange={(i) => { if (runRec[i]?.x != null) updateParams({ at: runRec[i].x, basis }); }} />
+          <Slider size="sm" min={0} max={runRec.length - 1} step={1} value={pend !== null && runRec[pend]?.x !== cursorX ? pend : Math.max(ci, 0)} label={null} thumbLabel="Scrub through recorded samples" data-testid="pt-cursor-slider"
+            onChange={(i) => { setPend(i); if (runRec[i]?.x != null) updateParams({ at: runRec[i].x, basis }); }} />
         )}
         <Text size="xs" mt={4} data-testid="pt-cursor" data-active={String(cur !== null)} data-x={cur?.x ?? ''} data-t={cur?.tC ?? ''} data-p={cur?.pBar ?? ''} data-index={ci}
           data-obs-ms={cur?.obsMs ?? ''}>
