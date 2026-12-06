@@ -41,7 +41,7 @@ def page(stack):
         browser = _launch(pw)
         pg = browser.new_context(viewport={"width": 1440, "height": 1000}, locale="en-US").new_page()
         pg.errors = []
-        pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+        pg.on("pageerror", lambda e: pg.errors.append(str(e) + " | " + str(getattr(e, "stack", ""))[:600]))
         pg.goto(stack.url + "/setup", wait_until="domcontentloaded")
         pg.get_by_role("heading", name="Instrument Setup").wait_for(timeout=20000)
         yield pg
