@@ -91,6 +91,7 @@ export interface PortalTelemetry {
   time_basis: { kind: 'elapsed' | 'source_timestamp' | 'unknown'; label: string };
   units: { rail_temperature: string; upstream_pressure: string };
   samples: PortalSample[]; n_samples: number;
+  offset?: number; chart?: PortalSample[]; downsampled?: boolean; chart_points?: number;
   window?: { from_utc: string | null; to_utc: string | null };
   excluded?: { other_revision: number; outside_window: number };
 }
