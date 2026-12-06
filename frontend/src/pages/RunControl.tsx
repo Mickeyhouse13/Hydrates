@@ -5,6 +5,7 @@
  * nothing on this page can command an instrument. "Pause" pauses the run WORKFLOW; the connection, the sample stream
  * and any recording are separate (see the status strip).
  */
+import { useAuth } from '../hooks/auth';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -132,6 +133,7 @@ function RunBody({ ctx, source, mode }: { ctx: RunContext; source: SourceData; m
 // ---------------------------------------------------------------------------
 
 function RunHeader({ run, fetchedAtMs, onNew }: { run: LabRun; fetchedAtMs: number; onNew: () => void }) {
+  const { canWrite, readOnlyHint } = useAuth();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   const elapsed = run.elapsed_s === null ? null : run.elapsed_s + (run.status === 'running' ? Math.max(0, now - fetchedAtMs) / 1000 : 0);
@@ -164,7 +166,7 @@ function RunHeader({ run, fetchedAtMs, onNew }: { run: LabRun; fetchedAtMs: numb
             </Badge>
           </div>
         </Group>
-        <Button variant="light" leftSection={<IconPlus size={16} />} onClick={onNew}>New run</Button>
+        <Button variant="light" leftSection={<IconPlus size={16} />} onClick={onNew} disabled={!canWrite} title={canWrite ? undefined : readOnlyHint}>New run</Button>
       </Group>
       <Text size="xs" c="dimmed" mt="xs">{run.scope.note}</Text>
     </Card>
@@ -220,6 +222,7 @@ function SourceSummary({ source }: { source: SourceData }) {
 }
 
 function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext; source: SourceData; mode: Mode; onCreated: () => void; onCancel?: () => void }) {
+  const { canWrite } = useAuth();
   const [templates, setTemplates] = useState<ProtocolTemplateMeta[]>([]);
   const [templateId, setTemplateId] = useState<string>('B');
   const [pressure, setPressure] = useState<number>(50);
@@ -288,7 +291,7 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
           <Text size="xs" c="dimmed">{missing.length ? `To create: ${missing.join(', ')}.` : 'The run is bound to the saved source revision shown above.'}</Text>
           <Group gap="xs">
             {onCancel && <Button variant="default" onClick={onCancel}>Cancel</Button>}
-            <Button onClick={create} loading={busy} disabled={missing.length > 0} data-testid="create-run">Create run</Button>
+            <Button onClick={create} loading={busy} disabled={missing.length > 0 || !canWrite} data-testid="create-run">Create run</Button>
           </Group>
         </Group>
       </Stack>
@@ -377,6 +380,12 @@ function ReadinessCard({ run, source }: { run: LabRun | null; source: SourceData
   );
 }
 
+/** The actions the server offers for this run, none of them for a read-only (viewer) account. */
+function useActions(run: LabRun): LabRun['actions'] {
+  const { canWrite } = useAuth();
+  return canWrite ? run.actions : { ...run.actions, confirm_checklist: false, start: false, pause: false, resume: false, finish: false, step_actions: false, notes: false };
+}
+
 function ChecklistAndControls({ ctx, run }: { ctx: RunContext; run: LabRun }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -389,7 +398,7 @@ function ChecklistAndControls({ ctx, run }: { ctx: RunContext; run: LabRun }) {
     if (r.ok) ctx.adopt(r.run);
     else { setErr(`${r.error.error}${r.error.missing ? ` (${r.error.missing.join(', ')})` : ''}`); void ctx.refresh(); }
   };
-  const a = run.actions;
+  const a = useActions(run);
   return (
     <Card withBorder aria-labelledby="h-check">
       <Title order={4} id="h-check" mb="xs">Pre-run checklist</Title>
@@ -440,6 +449,7 @@ function ChecklistAndControls({ ctx, run }: { ctx: RunContext; run: LabRun }) {
 }
 
 function CurrentStepCard({ ctx, run }: { ctx: RunContext; run: LabRun }) {
+  const a = useActions(run);
   const idx = run.current_index ?? 0;
   const step: StepRecordDTO | undefined = run.protocol?.steps[idx];
   const [checked, setChecked] = useState<Record<string, boolean>>({});
@@ -462,7 +472,7 @@ function CurrentStepCard({ ctx, run }: { ctx: RunContext; run: LabRun }) {
   };
   const evidence = step.required_evidence.filter((e) => e !== 'operator_confirmation');
   const allChecked = evidence.every((e) => e in step.evidence || checked[e]);
-  const live = run.actions.step_actions;
+  const live = a.step_actions;
   const confirm = () => act(() => runApi.confirmStep(run.run_id, {
     evidence: Object.fromEntries(Object.entries(checked).filter(([, v]) => v).map(([k]) => [k, true])), notes,
   }));
@@ -496,9 +506,9 @@ function CurrentStepCard({ ctx, run }: { ctx: RunContext; run: LabRun }) {
         </Group>
         <Button size="xs" disabled={!live || busy || step.status === 'completed' || !allChecked} onClick={confirm} data-testid="confirm-step">Confirm step</Button>
       </Group>
-      <Textarea mt="sm" label="Operator note (added to the run log)" value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={1} disabled={!run.actions.notes} />
+      <Textarea mt="sm" label="Operator note (added to the run log)" value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={1} disabled={!a.notes} />
       <Group justify="flex-end" mt={4}>
-        <Button size="xs" variant="light" disabled={!run.actions.notes || !note.trim() || busy} data-testid="add-note"
+        <Button size="xs" variant="light" disabled={!a.notes || !note.trim() || busy} data-testid="add-note"
           onClick={() => act(() => runApi.note(run.run_id, note.trim(), noteKey.current), () => { setNote(''); noteKey.current = newId(); })}>Add note</Button>
       </Group>
       {!live && run.status === 'not_started' && <Text size="xs" c="dimmed" mt={4}>Steps and notes unlock when the run starts.</Text>}

@@ -23,6 +23,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
+from .identity import current_actor
 from .models import Experiment, ExperimentCreate, Mode
 
 
@@ -134,6 +135,19 @@ def _db(base: pathlib.Path) -> sqlite3.Connection:
         request_id TEXT,
         UNIQUE (experiment_id, request_id)
     )""")
+    # Per-user access (Viewer / Operator) and the acting user recorded on run events, notes and plan tracking.
+    db.execute("""CREATE TABLE IF NOT EXISTS app_users (
+        username TEXT PRIMARY KEY,
+        role TEXT NOT NULL CHECK (role IN ('viewer','operator')),
+        password_hash TEXT NOT NULL,
+        created_utc TEXT NOT NULL,
+        disabled INTEGER NOT NULL DEFAULT 0
+    )""")
+    db.execute("CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    for table, col in (("run_events", "actor"), ("run_annotations", "actor"), ("run_plan_tracking", "actor")):
+        have_t = {r[1] for r in db.execute(f"PRAGMA table_info({table})").fetchall()}
+        if col not in have_t:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {col} TEXT")
     # Instrument Setup: immutable configuration revisions + a single active pointer.
     db.execute("""CREATE TABLE IF NOT EXISTS source_config_revisions (
         revision INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -248,8 +262,9 @@ class Storage:
 
     def _insert_run_event(self, ev: dict) -> bool:
         cur = self.db.execute(
-            "INSERT OR IGNORE INTO run_events (run_id,ts_utc,kind,step_index,detail_json,dedupe_key) VALUES (?,?,?,?,?,?)",
-            (ev["run_id"], ev["ts_utc"], ev["kind"], ev.get("step_index"), json.dumps(ev.get("detail", {})), ev.get("dedupe_key")))
+            "INSERT OR IGNORE INTO run_events (run_id,ts_utc,kind,step_index,detail_json,dedupe_key,actor) VALUES (?,?,?,?,?,?,?)",
+            (ev["run_id"], ev["ts_utc"], ev["kind"], ev.get("step_index"), json.dumps(ev.get("detail", {})), ev.get("dedupe_key"),
+             ev.get("actor") or current_actor()))
         return cur.rowcount == 1
 
     def add_run_event(self, ev: dict) -> bool:
@@ -297,7 +312,7 @@ class Storage:
     def list_run_events(self, run_id: str) -> list[dict]:
         rows = self.db.execute("SELECT * FROM run_events WHERE run_id=? ORDER BY id", (run_id,)).fetchall()
         return [{"id": r["id"], "run_id": r["run_id"], "ts_utc": r["ts_utc"], "kind": r["kind"], "step_index": r["step_index"],
-                 "detail": json.loads(r["detail_json"])} for r in rows]
+                 "detail": json.loads(r["detail_json"]), "actor": r["actor"]} for r in rows]
 
     # -- portal annotations (notes / review flags) ---------------------------------
 
@@ -310,15 +325,50 @@ class Storage:
         with self.db:
             cur = self.db.execute(
                 "INSERT OR IGNORE INTO run_annotations (experiment_id,run_id,kind,text,flag_type,created_utc,request_id,"
-                "source_revision,chart,channel,time_basis,selection,x_from,x_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "source_revision,chart,channel,time_basis,selection,x_from,x_to,actor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (eid, run_id, kind, text, flag_type, now, request_id, m.get("source_revision"), m.get("chart"), m.get("channel"),
-                 m.get("time_basis"), m.get("selection"), m.get("x_from"), m.get("x_to")))
+                 m.get("time_basis"), m.get("selection"), m.get("x_from"), m.get("x_to"), current_actor()))
             created = cur.rowcount == 1
         if created:
             r = self.db.execute("SELECT * FROM run_annotations WHERE id=?", (cur.lastrowid,)).fetchone()
         else:
             r = self.db.execute("SELECT * FROM run_annotations WHERE experiment_id=? AND request_id=?", (eid, request_id)).fetchone()
         return dict(r), created
+
+    # -- users ---------------------------------------------------------------------
+
+    def count_users(self) -> int:
+        """Accounts ever created, disabled ones included: disabling the last person must never switch access control off."""
+        return self.db.execute("SELECT COUNT(*) FROM app_users").fetchone()[0]
+
+    def upsert_user(self, username: str, role: str, password_hash: str) -> None:
+        with self.db:
+            self.db.execute(
+                "INSERT INTO app_users (username,role,password_hash,created_utc,disabled) VALUES (?,?,?,?,0) "
+                "ON CONFLICT(username) DO UPDATE SET role=excluded.role, password_hash=excluded.password_hash, disabled=0",
+                (username, role, password_hash, datetime.now(timezone.utc).isoformat()))
+
+    def get_user(self, username: str) -> dict | None:
+        r = self.db.execute("SELECT * FROM app_users WHERE username=?", (username,)).fetchone()
+        return dict(r) if r else None
+
+    def list_users(self) -> list[dict]:
+        return [{k: r[k] for k in ("username", "role", "created_utc", "disabled")}
+                for r in self.db.execute("SELECT * FROM app_users ORDER BY username").fetchall()]
+
+    def disable_user(self, username: str) -> bool:
+        with self.db:
+            return self.db.execute("UPDATE app_users SET disabled=1 WHERE username=?", (username,)).rowcount > 0
+
+    def meta(self, key: str, make) -> str:
+        """A stored value, created on first use (session signing secret)."""
+        r = self.db.execute("SELECT value FROM app_meta WHERE key=?", (key,)).fetchone()
+        if r:
+            return r[0]
+        v = make()
+        with self.db:
+            self.db.execute("INSERT OR IGNORE INTO app_meta (key,value) VALUES (?,?)", (key, v))
+        return self.db.execute("SELECT value FROM app_meta WHERE key=?", (key,)).fetchone()[0]
 
     # -- plan tracking (explicit, per run) ---------------------------------------
 
@@ -333,9 +383,9 @@ class Storage:
             self.db.execute("UPDATE run_plan_tracking SET stopped_utc=? WHERE experiment_id=? AND stopped_utc IS NULL", (now, eid))
             cur = self.db.execute(
                 "INSERT INTO run_plan_tracking (experiment_id,run_id,plan_revision,plan_name,plan_json,tol_t,tol_p,time_basis,origin_x,"
-                "origin_kind,source_revision,created_utc,request_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "origin_kind,source_revision,created_utc,request_id,actor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (eid, run_id, rec["plan_revision"], rec.get("plan_name"), rec["plan_json"], rec["tol_t"], rec["tol_p"], rec["time_basis"],
-                 rec["origin_x"], rec["origin_kind"], rec.get("source_revision"), now, request_id))
+                 rec["origin_x"], rec["origin_kind"], rec.get("source_revision"), now, request_id, current_actor()))
         return dict(self.db.execute("SELECT * FROM run_plan_tracking WHERE id=?", (cur.lastrowid,)).fetchone()), True
 
     def stop_plan_tracking(self, eid: str) -> bool:

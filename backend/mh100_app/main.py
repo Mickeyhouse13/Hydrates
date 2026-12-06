@@ -143,7 +143,7 @@ app.add_middleware(
 # after CORSMiddleware so CORS preflight (OPTIONS) requests are still answered correctly; the actual
 # key check runs on every request once this middleware fires.
 app.middleware("http")(api_key_middleware)
-if configured_api_key() is None:
+if configured_api_key() is None:  # individual users, when any exist, are checked per request
     logger.warning("MH100_API_KEY is not set -- the API has NO access control. Fine for a single, "
                     "isolated lab bench; set MH100_API_KEY before exposing this app to any network "
                     "wider than this one machine (see mh100_app/security.py).")
@@ -151,21 +151,35 @@ if configured_api_key() is None:
 
 @app.get("/api/auth/status")
 async def auth_status(request: Request):
-    return {"required": configured_api_key() is not None,
-            "authenticated": security.is_authorized(request.headers, request.query_params)}
+    who = security.request_principal(request.headers, request.query_params)
+    return {"required": security.access_control_on(), "authenticated": who is not None,
+            "user": who.username if who else None, "role": who.role if who else None,
+            "individual_users": security.users_exist()}
 
 
 @app.post("/api/auth/login")
 async def auth_login(request: Request, body: dict = Body(...)):
-    provided_key = body.get("api_key")
-    required = configured_api_key()
-    if required is not None:
-        if not isinstance(provided_key, str) or not security.hmac.compare_digest(provided_key, required):
+    username, password, provided_key = body.get("username"), body.get("password"), body.get("api_key")
+    who = None
+    if not security.access_control_on():
+        who = security.Principal(None, "operator", "open")
+    elif isinstance(username, str) and username:
+        if security.login_throttled(username):
+            return JSONResponse({"error": "too many failed sign-in attempts; wait a minute and try again"}, status_code=429)
+        if isinstance(password, str):
+            who = security.authenticate_user(username, password)
+        if who is None:
+            security.note_login_failure(username)
+            return JSONResponse({"error": "invalid username or password"}, status_code=401)
+    else:
+        required = configured_api_key()
+        if required is None or not isinstance(provided_key, str) or not security.hmac.compare_digest(provided_key, required):
             return JSONResponse({"error": "invalid lab monitoring access key"}, status_code=401)
-    response = JSONResponse({"authenticated": True, "required": required is not None})
-    if required is not None:
+        who = security.shared_key_principal()
+    response = JSONResponse({"authenticated": True, "required": security.access_control_on(), "user": who.username, "role": who.role})
+    if who.via != "open":
         response.set_cookie(
-            key=security.SESSION_COOKIE_NAME, value=security.mint_session(),
+            key=security.SESSION_COOKIE_NAME, value=security.mint_session(who.username or security.SHARED_KEY_ACTOR, who.via),
             httponly=True, secure=request.url.scheme == "https",
             samesite="strict", path="/", max_age=security.SESSION_TTL_SECONDS)
     return response

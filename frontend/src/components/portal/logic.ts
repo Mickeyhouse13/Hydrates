@@ -30,6 +30,8 @@ export function describe(i: TimelineItem): { label: string; text: string; color:
     }
     case 'review_note': return { label: 'Review note', text: s('text'), color: 'indigo' };
     case 'review_flag': return { label: 'Flagged for review', text: s('text'), color: 'orange' };
+    case 'plan_tracking_started': return { label: 'Plan tracking started', text: `${s('plan_name') || 'plan'} (rev ${s('plan_revision')}), ±${s('tol_t')} K / ±${s('tol_p')} bar, plan start ${d.origin_kind === 'run_start' ? 'is the run start' : 'aligned by the operator'}`, color: 'cyan' };
+    case 'plan_tracking_stopped': return { label: 'Plan tracking stopped', text: `rev ${s('plan_revision')}`, color: 'gray' };
     case 'review_flag_resolved': return { label: 'Flag resolved', text: s('text'), color: 'green' };
     case 'experiment_event': return { label: s('label') || 'Experiment event', text: s('detail'), color: 'gray' };
     default: return { label: i.kind.replace(/_/g, ' '), text: '', color: 'gray' };

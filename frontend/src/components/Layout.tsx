@@ -1,7 +1,8 @@
 /** Responsive read-only lab monitor with authenticated sign-out and mode banner. */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   AppShell,
+  Badge,
   Burger,
   Button,
   Group,
@@ -30,10 +31,11 @@ import {
 } from '@tabler/icons-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Mode } from '../types';
+import { useAuth } from '../hooks/auth';
 import { ModeBanner } from './ModeBanner';
 import type { SourceData } from '../hooks/useSourceData';
 import type { Transport } from '../types/setup';
-import { get, post } from '../utils/api';
+import { post } from '../utils/api';
 
 /** Sidebar grouped by workflow: watch the run, run the experiment, analyse/model it, manage the system. */
 const NAV_GROUPS = [
@@ -85,15 +87,11 @@ export function Layout({ mode, connected, transport, source }: Props) {
   const loc = useLocation();
   const nav = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [authRequired, setAuthRequired] = useState(false);
   const [logoutPending, setLogoutPending] = useState(false);
   const [logoutError, setLogoutError] = useState('');
 
-  useEffect(() => {
-    get<{ required: boolean; authenticated: boolean }>('/api/auth/status')
-      .then((r) => setAuthRequired(r.required && r.authenticated))
-      .catch(() => {});
-  }, []);
+  const { required, authenticated, user, role } = useAuth();
+  const authRequired = required && authenticated;
 
   const signOut = async () => {
     setLogoutPending(true);
@@ -129,6 +127,12 @@ export function Layout({ mode, connected, transport, source }: Props) {
                 <Text size="xs" c="dimmed">Methane-hydrate capillary microreactor</Text>
               </div>
             </Group>
+            {authRequired && role && (
+              <Badge variant="light" color={role === 'viewer' ? 'gray' : 'blue'} data-testid="auth-badge" data-role={role}
+                title={role === 'viewer' ? 'Can review runs and export records; cannot change anything' : 'Can create, run and annotate runs'}>
+                {user ? `${user} · ` : ''}{role === 'viewer' ? 'Viewer' : 'Operator'}
+              </Badge>
+            )}
             {authRequired && (
               <Button variant="subtle" color="gray" size="xs" onClick={signOut} loading={logoutPending}>
                 Sign out

@@ -5,6 +5,7 @@
  *
  * MONITORING ONLY: this page never sends a command or setpoint to hardware. "Test source" never changes the
  * active configuration; only "Save configuration" does, and only after the server validates the draft. */
+import { useAuth } from '../hooks/auth';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Accordion, Alert, Badge, Button, Card, Code, FileInput, Grid, Group, Loader, SegmentedControl,
@@ -71,6 +72,7 @@ function IssueList({ issues }: { issues: Issue[] }) {
 }
 
 export function InstrumentSetup({ mode: appMode, source, transport }: Props) {
+  const { canWrite, readOnlyHint } = useAuth();
   const [srcMode, setSrcMode] = useState<SourceMode | null>(null);
   const [csv, setCsv] = useState<CsvDraft>(EMPTY_CSV);
   const [info, setInfo] = useState<InspectInfo | null>(null);
@@ -186,8 +188,8 @@ export function InstrumentSetup({ mode: appMode, source, transport }: Props) {
           <Title order={2}>Instrument Setup</Title>
           {indicator}
         </Group>
-        <Button onClick={save} loading={busy === 'save'} disabled={!ready || busy !== null || (!dirty && !!savedKey)}
-          aria-describedby="save-help">
+        <Button onClick={save} loading={busy === 'save'} disabled={!ready || busy !== null || (!dirty && !!savedKey) || !canWrite}
+          aria-describedby="save-help" title={canWrite ? undefined : readOnlyHint}>
           Save configuration
         </Button>
       </Group>
