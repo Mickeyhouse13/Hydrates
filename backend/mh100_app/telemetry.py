@@ -19,6 +19,8 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
+from dataclasses import dataclass
+
 from .models import EventRecord, Mode, Quality, TelemetryFrame
 
 if TYPE_CHECKING:
@@ -49,6 +51,17 @@ class RingBuffer:
 
     def __len__(self):
         return len(self._buf)
+
+
+# ---------------------------------------------------------------------------
+# Active Instrument Setup source (set by setup_api; replaced atomically on every activation)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ActiveSource:
+    revision: int
+    mode: str                  # "SIMULATION" | "CSV_IMPORT"
+    pressure_basis: str = "unknown"
 
 
 # ---------------------------------------------------------------------------
@@ -84,6 +97,7 @@ class TelemetryBus:
         self.record_failure_handler = None
         self.recording_fault: str | None = None
         self.t0: float = 0.0
+        self.source_config: ActiveSource | None = None
 
     # -- lifecycle ----------------------------------------------------------
 
@@ -118,6 +132,9 @@ class TelemetryBus:
     async def _loop(self):
         while self._running:
             t = time.monotonic() - self.t0
+            # Captured BEFORE the read: a sample read under one revision is stamped with that revision even if
+            # the active source changes while the read is in flight, so consumers can discard it as late.
+            cfg = self.source_config
             try:
                 samples = await self.sensors.read(t)
             except Exception:
@@ -132,8 +149,13 @@ class TelemetryBus:
                 experiment_id=self.experiment_id,
                 recording=self.recording,
                 sampled_wall_unix_s=time.time(),
+                source_mode=cfg.mode if cfg else None,
+                config_revision=cfg.revision if cfg else None,
             )
             fd = frame.model_dump(mode="json")
+            if cfg is not None and cfg.mode == "SIMULATION" and self.mode == Mode.SIMULATION:
+                from .source_config import normalize_sim_frame
+                fd["normalized"] = normalize_sim_frame(fd, cfg.revision, cfg.pressure_basis)
             if self.recording and self.experiment_id:
                 try:
                     if self.record_sink is None:

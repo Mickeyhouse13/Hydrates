@@ -1,0 +1,311 @@
+/** P-T Trajectory — the hydrate-formation pressure-temperature path against the phase boundary.
+ *
+ * Shows the planned trajectory ("recipe") with live setpoint tracking against measured/simulated
+ * telemetry: P-T phase diagram with the hydrate-stable region, live trace, step clock, deviation
+ * and subcooling read-outs, time series and a CSV export.
+ *
+ * PLANNING / MONITORING ONLY. This page never commands the TEC, pumps or back-pressure regulator;
+ * "setpoint" here is the plan's target that the operator or the independent controllers pursue. */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Stack, Title, Text, Card, Group, Badge, Alert, Grid, SimpleGrid, SegmentedControl, Button, NumberInput,
+  Table, Progress, TextInput, ActionIcon, Tooltip,
+} from '@mantine/core';
+import { Link } from 'react-router-dom';
+import { IconAlertTriangle, IconPlayerPlay, IconPlayerPause, IconRefresh, IconDownload, IconPlus, IconTrash } from '@tabler/icons-react';
+import { SimpleChart, type ChartSeries } from '../components/SimpleChart';
+import type { Mode } from '../types';
+import type { SourceData } from '../hooks/useSourceData';
+import {
+  PAPER_PLAN, CAPILLARY_PLAN, totalMinutes, setpointAt, samplePlan, equilibriumCurve,
+  peqBar, equilibriumTempC, subcoolingK, trackStatus, buildTrajectoryCsv, type PlanStep, type TrackStatus,
+} from '../utils/ptPlan';
+
+interface Props {
+  /** the shared normalized data path (Instrument Setup's active configuration) */
+  source: SourceData;
+  runId: string | null;
+  mode: Mode;
+}
+
+interface Rec {
+  wall: number;
+  elapsedMin: number;
+  running: boolean;
+  tC: number;
+  pBar: number;
+  spT: number | null;
+  spP: number | null;
+  stepName: string;
+  runId: string | null;
+}
+
+const STATUS_COLOR: Record<TrackStatus, string> = { 'on-track': 'green', warning: 'yellow', out: 'red' };
+const MAX_REC = 6000;
+
+const fmt = (v: number | null, d = 2) => (v === null || !Number.isFinite(v) ? '—' : v.toFixed(d));
+
+function Kpi({ label, value, unit, sub, badge }: { label: string; value: string; unit?: string; sub?: string; badge?: { text: string; color: string } }) {
+  return (
+    <Card withBorder p="sm">
+      <Text size="xs" c="dimmed" tt="uppercase" fw={600}>{label}</Text>
+      <Group gap={4} align="baseline">
+        <Text size="xl" fw={700}>{value}</Text>
+        {unit && <Text size="xs" c="dimmed">{unit}</Text>}
+      </Group>
+      {badge ? <Badge size="xs" color={badge.color} variant="light">{badge.text}</Badge> : <Text size="xs" c="dimmed">{sub ?? ' '}</Text>}
+    </Card>
+  );
+}
+
+export function PTTrajectory({ source, runId, mode }: Props) {
+  const [preset, setPreset] = useState<string>('paper');
+  const [plan, setPlan] = useState<PlanStep[]>(PAPER_PLAN);
+  const [running, setRunning] = useState(false);
+  const [speed, setSpeed] = useState<number>(1);
+  const [elapsedMin, setElapsedMin] = useState<number>(0);
+  const [tolT, setTolT] = useState<number>(0.5);
+  const [tolP, setTolP] = useState<number>(2);
+  const [rec, setRec] = useState<Rec[]>([]);
+
+  const latest = source.latest;
+  const isCsv = source.mode === 'CSV_IMPORT';
+  const eqOk = source.active?.config.equilibrium_gate.usable ?? false;   // equilibrium needs a known absolute basis
+  const latestRef = useRef(latest);
+  latestRef.current = latest;
+  const csvRec = useMemo<Rec[]>(() => (isCsv ? source.samples.map((x) => {
+    const e = (x.elapsed_s ?? 0) / 60;
+    const spn = setpointAt(plan, e);
+    return { wall: x.source_timestamp_utc ? Date.parse(x.source_timestamp_utc) : 0, elapsedMin: e, running: true, tC: x.rail_temperature_c,
+      pBar: x.upstream_pressure_bar, spT: spn?.tC ?? null, spP: spn?.pBar ?? null, stepName: spn ? plan[spn.stepIndex].name : '', runId: null };
+  }) : []), [isCsv, source.samples, plan]);
+  const planRef = useRef(plan);
+  planRef.current = plan;
+  const lastTick = useRef<number>(performance.now());
+
+  // 1 Hz clock: advance plan time (when running) and record the trajectory
+  useEffect(() => {
+    const id = setInterval(() => {
+      const now = performance.now();
+      const dtMin = ((now - lastTick.current) / 60000) * speed;
+      lastTick.current = now;
+      setElapsedMin((e) => (running ? Math.min(e + dtMin, totalMinutes(planRef.current)) : e));
+      const f = latestRef.current;
+      if (!f || isCsv) return;
+      const tC = f.rail_temperature_c, pBar = f.upstream_pressure_bar;
+      setRec((r) => {
+        const e = running ? Math.min((r.at(-1)?.elapsedMin ?? 0) + dtMin, totalMinutes(planRef.current)) : (r.at(-1)?.elapsedMin ?? 0);
+        const sp = setpointAt(planRef.current, e);
+        const next = [...r, { wall: Date.now(), elapsedMin: e, running, tC, pBar, spT: sp?.tC ?? null, spP: sp?.pBar ?? null, stepName: sp ? planRef.current[sp.stepIndex].name : '', runId }];
+        return next.length > MAX_REC ? next.slice(next.length - MAX_REC) : next;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [running, speed, isCsv, runId]);
+
+  const total = totalMinutes(plan);
+  const sp = setpointAt(plan, isCsv ? (latest?.elapsed_s ?? 0) / 60 : elapsedMin);
+  const tC = latest ? latest.rail_temperature_c : null;
+  const pBar = latest ? latest.upstream_pressure_bar : null;
+  const dT = tC !== null && sp ? tC - sp.tC : null;
+  const dP = pBar !== null && sp ? pBar - sp.pBar : null;
+  const stT = trackStatus(dT, tolT), stP = trackStatus(dP, tolP);
+  const sub = eqOk && tC !== null && pBar !== null ? subcoolingK(tC, pBar) : null;
+  const inZone = eqOk && tC !== null && pBar !== null ? pBar > peqBar(tC) : null;
+
+  const curve = useMemo(() => equilibriumCurve(0, 18), []);
+  const prof = useMemo(() => samplePlan(plan, 300), [plan]);
+  const stepBounds = useMemo(() => {
+    let acc = 0;
+    return plan.map((s) => { const a = acc; acc += s.minutes; return { a, b: acc }; });
+  }, [plan]);
+
+  // plan path in the P-T plane: start/end of each step
+  const planPath = useMemo(() => {
+    const x: number[] = [], y: number[] = [];
+    plan.forEach((s, i) => {
+      if (i === 0) { x.push(s.t0C); y.push(s.p0Bar); }
+      x.push(s.t1C); y.push(s.p1Bar);
+    });
+    return { x, y };
+  }, [plan]);
+
+  const series = isCsv ? csvRec : rec;
+  const trace = series.slice(-1500);
+  const runRec = isCsv ? csvRec : rec.filter((r) => r.running || r.elapsedMin > 0);
+  const diagram: ChartSeries[] = [
+    ...(eqOk ? [
+      { label: 'Hydrate-stable region', x: curve.tC, y: curve.pBar, color: '#1c7ed6', style: 'area' as const },
+      { label: 'Equilibrium (Kamath fit, indicative)', x: curve.tC, y: curve.pBar, color: '#212529' },
+    ] : []),
+    { label: 'Planned path', x: planPath.x, y: planPath.y, color: '#1c7ed6', style: 'dashed' },
+    { label: 'Measured trace', x: trace.map((r) => r.tC), y: trace.map((r) => r.pBar), color: '#e03131' },
+  ];
+  if (sp) diagram.push({ label: 'Setpoint now', x: [sp.tC], y: [sp.pBar], color: '#1c7ed6', style: 'points' });
+  if (tC !== null && pBar !== null) diagram.push({ label: 'Measured now', x: [tC], y: [pBar], color: '#e03131', style: 'points' });
+  const allT = [...(eqOk ? curve.tC : []), ...planPath.x, ...trace.map((r) => r.tC)];
+  const allP = [...planPath.y, ...trace.map((r) => r.pBar)];
+
+  const tSeries: ChartSeries[] = [
+    { label: 'Planned T', x: prof.min, y: prof.tC, color: '#1c7ed6', style: 'dashed' },
+    { label: 'Measured T', x: runRec.map((r) => r.elapsedMin), y: runRec.map((r) => r.tC), color: '#e03131' },
+  ];
+  const pSeries: ChartSeries[] = [
+    { label: 'Planned P', x: prof.min, y: prof.pBar, color: '#1c7ed6', style: 'dashed' },
+    { label: 'Measured P', x: runRec.map((r) => r.elapsedMin), y: runRec.map((r) => r.pBar), color: '#e03131' },
+  ];
+
+  const choosePreset = (v: string) => {
+    setPreset(v);
+    if (v === 'paper') setPlan(PAPER_PLAN);
+    else if (v === 'capillary') setPlan(CAPILLARY_PLAN);
+    setElapsedMin(0); setRunning(false);
+  };
+  const edit = (i: number, patch: Partial<PlanStep>) => {
+    setPreset('custom');
+    setPlan((p) => p.map((s, k) => (k === i ? { ...s, ...patch } : s)));
+  };
+  const reset = () => { setRunning(false); setElapsedMin(0); setRec([]); lastTick.current = performance.now(); };
+  const toggle = () => { lastTick.current = performance.now(); setRunning((r) => !r); };
+
+  const exportCsv = () => {
+    const planName = { paper: 'Yin 2018 (7 steps)', capillary: 'Capillary demo', custom: 'Custom' }[preset] ?? preset;
+    const csv = buildTrajectoryCsv(series, {
+      mode, planName, plan, tolTK: tolT, tolPBar: tolP, speed,
+      source: { mode: source.mode ?? 'NONE', revision: source.revision, filename: source.filename, pressureBasis: source.active?.config.pressure_basis ?? null },
+    });
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `pt_trajectory_${mode.toLowerCase()}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const step = sp ? plan[sp.stepIndex] : null;
+  const fmtDur = (m: number) => (m >= 120 ? `${(m / 60).toFixed(1)} h` : m >= 2 ? `${m.toFixed(0)} min` : `${(m * 60).toFixed(0)} s`);
+
+  return (
+    <Stack gap="md">
+      <Group justify="space-between">
+        <Title order={2}>P-T Trajectory &amp; Setpoint Tracking</Title>
+        <Group gap="xs">
+          <Badge color={mode === 'LIVE' ? 'green' : 'orange'} variant="light">{mode}</Badge>
+          <Badge color="gray" variant="outline">monitoring &amp; planning only</Badge>
+        </Group>
+      </Group>
+      <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="This page does not control any hardware">
+        The plan is a target path. It is never sent to the TEC controller, pumps or back-pressure regulator, which run independently with their own interlocks.
+        Deviations show how far the instrument is from the plan. The equilibrium curve is an indicative fit (≈273–286 K), not the repository's validated model.
+      </Alert>
+      {source.status === 'no-source' && (
+        <Alert color="blue" variant="light" title="No source is active" data-testid="pt-no-source">
+          Measured values come from the active configuration. <Link to="/setup">Open Instrument Setup</Link> to choose a source.
+        </Alert>
+      )}
+      {source.active && !eqOk && (
+        <Alert color="yellow" variant="light" title="Equilibrium hidden" data-testid="pt-no-eq">
+          {source.active.config.equilibrium_gate.reason}
+        </Alert>
+      )}
+
+      <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }}>
+        <Kpi label="T rail" value={fmt(tC)} unit="°C" sub={`setpoint ${fmt(sp?.tC ?? null)} °C`} />
+        <Kpi label="ΔT vs plan" value={fmt(dT)} unit="K" badge={stT ? { text: `${stT} (±${tolT} K)`, color: STATUS_COLOR[stT] } : undefined} />
+        <Kpi label="P upstream" value={fmt(pBar)} unit="bar" sub={`setpoint ${fmt(sp?.pBar ?? null, 1)} bar`} />
+        <Kpi label="ΔP vs plan" value={fmt(dP)} unit="bar" badge={stP ? { text: `${stP} (±${tolP} bar)`, color: STATUS_COLOR[stP] } : undefined} />
+        <Kpi label="Subcooling" value={fmt(sub)} unit="K" sub={pBar !== null ? `T_eq ${fmt(equilibriumTempC(pBar))} °C @ P` : ' '} />
+        <Kpi label="Phase region" value={inZone === null ? '—' : inZone ? 'Stable' : 'Outside'} sub={eqOk ? 'hydrate stability' : 'needs absolute pressure basis'}
+          badge={inZone === null ? undefined : { text: inZone ? 'hydrate-stable' : 'no hydrate', color: inZone ? 'blue' : 'gray' }} />
+      </SimpleGrid>
+
+      <Grid>
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <Card withBorder>
+            <SimpleChart title="P-T phase diagram" series={diagram} xLabel="Temperature (°C)" yLabel="Pressure (bar)"
+              xMin={Math.min(0, ...allT)} xMax={Math.max(18, ...allT)} yMin={0} yMax={Math.max(120, ...allP) * 1.05} height={380} />
+            <Text size="xs" c="dimmed">
+              Hydrate forms where pressure is above the curve at the given temperature. Blue dashed: planned path. Red: measured trajectory. Circles: setpoint and measurement now.
+            </Text>
+          </Card>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <Stack gap="md">
+            <Card withBorder>
+              <Stack gap="xs">
+                <Text fw={600}>Plan clock</Text>
+                <SegmentedControl fullWidth size="xs" value={preset} onChange={choosePreset}
+                  data={[{ label: 'Yin 2018 (7 steps)', value: 'paper' }, { label: 'Capillary demo', value: 'capillary' }, { label: 'Custom', value: 'custom' }]} />
+                <Group gap="xs">
+                  <Button size="xs" leftSection={running ? <IconPlayerPause size={14} /> : <IconPlayerPlay size={14} />} onClick={toggle}>
+                    {running ? 'Pause' : elapsedMin > 0 ? 'Resume' : 'Start'}
+                  </Button>
+                  <Button size="xs" variant="light" leftSection={<IconRefresh size={14} />} onClick={reset}>Reset</Button>
+                  <Button size="xs" variant="light" leftSection={<IconDownload size={14} />} onClick={exportCsv} disabled={series.length === 0}>CSV</Button>
+                </Group>
+                <NumberInput size="xs" label="Clock speed (×)" description="1 = real time; use >1 to rehearse a long plan" value={speed}
+                  onChange={(v) => setSpeed(Math.min(Math.max(Number(v) || 1, 1), 100000))} min={1} max={100000} />
+                <Group grow>
+                  <NumberInput size="xs" label="T tolerance (K)" value={tolT} onChange={(v) => setTolT(Number(v) || 0.5)} min={0.05} step={0.1} decimalScale={2} />
+                  <NumberInput size="xs" label="P tolerance (bar)" value={tolP} onChange={(v) => setTolP(Number(v) || 2)} min={0.1} step={0.5} decimalScale={1} />
+                </Group>
+                <Text size="sm" fw={600}>{step ? step.name : '—'}{sp?.finished ? ' (plan finished)' : ''}</Text>
+                <Text size="xs" c="dimmed">{step?.note}</Text>
+                <Progress value={total > 0 ? (elapsedMin / total) * 100 : 0} />
+                <Text size="xs" c="dimmed">{fmtDur(elapsedMin)} of {fmtDur(total)} plan time</Text>
+              </Stack>
+            </Card>
+          </Stack>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, md: 6 }}>
+          <Card withBorder>
+            <SimpleChart title="Temperature vs plan time" series={tSeries} xLabel="Plan time (min)" yLabel="T rail (°C)" height={260} xMin={0} xMax={Math.max(total, 1)} />
+          </Card>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, md: 6 }}>
+          <Card withBorder>
+            <SimpleChart title="Pressure vs plan time" series={pSeries} xLabel="Plan time (min)" yLabel="P upstream (bar)" height={260} xMin={0} xMax={Math.max(total, 1)} />
+          </Card>
+        </Grid.Col>
+      </Grid>
+
+      <Card withBorder>
+        <Group justify="space-between" mb="xs">
+          <Text fw={600}>Trajectory steps</Text>
+          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />}
+            onClick={() => { setPreset('custom'); setPlan((p) => [...p, { id: `S${p.length + 1}`, name: `Step ${p.length + 1}`, note: '', t0C: p.at(-1)?.t1C ?? 10, t1C: p.at(-1)?.t1C ?? 10, p0Bar: p.at(-1)?.p1Bar ?? 50, p1Bar: p.at(-1)?.p1Bar ?? 50, minutes: 10 }]); }}>
+            Add step
+          </Button>
+        </Group>
+        <Table withTableBorder verticalSpacing={4} style={{ fontSize: 12 }}>
+          <Table.Thead>
+            <Table.Tr><Table.Th>Step</Table.Th><Table.Th>T start (°C)</Table.Th><Table.Th>T end (°C)</Table.Th><Table.Th>P start (bar)</Table.Th><Table.Th>P end (bar)</Table.Th><Table.Th>Duration (min)</Table.Th><Table.Th /></Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {plan.map((s, i) => {
+              const active = sp?.stepIndex === i;
+              const num = (k: 't0C' | 't1C' | 'p0Bar' | 'p1Bar' | 'minutes', min?: number) => (
+                <NumberInput size="xs" variant="unstyled" value={+s[k].toFixed(2)} min={min}
+                  onChange={(v) => edit(i, { [k]: Number(v) || 0 } as Partial<PlanStep>)} decimalScale={2} styles={{ input: { width: 78 } }} />
+              );
+              return (
+                <Table.Tr key={`${s.id}-${i}`} bg={active ? 'var(--mantine-color-blue-light)' : undefined}>
+                  <Table.Td><TextInput size="xs" variant="unstyled" value={s.name} onChange={(e) => edit(i, { name: e.currentTarget.value })} aria-label={`Step ${i + 1} name`} />
+                    <Text size="xs" c="dimmed">{stepBounds[i] ? `t = ${fmtDur(stepBounds[i].a)} → ${fmtDur(stepBounds[i].b)}` : ''}</Text></Table.Td>
+                  <Table.Td>{num('t0C')}</Table.Td><Table.Td>{num('t1C')}</Table.Td>
+                  <Table.Td>{num('p0Bar', 0)}</Table.Td><Table.Td>{num('p1Bar', 0)}</Table.Td>
+                  <Table.Td>{num('minutes', 0.01)}</Table.Td>
+                  <Table.Td>
+                    <Tooltip label="Remove step"><ActionIcon variant="subtle" color="red" size="sm" aria-label={`Remove step ${i + 1}`} disabled={plan.length <= 1}
+                      onClick={() => { setPreset('custom'); setPlan((p) => p.filter((_, k) => k !== i)); }}><IconTrash size={14} /></ActionIcon></Tooltip>
+                  </Table.Td>
+                </Table.Tr>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+        <Text size="xs" c="dimmed" mt="xs">
+          Yin 2018 preset: pressures and temperatures from the paper's Table 2 (water injection 296.2 K, 50/50/30 mL/min for 220/250/44 s); within each step the path is a straight line between the start and end values, which is a simplification of the measured curve. The capillary demo values are illustrative, not qualified operating limits.
+        </Text>
+      </Card>
+    </Stack>
+  );
+}

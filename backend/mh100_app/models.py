@@ -56,6 +56,11 @@ class TelemetryFrame(BaseModel):
     recording: bool = False
     sampled_wall_unix_s: float | None = None
     clock_basis: str = "host_monotonic_elapsed_since_bus_start"
+    # Instrument Setup stamps (None until a source configuration is active). `normalized` is the shared sample
+    # contract (source_config.NORMALIZED_FIELDS) and is only present for the SIMULATION source.
+    source_mode: str | None = None
+    config_revision: int | None = None
+    normalized: dict[str, Any] | None = None
 
 
 class InstrumentStatus(BaseModel):
