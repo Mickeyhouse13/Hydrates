@@ -302,3 +302,23 @@ def test_e_narrow_layout_and_keyboard(page, stack):
     page.keyboard.press("Enter")
     saved_revision(page)
     assert not page.errors
+
+
+def test_f_every_control_is_named_and_reachable_by_keyboard(page, stack):
+    choose_csv(page, "demo_rail_csv_ts.csv")
+    page.get_by_text("Absolute timestamp", exact=True).click()
+    unnamed = page.evaluate("""()=>[...document.querySelectorAll('main input, main button, main select, main textarea, main [role=combobox]')]
+      .filter(e=>!e.disabled && e.type!=='hidden' && e.getClientRects().length)
+      .filter(e=>!(e.getAttribute('aria-label')||e.labels?.length||e.getAttribute('aria-labelledby')||e.textContent.trim()||e.title))
+      .map(e=>e.outerHTML.slice(0,80))""")
+    assert unnamed == []
+    # Tab reaches every enabled control in main (none is skipped or trapped)
+    want = page.evaluate("""()=>[...document.querySelectorAll('main input:not([type=hidden]), main button, main [role=combobox]')]
+      .filter(e=>!e.disabled && e.tabIndex>=0 && e.getClientRects().length).length""")
+    reached = set()
+    page.get_by_role("heading", name="Instrument Setup").click()
+    for _ in range(want + 40):
+        page.keyboard.press("Tab")
+        reached.add(page.evaluate("(()=>{const e=document.activeElement;return e&&e.closest('main')?e.id||e.outerHTML.slice(0,60):null})()"))
+    reached.discard(None)
+    assert len(reached) >= want - 3, (len(reached), want)

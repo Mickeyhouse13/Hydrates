@@ -238,7 +238,7 @@ export function InstrumentSetup({ mode: appMode, source, transport }: Props) {
               {srcMode === 'CSV_IMPORT' && (
                 <Stack gap="xs" mt="sm">
                   <FileInput label="CSV file" placeholder="Choose a .csv file" accept=".csv,text/csv,text/plain"
-                    onChange={onFile} clearable data-testid="csv-file" />
+                    onChange={onFile} clearable clearButtonProps={{ 'aria-label': 'Clear selected file' }} data-testid="csv-file" />
                   {busy === 'inspect' && <Group gap="xs"><Loader size="xs" /><Text size="xs">Reading file…</Text></Group>}
                   {info && !info.ok && <IssueList issues={info.issues} />}
                   {info?.ok && (
@@ -272,7 +272,7 @@ export function InstrumentSetup({ mode: appMode, source, transport }: Props) {
                     <Select label="Elapsed time unit" data={ELAPSED_UNITS} value={csv.elapsed_unit} onChange={(v) => patchCsv({ elapsed_unit: (v ?? 's') as CsvDraft['elapsed_unit'] })} allowDeselect={false} />
                   ) : (
                     <Select label="Timezone of the timestamps" description={needsTz ? 'Required: these timestamps carry no UTC offset.' : 'Used only for timestamps without an offset (ISO 8601).'}
-                      data={TIMEZONES} value={csv.timezone} onChange={(v) => patchCsv({ timezone: v })} searchable clearable
+                      data={TIMEZONES} value={csv.timezone} onChange={(v) => patchCsv({ timezone: v })} searchable clearable clearButtonProps={{ 'aria-label': 'Clear timezone' }}
                       error={needsTz ? 'Select a timezone before saving' : undefined} />
                   )}
                   <SimpleGrid cols={{ base: 1, sm: 2 }}>
