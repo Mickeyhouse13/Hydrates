@@ -96,7 +96,7 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const eqOk = review ? data.pressureBasis === 'absolute' : (source.active?.config.equilibrium_gate.usable ?? false);   // equilibrium needs a known absolute basis
   const eqReason = review ? `The saved run's pressure basis is ${data.pressureBasis ?? 'unknown'}; the equilibrium curve needs a known absolute pressure.` : (source.active?.config.equilibrium_gate.reason ?? '');
   const latestRef = useRef(latest);
-  latestRef.current = latest;
+  useEffect(() => { latestRef.current = latest; });
   const windowSamples = useMemo(() => (windowed ? samplesInRunWindow(source.samples, run) : source.samples), [windowed, source.samples, run]);
   const csvRec = useMemo<Rec[]>(() => {
     if (review) {                                                  // a saved run opened from the portal: its own record, not the active source
@@ -118,17 +118,17 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
     });
   }, [review, isCsv, data.points, windowSamples, plan, run]);
   const planRef = useRef(plan);
-  planRef.current = plan;
+  useEffect(() => { planRef.current = plan; });
   const reviewRef = useRef(review);
   const runRef = useRef(run);
   useEffect(() => { reviewRef.current = review; runRef.current = run; });
-  const lastTick = useRef<number>(performance.now());
+  const lastTick = useRef<number | null>(null);   // set when the clock is started or reset
 
   // 1 Hz clock: advance plan time (when running) and record the trajectory
   useEffect(() => {
     const id = setInterval(() => {
       const now = performance.now();
-      const dtMin = ((now - lastTick.current) / 60000) * speed;
+      const dtMin = ((now - (lastTick.current ?? now)) / 60000) * speed;
       lastTick.current = now;
       setElapsedMin((e) => (running ? Math.min(e + dtMin, totalMinutes(planRef.current)) : e));
       const f = latestRef.current;
@@ -199,8 +199,7 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const curve = useMemo(() => equilibriumCurve(0, 18), []);
   const prof = useMemo(() => samplePlan(plan, 300), [plan]);
   const stepBounds = useMemo(() => {
-    let acc = 0;
-    return plan.map((s) => { const a = acc; acc += s.minutes; return { a, b: acc }; });
+    return plan.reduce<{ a: number; b: number }[]>((out, s) => { const a = out.length ? out[out.length - 1].b : 0; out.push({ a, b: a + s.minutes }); return out; }, []);
   }, [plan]);
 
   // plan path in the P-T plane: start/end of each step

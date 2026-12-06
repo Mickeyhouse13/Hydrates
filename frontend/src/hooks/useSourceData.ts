@@ -39,7 +39,7 @@ export function useSourceData(frames: TelemetryFrame[], transport: Transport): S
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastArrivalMs, setLastArrivalMs] = useState<number | null>(null);
-  const [, setTick] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const activeRev = useRef<number | null>(null);
   const reloadSeq = useRef(0);
 
@@ -72,9 +72,14 @@ export function useSourceData(frames: TelemetryFrame[], transport: Transport): S
     }
   }, []);
 
-  useEffect(() => { void reload(); }, [reload]);
-  // resync (backlog + active revision) whenever the stream (re)connects
-  useEffect(() => { if (transport === 'connected') void reload(); }, [transport, reload]);
+  // The first load and the resync (backlog + active revision) whenever the stream (re)connects start on the next tick,
+  // not synchronously inside the effect.
+  useEffect(() => { const id = setTimeout(() => void reload(), 0); return () => clearTimeout(id); }, [reload]);
+  useEffect(() => {
+    if (transport !== 'connected') return;
+    const id = setTimeout(() => void reload(), 0);
+    return () => clearTimeout(id);
+  }, [transport, reload]);
 
   const last = frames.length ? frames[frames.length - 1] : null;
   useEffect(() => {
@@ -95,11 +100,11 @@ export function useSourceData(frames: TelemetryFrame[], transport: Transport): S
 
   // re-evaluate freshness once a second
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
 
-  const now = Date.now();
+  const now = nowMs;
   const fresh = lastArrivalMs !== null && now - lastArrivalMs < FRESH_MS;
   let status: SourceStatus;
   if (error && !active) status = 'error';

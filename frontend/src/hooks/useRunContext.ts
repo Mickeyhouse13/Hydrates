@@ -23,7 +23,7 @@ export function useRunContext(): RunContext {
   const [run, setRun] = useState<LabRun | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [fetchedAtMs, setFetchedAtMs] = useState(Date.now());
+  const [fetchedAtMs, setFetchedAtMs] = useState(() => Date.now());
   const seq = useRef(0);
 
   const adopt = useCallback((r: LabRun) => {
@@ -53,9 +53,9 @@ export function useRunContext(): RunContext {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    const first = setTimeout(() => void refresh(), 0);
     const id = setInterval(() => void refresh(), 3000);
-    return () => clearInterval(id);
+    return () => { clearTimeout(first); clearInterval(id); };
   }, [refresh]);
 
   return { run, loading, error, fetchedAtMs, refresh, adopt, focus };

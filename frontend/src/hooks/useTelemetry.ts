@@ -16,10 +16,9 @@ export function useTelemetry() {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const connect = useCallback(() => {
+  const connect = useCallback(function connectSocket() {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
     try {
-      setTransport('connecting');
       const ws = new WebSocket(WS_URL);
       wsRef.current = ws;
 
@@ -40,19 +39,20 @@ export function useTelemetry() {
       ws.onclose = () => {
         setConnected(false);
         setTransport('disconnected');
-        reconnectRef.current = setTimeout(connect, RECONNECT_MS);
+        reconnectRef.current = setTimeout(() => { setTransport('connecting'); connectSocket(); }, RECONNECT_MS);
       };
 
       ws.onerror = () => ws.close();
     } catch {
       setTransport('disconnected');
-      reconnectRef.current = setTimeout(connect, RECONNECT_MS);
+      reconnectRef.current = setTimeout(() => { setTransport('connecting'); connectSocket(); }, RECONNECT_MS);
     }
   }, []);
 
   useEffect(() => {
-    connect();
+    const first = setTimeout(connect, 0);
     return () => {
+      clearTimeout(first);
       clearTimeout(reconnectRef.current);
       wsRef.current?.close();
     };

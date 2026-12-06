@@ -16,7 +16,7 @@ interface Props {
 }
 
 /** Blue -> cyan -> green -> yellow -> red (jet-like, matching the paper's figures). */
-export function colormap(t: number): [number, number, number] {
+function colormap(t: number): [number, number, number] {
   const x = Math.min(Math.max(t, 0), 1);
   const r = Math.min(Math.max(1.5 - Math.abs(4 * x - 3), 0), 1);
   const g = Math.min(Math.max(1.5 - Math.abs(4 * x - 2), 0), 1);
