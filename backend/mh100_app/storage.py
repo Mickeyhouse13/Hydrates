@@ -64,6 +64,36 @@ def _db(base: pathlib.Path) -> sqlite3.Connection:
         updated_utc TEXT NOT NULL,
         state_json TEXT NOT NULL
     )""")
+    # Run Control (Step 2): one lab run = protocol run + experiment record + the Instrument Setup revision it is
+    # bound to. run_id is the canonical user-facing id (same as protocol_runs.id).
+    db.execute("""CREATE TABLE IF NOT EXISTS run_contexts (
+        run_id TEXT PRIMARY KEY,
+        experiment_id TEXT,
+        name TEXT NOT NULL,
+        meta_json TEXT NOT NULL,
+        template_snapshot_json TEXT NOT NULL,
+        source_revision INTEGER NOT NULL,
+        source_mode TEXT NOT NULL,
+        source_snapshot_json TEXT NOT NULL,
+        checklist_json TEXT NOT NULL,
+        status TEXT NOT NULL,
+        created_utc TEXT NOT NULL,
+        started_utc TEXT,
+        paused_utc TEXT,
+        paused_total_s REAL NOT NULL DEFAULT 0,
+        ended_utc TEXT,
+        idempotency_key TEXT UNIQUE
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS run_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id TEXT NOT NULL,
+        ts_utc TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        step_index INTEGER,
+        detail_json TEXT NOT NULL,
+        dedupe_key TEXT,
+        UNIQUE (run_id, dedupe_key)
+    )""")
     # Instrument Setup: immutable configuration revisions + a single active pointer.
     db.execute("""CREATE TABLE IF NOT EXISTS source_config_revisions (
         revision INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -162,6 +192,72 @@ class Storage:
     def delete_protocol_run(self, run_id: str):
         self.db.execute("DELETE FROM protocol_runs WHERE id=?", (run_id,))
         self.db.commit()
+
+    # -- lab runs (Run Control) ----------------------------------------------
+
+    def insert_run_context(self, ctx: dict, first_event: dict):
+        """Atomically: the run context row and its 'created' event, or neither."""
+        with self.db:
+            self.db.execute(
+                "INSERT INTO run_contexts (run_id,experiment_id,name,meta_json,template_snapshot_json,source_revision,source_mode,"
+                "source_snapshot_json,checklist_json,status,created_utc,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (ctx["run_id"], ctx["experiment_id"], ctx["name"], json.dumps(ctx["meta"]), json.dumps(ctx["template_snapshot"]),
+                 ctx["source_revision"], ctx["source_mode"], json.dumps(ctx["source_snapshot"]), json.dumps(ctx["checklist"]),
+                 ctx["status"], ctx["created_utc"], ctx.get("idempotency_key")))
+            self._insert_run_event(first_event)
+
+    def _insert_run_event(self, ev: dict) -> bool:
+        cur = self.db.execute(
+            "INSERT OR IGNORE INTO run_events (run_id,ts_utc,kind,step_index,detail_json,dedupe_key) VALUES (?,?,?,?,?,?)",
+            (ev["run_id"], ev["ts_utc"], ev["kind"], ev.get("step_index"), json.dumps(ev.get("detail", {})), ev.get("dedupe_key")))
+        return cur.rowcount == 1
+
+    def add_run_event(self, ev: dict) -> bool:
+        """Returns False when an event with the same (run_id, dedupe_key) already exists (a retry)."""
+        with self.db:
+            return self._insert_run_event(ev)
+
+    def update_run_context(self, run_id: str, **fields):
+        cols = {"status", "started_utc", "paused_utc", "paused_total_s", "ended_utc", "checklist_json", "experiment_id"}
+        bad = set(fields) - cols
+        if bad:
+            raise ValueError(f"unknown run context fields {bad}")
+        sets = ", ".join(f"{k}=?" for k in fields)
+        with self.db:
+            self.db.execute(f"UPDATE run_contexts SET {sets} WHERE run_id=?", (*fields.values(), run_id))
+
+    def delete_run_context(self, run_id: str):
+        with self.db:
+            self.db.execute("DELETE FROM run_events WHERE run_id=?", (run_id,))
+            self.db.execute("DELETE FROM run_contexts WHERE run_id=?", (run_id,))
+
+    @staticmethod
+    def _ctx_row(r) -> dict:
+        d = dict(r)
+        for k_in, k_out in (("meta_json", "meta"), ("template_snapshot_json", "template_snapshot"),
+                            ("source_snapshot_json", "source_snapshot"), ("checklist_json", "checklist")):
+            d[k_out] = json.loads(d.pop(k_in))
+        return d
+
+    def get_run_context(self, run_id: str) -> dict | None:
+        r = self.db.execute("SELECT * FROM run_contexts WHERE run_id=?", (run_id,)).fetchone()
+        return self._ctx_row(r) if r else None
+
+    def get_run_context_by_key(self, key: str) -> dict | None:
+        r = self.db.execute("SELECT * FROM run_contexts WHERE idempotency_key=?", (key,)).fetchone()
+        return self._ctx_row(r) if r else None
+
+    def get_run_context_by_experiment(self, eid: str) -> dict | None:
+        r = self.db.execute("SELECT * FROM run_contexts WHERE experiment_id=?", (eid,)).fetchone()
+        return self._ctx_row(r) if r else None
+
+    def list_run_contexts(self) -> list[dict]:
+        return [self._ctx_row(r) for r in self.db.execute("SELECT * FROM run_contexts ORDER BY created_utc DESC").fetchall()]
+
+    def list_run_events(self, run_id: str) -> list[dict]:
+        rows = self.db.execute("SELECT * FROM run_events WHERE run_id=? ORDER BY id", (run_id,)).fetchall()
+        return [{"id": r["id"], "run_id": r["run_id"], "ts_utc": r["ts_utc"], "kind": r["kind"], "step_index": r["step_index"],
+                 "detail": json.loads(r["detail_json"])} for r in rows]
 
     # -- telemetry persistence ----------------------------------------------
 

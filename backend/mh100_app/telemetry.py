@@ -98,6 +98,10 @@ class TelemetryBus:
         self.recording_fault: str | None = None
         self.t0: float = 0.0
         self.source_config: ActiveSource | None = None
+        # Run Control: while a run records, only frames of ITS bound configuration revision are written to the
+        # experiment; frames of any other revision are counted, not attributed to the run.
+        self.recording_revision: int | None = None
+        self.foreign_samples_skipped = 0
 
     # -- lifecycle ----------------------------------------------------------
 
@@ -160,7 +164,10 @@ class TelemetryBus:
                 try:
                     if self.record_sink is None:
                         raise RuntimeError("no experiment storage writer configured")
-                    self.record_sink(self.experiment_id, fd)
+                    if self.recording_revision is not None and fd.get("config_revision") != self.recording_revision:
+                        self.foreign_samples_skipped += 1
+                    else:
+                        self.record_sink(self.experiment_id, fd)
                 except Exception:
                     # A disk fault is a FAILED recording, never a merely logged
                     # warning with a still-green recording banner. In-memory

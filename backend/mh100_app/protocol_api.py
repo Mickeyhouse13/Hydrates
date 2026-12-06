@@ -272,9 +272,8 @@ async def add_note(run_id: str, body: dict = Body(...)):
 
 def _run_state(run_id: str) -> dict | None:
     run = _runs.get(run_id)
-    if run is not None:
-        return run.to_dict()
-    return _store().get_protocol_run_state(run_id)
+    state = run.to_dict() if run is not None else _store().get_protocol_run_state(run_id)
+    return state
 
 
 def all_run_states(template_id: str | None = None) -> list[dict]:
@@ -293,12 +292,19 @@ def all_run_states(template_id: str | None = None) -> list[dict]:
     return out
 
 
+def _lab_run(run_id: str) -> dict | None:
+    """Run Control metadata (canonical run id, bound source revision, ...) when this protocol run belongs to a lab run."""
+    from . import run_control
+    return run_control.summary_for(run_id)
+
+
 @router.get("/runs/{run_id}/export/json")
 async def export_run(run_id: str):
     state = _run_state(run_id)
     if state is None:
         return _error(KeyError(run_id), 404)
-    return state
+    lab = _lab_run(run_id)
+    return {**state, "lab_run": lab} if lab else state
 
 
 @router.get("/runs/{run_id}/export/csv")
@@ -315,12 +321,15 @@ async def export_run_csv(run_id: str):
         "run_id", "template_id", "experiment_id", "step_index", "step_id", "title", "status",
         "started_t_s", "completed_t_s", "elapsed_s", "operator_confirmed",
         "required_evidence", "evidence_json", "notes", "deviations",
+        "source_revision", "source_mode", "pressure_basis",      # appended: empty for runs made outside Run Control
     ])
+    lab = _lab_run(run_id) or {}
     for i, s in enumerate(state["steps"]):
         w.writerow([
             state["run_id"], state["template"]["id"], state["experiment_id"] or "", i, s["id"], s["title"], s["status"],
             s["started_t_s"], s["completed_t_s"], s["elapsed_s"], s["operator_confirmed"],
             ";".join(s["required_evidence"]), json.dumps(s["evidence"]), s["notes"], s["deviations"],
+            lab.get("source_revision", ""), lab.get("source_mode", ""), lab.get("pressure_basis") or "",
         ])
     buf.seek(0)
     return StreamingResponse(
@@ -347,6 +356,9 @@ async def export_run_summary(run_id: str):
         f"Historical reference only: {'yes' if tpl['historical_reference'] else 'no'}",
         f"Validated for MH-100: {'yes' if tpl['validated_for_mh100'] else 'no'}",
         f"Experiment ID: {state['experiment_id'] or '(none linked)'}",
+        *([f"Source: {lab['source_mode']} revision {lab['source_revision']}"
+           f"{' (' + lab['source_filename'] + ')' if lab.get('source_filename') else ''}, pressure basis {lab.get('pressure_basis') or 'unknown'}"]
+          if (lab := _lab_run(run_id)) else []),
         f"Run status: {state['status']}",
         f"Progress: {state['progress']['completed']}/{state['progress']['total']} steps",
         f"Safety note: {tpl['safety_note']}",

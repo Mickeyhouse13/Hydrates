@@ -57,6 +57,8 @@ def configure(bus: "TelemetryBus", storage: "Storage"):
     bus.record_failure_handler = on_record_failure
     from . import setup_api
     setup_api.configure(bus, storage)      # restores the active Instrument Setup revision
+    from . import run_control
+    run_control.configure(bus, storage)    # runs left open by a previous process become 'interrupted'
 
 
 def bus() -> "TelemetryBus":
