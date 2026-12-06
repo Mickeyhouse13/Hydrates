@@ -64,8 +64,14 @@ export default function App() {
     if (wsMode !== mode) setMode(wsMode);
   }, [wsMode]);
 
+  // The server owns the application mode. Re-read it periodically so a failed or early first request (or a
+  // WebSocket that has not reported yet) can never leave the UI on the SIMULATION default.
   useEffect(() => {
-    get<{ mode: Mode }>('/api/mode').then((r) => setMode(r.mode)).catch(() => {});
+    let alive = true;
+    const read = () => get<{ mode: Mode }>('/api/mode').then((r) => { if (alive) setMode(r.mode); }).catch(() => {});
+    read();
+    const id = setInterval(read, 5000);
+    return () => { alive = false; clearInterval(id); };
   }, []);
 
   return (

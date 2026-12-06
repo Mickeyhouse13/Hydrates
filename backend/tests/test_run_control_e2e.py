@@ -244,7 +244,11 @@ def test_5_run_actions_are_refused_in_hardware_mode(tmp_path):
             r = pg.request.post(f"{s.url}/api/lab-runs", data={"template_id": "B", "name": "nope"})
             assert r.status == 403 and r.json()["code"] == "hardware_mode_not_supported"
             pg.goto(s.url + "/protocols")
-            pg.get_by_test_id("mode-blocked").wait_for(timeout=20000)
+            try:
+                pg.get_by_test_id("mode-blocked").wait_for(timeout=30000)
+            except Exception:
+                raise AssertionError(f"mode-blocked never shown; page text: {pg.inner_text('body')[:1200]!r}; "
+                                     f"/api/mode={pg.request.get(s.url + '/api/mode').text()}")
             assert pg.get_by_test_id("create-run").is_disabled()
             assert pg.request.get(s.url + "/api/lab-runs").json()["runs"] == []
             assert json.loads(urllib.request.urlopen(s.url + "/api/experiments").read())["experiments"] == []
