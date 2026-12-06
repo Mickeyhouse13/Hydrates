@@ -17,6 +17,7 @@ import { SimpleChart, type ChartSeries } from '../components/SimpleChart';
 import type { Mode } from '../types';
 import type { SourceData } from '../hooks/useSourceData';
 import { RunContextBadge } from '../components/RunContextBadge';
+import { inRunWindowMs, samplesInRunWindow } from '../utils/runWindow';
 import type { LabRun } from '../types/runControl';
 import {
   PAPER_PLAN, CAPILLARY_PLAN, totalMinutes, setpointAt, samplePlan, equilibriumCurve,
@@ -71,18 +72,20 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
   const [tolT, setTolT] = useState<number>(0.5);
   const [tolP, setTolP] = useState<number>(2);
   const [rec, setRec] = useState<Rec[]>([]);
+  const [windowed, setWindowed] = useState(true);
 
   const latest = source.latest;
   const isCsv = source.mode === 'CSV_IMPORT';
   const eqOk = source.active?.config.equilibrium_gate.usable ?? false;   // equilibrium needs a known absolute basis
   const latestRef = useRef(latest);
   latestRef.current = latest;
-  const csvRec = useMemo<Rec[]>(() => (isCsv ? source.samples.map((x) => {
+  const windowSamples = useMemo(() => (windowed ? samplesInRunWindow(source.samples, run) : source.samples), [windowed, source.samples, run]);
+  const csvRec = useMemo<Rec[]>(() => (isCsv ? windowSamples.map((x) => {
     const e = (x.elapsed_s ?? 0) / 60;
     const spn = setpointAt(plan, e);
     return { wall: x.source_timestamp_utc ? Date.parse(x.source_timestamp_utc) : 0, elapsedMin: e, running: true, tC: x.rail_temperature_c,
       pBar: x.upstream_pressure_bar, spT: spn?.tC ?? null, spP: spn?.pBar ?? null, stepName: spn ? plan[spn.stepIndex].name : '', runId: null };
-  }) : []), [isCsv, source.samples, plan]);
+  }) : []), [isCsv, windowSamples, plan]);
   const planRef = useRef(plan);
   planRef.current = plan;
   const lastTick = useRef<number>(performance.now());
@@ -134,9 +137,10 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
     return { x, y };
   }, [plan]);
 
-  const series = isCsv ? csvRec : rec;
+  const recView = useMemo(() => (windowed && run?.started_utc ? rec.filter((r) => r.runId === runId && inRunWindowMs(r.wall, run)) : rec), [rec, windowed, run, runId]);
+  const series = isCsv ? csvRec : recView;
   const trace = series.slice(-1500);
-  const runRec = isCsv ? csvRec : rec.filter((r) => r.running || r.elapsedMin > 0);
+  const runRec = isCsv ? csvRec : recView.filter((r) => r.running || r.elapsedMin > 0);
   const diagram: ChartSeries[] = [
     ...(eqOk ? [
       { label: 'Hydrate-stable region', x: curve.tC, y: curve.pBar, color: '#1c7ed6', style: 'area' as const },
@@ -200,7 +204,7 @@ export function PTTrajectory({ source, runId, mode, run = null }: Props) {
         The plan is a target path. It is never sent to the TEC controller, pumps or back-pressure regulator, which run independently with their own interlocks.
         Deviations show how far the instrument is from the plan. The equilibrium curve is an indicative fit (≈273–286 K), not the repository's validated model.
       </Alert>
-      <RunContextBadge run={run} />
+      <RunContextBadge run={run} windowed={windowed} onWindowedChange={setWindowed} />
       {run && run.source.mismatch && run.status !== 'ended' && (
         <Alert color="orange" variant="light" title="Source differs from this run's bound revision" data-testid="pt-run-mismatch">
           Run {run.run_id} is bound to source revision {run.source.bound_revision}, but revision {run.source.active_revision ?? 'none'} is active.

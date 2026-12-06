@@ -167,6 +167,17 @@ def test_2_imported_data_review_session(page, stack):
     assert f"revision {rev}" in page.get_by_test_id("run-source-label").inner_text().lower()
     assert page.get_by_test_id("readiness").get_by_text("demo_rail_csv_ts.csv", exact=False).is_visible()
     assert not api(page, stack, "/api/status")["recording"]                                 # imported data is never "recorded live"
+    summary = page.get_by_test_id("review-summary")
+    summary.wait_for(timeout=10000)
+    assert "4 imported samples" in summary.inner_text() and "no new samples are recorded" in summary.inner_text().lower()
+    # P-T Trajectory offers the run-window switch and, with it on, plots only the bound revision's imported samples
+    page.get_by_text("P-T Trajectory", exact=True).first.click()
+    page.get_by_test_id("run-window-toggle").wait_for(timeout=10000)
+    assert page.get_by_test_id("run-window-toggle").is_checked()
+    assert page.request.post(f"{stack.url}/api/lab-runs/{rid}/finish", data={"final_notes": "reviewed"}).status == 200
+    done = api(page, stack, f"/api/lab-runs/{rid}")["run"]
+    assert [e for e in done["events"] if e["kind"] == "finished"][0]["detail"]["review_summary"]["n_samples"] == 4
+    assert done["review_summary"]["n_samples"] == 4
     assert not page.errors
 
 

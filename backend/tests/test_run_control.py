@@ -258,3 +258,31 @@ async def test_restart_marks_open_runs_interrupted_once_and_keeps_history(client
     assert (await client.get("/api/lab-runs/active")).json()["run"] is None
     # the stored protocol snapshot is still readable (existing read-only recovery behaviour)
     assert (await client.get(f"/api/protocols/runs/{rid}")).json()["run"]["run_id"] == rid
+
+
+@pytest.mark.asyncio
+async def test_review_session_keeps_a_summary_of_what_was_reviewed(client, bus):
+    rev = await save_source(client, CSV)
+    rid = await ready_run(client)
+    # not started: nothing was reviewed yet
+    assert (await client.get(f"/api/lab-runs/{rid}")).json()["run"]["review_summary"] is None
+    await client.post(f"/api/lab-runs/{rid}/start")
+    st = (await client.get(f"/api/lab-runs/{rid}")).json()["run"]
+    rs = st["review_summary"]
+    assert rs["source_revision"] == rev and rs["n_samples"] == 4 and rs["records_new_samples"] is False
+    assert rs["first_source_timestamp_utc"].startswith("2026-03-02T10:00:00") and rs["last_source_timestamp_utc"] == "2026-03-02T10:01:30Z"
+    assert rs["rail_temperature_c"]["min"] == pytest.approx(2.0) and rs["rail_temperature_c"]["max"] >= 15.0
+    fin = (await client.post(f"/api/lab-runs/{rid}/finish", json={"final_notes": "ok"})).json()["run"]
+    ev = [e for e in fin["events"] if e["kind"] == "finished"][0]
+    assert ev["detail"]["review_summary"]["n_samples"] == 4
+    # the same summary rides in the protocol export, next to run id and source revision
+    exp = (await client.get(f"/api/protocols/runs/{rid}/export/json")).json()
+    assert exp["lab_run"]["review_summary"]["n_samples"] == 4 and exp["lab_run"]["source_revision"] == rev
+
+
+@pytest.mark.asyncio
+async def test_simulation_runs_carry_no_review_summary(client):
+    await save_source(client, SIM)
+    rid = await ready_run(client)
+    await client.post(f"/api/lab-runs/{rid}/start")
+    assert (await client.get(f"/api/lab-runs/{rid}")).json()["run"]["review_summary"] is None

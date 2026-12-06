@@ -56,7 +56,7 @@ function eventText(e: RunEvent): string {
     case 'step_skipped': return `Step ${(e.step_index ?? 0) + 1} skipped: ${d.reason}`;
     case 'step_changed': return `Moved to step ${Number(d.to) + 1}`;
     case 'note': return `Note: ${d.note}`;
-    case 'finished': return `Run finished${d.final_notes ? ` — ${d.final_notes}` : ''}`;
+    case 'finished': return `Run finished${d.review_summary ? ` (reviewed ${(d.review_summary as { n_samples: number }).n_samples} imported samples)` : ''}${d.final_notes ? ` — ${d.final_notes}` : ''}`;
     case 'interrupted': return `Interrupted: ${d.reason}`;
     default: return e.kind;
   }
@@ -91,8 +91,9 @@ export function RunControl({ ctx, source, mode, frames }: Props) {
 
       <Accordion variant="contained" chevronPosition="left">
         <Accordion.Item value="legacy">
-          <Accordion.Control>Direct protocol explorer (evidence tools; runs created here are not bound to a source)</Accordion.Control>
-          <Accordion.Panel><ProtocolExplorer frames={frames} mode={mode} /></Accordion.Panel>
+          <Accordion.Control>Direct protocol explorer (evidence tools for existing protocol runs)</Accordion.Control>
+          <Accordion.Panel><ProtocolExplorer frames={frames} mode={mode}
+            creationDisabledReason="New runs are created with “Create run” above, so every run is bound to the saved source revision. This explorer no longer creates unbound runs." /></Accordion.Panel>
         </Accordion.Item>
       </Accordion>
     </Stack>
@@ -359,6 +360,17 @@ function ReadinessCard({ run, source }: { run: LabRun | null; source: SourceData
             <Text size="xs" c="orange">{run.recording.foreign_samples_skipped} samples of another revision were not recorded.</Text>
           )}
           {run.recording.fault && <Alert color="red" variant="light">{run.recording.fault}</Alert>}
+          {run.review_summary && (
+            <Alert color="indigo" variant="light" data-testid="review-summary" title="Review session: what was reviewed">
+              <Text size="xs">
+                Saved revision {run.review_summary.source_revision}: {run.review_summary.n_samples} imported samples
+                {run.review_summary.first_source_timestamp_utc ? `, ${fmtTs(run.review_summary.first_source_timestamp_utc)} → ${fmtTs(run.review_summary.last_source_timestamp_utc ?? '')}` : ''}
+                {run.review_summary.rail_temperature_c ? `; rail ${run.review_summary.rail_temperature_c.min.toFixed(2)}–${run.review_summary.rail_temperature_c.max.toFixed(2)} °C` : ''}
+                {run.review_summary.upstream_pressure_bar ? `; upstream ${run.review_summary.upstream_pressure_bar.min.toFixed(2)}–${run.review_summary.upstream_pressure_bar.max.toFixed(2)} bar` : ''}.
+                No new samples are recorded; the saved revision is the evidence and keeps its original timestamps.
+              </Text>
+            </Alert>
+          )}
         </Stack>
       )}
     </Card>

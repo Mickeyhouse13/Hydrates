@@ -33,7 +33,7 @@ const run = (over: Partial<LabRun> = {}): LabRun => ({
   recording: { active: false, fault: null, foreign_samples_skipped: 0 }, app_mode: 'SIMULATION',
   scope: { allowed_modes: ['SIMULATION'], hardware_commands: false, note: 'Simulation and imported-data review only.' },
   events: [{ id: 1, run_id: 'abc12345', ts_utc: '2026-01-01T00:00:00+00:00', kind: 'created', step_index: null, detail: { template: 'B', source_revision: 2, source_mode: 'SIMULATION' } }],
-  read_only: false, ...over,
+  read_only: false, review_summary: null, ...over,
 });
 const ctx = (r: LabRun | null, over: Partial<RunContext> = {}): RunContext => ({
   run: r, loading: false, error: null, fetchedAtMs: Date.now(), refresh: async () => {}, adopt: () => {}, focus: () => {}, ...over,
@@ -109,5 +109,29 @@ describe('Protocols & Run Control states', () => {
     renderWithMantine(<MemoryRouter><RunContextBadge run={run({ status: 'running' })} /></MemoryRouter>);
     expect(screen.getByTestId('run-context')).toHaveTextContent('Run abc12345');
     expect(screen.getByTestId('run-context')).toHaveTextContent('source revision 2');
+  });
+});
+
+describe('Run window and explorer', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true, status: 200,
+      json: async () => String(url).includes('/templates') ? { templates: [{ id: 'B', name: 'Continuous flow', version: '1', summary: 's', historical_reference: false, n_steps: 1 }] } : {},
+    }) as Response));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('the window switch appears only for a started run', () => {
+    renderWithMantine(<MemoryRouter><RunContextBadge run={run()} windowed onWindowedChange={() => {}} /></MemoryRouter>);
+    expect(screen.queryByTestId('run-window-toggle')).toBeNull();
+  });
+  it('the window switch is offered for a started run', () => {
+    renderWithMantine(<MemoryRouter><RunContextBadge run={run({ status: 'running', started_utc: '2026-01-01T00:00:10Z' })} windowed onWindowedChange={() => {}} /></MemoryRouter>);
+    expect(screen.getByTestId('run-window-toggle')).toBeInTheDocument();
+  });
+  it('the embedded explorer cannot create an unbound run', async () => {
+    page(ctx(null), source(active()));
+    const note = await screen.findByTestId('explorer-creation-disabled');
+    expect(note).toHaveTextContent(/bound to the saved source revision/);
   });
 });

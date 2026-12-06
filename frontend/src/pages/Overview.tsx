@@ -4,7 +4,8 @@ import { SampleDisplay } from '../components/SampleDisplay';
 import { TimeChart } from '../components/TimeChart';
 import type { Series } from '../components/TimeChart';
 import type { TelemetryFrame, InstrumentStatus } from '../types';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { framesInRunWindow } from '../utils/runWindow';
 import { get } from '../utils/api';
 import { RunContextBadge } from '../components/RunContextBadge';
 import type { LabRun } from '../types/runControl';
@@ -25,7 +26,9 @@ interface Props {
   run?: LabRun | null;
 }
 
-export function Overview({ frames, run }: Props) {
+export function Overview({ frames: allFrames, run }: Props) {
+  const [windowed, setWindowed] = useState(true);
+  const frames = useMemo(() => (windowed ? framesInRunWindow(allFrames, run) : allFrames), [allFrames, run, windowed]);
   const [instruments, setInstruments] = useState<InstrumentStatus[]>([]);
   const latest = frames.length > 0 ? frames[frames.length - 1] : null;
 
@@ -36,7 +39,10 @@ export function Overview({ frames, run }: Props) {
   return (
     <Stack gap="md">
       <Title order={3}>Overview</Title>
-      <RunContextBadge run={run ?? null} />
+      <RunContextBadge run={run ?? null} windowed={windowed} onWindowedChange={setWindowed} />
+      {windowed && run?.started_utc && frames.length === 0 && (
+        <Text size="xs" c="dimmed" data-testid="run-window-empty">No samples of run {run.run_id}'s source revision in its window yet.</Text>
+      )}
 
       {/* Key values */}
       <Grid>

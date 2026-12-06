@@ -204,7 +204,27 @@ def build_state(ctx: dict) -> dict:
                           "connection and sample availability are separate."},
         "events": _st().list_run_events(ctx["run_id"]),
         "read_only": ctx["status"] in (ENDED, INTERRUPTED),
+        "review_summary": _review_summary(ctx["source_revision"]) if ctx["source_mode"] == "CSV_IMPORT" and ctx.get("started_utc") else None,
     }
+
+
+def _review_summary(revision: int) -> dict | None:
+    """What an imported-data review session looked at. An imported run records no new samples, so the evidence is the
+    immutable saved revision itself plus this summary of it (original timestamps, never delivery times)."""
+    if _storage is None:
+        return None
+    rows = _storage.load_source_samples(revision)
+    if not rows:
+        return {"source_revision": revision, "n_samples": 0}
+    temps = [r["rail_temperature_c"] for r in rows if r.get("rail_temperature_c") is not None]
+    press = [r["upstream_pressure_bar"] for r in rows if r.get("upstream_pressure_bar") is not None]
+    stamps = [r["source_timestamp_utc"] for r in rows if r.get("source_timestamp_utc")]
+    return {"source_revision": revision, "n_samples": len(rows),
+            "first_source_timestamp_utc": stamps[0] if stamps else None, "last_source_timestamp_utc": stamps[-1] if stamps else None,
+            "first_elapsed_s": rows[0].get("elapsed_s"), "last_elapsed_s": rows[-1].get("elapsed_s"),
+            "rail_temperature_c": {"min": min(temps), "max": max(temps)} if temps else None,
+            "upstream_pressure_bar": {"min": min(press), "max": max(press)} if press else None,
+            "records_new_samples": False}
 
 
 def summary_for(run_id: str) -> dict | None:
@@ -218,7 +238,8 @@ def summary_for(run_id: str) -> dict | None:
     return {"run_id": ctx["run_id"], "experiment_id": ctx.get("experiment_id"), "name": ctx["name"], "status": ctx["status"],
             "source_revision": ctx["source_revision"], "source_mode": ctx["source_mode"],
             "source_filename": (cfg.get("source") or {}).get("filename"), "pressure_basis": cfg.get("pressure_basis"),
-            "started_utc": ctx.get("started_utc"), "ended_utc": ctx.get("ended_utc")}
+            "started_utc": ctx.get("started_utc"), "ended_utc": ctx.get("ended_utc"),
+            "review_summary": _review_summary(ctx["source_revision"]) if ctx["source_mode"] == "CSV_IMPORT" and ctx.get("started_utc") else None}
 
 
 # ---------------------------------------------------------------------------
@@ -509,7 +530,10 @@ async def finish_lab_run(run_id: str, body: dict = Body(default={})):
         if ctx["status"] == PAUSED and ctx.get("paused_utc"):
             paused_total += (_parse(now) - _parse(ctx["paused_utc"])).total_seconds()
         _st().update_run_context(run_id, status=ENDED, ended_utc=now, paused_utc=None, paused_total_s=paused_total)
-        _st().add_run_event(_event(run_id, "finished", {"final_notes": final_notes, "experiment_id": eid}, dedupe_key="finished"))
+        detail = {"final_notes": final_notes, "experiment_id": eid}
+        if ctx["source_mode"] == "CSV_IMPORT":
+            detail["review_summary"] = _review_summary(ctx["source_revision"])
+        _st().add_run_event(_event(run_id, "finished", detail, dedupe_key="finished"))
         return _ok(run_id)
 
 
