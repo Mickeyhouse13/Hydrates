@@ -25,7 +25,9 @@ jobs:
           python-version: "3.12"
           cache: "pip"
       - name: Install mh100 (+ cad, dev extras)
-        run: pip install -e ".[cad,dev]" "trimesh==5.2.1" "rtree==1.4.1"
+        # Pinned to match requirements-cad.txt: CoolProp 8.1.0 changes gas viscosity enough to make the generated
+        # reports (docs/engineering_calculations_rev_a.md, docs/reactor_hydrodynamics.md) differ from the checked-in ones.
+        run: pip install -e ".[cad,dev]" "trimesh==5.2.1" "rtree==1.4.1" "CoolProp==8.0.0"
       - name: CAD stale-geometry gate
         run: |
           python -c "
