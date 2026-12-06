@@ -30,14 +30,15 @@ def _free_port() -> int:
 
 
 class Stack:
-    def __init__(self, data_dir: Path):
+    def __init__(self, data_dir: Path, mode: str = "SIMULATION"):
+        self.mode = mode
         self.port = _free_port()
         self.url = f"http://127.0.0.1:{self.port}"
         self.data_dir = data_dir
         self.proc: subprocess.Popen | None = None
 
     def start(self):
-        env = dict(os.environ, MH100_DATA_DIR=str(self.data_dir), MH100_MODE="SIMULATION")
+        env = dict(os.environ, MH100_DATA_DIR=str(self.data_dir), MH100_MODE=self.mode)
         env.pop("MH100_API_KEY", None)
         self.proc = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "mh100_app.main:app", "--app-dir", str(ROOT / "backend"),

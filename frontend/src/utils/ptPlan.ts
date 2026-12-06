@@ -143,7 +143,7 @@ export interface CsvMeta {
   tolTK: number;
   tolPBar: number;
   speed: number;
-  source?: { mode: string; revision: number | null; filename: string | null; pressureBasis: string | null };
+  source?: { runId?: string | null; experimentId?: string | null; mode: string; revision: number | null; filename: string | null; pressureBasis: string | null };
 }
 
 /** CSV with a '#'-prefixed metadata block (readable with pandas read_csv(comment='#')) followed by one row per sample. */
@@ -154,6 +154,8 @@ export function buildTrajectoryCsv(rows: CsvRow[], meta: CsvMeta): string {
     `# run_id: ${runIds.length ? runIds.join(' ') : 'none (no experiment active)'}`,
     `# data_mode: ${meta.mode}`,
     ...(meta.source ? [
+      `# lab_run_id: ${meta.source.runId ?? 'none'}`,
+      `# experiment_id: ${meta.source.experimentId ?? 'none'}`,
       `# source_mode: ${meta.source.mode}`,
       `# config_revision: ${meta.source.revision ?? 'none'}`,
       `# source_file: ${meta.source.filename ?? 'n/a'}`,

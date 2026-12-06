@@ -16,6 +16,8 @@ import { IconAlertTriangle, IconPlayerPlay, IconPlayerPause, IconRefresh, IconDo
 import { SimpleChart, type ChartSeries } from '../components/SimpleChart';
 import type { Mode } from '../types';
 import type { SourceData } from '../hooks/useSourceData';
+import { RunContextBadge } from '../components/RunContextBadge';
+import type { LabRun } from '../types/runControl';
 import {
   PAPER_PLAN, CAPILLARY_PLAN, totalMinutes, setpointAt, samplePlan, equilibriumCurve,
   peqBar, equilibriumTempC, subcoolingK, trackStatus, buildTrajectoryCsv, type PlanStep, type TrackStatus,
@@ -26,6 +28,8 @@ interface Props {
   source: SourceData;
   runId: string | null;
   mode: Mode;
+  /** shared run context; its bound source revision is what the run's data comes from */
+  run?: LabRun | null;
 }
 
 interface Rec {
@@ -58,7 +62,7 @@ function Kpi({ label, value, unit, sub, badge }: { label: string; value: string;
   );
 }
 
-export function PTTrajectory({ source, runId, mode }: Props) {
+export function PTTrajectory({ source, runId, mode, run = null }: Props) {
   const [preset, setPreset] = useState<string>('paper');
   const [plan, setPlan] = useState<PlanStep[]>(PAPER_PLAN);
   const [running, setRunning] = useState(false);
@@ -172,7 +176,7 @@ export function PTTrajectory({ source, runId, mode }: Props) {
     const planName = { paper: 'Yin 2018 (7 steps)', capillary: 'Capillary demo', custom: 'Custom' }[preset] ?? preset;
     const csv = buildTrajectoryCsv(series, {
       mode, planName, plan, tolTK: tolT, tolPBar: tolP, speed,
-      source: { mode: source.mode ?? 'NONE', revision: source.revision, filename: source.filename, pressureBasis: source.active?.config.pressure_basis ?? null },
+      source: { runId, experimentId: run?.experiment_id ?? null, mode: source.mode ?? 'NONE', revision: source.revision, filename: source.filename, pressureBasis: source.active?.config.pressure_basis ?? null },
     });
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     const a = document.createElement('a');
@@ -196,6 +200,13 @@ export function PTTrajectory({ source, runId, mode }: Props) {
         The plan is a target path. It is never sent to the TEC controller, pumps or back-pressure regulator, which run independently with their own interlocks.
         Deviations show how far the instrument is from the plan. The equilibrium curve is an indicative fit (≈273–286 K), not the repository's validated model.
       </Alert>
+      <RunContextBadge run={run} />
+      {run && run.source.mismatch && run.status !== 'ended' && (
+        <Alert color="orange" variant="light" title="Source differs from this run's bound revision" data-testid="pt-run-mismatch">
+          Run {run.run_id} is bound to source revision {run.source.bound_revision}, but revision {run.source.active_revision ?? 'none'} is active.
+          The data below comes from the active source and is not attributed to the run.
+        </Alert>
+      )}
       {source.status === 'no-source' && (
         <Alert color="blue" variant="light" title="No source is active" data-testid="pt-no-source">
           Measured values come from the active configuration. <Link to="/setup">Open Instrument Setup</Link> to choose a source.

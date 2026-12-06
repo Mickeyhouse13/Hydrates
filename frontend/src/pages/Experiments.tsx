@@ -5,10 +5,13 @@ import {
   Table, Badge, Group, Text, ActionIcon, Modal,
 } from '@mantine/core';
 import { IconTrash, IconDownload, IconPlayerPlay, IconPlayerStop, IconCamera, IconWaveSine } from '@tabler/icons-react';
+import { useSearchParams } from 'react-router-dom';
 import { get, post, del } from '../utils/api';
 import type { Experiment } from '../types';
 
 export function Experiments() {
+  const [params] = useSearchParams();
+  const highlight = params.get('highlight');
   const [experiments, setExperiments] = useState<Experiment[]>([]);
   const [name, setName] = useState('');
   const [operator, setOperator] = useState('');
@@ -106,9 +109,13 @@ export function Experiments() {
           </Table.Thead>
           <Table.Tbody>
             {experiments.map((exp) => (
-              <Table.Tr key={exp.id}>
+              <Table.Tr key={exp.id} data-testid={`experiment-row-${exp.id}`} aria-current={highlight === exp.id ? 'true' : undefined}
+                style={highlight === exp.id ? { background: 'var(--mantine-color-blue-0)', outline: '2px solid var(--mantine-color-blue-5)' } : undefined}>
                 <Table.Td>
                   <Text size="sm" fw={500}>{exp.title}</Text>
+                  {typeof exp.conditions?.run_id === 'string' && (
+                    <Badge size="xs" variant="outline" data-testid="linked-run-id">Run {String(exp.conditions.run_id)}</Badge>
+                  )}
                 </Table.Td>
                 <Table.Td>
                   <Badge

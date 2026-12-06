@@ -127,7 +127,7 @@ jobs:
             fi
             sleep 1
           done
-          python -m pytest -q backend/tests/test_browser_e2e.py backend/tests/test_revb_portal_browser_e2e.py backend/tests/test_instrument_setup_e2e.py -m browser
+          python -m pytest -q backend/tests/test_browser_e2e.py backend/tests/test_revb_portal_browser_e2e.py backend/tests/test_instrument_setup_e2e.py backend/tests/test_run_control_e2e.py -m browser
       - name: Preserve browser screenshot and server diagnostics (simulation only)
         if: always()
         uses: actions/upload-artifact@v4

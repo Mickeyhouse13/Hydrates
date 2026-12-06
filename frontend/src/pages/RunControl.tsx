@@ -1,0 +1,532 @@
+/** Protocols & Run Control (Step 2).
+ *
+ * Connects the existing protocol templates, run lifecycle and experiment records to the saved Instrument Setup source,
+ * so one run id follows the data from creation through monitoring to review. Simulation and imported-data review only:
+ * nothing on this page can command an instrument. "Pause" pauses the run WORKFLOW; the connection, the sample stream
+ * and any recording are separate (see the status strip).
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Accordion, Alert, Anchor, Badge, Button, Card, Checkbox, Grid, Group, Loader, NumberInput, Progress, Select, Stack,
+  Table, Text, TextInput, Textarea, Title,
+} from '@mantine/core';
+import {
+  IconAlertTriangle, IconCheck, IconCircle, IconExternalLink, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconPlus,
+} from '@tabler/icons-react';
+import { protocolApi } from '../utils/api';
+import { runApi, type RunResult } from '../utils/runControlApi';
+import type { RunContext } from '../hooks/useRunContext';
+import type { SourceData } from '../hooks/useSourceData';
+import type { LabRun, RunEvent } from '../types/runControl';
+import type { EvidenceKey, Mode, ProtocolTemplateMeta, StepRecordDTO, TelemetryFrame } from '../types';
+import { ProtocolExplorer } from './ProtocolExplorer';
+
+interface Props {
+  ctx: RunContext;
+  source: SourceData;
+  mode: Mode;
+  frames: TelemetryFrame[];
+}
+
+const STATUS_COLOR: Record<string, string> = { not_started: 'gray', running: 'green', paused: 'orange', ended: 'blue', interrupted: 'red' };
+const EVIDENCE_LABEL: Record<string, string> = {
+  microscope_observation: 'Microscope observation', raman_confirmation: 'Raman confirmation', video_analysis: 'Video / front-tracking analysis',
+  temperature_stable: 'Temperature stable at target', pressure_stable: 'Pressure stable at target',
+  equilibrium_replicate: 'Equilibrium replicate recorded', operator_confirmation: 'Operator confirmation',
+};
+const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
+function fmtElapsed(s: number | null): string {
+  if (s === null || !Number.isFinite(s)) return '—';
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = Math.floor(s % 60);
+  return `${h ? `${h}:` : ''}${String(m).padStart(h ? 2 : 1, '0')}:${String(sec).padStart(2, '0')}`;
+}
+const fmtTs = (iso: string) => iso.replace('T', ' ').replace(/\.\d+/, '').replace(/(\+00:00|Z)$/, ' UTC');
+
+function eventText(e: RunEvent): string {
+  const d = e.detail as Record<string, unknown>;
+  switch (e.kind) {
+    case 'created': return `Run created (protocol ${d.template}, source revision ${d.source_revision}, ${d.source_mode})`;
+    case 'checklist': return `${d.confirmed ? 'Confirmed' : 'Unconfirmed'}: ${d.label}`;
+    case 'started': return d.review_session ? 'Review session started (imported data)' : 'Run started (simulation)';
+    case 'paused': return 'Run workflow paused (connection and samples unaffected)';
+    case 'resumed': return 'Run workflow resumed';
+    case 'step_confirmed': return `Step ${(e.step_index ?? 0) + 1} confirmed: ${d.title}${d.notes ? ` — ${d.notes}` : ''}`;
+    case 'step_skipped': return `Step ${(e.step_index ?? 0) + 1} skipped: ${d.reason}`;
+    case 'step_changed': return `Moved to step ${Number(d.to) + 1}`;
+    case 'note': return `Note: ${d.note}`;
+    case 'finished': return `Run finished${d.final_notes ? ` — ${d.final_notes}` : ''}`;
+    case 'interrupted': return `Interrupted: ${d.reason}`;
+    default: return e.kind;
+  }
+}
+
+export function RunControl({ ctx, source, mode, frames }: Props) {
+  const { run } = ctx;
+  return (
+    <Stack gap="md">
+      <Group justify="space-between" align="flex-start">
+        <div>
+          <Title order={2}>Protocols &amp; Run Control</Title>
+          <Text size="sm" c="dimmed">
+            Create a run from a protocol and the saved source, then follow it from start to the Experimental Portal.
+            Simulation and imported-data review only; this page never commands an instrument.
+          </Text>
+        </div>
+      </Group>
+
+      {ctx.error && <Alert color="red" variant="light" icon={<IconAlertTriangle size={16} />} title="Run context unavailable">{ctx.error}</Alert>}
+      {mode !== 'SIMULATION' && (
+        <Alert color="red" variant="filled" icon={<IconAlertTriangle size={16} />} title={`Application is in ${mode} mode`} data-testid="mode-blocked">
+          Run actions are available only in SIMULATION mode and are refused by the server in any other mode. No instrument is commanded from this page.
+        </Alert>
+      )}
+
+      {ctx.loading && !run ? (
+        <Group gap="xs"><Loader size="xs" /><Text size="sm">Loading the saved run…</Text></Group>
+      ) : (
+        <RunBody ctx={ctx} source={source} mode={mode} />
+      )}
+
+      <Accordion variant="contained" chevronPosition="left">
+        <Accordion.Item value="legacy">
+          <Accordion.Control>Direct protocol explorer (evidence tools; runs created here are not bound to a source)</Accordion.Control>
+          <Accordion.Panel><ProtocolExplorer frames={frames} mode={mode} /></Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
+    </Stack>
+  );
+}
+
+function RunBody({ ctx, source, mode }: { ctx: RunContext; source: SourceData; mode: Mode }) {
+  const { run } = ctx;
+  const [creating, setCreating] = useState(false);
+  const showSetup = !run || creating;
+  return (
+    <Stack gap="md">
+      {run && !creating && <RunHeader run={run} fetchedAtMs={ctx.fetchedAtMs} onNew={() => setCreating(true)} />}
+      <Grid gap="md">
+        <Grid.Col span={{ base: 12, lg: 7 }}>
+          <Stack gap="md">
+            {showSetup
+              ? <SetupCard ctx={ctx} source={source} mode={mode} onCreated={() => setCreating(false)} onCancel={run ? () => setCreating(false) : undefined} />
+              : run && <RunSummaryCard run={run} />}
+            <StepsCard ctx={ctx} showSetup={showSetup} />
+          </Stack>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, lg: 5 }}>
+          <Stack gap="md">
+            <ReadinessCard run={showSetup ? null : run} source={source} />
+            {run && !showSetup && <ChecklistAndControls ctx={ctx} run={run} />}
+            {run && !showSetup && <CurrentStepCard ctx={ctx} run={run} />}
+          </Stack>
+        </Grid.Col>
+      </Grid>
+      {run && !showSetup && <RunLog run={run} />}
+    </Stack>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function RunHeader({ run, fetchedAtMs, onNew }: { run: LabRun; fetchedAtMs: number; onNew: () => void }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((t) => t + 1), 1000); return () => clearInterval(id); }, []);
+  const elapsed = run.elapsed_s === null ? null : run.elapsed_s + (run.status === 'running' ? (Date.now() - fetchedAtMs) / 1000 : 0);
+  const idx = run.current_index ?? 0;
+  const step = run.protocol?.steps[idx];
+  return (
+    <Card withBorder data-testid="run-header">
+      <Group justify="space-between" wrap="wrap" gap="md">
+        <Group gap="md" wrap="wrap">
+          <div>
+            <Text size="xs" c="dimmed">Run ID</Text>
+            <Text fw={700} data-testid="run-id">{run.run_id}</Text>
+          </div>
+          <div>
+            <Text size="xs" c="dimmed">Status</Text>
+            <Badge color={STATUS_COLOR[run.status]} data-testid="run-status">{run.status.replace('_', ' ')}</Badge>
+          </div>
+          <div>
+            <Text size="xs" c="dimmed">Run elapsed</Text>
+            <Text fw={600} data-testid="run-elapsed">{fmtElapsed(elapsed)}</Text>
+          </div>
+          <div>
+            <Text size="xs" c="dimmed">Current step</Text>
+            <Text fw={600} data-testid="run-step">{step ? `${idx + 1} of ${run.protocol?.steps.length}: ${step.title}` : '—'}</Text>
+          </div>
+          <div>
+            <Text size="xs" c="dimmed">Source</Text>
+            <Badge color={run.source.mode === 'SIMULATION' ? 'yellow' : 'blue'} variant="light" data-testid="run-source-label">
+              {run.source.label} · revision {run.source.bound_revision}
+            </Badge>
+          </div>
+        </Group>
+        <Button variant="light" leftSection={<IconPlus size={16} />} onClick={onNew}>New run</Button>
+      </Group>
+      <Text size="xs" c="dimmed" mt="xs">{run.scope.note}</Text>
+    </Card>
+  );
+}
+
+function RunSummaryCard({ run }: { run: LabRun }) {
+  const cap = run.meta.capillary;
+  return (
+    <Card withBorder aria-labelledby="h-summary">
+      <Title order={4} id="h-summary" mb="xs">Run setup</Title>
+      <Table withRowBorders={false} verticalSpacing={2} fz="sm">
+        <Table.Tbody>
+          <Table.Tr><Table.Td c="dimmed" w={170}>Name</Table.Td><Table.Td data-testid="run-name">{run.name}</Table.Td></Table.Tr>
+          <Table.Tr><Table.Td c="dimmed">Protocol</Table.Td><Table.Td>{run.template.id} — {run.template.name} (v{run.template.version})</Table.Td></Table.Tr>
+          <Table.Tr><Table.Td c="dimmed">Gas / liquid</Table.Td><Table.Td>{run.meta.gas || '—'} / {run.meta.liquid || '—'}</Table.Td></Table.Tr>
+          <Table.Tr><Table.Td c="dimmed">Capillary / stage</Table.Td><Table.Td>{cap?.kind ? `${cap.kind}: ` : ''}{cap?.label || '—'}</Table.Td></Table.Tr>
+          <Table.Tr><Table.Td c="dimmed">Conditions</Table.Td><Table.Td>{Object.entries(run.template_params).map(([k, v]) => `${k} = ${v}`).join(', ') || 'template defaults'}</Table.Td></Table.Tr>
+          <Table.Tr><Table.Td c="dimmed">Experiment record</Table.Td><Table.Td data-testid="run-experiment-id">{run.experiment_id ?? '—'}</Table.Td></Table.Tr>
+        </Table.Tbody>
+      </Table>
+    </Card>
+  );
+}
+
+function SourceSummary({ source }: { source: SourceData }) {
+  const a = source.active;
+  if (!a) {
+    return (
+      <Alert color="yellow" variant="light" icon={<IconAlertTriangle size={16} />} title="No saved source" data-testid="no-source-alert">
+        A run needs a saved source. <Anchor component={Link} to="/setup">Open Instrument Setup</Anchor> to choose and save one.
+      </Alert>
+    );
+  }
+  const cal = Object.entries(a.config.calibration ?? {});
+  return (
+    <Stack gap={2} data-testid="setup-source">
+      <Group gap="xs">
+        <Badge color={a.mode === 'SIMULATION' ? 'yellow' : 'blue'}>{a.mode === 'SIMULATION' ? 'SIMULATION' : 'IMPORTED DATA'}</Badge>
+        <Text size="sm" fw={600}>Revision {a.revision}</Text>
+        {a.config.source.filename && <Text size="sm">{a.config.source.filename}</Text>}
+      </Group>
+      <Text size="xs" c="dimmed">
+        {a.mode === 'SIMULATION' ? 'Generated signals, no hardware.' : 'A review session replays the file as saved, with its original sample timestamps.'}
+        {' '}Pressure basis: {a.config.pressure_basis}.
+      </Text>
+      <Text size="xs" c="dimmed">
+        Calibration references:{' '}
+        {cal.length ? cal.map(([k, v]) => `${k.replace('_', ' ')}: ${v.reference || 'none recorded'} (${(v.status ?? 'unknown').replace('_', ' ')})`).join('; ') : 'none recorded'}
+      </Text>
+    </Stack>
+  );
+}
+
+function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext; source: SourceData; mode: Mode; onCreated: () => void; onCancel?: () => void }) {
+  const [templates, setTemplates] = useState<ProtocolTemplateMeta[]>([]);
+  const [templateId, setTemplateId] = useState<string>('B');
+  const [pressure, setPressure] = useState<number>(50);
+  const [subcooling, setSubcooling] = useState<number>(3);
+  const [name, setName] = useState('');
+  const [gas, setGas] = useState('');
+  const [liquid, setLiquid] = useState('');
+  const [capKind, setCapKind] = useState<string>('capillary');
+  const [capLabel, setCapLabel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const keyRef = useRef<string>(newId());
+
+  useEffect(() => { protocolApi.listTemplates().then((r) => setTemplates(r.templates as ProtocolTemplateMeta[])).catch(() => setErr('Could not load the protocol templates')); }, []);
+  const tpl = templates.find((t) => t.id === templateId);
+
+  const missing: string[] = [];
+  if (!source.active) missing.push('a saved source');
+  if (!name.trim()) missing.push('a run name');
+  if (mode !== 'SIMULATION') missing.push('SIMULATION mode');
+  const create = async () => {
+    setBusy(true); setErr(null);
+    const params: Record<string, number> = { pressure_bar: pressure };
+    if (templateId !== 'C') params.subcooling_k = subcooling;
+    const r: RunResult = await runApi.create({
+      template_id: templateId, params, name: name.trim(), gas, liquid, capillary: { kind: capKind, label: capLabel }, idempotency_key: keyRef.current,
+    });
+    setBusy(false);
+    if (r.ok) { keyRef.current = newId(); ctx.adopt(r.run); onCreated(); }
+    else setErr(r.error.code === 'source_missing'
+      ? 'No saved source is active. Open Instrument Setup and save one.' : `${r.error.error} (${r.error.code})`);
+  };
+
+  return (
+    <Card withBorder aria-labelledby="h-setup">
+      <Title order={4} id="h-setup" mb="xs">New run</Title>
+      <Stack gap="sm">
+        <Select label="Protocol template" data={templates.map((t) => ({ value: t.id, label: `${t.id} — ${t.name}` }))}
+          value={templateId} onChange={(v) => v && setTemplateId(v)} allowDeselect={false} />
+        {tpl && (
+          <Alert color={tpl.historical_reference ? 'yellow' : 'blue'} variant="light" p="xs">
+            <Text size="xs">{tpl.summary}</Text>
+            {tpl.historical_reference && <Text size="xs" fw={600}>Historical reference only: not an approved MH-100 operating procedure.</Text>}
+          </Alert>
+        )}
+        <Group grow align="flex-start">
+          <NumberInput label="Pressure (bar abs)" value={pressure} onChange={(v) => setPressure(Number(v) || 0)} min={1} max={150} step={0.5} />
+          {templateId !== 'C' && <NumberInput label="Target subcooling (K)" value={subcooling} onChange={(v) => setSubcooling(Number(v) || 0)} min={1} max={6} step={1} />}
+        </Group>
+        <TextInput label="Run name" required value={name} onChange={(e) => setName(e.currentTarget.value)} placeholder="e.g. CH4 hydrate formation, capillary 1" />
+        <Group grow>
+          <TextInput label="Gas" value={gas} onChange={(e) => setGas(e.currentTarget.value)} placeholder="CH4" />
+          <TextInput label="Liquid" value={liquid} onChange={(e) => setLiquid(e.currentTarget.value)} placeholder="deionized water" />
+        </Group>
+        <Group grow align="flex-end">
+          <Select label="Configuration" data={[{ value: 'capillary', label: 'Capillary' }, { value: 'stage', label: 'Stage' }]}
+            value={capKind} onChange={(v) => v && setCapKind(v)} allowDeselect={false} />
+          <TextInput label="Capillary / stage ID" value={capLabel} onChange={(e) => setCapLabel(e.currentTarget.value)} placeholder="e.g. cap-100um-A" />
+        </Group>
+        <div>
+          <Text size="sm" fw={500} mb={4}>Saved source (from Instrument Setup)</Text>
+          <SourceSummary source={source} />
+        </div>
+        {err && <Alert color="red" variant="light" icon={<IconAlertTriangle size={16} />} data-testid="create-error">{err}</Alert>}
+        <Group justify="space-between">
+          <Text size="xs" c="dimmed">{missing.length ? `To create: ${missing.join(', ')}.` : 'The run is bound to the saved source revision shown above.'}</Text>
+          <Group gap="xs">
+            {onCancel && <Button variant="default" onClick={onCancel}>Cancel</Button>}
+            <Button onClick={create} loading={busy} disabled={missing.length > 0} data-testid="create-run">Create run</Button>
+          </Group>
+        </Group>
+      </Stack>
+    </Card>
+  );
+}
+
+function StepsCard({ ctx, showSetup }: { ctx: RunContext; showSetup: boolean }) {
+  const run = showSetup ? null : ctx.run;
+  const steps = run?.protocol?.steps;
+  return (
+    <Card withBorder aria-labelledby="h-steps">
+      <Group justify="space-between" mb="xs">
+        <Title order={4} id="h-steps">Protocol steps</Title>
+        {run?.protocol && <Text size="xs" c="dimmed">{run.protocol.progress.completed} of {run.protocol.progress.total} done</Text>}
+      </Group>
+      {run && steps ? (
+        <Stack gap={6} data-testid="step-list">
+          <Progress value={(run.protocol!.progress.completed / Math.max(1, run.protocol!.progress.total)) * 100} />
+          {steps.map((s, i) => (
+            <Group key={s.id} gap="xs" wrap="nowrap" align="flex-start">
+              <Badge size="sm" color={s.status === 'completed' ? 'green' : s.status === 'skipped' ? 'gray' : s.status === 'active' ? 'blue' : 'gray'}
+                variant={i === run.current_index ? 'filled' : 'light'} w={84}>{s.status}</Badge>
+              <Text size="sm" fw={i === run.current_index ? 700 : 400}>{i + 1}. {s.title}</Text>
+            </Group>
+          ))}
+        </Stack>
+      ) : (
+        <Text size="sm" c="dimmed" data-testid="steps-empty">The steps of the selected template are saved with the run when it is created.</Text>
+      )}
+    </Card>
+  );
+}
+
+function ReadinessCard({ run, source }: { run: LabRun | null; source: SourceData }) {
+  return (
+    <Card withBorder aria-labelledby="h-ready">
+      <Title order={4} id="h-ready" mb="xs">Source readiness</Title>
+      {!run ? (
+        source.active ? (
+          <Group gap="xs" data-testid="readiness-ok">
+            <IconCheck size={16} color="var(--mantine-color-green-7)" aria-label="ok" />
+            <Text size="sm">Saved source revision {source.active.revision} ({source.active.mode === 'SIMULATION' ? 'simulation' : 'imported data'}) is ready to bind.</Text>
+          </Group>
+        ) : (
+          <Group gap="xs" data-testid="readiness-missing">
+            <IconAlertTriangle size={16} color="var(--mantine-color-red-7)" aria-label="not ready" />
+            <Text size="sm">Not ready: no saved source is active.</Text>
+          </Group>
+        )
+      ) : (
+        <Stack gap="xs" data-testid="readiness">
+          <Group gap="xs">
+            <Badge color={run.source.mode === 'SIMULATION' ? 'yellow' : 'blue'}>{run.source.label}</Badge>
+            <Text size="sm">Bound to revision <b>{run.source.bound_revision}</b>{run.source.filename ? ` · ${run.source.filename}` : ''}</Text>
+          </Group>
+          <Text size="xs" c="dimmed">
+            Pressure basis: {run.source.pressure_basis ?? 'unknown'}. Calibration:{' '}
+            {Object.entries(run.source.calibration).map(([k, v]) => `${k.replace('_', ' ')}: ${v.reference || 'none recorded'} (${(v.status ?? 'unknown').replace('_', ' ')})`).join('; ') || 'none recorded'}.
+          </Text>
+          {run.source.mismatch && run.status !== 'ended' && (
+            <Alert color="orange" variant="light" icon={<IconAlertTriangle size={16} />} title="Active source differs from this run" data-testid="source-mismatch">
+              Instrument Setup now has revision {run.source.active_revision ?? 'none'} active. Samples of that revision are not attributed to this run.{' '}
+              <Anchor component={Link} to="/setup">Open Instrument Setup</Anchor>
+            </Alert>
+          )}
+          {run.recording.active && <Text size="xs" c="dimmed">Recording samples of revision {run.source.bound_revision} to the experiment record.</Text>}
+          {run.recording.foreign_samples_skipped > 0 && (
+            <Text size="xs" c="orange">{run.recording.foreign_samples_skipped} samples of another revision were not recorded.</Text>
+          )}
+          {run.recording.fault && <Alert color="red" variant="light">{run.recording.fault}</Alert>}
+        </Stack>
+      )}
+    </Card>
+  );
+}
+
+function ChecklistAndControls({ ctx, run }: { ctx: RunContext; run: LabRun }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [finalNotes, setFinalNotes] = useState('');
+
+  const act = async (what: string, fn: () => Promise<RunResult>) => {
+    setBusy(what); setErr(null);
+    const r = await fn();
+    setBusy(null);
+    if (r.ok) ctx.adopt(r.run);
+    else { setErr(`${r.error.error}${r.error.missing ? ` (${r.error.missing.join(', ')})` : ''}`); void ctx.refresh(); }
+  };
+  const a = run.actions;
+  return (
+    <Card withBorder aria-labelledby="h-check">
+      <Title order={4} id="h-check" mb="xs">Pre-run checklist</Title>
+      <Stack gap={6} data-testid="checklist">
+        {run.checklist.map((i) => i.auto ? (
+          <Group key={i.id} gap="xs" wrap="nowrap" align="flex-start">
+            {i.ok ? <IconCheck size={16} color="var(--mantine-color-green-7)" aria-label="ok" /> : <IconAlertTriangle size={16} color="var(--mantine-color-red-7)" aria-label="not ok" />}
+            <div>
+              <Text size="sm" data-testid={`check-${i.id}`}>{i.label}</Text>
+              {!i.ok && i.reason && <Text size="xs" c="red">{i.reason}</Text>}
+            </div>
+          </Group>
+        ) : (
+          <Checkbox key={i.id} label={i.label} checked={i.ok} data-testid={`check-${i.id}`}
+            disabled={!a.confirm_checklist || busy !== null}
+            onChange={(e) => act(`check-${i.id}`, () => runApi.checklist(run.run_id, i.id, e.currentTarget.checked))} />
+        ))}
+      </Stack>
+
+      <Title order={5} mt="md" mb={4}>Run controls</Title>
+      <Group gap="xs" wrap="wrap">
+        <Button leftSection={<IconPlayerPlay size={16} />} disabled={!a.start || busy !== null} loading={busy === 'start'}
+          onClick={() => act('start', () => runApi.start(run.run_id))}>
+          {run.source.mode === 'CSV_IMPORT' ? 'Start review' : 'Start'}
+        </Button>
+        <Button variant="light" color="orange" leftSection={<IconPlayerPause size={16} />} disabled={!a.pause || busy !== null}
+          onClick={() => act('pause', () => runApi.pause(run.run_id))}>Pause</Button>
+        <Button variant="light" color="green" leftSection={<IconPlayerPlay size={16} />} disabled={!a.resume || busy !== null}
+          onClick={() => act('resume', () => runApi.resume(run.run_id))}>Resume</Button>
+        <Button variant="light" color="red" leftSection={<IconPlayerStop size={16} />} disabled={!a.finish || busy !== null}
+          onClick={() => act('finish', () => runApi.finish(run.run_id, finalNotes))}>Finish run</Button>
+      </Group>
+      <Text size="xs" c="dimmed" mt={6}>
+        Pause pauses this run's workflow only. The connection and the sample stream are separate and unaffected.
+        {a.reasons.start && run.status === 'not_started' ? ` Start is unavailable: ${a.reasons.start}.` : ''}
+      </Text>
+      {(run.status === 'running' || run.status === 'paused') && (
+        <Textarea mt="xs" label="Closing note (optional)" value={finalNotes} onChange={(e) => setFinalNotes(e.currentTarget.value)} autosize minRows={1} />
+      )}
+      {run.status === 'interrupted' && (
+        <Alert mt="xs" color="red" variant="light" title="Run interrupted">
+          The server restarted while this run was open. Its saved record is read-only; create a new run to continue.
+        </Alert>
+      )}
+      {err && <Alert mt="xs" color="red" variant="light" icon={<IconAlertTriangle size={16} />} data-testid="action-error">{err}</Alert>}
+    </Card>
+  );
+}
+
+function CurrentStepCard({ ctx, run }: { ctx: RunContext; run: LabRun }) {
+  const idx = run.current_index ?? 0;
+  const step: StepRecordDTO | undefined = run.protocol?.steps[idx];
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const [notes, setNotes] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const noteKey = useRef(newId());
+  useEffect(() => { setChecked({}); setNotes(''); }, [idx, run.run_id]);
+  if (!step) return null;
+
+  const act = async (fn: () => Promise<RunResult>, after?: () => void) => {
+    setBusy(true); setErr(null);
+    const r = await fn();
+    setBusy(false);
+    if (r.ok) { ctx.adopt(r.run); after?.(); } else { setErr(r.error.error); void ctx.refresh(); }
+  };
+  const evidence = step.required_evidence.filter((e) => e !== 'operator_confirmation');
+  const allChecked = evidence.every((e) => e in step.evidence || checked[e]);
+  const live = run.actions.step_actions;
+  const confirm = () => act(() => runApi.confirmStep(run.run_id, {
+    evidence: Object.fromEntries(Object.entries(checked).filter(([, v]) => v).map(([k]) => [k, true])), notes,
+  }));
+  return (
+    <Card withBorder aria-labelledby="h-step">
+      <Group justify="space-between" mb={4}>
+        <Title order={4} id="h-step">Step {idx + 1}: {step.title}</Title>
+        <Badge color={step.status === 'completed' ? 'green' : 'blue'} data-testid="step-status">{step.status}</Badge>
+      </Group>
+      <Text size="sm">{step.purpose}</Text>
+      {step.target && (
+        <Text size="sm" mt={4}>
+          Target: {step.target.t_c !== null ? `${step.target.t_c.toFixed(2)} °C` : '—'}{step.target.p_bar !== null ? `, ${step.target.p_bar.toFixed(1)} bar abs` : ''}
+          <Text span size="xs" c="dimmed"> (a target to observe, not a command)</Text>
+        </Text>
+      )}
+      <Text size="xs" c="dimmed" mt={2}>Step times are the protocol's own; they are separate from the run elapsed time and the P-T plan clock.</Text>
+      <Stack gap={4} mt="xs">
+        {evidence.map((ev) => (
+          <Checkbox key={ev} label={EVIDENCE_LABEL[ev as EvidenceKey] ?? ev} checked={ev in step.evidence || !!checked[ev]}
+            disabled={ev in step.evidence || step.status === 'completed' || !live || busy}
+            onChange={(e) => setChecked((c) => ({ ...c, [ev]: e.currentTarget.checked }))} />
+        ))}
+      </Stack>
+      <Textarea mt="xs" label="Step notes" value={notes} onChange={(e) => setNotes(e.currentTarget.value)} autosize minRows={1} disabled={!live || step.status === 'completed'} />
+      <Group justify="space-between" mt="xs">
+        <Group gap="xs">
+          <Button variant="default" size="xs" disabled={!live || busy || idx === 0} onClick={() => act(() => runApi.stepNav(run.run_id, 'previous'))}>Previous</Button>
+          <Button variant="default" size="xs" disabled={!live || busy || idx >= (run.protocol?.steps.length ?? 1) - 1 || !['completed', 'skipped'].includes(step.status)}
+            onClick={() => act(() => runApi.stepNav(run.run_id, 'next'))}>Next</Button>
+        </Group>
+        <Button size="xs" disabled={!live || busy || step.status === 'completed' || !allChecked} onClick={confirm} data-testid="confirm-step">Confirm step</Button>
+      </Group>
+      <Textarea mt="sm" label="Operator note (added to the run log)" value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={1} disabled={!run.actions.notes} />
+      <Group justify="flex-end" mt={4}>
+        <Button size="xs" variant="light" disabled={!run.actions.notes || !note.trim() || busy} data-testid="add-note"
+          onClick={() => act(() => runApi.note(run.run_id, note.trim(), noteKey.current), () => { setNote(''); noteKey.current = newId(); })}>Add note</Button>
+      </Group>
+      {!live && run.status === 'not_started' && <Text size="xs" c="dimmed" mt={4}>Steps and notes unlock when the run starts.</Text>}
+      {!live && run.status === 'paused' && <Text size="xs" c="dimmed" mt={4}>The workflow is paused. Resume to confirm steps.</Text>}
+      {err && <Alert mt="xs" color="red" variant="light" data-testid="step-error">{err}</Alert>}
+    </Card>
+  );
+}
+
+function RunLog({ run }: { run: LabRun }) {
+  const rows = useMemo(() => [...run.events].reverse(), [run.events]);
+  return (
+    <Card withBorder aria-labelledby="h-log">
+      <Group justify="space-between" mb="xs" wrap="wrap">
+        <Title order={4} id="h-log">Run log</Title>
+        <Group gap="md" wrap="wrap" data-testid="run-links">
+          <Anchor component={Link} to="/" size="sm">Overview</Anchor>
+          <Anchor component={Link} to="/pt-trajectory" size="sm">P-T Trajectory</Anchor>
+          {run.experiment_id ? (
+            <Anchor component={Link} to={`/experiments?highlight=${run.experiment_id}`} size="sm" data-testid="open-portal">
+              Experimental Portal record <IconExternalLink size={12} style={{ verticalAlign: 'middle' }} />
+            </Anchor>
+          ) : <Text size="sm" c="dimmed">No portal record</Text>}
+          <Anchor href={`/api/protocols/runs/${run.run_id}/export/summary`} target="_blank" size="sm">Summary</Anchor>
+          <Anchor href={`/api/protocols/runs/${run.run_id}/export/json`} target="_blank" size="sm">JSON</Anchor>
+        </Group>
+      </Group>
+      {rows.length === 0 ? <Text size="sm" c="dimmed">No events yet.</Text> : (
+        <div style={{ overflowX: 'auto' }}>
+          <Table withTableBorder style={{ fontSize: 13 }} aria-label="Run log" data-testid="run-log">
+            <Table.Thead><Table.Tr><Table.Th w={190}>Server time</Table.Th><Table.Th w={130}>Event</Table.Th><Table.Th>Detail</Table.Th></Table.Tr></Table.Thead>
+            <Table.Tbody>
+              {rows.map((e) => (
+                <Table.Tr key={e.id} data-testid={`log-${e.kind}`}>
+                  <Table.Td>{fmtTs(e.ts_utc)}</Table.Td>
+                  <Table.Td><IconCircle size={8} /> {e.kind.replace('_', ' ')}</Table.Td>
+                  <Table.Td>{eventText(e)}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </div>
+      )}
+    </Card>
+  );
+}

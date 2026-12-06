@@ -1,0 +1,113 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { RunControl } from '../pages/RunControl';
+import { RunContextBadge } from '../components/RunContextBadge';
+import { renderWithMantine } from './helpers';
+import type { RunContext } from '../hooks/useRunContext';
+import type { SourceData } from '../hooks/useSourceData';
+import type { LabRun } from '../types/runControl';
+import type { ActiveConfig } from '../types/setup';
+
+const source = (active: ActiveConfig | null = null): SourceData => ({
+  initialized: true, status: active ? 'receiving' : 'no-source', mode: active?.mode ?? null, revision: active?.revision ?? null,
+  filename: null, active, samples: [], latest: null, complete: false, error: null, lastArrivalMs: null, reload: async () => {},
+});
+const active = (rev = 2): ActiveConfig => ({
+  revision: rev, created_utc: '', activated_utc: '', mode: 'SIMULATION', n_samples: 0,
+  config: { mode: 'SIMULATION', source: { filename: null }, pressure_basis: 'absolute', calibration: { rail_temperature: { reference: 'CAL-1', status: 'corrected' } } },
+} as unknown as ActiveConfig);
+const step = (status: string) => ({ id: 's1', title: 'Pressurize', purpose: 'p', scientific_basis: '', target: null, measurement_requirements: [], expected_observations: '',
+  required_evidence: ['pressure_stable', 'operator_confirmation'], apparatus_note: '', historical_reference_only: false, status, started_t_s: null,
+  completed_t_s: null, elapsed_s: null, operator_confirmed: false, evidence: {}, notes: '', deviations: '', missing_evidence: [], can_complete: false });
+const run = (over: Partial<LabRun> = {}): LabRun => ({
+  run_id: 'abc12345', experiment_id: 'exp99999', name: 'Demo', meta: { gas: 'CH4', liquid: 'water', capillary: { kind: 'capillary', label: 'cap-1' }, operator: '' },
+  status: 'not_started', created_utc: '2026-01-01T00:00:00Z', started_utc: null, ended_utc: null, elapsed_s: null,
+  template: { id: 'B', name: 'Continuous flow', version: '1', summary: '', safety_note: '', historical_reference: false }, template_params: { pressure_bar: 50 },
+  protocol: { current_index: 0, steps: [step('pending')] as never, progress: { completed: 0, total: 1 } }, current_index: 0,
+  source: { bound_revision: 2, active_revision: 2, mismatch: false, mode: 'SIMULATION', label: 'Simulation', filename: null, pressure_basis: 'absolute',
+    timestamp_basis: null, calibration: {}, n_samples: 0, config_hash: 'x' },
+  checklist: [{ id: 'source', label: 'Saved source revision 2 is the active source', auto: true, ok: true },
+    { id: 'calibration_reviewed', label: 'Calibration references reviewed', auto: false, ok: false }],
+  actions: { confirm_checklist: true, start: false, pause: false, resume: false, finish: false, step_actions: false, notes: false, reasons: { start: 'Complete the checklist first' } },
+  recording: { active: false, fault: null, foreign_samples_skipped: 0 }, app_mode: 'SIMULATION',
+  scope: { allowed_modes: ['SIMULATION'], hardware_commands: false, note: 'Simulation and imported-data review only.' },
+  events: [{ id: 1, run_id: 'abc12345', ts_utc: '2026-01-01T00:00:00+00:00', kind: 'created', step_index: null, detail: { template: 'B', source_revision: 2, source_mode: 'SIMULATION' } }],
+  read_only: false, ...over,
+});
+const ctx = (r: LabRun | null, over: Partial<RunContext> = {}): RunContext => ({
+  run: r, loading: false, error: null, fetchedAtMs: Date.now(), refresh: async () => {}, adopt: () => {}, focus: () => {}, ...over,
+});
+const page = (c: RunContext, s: SourceData, mode: 'SIMULATION' | 'LIVE' = 'SIMULATION') =>
+  renderWithMantine(<MemoryRouter><RunControl ctx={c} source={s} mode={mode} frames={[]} /></MemoryRouter>);
+
+describe('Protocols & Run Control states', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true, status: 200,
+      json: async () => String(url).includes('/templates') ? { templates: [{ id: 'B', name: 'Continuous flow', version: '1', summary: 's', historical_reference: false, n_steps: 1 }] } : {},
+    }) as Response));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('empty: without a saved source the run cannot be created and Instrument Setup is linked', () => {
+    page(ctx(null), source());
+    expect(screen.getByTestId('no-source-alert')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Instrument Setup' })).toHaveAttribute('href', '/setup');
+    expect(screen.getByTestId('create-run')).toBeDisabled();
+    expect(screen.getByTestId('readiness-missing')).toBeInTheDocument();
+  });
+  it('pending: shows a loading message while the saved run is restored', () => {
+    page(ctx(null, { loading: true }), source(active()));
+    expect(screen.getByText(/Loading the saved run/)).toBeInTheDocument();
+  });
+  it('error: a failed run-context load is reported', () => {
+    page(ctx(null, { error: 'Could not load the run context' }), source(active()));
+    expect(screen.getByText('Run context unavailable')).toBeInTheDocument();
+  });
+  it('not started: canonical id, source label and a disabled Start with the reason', () => {
+    page(ctx(run()), source(active()));
+    expect(screen.getByTestId('run-id')).toHaveTextContent('abc12345');
+    expect(screen.getByTestId('run-source-label')).toHaveTextContent(/Simulation · revision 2/);
+    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+    expect(screen.getByText(/Complete the checklist first/)).toBeInTheDocument();
+    expect(screen.getByTestId('check-calibration_reviewed')).not.toBeChecked();
+  });
+  it('actions follow the server: running enables Pause/Finish, and Pause is explained as workflow-only', () => {
+    page(ctx(run({ status: 'running', actions: { ...run().actions, pause: true, finish: true, step_actions: true, notes: true, confirm_checklist: false } })), source(active()));
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Finish run' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+    expect(screen.getByText(/Pause pauses this run's workflow only/)).toBeInTheDocument();
+  });
+  it('imported data is a review session', () => {
+    page(ctx(run({ source: { ...run().source, mode: 'CSV_IMPORT', label: 'Imported data (review session)', filename: 'a.csv' } })), source(active()));
+    expect(screen.getByRole('button', { name: 'Start review' })).toBeInTheDocument();
+    expect(screen.getByTestId('run-source-label')).toHaveTextContent(/Imported data \(review session\)/);
+  });
+  it('source mismatch is shown and attributed samples are explained', () => {
+    page(ctx(run({ status: 'running', source: { ...run().source, mismatch: true, active_revision: 5 } })), source(active(5)));
+    expect(screen.getByTestId('source-mismatch')).toHaveTextContent(/revision 5/);
+  });
+  it('interrupted run is read-only with the recovery explanation', () => {
+    page(ctx(run({ status: 'interrupted', read_only: true })), source(active()));
+    expect(screen.getByText('Run interrupted')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeDisabled();
+  });
+  it('non-simulation mode shows the blocked banner', () => {
+    page(ctx(null), source(active()), 'LIVE');
+    expect(screen.getByTestId('mode-blocked')).toBeInTheDocument();
+    expect(screen.getByTestId('create-run')).toBeDisabled();
+  });
+  it('links the finished run to Overview, P-T Trajectory and its portal record', () => {
+    page(ctx(run({ status: 'ended', read_only: true })), source(active()));
+    const links = screen.getByTestId('run-links');
+    expect(links).toHaveTextContent('Overview');
+    expect(screen.getByTestId('open-portal')).toHaveAttribute('href', '/experiments?highlight=exp99999');
+  });
+  it('the shared badge shows the same run id and revision', () => {
+    renderWithMantine(<MemoryRouter><RunContextBadge run={run({ status: 'running' })} /></MemoryRouter>);
+    expect(screen.getByTestId('run-context')).toHaveTextContent('Run abc12345');
+    expect(screen.getByTestId('run-context')).toHaveTextContent('source revision 2');
+  });
+});
