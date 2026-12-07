@@ -2,6 +2,7 @@
  * (Hydrodynamics, HydrateGrowth, ReactorMap). They pin the request pattern and the visible results. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import type { TelemetryFrame } from '../types';
 import { renderWithMantine } from './helpers';
 
@@ -56,7 +57,7 @@ describe('Hydrodynamics', () => {
 
 describe('HydrateGrowth', () => {
   it('computes the calculator on open, re-computes only on Calculate, and never mixes it with the live subcooling', async () => {
-    renderWithMantine(<HydrateGrowth frames={[]} />);
+    renderWithMantine(<MemoryRouter><HydrateGrowth frames={[]} /></MemoryRouter>);
     await waitFor(() => expect(screen.getByText(/T_eq = 9\.87 °C at 80 bar/)).toBeInTheDocument());
     expect(count('/api/analysis/equilibrium')).toBe(1);                   // no live pressure: no live request
     expect(count('/api/analysis/solubility')).toBe(1);
@@ -71,17 +72,17 @@ describe('HydrateGrowth', () => {
   });
 
   it('follows the live sample: fluid estimate per new sample time, live equilibrium per half-bar pressure bin', async () => {
-    const { rerender } = renderWithMantine(<HydrateGrowth frames={[frame(1, 8, 80.2)]} />);
+    const { rerender } = renderWithMantine(<MemoryRouter><HydrateGrowth frames={[frame(1, 8, 80.2)]} /></MemoryRouter>);
     await waitFor(() => expect(count('/api/analysis/fluid_temperature')).toBe(1));
     expect(calls).toContain('/api/analysis/fluid_temperature?t_rail_c=8');
     await waitFor(() => expect(calls).toContain('/api/analysis/equilibrium?p_bar=80'));          // live bin 80.2 -> 80.0
     await waitFor(() => expect(screen.getByText("3.4 K")).toBeInTheDocument());                // subcooling = 9.87 - 6.5
-    rerender(<HydrateGrowth frames={[frame(1, 8, 80.2), frame(2, 7, 80.3)]} />);
+    rerender(<MemoryRouter><HydrateGrowth frames={[frame(1, 8, 80.2), frame(2, 7, 80.3)]} /></MemoryRouter>);
     await waitFor(() => expect(count('/api/analysis/fluid_temperature')).toBe(2));
     expect(calls).toContain('/api/analysis/fluid_temperature?t_rail_c=7');
     const liveEq = calls.filter((c) => c === '/api/analysis/equilibrium?p_bar=80').length;
     expect(liveEq).toBeGreaterThanOrEqual(2);                                                    // calculator 80 + live 80
-    rerender(<HydrateGrowth frames={[frame(1, 8, 80.2), frame(2, 7, 80.3), frame(3, 7, 82.7)]} />);
+    rerender(<MemoryRouter><HydrateGrowth frames={[frame(1, 8, 80.2), frame(2, 7, 80.3), frame(3, 7, 82.7)]} /></MemoryRouter>);
     await waitFor(() => expect(calls).toContain('/api/analysis/equilibrium?p_bar=82.5'));
   });
 });

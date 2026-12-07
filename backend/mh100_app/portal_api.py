@@ -904,6 +904,12 @@ def package_extras(eid: str) -> dict[str, bytes]:
     ev = _evidence(exp.id)
     if not ev:
         missing.append({"artifact": "evidence/", "reason": "No microscope images or Raman spectra are saved with this record."})
+    from . import front_analysis as _fa
+    analyses = _st().list_front_analyses(exp.id)
+    for a in analyses:
+        add(f"run/front_propagation/analysis_{a['id']}.json", "front_propagation_analysis", json.dumps(_fa.summary(a) | {"points": a["payload"]["result"]["points"],
+            "inputs": a["payload"]["inputs"]}, indent=2, default=str).encode())
+        add(f"run/front_propagation/analysis_{a['id']}_points.csv", "front_propagation_points", _fa.points_csv(a))
     obs_all = [o for e in ev for o in e["observations"]]
     if obs_all:
         add("run/evidence_observations.json", "evidence_observations", json.dumps(obs_all, indent=2, default=str).encode())
@@ -932,6 +938,7 @@ def package_extras(eid: str) -> dict[str, bytes]:
         "plan_tracking": [{k: h[k] for k in ("plan_revision", "plan_name", "tol_t", "tol_p", "time_basis", "origin_x", "origin_kind", "created_utc", "stopped_utc", "actor")}
                           for h in _tracking(exp.id)["history"]],
         "monitoring_annotations": [{"id": a["id"], **a["monitor"]} for a in ann if a.get("monitor")],
+        "front_propagation_analyses": [_fa.summary(a) for a in analyses],
         "evidence_observations": [{k: o[k] for k in ("id", "evidence_id", "kind", "status", "created_utc", "actor")} for o in obs_all],
         "review_summary": detail["summary"]["review_summary"], "needs_review": detail["review"]["needs_review"],
         "included_artifacts": included, "missing_artifacts": missing,

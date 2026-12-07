@@ -70,6 +70,13 @@ instrument; saved frames and spectra open with the camera and spectrometer disco
 | **Reactor Map** | Open the configuration used in the run. Locate the viewing window, Raman spot, and sensor positions. Link observations to those locations. | A spatial record showing where each measurement was taken. |
 | **Kinetics & Figure Studio** | Select runs and outputs, align their time origins, set axes and legends, and assemble comparison figures. Export figures with the plotted data. | Reproducible figures and the underlying data for meetings or manuscripts. |
 
+### Run Analysis: hydrate front propagation
+
+**Hydrate Growth > Run Analysis** measures how fast the front moved from the front marks saved on a run's images (Live Imaging, above). Choose the run; every saved front mark is listed in acquisition order and can be included or left out. Review the **candidate onset** (it sets time zero; without one, time zero is the first included frame). The plot shows position along the capillary axis against elapsed time, the fitted line over the chosen interval, and the residuals. The axis is the image x axis unless you click two points along the capillary.
+
+A rate in µm/s appears only when all of these hold; otherwise positions and a px/s rate stay in pixels and the reasons are listed: you declared that the frames share one spatial reference (same field of view and axis origin); every fitted frame has a verified pixel scale, the same one; every fitted frame has an acquisition timestamp. Frames without a timestamp are listed but not fitted. The uncertainty shown is the fit scatter and the pixel-scale calibration combined (1-sigma), with a 95 % interval. **Save analysis to this run** stores the inputs and result; it reopens from the saved list or the `analysis=` address, and the run package gets `run/front_propagation/analysis_<id>.json` (interval, rate, uncertainty, source frame ids) and `analysis_<id>_points.csv` (every plotted point with its residual).
+
+
 ## System
 
 | Section | What the lab user does | What the section produces |

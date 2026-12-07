@@ -1,6 +1,8 @@
 /** Hydrate Growth page — equilibrium, induction, subcooling. */
 import { useEffect, useState } from 'react';
-import { Stack, Title, Grid, Card, Text, Group, Badge, NumberInput, Button } from '@mantine/core';
+import { Stack, Title, Grid, Card, Text, Group, Badge, NumberInput, Button, SegmentedControl } from '@mantine/core';
+import { useSearchParams } from 'react-router-dom';
+import { RunAnalysis } from '../components/growth/RunAnalysis';
 import { TimeChart } from '../components/TimeChart';
 import type { Series } from '../components/TimeChart';
 import { SampleDisplay } from '../components/SampleDisplay';
@@ -61,6 +63,9 @@ async function requestCalculator(pressure: number, subcoolK: number) {
 }
 
 export function HydrateGrowth({ frames }: Props) {
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'run-analysis' ? 'run-analysis' : 'estimates';
+  const switchView = (v: string) => { const p = new URLSearchParams(params); if (v === 'estimates') p.delete('view'); else p.set('view', v); setParams(p, { replace: true }); };
   const [eq, setEq] = useState<EqResult | null>(null);
   const [eqLiveRes, setEqLiveRes] = useState<EqResult | null>(null);
   const [fluid, setFluid] = useState<FluidResult | null>(null);
@@ -131,9 +136,23 @@ export function HydrateGrowth({ frames }: Props) {
     kind: 'estimated', quality: 'ok', source: 'fluid_estimate',
   } : null;
 
+  const viewSwitch = (
+    <SegmentedControl value={view} onChange={switchView} data-testid="growth-view"
+      data={[{ value: 'estimates', label: 'Estimates' }, { value: 'run-analysis', label: 'Run Analysis' }]} />
+  );
+  if (view === 'run-analysis') {
+    return (
+      <Stack gap="md">
+        <Title order={3}>Hydrate Growth</Title>
+        {viewSwitch}
+        <RunAnalysis />
+      </Stack>
+    );
+  }
   return (
     <Stack gap="md">
       <Title order={3}>Hydrate Growth</Title>
+      {viewSwitch}
 
       {/* Key indicators */}
       <Grid>
