@@ -135,6 +135,18 @@ def _db(base: pathlib.Path) -> sqlite3.Connection:
         request_id TEXT,
         UNIQUE (experiment_id, request_id)
     )""")
+    # Hydrate front propagation (Step 6): a saved Run Analysis. The inputs (chosen front marks, axis, interval) and the computed
+    # result are stored together and never edited; a new save is a new row. Marks and frames it points to are immutable.
+    db.execute("""CREATE TABLE IF NOT EXISTS front_analyses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        experiment_id TEXT NOT NULL,
+        run_id TEXT,
+        created_utc TEXT NOT NULL,
+        actor TEXT,
+        request_id TEXT,
+        payload_json TEXT NOT NULL,
+        UNIQUE (experiment_id, request_id)
+    )""")
     # Live Monitoring follow-up: a plan the operator explicitly tracks for a run (steps, tolerances, time origin). The P-T
     # rehearsal clock is never stored; Overview and P-T compare the same run samples with this stored plan.
     db.execute("""CREATE TABLE IF NOT EXISTS run_plan_tracking (
@@ -391,6 +403,29 @@ class Storage:
         if cur.rowcount != 1:
             return None
         return self._observation_row(self.db.execute("SELECT * FROM evidence_observations WHERE id=?", (obs_id,)).fetchone())
+
+    # -- front propagation analyses (Step 6) ----------------------------------------------
+
+    def add_front_analysis(self, eid: str, run_id: str | None, payload: dict, request_id: str | None) -> tuple[dict, bool]:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.db:
+            cur = self.db.execute("INSERT OR IGNORE INTO front_analyses (experiment_id,run_id,created_utc,actor,request_id,payload_json) VALUES (?,?,?,?,?,?)",
+                                  (eid, run_id, now, current_actor(), request_id, json.dumps(payload, sort_keys=True)))
+            created = cur.rowcount == 1
+        if created:
+            r = self.db.execute("SELECT * FROM front_analyses WHERE id=?", (cur.lastrowid,)).fetchone()
+        else:
+            r = self.db.execute("SELECT * FROM front_analyses WHERE experiment_id=? AND request_id=?", (eid, request_id)).fetchone()
+        return self._analysis_row(r), created
+
+    @staticmethod
+    def _analysis_row(r) -> dict:
+        d = dict(r)
+        d["payload"] = json.loads(d.pop("payload_json"))
+        return d
+
+    def list_front_analyses(self, eid: str) -> list[dict]:
+        return [self._analysis_row(r) for r in self.db.execute("SELECT * FROM front_analyses WHERE experiment_id=? ORDER BY id", (eid,)).fetchall()]
 
     # -- users ---------------------------------------------------------------------
 
