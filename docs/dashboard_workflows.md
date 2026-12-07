@@ -86,6 +86,8 @@ Subcooling is calculated only when the run's pressure basis is declared **absolu
 **Kinetics & Figure Studio > Front rate vs subcooling** compares every saved analysis of every run: propagation rate (µm/s, ±1σ including the pixel-scale calibration) against subcooling, with bars on both axes. Only analyses with a physical rate and an established subcooling are plotted; a px/s rate, an uncalibrated frame, a gauge or unknown pressure basis, or a flow outside the comparison range keeps the row in the table with the reason, and never in the plot. Choose the subcooling basis, and optionally a water or methane flow range to compare like with like (a run with no flow read-back is excluded rather than assumed comparable; imported records carry none). **Export CSV** writes every analysis, plotted or not, with run and analysis IDs, fit interval, window, rate and its uncertainty parts, pixel scale and calibration reference, conditions, and links back to the source frames and the chart window. The same conditions are written into each analysis file of the run package.
 
 
+Real-data acceptance of the Raman import, the pixel-scale calibration and known-speed recovery is tracked in `docs/commissioning/STEP8_LAB_DATA_ACCEPTANCE.md` (all checks Pending until the lab files exist).
+
 ## System
 
 | Section | What the lab user does | What the section produces |
