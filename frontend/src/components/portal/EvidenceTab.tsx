@@ -1,27 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Group, Loader, Modal, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, SimpleGrid, Stack, Text } from '@mantine/core';
 import { IconPhoto, IconWaveSine } from '@tabler/icons-react';
 import { portalApi } from '../../utils/portalApi';
 import type { PortalEvidence } from '../../types/portal';
 import { fmtTs } from './format';
-import { parseSpectrum } from './logic';
-
-export function SpectrumPlot({ points }: { points: { x: number; y: number }[] }) {
-  if (points.length < 2) return <Text size="sm" c="dimmed">The spectrum file has too few points to plot.</Text>;
-  const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const W = 560, H = 220, pad = 36;
-  const sx = (x: number) => pad + ((x - x0) / (x1 - x0 || 1)) * (W - pad - 8);
-  const sy = (y: number) => H - pad - ((y - y0) / (y1 - y0 || 1)) * (H - pad - 8);
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Raman spectrum" data-testid="spectrum-plot">
-      <polyline fill="none" stroke="#7048e8" strokeWidth="1.5" points={points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} />
-      <line x1={pad} y1={H - pad} x2={W - 8} y2={H - pad} stroke="#888" /><line x1={pad} y1={8} x2={pad} y2={H - pad} stroke="#888" />
-      <text x={W / 2} y={H - 6} fontSize="11" textAnchor="middle" fill="#666">Wavenumber (cm⁻¹): {x0} – {x1}</text>
-      <text x={4} y={14} fontSize="11" fill="#666">Intensity: {y0} – {y1}</text>
-    </svg>
-  );
-}
+import { useSpectrumFile } from '../../hooks/useRunEvidence';
+import { FrameViewer } from '../evidence/FrameViewer';
+import { SpectrumView } from '../evidence/SpectrumView';
+import { separation, verifiedScale } from '../../utils/evidenceMarks';
 
 function When({ e }: { e: PortalEvidence }) {
   return (
@@ -32,29 +19,78 @@ function When({ e }: { e: PortalEvidence }) {
   );
 }
 
+function Details({ e }: { e: PortalEvidence }) {
+  const cal = verifiedScale(e.calibration);
+  return (
+    <Stack gap={2} data-testid="evidence-details">
+      {e.origin === 'import' && <Text size="xs" data-testid="evidence-import-info">Imported by {e.imported_by ?? 'an unidentified user'} · original file {e.original_filename ?? e.original_file} · sha256 {e.sha256?.slice(0, 12)}…</Text>}
+      <Text size="xs" data-testid="evidence-alignment">{e.alignment
+        ? `Time alignment: operator offset ${e.alignment.offset_s} s on the run's ${e.alignment.time_basis === 'elapsed' ? 'elapsed-time' : 'timestamp'} axis${e.alignment.original_timestamp_utc ? `; original timestamp ${fmtTs(e.alignment.original_timestamp_utc)}` : ''}`
+        : 'Time alignment: unknown — reviewable here, not linked to a chart interval'}</Text>
+      {e.kind === 'image' && <Text size="xs" data-testid="evidence-calibration">{cal ? `Calibration: ${cal.um_per_px} ± ${cal.um_per_px_sigma} µm/px — ${cal.reference}` : 'No verified pixel scale: pixel coordinates only.'}</Text>}
+      {e.sample_location && <Text size="xs">Sample location: {e.sample_location}</Text>}
+      {e.instrument_metadata && <Text size="xs" c="dimmed">Instrument metadata: {Object.entries(e.instrument_metadata).map(([k, v]) => `${k} = ${v}`).join('; ')}</Text>}
+      {e.processing.length > 0 && <Text size="xs" data-testid="evidence-processing">Processing saved: {e.processing.map((p) => `${p.method} (${p.created_utc ? fmtTs(p.created_utc) : ''})`).join('; ')}</Text>}
+    </Stack>
+  );
+}
+
+function ObservationList({ e }: { e: PortalEvidence }) {
+  if (e.observations.length === 0) return null;
+  const sep = e.kind === 'image' ? separation(e.observations, e.calibration) : null;
+  return (
+    <Stack gap={2} data-testid="evidence-observations">
+      <Text size="xs" fw={600}>Observations</Text>
+      {e.observations.map((o) => (
+        <Text key={o.id} size="xs" data-testid="evidence-observation">
+          {o.kind === 'peak' ? `Peak ${(o.data.position_cm1 as number).toFixed(1)} cm⁻¹ — ${o.status}${o.assignment ? `: ${o.assignment}` : ''}`
+            : `${o.kind === 'candidate_onset' ? 'Candidate onset' : 'Front position'}: x ${o.data.x_px} px, y ${o.data.y_px} px`}{o.actor ? ` — ${o.actor}` : ''}
+        </Text>
+      ))}
+      {sep && <Text size="xs">Onset to front: {sep.px.toFixed(1)} px{sep.physical ? ` = ${sep.physical.um.toFixed(1)} µm` : ''}</Text>}
+    </Stack>
+  );
+}
+
+function Viewer({ recKey, e }: { recKey: string; e: PortalEvidence }) {
+  const raw = useSpectrumFile(recKey, e.kind === 'raman' ? e.file : null);
+  const [params] = useSearchParams();
+  const highlight = Number(params.get('obs')) || null;
+  return (
+    <Stack gap="sm" data-testid="evidence-viewer">
+      {e.kind === 'image' ? (
+        e.dimensions ? <FrameViewer src={portalApi.evidenceUrl(recKey, e.file)} alt={`Microscope image ${e.file}`} width={e.dimensions.width_px} height={e.dimensions.height_px}
+          calibration={e.calibration} observations={e.observations} highlightId={highlight} />
+          : <img src={portalApi.evidenceUrl(recKey, e.file)} alt={`Microscope image ${e.file}`} style={{ width: '100%', borderRadius: 4 }} />
+      ) : raw.loading ? <Loader size="sm" /> : !raw.data ? (
+        <Alert color="yellow" variant="light">The spectrum file could not be read.</Alert>
+      ) : <div data-testid="spectrum-plot"><SpectrumView raw={{ x: raw.data.x, y: raw.data.y }} view="raw" markers={e.observations} showReference={false} /></div>}
+      <When e={e} />
+      <Details e={e} />
+      <ObservationList e={e} />
+      {e.kind === 'image' && e.pixel_scale_calibrated === false && !e.calibration && <Text size="xs" c="orange">Pixel scale is not calibrated for this image.</Text>}
+      <Group gap="sm">
+        {e.chart_link && <Anchor component={Link} to={e.chart_link} size="xs" data-testid="evidence-chart-link">Open chart interval</Anchor>}
+        <Anchor component={Link} to={`${e.kind === 'image' ? '/imaging' : '/raman'}?${new URLSearchParams({ run: recKey, item: e.id })}`} size="xs" data-testid="evidence-open-review">{e.kind === 'image' ? 'Review and mark in Live Imaging' : 'Review in Raman'}</Anchor>
+        {e.original_file && <Anchor size="xs" href={portalApi.evidenceUrl(recKey, e.original_file)} download>Download original</Anchor>}
+      </Group>
+    </Stack>
+  );
+}
+
 export function EvidenceTab({ recKey }: { recKey: string }) {
   const [items, setItems] = useState<PortalEvidence[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [open, setOpen] = useState<PortalEvidence | null>(null);
-  const [spectrum, setSpectrum] = useState<{ x: number; y: number }[] | 'loading' | 'error' | null>(null);
+  const [params, setParams] = useSearchParams();
+  const openId = params.get('item');
+  const open = items?.find((i) => i.id === openId) ?? null;
+  const setOpen = (id: string | null) => { const p = new URLSearchParams(params); if (id) p.set('item', id); else { p.delete('item'); p.delete('obs'); } setParams(p, { replace: true }); };
 
   useEffect(() => {
     let alive = true;
     portalApi.evidence(recKey).then((r) => { if (!alive) return; if (r.ok) setItems(r.data.evidence); else setErr(r.error.error); });
     return () => { alive = false; };
   }, [recKey]);
-
-  const openItem = async (e: PortalEvidence) => {
-    setOpen(e);
-    if (e.kind === 'raman') {
-      setSpectrum('loading');
-      try {
-        const r = await fetch(portalApi.evidenceUrl(recKey, e.file));
-        if (!r.ok) throw new Error(String(r.status));
-        setSpectrum(parseSpectrum(await r.text()));
-      } catch { setSpectrum('error'); }
-    } else setSpectrum(null);
-  };
 
   if (err) return <Alert color="red" variant="light">{err}</Alert>;
   if (!items) return <Group gap="xs"><Loader size="xs" /><Text size="sm" c="dimmed">Loading evidence…</Text></Group>;
@@ -81,9 +117,12 @@ export function EvidenceTab({ recKey }: { recKey: string }) {
               <When e={e} />
               <Text size="xs" data-testid="evidence-source">Source: {e.source ?? 'not recorded'}{e.data_kind ? ` · ${e.data_kind}` : ''}{e.mode ? ` · ${e.mode}` : ''}</Text>
               <Text size="xs" data-testid="evidence-request">{e.requested_by === 'operator' ? 'Operator-requested' : e.requested_by ? `Requested by: ${e.requested_by.replace(/_/g, ' ')}` : 'Request origin not recorded'}{e.clock_basis ? ` · clock: ${e.clock_basis.replace(/_/g, ' ')}` : ''}</Text>
+              {e.origin === 'import' && <Group gap={6}><Badge size="xs" variant="outline" color="indigo" data-testid="evidence-imported">Imported{e.imported_utc ? ` ${fmtTs(e.imported_utc)}` : ''}</Badge>
+                <Badge size="xs" variant="light" color={e.alignment ? 'green' : 'gray'} data-testid="evidence-aligned">{e.alignment ? 'Time aligned' : 'Alignment unknown'}</Badge>
+                {e.observations.length > 0 && <Badge size="xs" variant="light" color="grape" data-testid="evidence-obs-count">{e.observations.length} observation{e.observations.length === 1 ? '' : 's'}</Badge>}</Group>}
               {e.provenance === 'missing' && <Text size="xs" c="orange" data-testid="evidence-provenance-missing">Provenance unavailable: {e.provenance_note}</Text>}
               <Group gap="xs">
-                <Button size="compact-xs" variant="light" onClick={() => void openItem(e)}>Open</Button>
+                <Button size="compact-xs" variant="light" onClick={() => setOpen(e.id)}>Open</Button>
                 <Button size="compact-xs" variant="subtle" component="a" href={portalApi.evidenceUrl(recKey, e.file)} download>Download file</Button>
                 <Text size="xs" c="dimmed">{e.file}</Text>
               </Group>
@@ -92,17 +131,7 @@ export function EvidenceTab({ recKey }: { recKey: string }) {
         ))}
       </SimpleGrid>
       <Modal opened={open !== null} onClose={() => setOpen(null)} size="lg" title={open ? `${open.kind === 'image' ? 'Microscope image' : 'Raman spectrum'} — ${open.file}` : ''}>
-        {open && (
-          <Stack gap="sm" data-testid="evidence-viewer">
-            {open.kind === 'image' ? (
-              <img src={portalApi.evidenceUrl(recKey, open.file)} alt={`Microscope image ${open.file}`} style={{ width: '100%', borderRadius: 4 }} />
-            ) : spectrum === 'loading' ? <Loader size="sm" /> : spectrum === 'error' || spectrum === null ? (
-              <Alert color="yellow" variant="light">The spectrum file could not be read.</Alert>
-            ) : <SpectrumPlot points={spectrum} />}
-            <When e={open} />
-            {open.kind === 'image' && open.pixel_scale_calibrated === false && <Text size="xs" c="orange">Pixel scale is not calibrated for this image.</Text>}
-          </Stack>
-        )}
+        {open && <Viewer recKey={recKey} e={open} />}
       </Modal>
     </Stack>
   );

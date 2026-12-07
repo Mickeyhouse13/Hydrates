@@ -4,6 +4,7 @@ import { Stack, Title, Grid, Card, Button, Text, Badge, Group, Code } from '@man
 import uPlot from 'uplot';
 import { get, post } from '../utils/api';
 import type { RamanSpectrum, RamanClassification } from '../types';
+import { SpectrumEvidencePanel } from '../components/evidence/SpectrumEvidencePanel';
 
 export function Raman() {
   const [spectrum, setSpectrum] = useState<RamanSpectrum | null>(null);
@@ -136,6 +137,10 @@ export function Raman() {
           </Card>
         </Grid.Col>
       </Grid>
+
+      <Card withBorder p="md" data-testid="run-evidence-view">
+        <SpectrumEvidencePanel />
+      </Card>
     </Stack>
   );
 }

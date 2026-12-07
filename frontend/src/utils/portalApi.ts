@@ -1,5 +1,6 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
-import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection } from '../types/portal';
+import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
+  EvidenceObservation, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind } from '../types/portal';
 
 const BASE = import.meta.env.VITE_API_URL || '';
 
@@ -52,6 +53,24 @@ export const portalApi = {
     time_basis: 'elapsed' | 'timestamp'; origin_x?: number; source_revision?: number | null }) =>
     call<{ tracking: PlanTracking; duplicate: boolean; history: PlanTracking[] }>('POST', `/runs/${encodeURIComponent(key)}/plan-tracking`, body),
   stopPlanTracking: (key: string) => call<{ tracking: PlanTracking | null; history: PlanTracking[] }>('DELETE', `/runs/${encodeURIComponent(key)}/plan-tracking`),
+  evidenceFormats: () => call<EvidenceFormats>('GET', '/evidence/formats'),
+  importFrame: (key: string, body: { request_id: string; filename: string; content_base64: string; source?: 'file_import' | 'preview_frame';
+    source_note?: string; acquired_utc?: string; alignment?: { offset_s: number; original_timestamp_utc?: string };
+    calibration?: { um_per_px: number; um_per_px_sigma: number; reference: string } }) =>
+    call<{ evidence: PortalEvidence; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/evidence/frames`, body),
+  previewRaman: (key: string, body: { filename: string; content_base64: string }) =>
+    call<{ preview: RamanPreview }>('POST', `/runs/${encodeURIComponent(key)}/evidence/raman/preview`, body),
+  importRaman: (key: string, body: { request_id: string; filename: string; content_base64: string; acquired_utc?: string; sample_location?: string;
+    assume_cm1?: boolean; alignment?: { offset_s: number; original_timestamp_utc?: string } }) =>
+    call<{ evidence: PortalEvidence; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/evidence/raman`, body),
+  processRaman: (key: string, body: { evidence_id: string; processing: ProcessingParams; save?: boolean; request_id?: string }) =>
+    call<ProcessingResult & { evidence?: PortalEvidence }>('POST', `/runs/${encodeURIComponent(key)}/evidence/raman/process`, body),
+  observations: (key: string) => call<{ observations: EvidenceObservation[] }>('GET', `/runs/${encodeURIComponent(key)}/observations`),
+  addObservation: (key: string, body: { request_id: string; evidence_id: string; kind: ObservationKind; x_px?: number; y_px?: number;
+    position_cm1?: number; intensity?: number; view?: 'raw' | 'processed'; origin?: 'manual' | 'algorithm_suggestion'; processing_file?: string; note?: string }) =>
+    call<{ observation: EvidenceObservation; duplicate: boolean; chart_link: string | null }>('POST', `/runs/${encodeURIComponent(key)}/observations`, body),
+  reviewObservation: (key: string, id: number, body: { status: 'confirmed' | 'rejected'; assignment?: string }) =>
+    call<{ observation: EvidenceObservation }>('POST', `/runs/${encodeURIComponent(key)}/observations/${id}/review`, body),
   evidenceUrl: (key: string, path: string) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/evidence/file?path=${encodeURIComponent(path)}`,
   packageUrl: (key: string) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/package`,
 };

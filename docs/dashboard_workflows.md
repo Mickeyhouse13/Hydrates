@@ -42,6 +42,25 @@ These pages read instruments and write nothing but those notes.
 | **Protocols & Run Control** | Create a run from a protocol. Record gas, liquid, capillary configuration, and protocol revision. Select the data source, confirm the checklist, then start, pause, or finish the simulated run or recording session. | The run ID, protocol snapshot, and timestamped run log. |
 | **Experimental Portal** | Open a run record. Review its telemetry, images, spectra, deviations, and notes. Add observations and flag incomplete records before exporting or comparing runs. | One traceable record per experiment and a run package for review. |
 
+## Run evidence: saved frames and Raman spectra
+
+Open **Live Imaging** or **Raman**, pick a saved run (the `?run=` address reopens it) and review its stored evidence. Nothing here commands an
+instrument; saved frames and spectra open with the camera and spectrometer disconnected. Importing and marking need the Operator role.
+
+| Where | What the lab user does | What is stored |
+|---|---|---|
+| **Live Imaging, Run evidence** | Import a PNG or JPEG (up to 20 MB, 40 megapixels) or save the current preview frame. Select a frame, click it to place **Candidate onset** or **Front position**, add a note, save. | The original file byte for byte, a provenance sidecar, and each mark as image-pixel coordinates (with the frame size). |
+| **Raman, Run evidence** | **Import LabSpec export**: choose the text file, read the accepted-format notice and the preview, enter acquisition time and sample location if known, save. Switch **Raw / Processed**, optionally show reference bands, run the basic baseline and peak-suggestion workflow, place peak markers, and confirm one with an assignment. | The original text, the raw spectrum (`wavenumber_cm1,intensity`), each saved processed result with its method, parameters and raw-file hash, and peak markers. |
+| **Experimental Portal, Evidence and Log & Notes** | Open an item (the address `?tab=evidence&item=...` reopens the exact frame or spectrum). Follow **Open chart interval** where it exists. | Nothing new: the portal shows what was saved, and the run package carries it. |
+
+**Time.** Acquisition time (when the frame or spectrum was taken) is entered by the operator and stored separately from the import time, which the server records. A date inside a LabSpec header is shown as written (its time zone is unknown) and is never used as the acquisition time. A timestamp without a UTC offset is refused. **Align to this run's chart** stores the operator's offset and the original timestamp; only aligned evidence and its observations link to the matching Thermal & Pressure interval (30 s either side). Unaligned evidence is still reviewable.
+
+**Scale.** A scale bar and physical distances appear only for a frame with a verified pixel scale: µm per pixel, its uncertainty and a calibration reference, all entered together. Otherwise only pixel coordinates are shown.
+
+**Peaks.** A marker is *manual* (operator-placed), *suggested* (found by the algorithm) or *confirmed* (the operator reviewed it and wrote the assignment). An algorithm suggestion never confirms itself.
+
+**Accepted LabSpec export.** A plain-text file with two numeric columns, Raman shift in cm⁻¹ then intensity, separated by tab, semicolon, comma or spaces, decimal point only. Optional `#` / `;` header lines (`key = value`) are kept as instrument metadata, unparsed. Optional single column-name row such as `Raman shift (cm-1)<TAB>Intensity (counts)`. Without the unit row the preview says units are not stated and saving needs the operator's confirmation. Rejected with a message and no record: non-numeric or non-finite values, a row with other than two columns, an axis that is not strictly monotonic, units other than cm⁻¹, fewer than 5 or more than 200,000 points, binary files, files over 5 MB.
+
 ## Analysis & models
 
 | Section | What the lab user does | What the section produces |

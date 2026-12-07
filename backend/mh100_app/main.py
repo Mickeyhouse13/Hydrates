@@ -36,6 +36,7 @@ from .stage_api import router as stage_router
 from .setup_api import router as setup_router
 from .run_control import router as run_control_router
 from .portal_api import router as portal_router
+from .evidence_api import router as evidence_router
 from . import security
 from .security import api_key_middleware, configured_api_key
 from .storage import Storage
@@ -199,6 +200,7 @@ app.include_router(stage_router)
 app.include_router(setup_router)
 app.include_router(run_control_router)
 app.include_router(portal_router)
+app.include_router(evidence_router)
 
 # Serve frontend build if present
 _frontend = pathlib.Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"

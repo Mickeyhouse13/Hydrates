@@ -115,6 +115,26 @@ def _db(base: pathlib.Path) -> sqlite3.Connection:
                      ("selection", "TEXT"), ("x_from", "REAL"), ("x_to", "REAL")):
         if col not in have:
             db.execute(f"ALTER TABLE run_annotations ADD COLUMN {col} {ddl}")
+    # Imaging & Raman evidence review (Step 5): operator observations on a saved frame or spectrum (candidate onset, hydrate
+    # front, Raman peak markers). Evidence files and their provenance sidecars stay on disk; this table holds only the
+    # operator's marks, each tied to the canonical run, the experiment and one evidence file of that experiment.
+    db.execute("""CREATE TABLE IF NOT EXISTS evidence_observations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        experiment_id TEXT NOT NULL,
+        run_id TEXT,
+        evidence_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        status TEXT NOT NULL,
+        data_json TEXT NOT NULL,
+        note TEXT,
+        assignment TEXT,
+        created_utc TEXT NOT NULL,
+        actor TEXT,
+        reviewed_utc TEXT,
+        reviewed_by TEXT,
+        request_id TEXT,
+        UNIQUE (experiment_id, request_id)
+    )""")
     # Live Monitoring follow-up: a plan the operator explicitly tracks for a run (steps, tolerances, time origin). The P-T
     # rehearsal clock is never stored; Overview and P-T compare the same run samples with this stored plan.
     db.execute("""CREATE TABLE IF NOT EXISTS run_plan_tracking (
@@ -334,6 +354,43 @@ class Storage:
         else:
             r = self.db.execute("SELECT * FROM run_annotations WHERE experiment_id=? AND request_id=?", (eid, request_id)).fetchone()
         return dict(r), created
+
+    # -- evidence observations (Step 5) ------------------------------------------------
+
+    @staticmethod
+    def _observation_row(r) -> dict:
+        d = dict(r)
+        d["data"] = json.loads(d.pop("data_json"))
+        return d
+
+    def add_observation(self, eid: str, run_id: str | None, evidence_id: str, kind: str, status: str, data: dict,
+                        note: str | None, request_id: str | None) -> tuple[dict, bool]:
+        """Insert with a SERVER timestamp and the acting user. A repeated request_id returns the first row (created=False)."""
+        now = datetime.now(timezone.utc).isoformat()
+        with self.db:
+            cur = self.db.execute(
+                "INSERT OR IGNORE INTO evidence_observations (experiment_id,run_id,evidence_id,kind,status,data_json,note,created_utc,actor,request_id)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (eid, run_id, evidence_id, kind, status, json.dumps(data, sort_keys=True), note, now, current_actor(), request_id))
+            created = cur.rowcount == 1
+        if created:
+            r = self.db.execute("SELECT * FROM evidence_observations WHERE id=?", (cur.lastrowid,)).fetchone()
+        else:
+            r = self.db.execute("SELECT * FROM evidence_observations WHERE experiment_id=? AND request_id=?", (eid, request_id)).fetchone()
+        return self._observation_row(r), created
+
+    def list_observations(self, eid: str) -> list[dict]:
+        return [self._observation_row(r) for r in
+                self.db.execute("SELECT * FROM evidence_observations WHERE experiment_id=? ORDER BY id", (eid,)).fetchall()]
+
+    def review_observation(self, eid: str, obs_id: int, status: str, assignment: str | None) -> dict | None:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.db:
+            cur = self.db.execute("UPDATE evidence_observations SET status=?, assignment=?, reviewed_utc=?, reviewed_by=? "
+                                  "WHERE id=? AND experiment_id=? AND kind='peak'", (status, assignment, now, current_actor(), obs_id, eid))
+        if cur.rowcount != 1:
+            return None
+        return self._observation_row(self.db.execute("SELECT * FROM evidence_observations WHERE id=?", (obs_id,)).fetchone())
 
     # -- users ---------------------------------------------------------------------
 

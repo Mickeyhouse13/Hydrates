@@ -96,6 +96,30 @@ export interface PortalTelemetry {
   excluded?: { other_revision: number; outside_window: number };
 }
 
+export interface EvidenceAlignment {
+  kind: 'operator_offset'; time_basis: 'elapsed' | 'source_timestamp'; offset_s: number; original_timestamp_utc: string | null;
+  x: number; set_utc: string; set_by: string | null;
+}
+
+export interface EvidenceCalibration { um_per_px: number; um_per_px_sigma: number; reference: string }
+
+export type ObservationKind = 'candidate_onset' | 'front_position' | 'peak';
+
+export interface EvidenceObservation {
+  id: number; evidence_id: string; run_id: string | null; kind: ObservationKind;
+  /** frame marks: operator_marked. Peak markers: manual | suggested | confirmed | rejected */
+  status: 'operator_marked' | 'manual' | 'suggested' | 'confirmed' | 'rejected';
+  data: { x_px?: number; y_px?: number; image_width_px?: number; image_height_px?: number;
+    position_cm1?: number; intensity?: number | null; view?: 'raw' | 'processed'; origin?: 'manual' | 'algorithm_suggestion'; processing_file?: string | null };
+  note: string | null; assignment: string | null; created_utc: string; actor: string | null;
+  reviewed_utc: string | null; reviewed_by: string | null; open_link: string;
+}
+
+export interface ProcessedSpectrum {
+  id: string; file: string; method: string | null; created_utc: string | null; actor: string | null; input_sha256: string | null;
+  peak_suggestions: { position_cm1: number; intensity: number; prominence: number }[];
+}
+
 export interface PortalEvidence {
   id: string; kind: 'image' | 'raman'; file: string; media: string; size_bytes: number;
   captured_utc: string | null; t_s: number | null; acquired_utc: string | null; acquisition_timestamp_source: string | null;
@@ -103,6 +127,36 @@ export interface PortalEvidence {
   requested_by: string | null; synchronization: 'hardware_synchronized' | 'not_hardware_synchronized';
   clock_basis: string | null; pixel_scale_calibrated: boolean | null;
   provenance: 'recorded' | 'missing'; provenance_note: string | null;
+  origin: 'capture' | 'import'; run_id: string | null; experiment_id: string;
+  imported_utc: string | null; imported_by: string | null; original_file: string | null; original_filename: string | null; sha256: string | null;
+  time_basis: 'unaligned' | 'elapsed' | 'source_timestamp' | null; alignment: EvidenceAlignment | null;
+  dimensions: { width_px: number; height_px: number; format: string; mode: string } | null;
+  calibration: EvidenceCalibration | null; source_note: string | null;
+  spectrum: { n_points: number; x_unit: string; y_unit: string | null; delimiter: string; order: string; units_stated: boolean; units_assumed: boolean } | null;
+  instrument_metadata: Record<string, string> | null; sample_location: string | null; header_acquired_text: string | null;
+  processing: ProcessedSpectrum[]; observations: EvidenceObservation[]; open_link: string; chart_link: string | null;
+}
+
+export interface RamanPreview {
+  x: number[]; y: number[]; n_points: number; delimiter: string; column_names: string[] | null; x_unit: string | null; y_unit: string | null;
+  units_stated: boolean; header: Record<string, string>; header_notes: string[]; x_min: number; x_max: number; y_min: number; y_max: number;
+  order: string; warnings: string[]; saved: false;
+}
+
+export interface ProcessingParams {
+  baseline: { method: 'none' | 'polynomial'; order?: number; iterations?: number };
+  peaks?: { method: string; prominence_fraction: number; min_separation_cm1: number };
+}
+
+export interface ProcessingResult {
+  saved: boolean; x: number[]; raw: number[]; baseline: number[]; processed: number[];
+  suggested_peaks: { position_cm1: number; intensity: number; prominence: number }[]; processing: ProcessingParams; file?: string; duplicate?: boolean;
+}
+
+export interface EvidenceFormats {
+  image: { formats: string[]; max_bytes: number; max_megapixels: number };
+  raman: { layout: string; delimiters: string[]; decimal: string; optional_header_lines: string; optional_column_names: string;
+    x_headers: string[]; x_units: string[]; min_points: number; max_points: number; max_bytes: number; encodings: string[] };
 }
 
 export interface TimelineItem {
