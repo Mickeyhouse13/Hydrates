@@ -14,6 +14,7 @@ import { fmtTs } from '../portal/format';
 import { FrameViewer, type PendingMark } from '../evidence/FrameViewer';
 import { RunPicker } from '../evidence/RunPicker';
 import { FrontChart } from './FrontChart';
+import { ConditionsCard } from './ConditionsCard';
 
 type Axis = { origin: { x_px: number; y_px: number }; through: { x_px: number; y_px: number } } | null;
 type Computed = { sig: string; result: FrontResult | null; error: string | null };
@@ -130,6 +131,7 @@ export function RunAnalysis() {
                 <Text size="xs" c="dimmed">Optical front position is not a chemical identification; confirm hydrate by Raman.</Text>
               </Card>
             )}
+            {(() => { const open = savedList.find((a) => String(a.id) === sp.get('analysis')); return open ? <ConditionsCard c={open.conditions} /> : null; })()}
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 5 }}>
             <Card withBorder p="sm" data-testid="ra-sequence">
