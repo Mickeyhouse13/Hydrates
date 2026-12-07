@@ -11,7 +11,7 @@ import { RateSubcoolingChart } from './RateSubcoolingChart';
 const n = (v: number | null, d = 2) => (v === null ? '—' : v.toFixed(d));
 
 export function FrontComparison() {
-  const [q, setQ] = useState<FrontCompareQuery>({ basis: 'fluid_estimate', waterMin: '', waterMax: '', methaneMin: '', methaneMax: '' });
+  const [q, setQ] = useState<FrontCompareQuery>({ basis: 'fluid_estimate', source: '', waterMin: '', waterMax: '', methaneMin: '', methaneMax: '' });
   const [data, setData] = useState<{ key: string; res: FrontCompare | null; error: string | null } | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const key = JSON.stringify(q);
@@ -28,12 +28,14 @@ export function FrontComparison() {
     <Stack gap="sm" data-testid="front-comparison">
       <Text size="sm" c="dimmed">
         Did the hydrate front move faster at greater subcooling? Each point is one saved Run Analysis: its measured rate (µm/s) against the subcooling during that exact
-        fit interval. Only analyses with a physical rate and an established subcooling are plotted; rates in px/s never are. Narrow the flow range to compare like with like.
+        fit interval. Only analyses with a physical rate and an established subcooling are plotted; rates in px/s never are. Every point carries its data source (simulated and imported runs are never mixed unlabelled); narrow the source and the flow range to compare like with like.
       </Text>
       <Card withBorder p="sm">
         <Group gap="sm" align="flex-end" wrap="wrap">
           <NativeSelect size="xs" label="Subcooling temperature basis" value={q.basis} onChange={(e) => set({ basis: e.currentTarget.value as FrontCompareQuery['basis'] })} data-testid="fc-basis"
             data={[{ value: 'fluid_estimate', label: 'Fluid temperature (estimated)' }, { value: 'rail', label: 'Rail temperature (measured)' }]} w={230} />
+          <NativeSelect size="xs" label="Data source" value={q.source} onChange={(e) => set({ source: e.currentTarget.value as FrontCompareQuery['source'] })} data-testid="fc-source"
+            data={[{ value: '', label: 'All sources (labelled)' }, { value: 'CSV_IMPORT', label: 'Imported data (review) only' }, { value: 'SIMULATION', label: 'Simulation only' }]} w={210} />
           <TextInput size="xs" label="Water flow from (µL/min)" value={q.waterMin} onChange={(e) => set({ waterMin: e.currentTarget.value })} w={150} data-testid="fc-water-min" />
           <TextInput size="xs" label="to" value={q.waterMax} onChange={(e) => set({ waterMax: e.currentTarget.value })} w={90} data-testid="fc-water-max" />
           <TextInput size="xs" label="Methane flow from (sccm)" value={q.methaneMin} onChange={(e) => set({ methaneMin: e.currentTarget.value })} w={150} data-testid="fc-methane-min" />
@@ -50,7 +52,7 @@ export function FrontComparison() {
           </Group>
           <Card withBorder p="sm">
             <RateSubcoolingChart rows={rows} onSelect={setSel} selected={sel} />
-            <Text size="xs" c="dimmed" mt={4}>Vertical bars: ±1σ of the rate, including the pixel-scale calibration. Horizontal bars: spread of the subcooling over the fit interval (sensor accuracy and equilibrium-model uncertainty are not included).</Text>
+            <Text size="xs" c="dimmed" mt={4}>Filled points: imported data (review); hollow points: simulation. Vertical bars: ±1σ of the rate, including the pixel-scale calibration. Horizontal bars: spread of the subcooling over the fit interval (sensor accuracy and equilibrium-model uncertainty are not included).</Text>
           </Card>
           {chosen && (
             <Card withBorder p="sm" data-testid="fc-detail">
@@ -66,13 +68,14 @@ export function FrontComparison() {
           )}
           <Table withTableBorder striped fz="xs" data-testid="fc-table">
             <Table.Thead>
-              <Table.Tr><Table.Th>#</Table.Th><Table.Th>Run</Table.Th><Table.Th>Rate (µm/s)</Table.Th><Table.Th>± 1σ</Table.Th><Table.Th>Subcooling (K)</Table.Th><Table.Th>Pressure (bar)</Table.Th>
+              <Table.Tr><Table.Th>#</Table.Th><Table.Th>Run</Table.Th><Table.Th>Source</Table.Th><Table.Th>Rate (µm/s)</Table.Th><Table.Th>± 1σ</Table.Th><Table.Th>Subcooling (K)</Table.Th><Table.Th>Pressure (bar)</Table.Th>
                 <Table.Th>Water µL/min</Table.Th><Table.Th>CH₄ sccm</Table.Th><Table.Th>Plotted</Table.Th></Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {rows.map((r) => (
                 <Table.Tr key={r.analysis_id} data-testid="fc-row" data-plotted={r.plotted ? 'yes' : 'no'} onClick={() => setSel(r.analysis_id)} style={{ cursor: 'pointer' }}>
                   <Table.Td>{r.analysis_id}</Table.Td><Table.Td>{r.run_id ?? r.experiment_id}</Table.Td>
+                  <Table.Td data-testid="fc-source-cell"><Badge size="xs" variant="light" color={r.source_mode === 'SIMULATION' ? 'violet' : 'blue'}>{r.source_label}</Badge></Table.Td>
                   <Table.Td>{r.rate_um_s !== null ? n(r.rate_um_s) : r.rate_px_s !== null ? `${n(r.rate_px_s, 3)} px/s (not plotted)` : '—'}</Table.Td>
                   <Table.Td>{n(r.rate_sigma_total_um_s)}</Table.Td>
                   <Table.Td>{n(r.subcooling_k)}{r.subcooling_k !== null ? ` ± ${n(r.subcooling_spread_k)}` : ''}</Table.Td>

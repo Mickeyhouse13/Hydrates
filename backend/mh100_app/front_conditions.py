@@ -139,7 +139,7 @@ def subcooling(ps: list[tuple[float, float]], pressure_basis: str) -> dict:
 
 # ---------------------------------------------------------------------------------------------- comparison
 
-COMPARE_COLUMNS = ["plotted", "exclusion_reason", "analysis_id", "run_id", "experiment_id", "created_utc", "interval_t_from_s", "interval_t_to_s",
+COMPARE_COLUMNS = ["plotted", "exclusion_reason", "source_mode", "analysis_id", "run_id", "experiment_id", "created_utc", "interval_t_from_s", "interval_t_to_s",
                    "window_basis", "window_from", "window_to", "n_fit_points", "rate_um_s", "rate_sigma_total_um_s", "rate_ci95_halfwidth_um_s",
                    "rate_sigma_fit_um_s", "rate_sigma_calibration_um_s", "rate_px_s_not_plotted", "um_per_px", "um_per_px_sigma",
                    "calibration_reference", "subcooling_basis", "subcooling_k", "subcooling_spread_k", "equilibrium_reference", "pressure_mean_bar",
@@ -158,7 +158,10 @@ def _rng(v):
     return f if math.isfinite(f) else None
 
 
-def row(a: dict, cond: dict, key: str, ev_link, basis: str, flow_filter: dict) -> dict:
+SOURCE_LABELS = {"SIMULATION": "Simulation", "CSV_IMPORT": "Imported data (review)"}
+
+
+def row(a: dict, cond: dict, key: str, ev_link, basis: str, flow_filter: dict, source_mode: str | None = None, source_filter: str | None = None) -> dict:
     """a = saved analysis row (storage), cond = conditions(); basis = 'fluid_estimate' | 'rail'. Pure; decides whether the point is plotted and why not."""
     r = a["payload"]["result"]
     ph, fit = r["physical"], r["fit"]
@@ -182,12 +185,15 @@ def row(a: dict, cond: dict, key: str, ev_link, basis: str, flow_filter: dict) -
             why.append(f"no {name} flow reading to compare")
         elif (lo is not None and v < lo) or (hi is not None and v > hi):
             why.append(f"{name} flow {v:.4g} outside the chosen comparison range")
+    if source_filter and source_mode != source_filter:
+        why.append(f"source {SOURCE_LABELS.get(source_mode or '', source_mode or 'unknown')} is not the selected source")
     pts = [p for p in r["points"] if p["in_fit"]]
     frame_ids = [p["evidence_id"] for p in pts]
     cov = cond.get("coverage") or {}
     pr, tm = cond.get("pressure") or {}, cond.get("temperature") or {}
     return {
         "plotted": not why, "exclusion_reason": " | ".join(why) or None,
+        "source_mode": source_mode, "source_label": SOURCE_LABELS.get(source_mode or "", source_mode or "unknown"),
         "analysis_id": a["id"], "run_id": a["run_id"], "experiment_id": a["experiment_id"], "created_utc": a["created_utc"],
         "interval": r["interval"], "window": {k: win.get(k) for k in ("basis", "x_from", "x_to")} if win.get("available") else None,
         "n_fit_points": fit.get("n") if fit and fit.get("available") else None,
@@ -221,7 +227,7 @@ def comparison_csv(rows: list[dict]) -> bytes:
         return "" if v is None else (repr(v) if isinstance(v, float) else v)
     for r in rows:
         iv, win = r["interval"], r["window"] or {}
-        w.writerow([("yes" if r["plotted"] else "no"), r["exclusion_reason"] or "", r["analysis_id"], r["run_id"] or "", r["experiment_id"], r["created_utc"],
+        w.writerow([("yes" if r["plotted"] else "no"), r["exclusion_reason"] or "", r["source_mode"] or "", r["analysis_id"], r["run_id"] or "", r["experiment_id"], r["created_utc"],
                     f(iv.get("t_from_s")), f(iv.get("t_to_s")), win.get("basis") or "", f(win.get("x_from")), f(win.get("x_to")), f(r["n_fit_points"]),
                     f(r["rate_um_s"]), f(r["rate_sigma_total_um_s"]), f(r["rate_ci95_halfwidth_um_s"]), f(r["rate_sigma_fit_um_s"]),
                     f(r["rate_sigma_calibration_um_s"]), f(r["rate_px_s"]), f(r["um_per_px"]), f(r["um_per_px_sigma"]), r["calibration_reference"] or "",

@@ -103,6 +103,13 @@ def test_a_conditions_chart_window_comparison_and_csv(page, stack):
     sc, sw = float(pts[str(ac)].get_attribute("data-subcooling")), float(pts[str(aw)].get_attribute("data-subcooling"))
     assert abs(rc - 50.0) < 1e-6 and abs(rw - 25.0) < 1e-6 and abs((sc - sw) - 3.0) < 0.05       # the colder run has ~3 K more subcooling and the faster front
     assert page.get_by_test_id("rate-ybar").count() == 2 and page.get_by_test_id("rate-xbar").count() == 2
+    assert page.get_by_test_id("fc-source-cell").first.inner_text().lower().startswith("imported data")
+    assert {p.get_attribute("data-source") for p in page.get_by_test_id("rate-point").all()} == {"CSV_IMPORT"}
+    page.get_by_test_id("fc-source").select_option("SIMULATION")
+    page.wait_for_function("() => document.querySelector('[data-testid=fc-count]')?.textContent.startsWith('0 of 3')", timeout=20000)
+    assert "not the selected source" in page.locator("[data-testid=fc-row]").first.inner_text()
+    page.get_by_test_id("fc-source").select_option("")
+    page.wait_for_function("() => document.querySelector('[data-testid=fc-count]')?.textContent.startsWith('2 of 3')", timeout=20000)
     bare_row = page.locator("[data-testid=fc-row]", has_text="px/s").first
     assert bare_row.get_attribute("data-plotted") == "no" and "no physical rate" in bare_row.inner_text()
     page.get_by_test_id("rate-chart").scroll_into_view_if_needed()

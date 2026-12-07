@@ -228,7 +228,7 @@ export interface SavedFrontAnalysis {
 }
 
 export interface FrontCompareRow {
-  plotted: boolean; exclusion_reason: string | null; analysis_id: number; run_id: string | null; experiment_id: string; created_utc: string;
+  plotted: boolean; exclusion_reason: string | null; source_mode: string | null; source_label: string; analysis_id: number; run_id: string | null; experiment_id: string; created_utc: string;
   interval: { t_from_s: number | null; t_to_s: number | null }; window: { basis: string; x_from: number; x_to: number } | null; n_fit_points: number | null;
   rate_um_s: number | null; rate_sigma_total_um_s: number | null; rate_ci95_halfwidth_um_s: number | null; rate_sigma_fit_um_s: number | null;
   rate_sigma_calibration_um_s: number | null; rate_px_s: number | null; um_per_px: number | null; um_per_px_sigma: number | null; calibration_reference: string | null;
@@ -236,5 +236,5 @@ export interface FrontCompareRow {
   pressure_mean_bar: number | null; pressure_basis: string | null; rail_temperature_mean_c: number | null; flow_water_ul_min: number | null; flow_methane_sccm: number | null;
   telemetry_samples: number | null; telemetry_coverage: number | null; frame_ids: string[]; frame_links: string[]; chart_link: string | null; analysis_link: string; key: string;
 }
-export interface FrontCompare { subcooling_basis: 'rail' | 'fluid_estimate'; rows: FrontCompareRow[]; n_plotted: number; n_total: number; note: string }
-export interface FrontCompareQuery { basis: 'rail' | 'fluid_estimate'; waterMin: string; waterMax: string; methaneMin: string; methaneMax: string }
+export interface FrontCompare { subcooling_basis: 'rail' | 'fluid_estimate'; source_filter: string | null; rows: FrontCompareRow[]; n_plotted: number; n_total: number; note: string }
+export interface FrontCompareQuery { basis: 'rail' | 'fluid_estimate'; source: '' | 'SIMULATION' | 'CSV_IMPORT'; waterMin: string; waterMax: string; methaneMin: string; methaneMax: string }

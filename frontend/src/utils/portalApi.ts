@@ -25,6 +25,7 @@ async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: u
 
 function compareQs(q: FrontCompareQuery): string {
   const p = new URLSearchParams({ subcooling_basis: q.basis });
+  if (q.source) p.set('source', q.source);
   for (const [k, v] of [['water_min', q.waterMin], ['water_max', q.waterMax], ['methane_min', q.methaneMin], ['methane_max', q.methaneMax]]) if (v.trim() !== '') p.set(k, v.trim());
   return `?${p.toString()}`;
 }

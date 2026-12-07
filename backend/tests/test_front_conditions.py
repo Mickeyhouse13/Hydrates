@@ -142,9 +142,9 @@ async def test_sparse_telemetry_is_reported_as_partial_coverage(client, bus):
     assert c["n_samples"] == 2 and c["fraction"] == pytest.approx(5 / 8) and c["status"] == "partial" and c["end_gap_s"] == pytest.approx(3.0)
 
 
-@pytest.mark.asyncio
-async def test_simulated_run_reports_flow_readbacks_on_the_elapsed_axis(client, bus):
-    rid, *_ = await finished_sim_run(client, bus)
+async def simulated_sequence(client, bus, key="k1"):
+    """A finished SIMULATION run with a known-rate sequence aligned on its elapsed-time axis; returns (run id, mark ids)."""
+    rid, *_ = await finished_sim_run(client, bus, key=key)
     tele = (await client.get(f"/api/portal/runs/{rid}/telemetry")).json()
     assert tele["n_samples"] >= 3
     xs = [s["t_run_s"] for s in tele["samples"]]
@@ -158,6 +158,12 @@ async def test_simulated_run_reports_flow_readbacks_on_the_elapsed_axis(client, 
         assert r.status_code == 201, r.text
         fid = r.json()["evidence"]["id"]
         marks.append((await client.post(f"/api/portal/runs/{rid}/observations", json={"request_id": f"m{i}", "evidence_id": fid, "kind": "front_position", "x_px": x, "y_px": 50})).json()["observation"]["id"])
+    return rid, marks
+
+
+@pytest.mark.asyncio
+async def test_simulated_run_reports_flow_readbacks_on_the_elapsed_axis(client, bus):
+    rid, marks = await simulated_sequence(client, bus)
     c = (await save(client, rid, marks))["conditions"]
     assert c["available"] and c["window"]["basis"] == "elapsed" and "basis=elapsed" in c["window"]["chart_link"]
     assert c["flow"]["available"] and c["flow"]["water"]["unit"] == "uL/min" and c["flow"]["water"]["mean"] > 0 and c["flow"]["methane"]["unit"] == "sccm"
@@ -227,3 +233,26 @@ def test_window_and_subcooling_are_pure_and_refuse_without_a_basis():
     assert fc.subcooling([], "absolute")["available"] is False
     s = fc.subcooling([(60.0, 4.0), (60.0, 4.2)], "absolute")
     assert s["available"] and s["rail"]["n"] == 2
+
+
+@pytest.mark.asyncio
+async def test_a_simulated_run_is_labelled_and_never_mixed_into_a_lab_comparison_unlabelled(client, bus):
+    imported = await review_run(client, "k1", t0_c=3.0)
+    _, mi = await sequence(client, imported)
+    ai = await save(client, imported, mi)
+    sim, ms = await simulated_sequence(client, bus, key="k9")
+    asim = await save(client, sim, ms)
+    body = (await client.get("/api/portal/front-analyses/compare")).json()
+    rows = {r["analysis_id"]: r for r in body["rows"]}
+    assert rows[ai["id"]]["source_mode"] == "CSV_IMPORT" and rows[ai["id"]]["source_label"] == "Imported data (review)"
+    assert rows[asim["id"]]["source_mode"] == "SIMULATION" and rows[asim["id"]]["source_label"] == "Simulation"
+    assert rows[ai["id"]]["plotted"] and rows[asim["id"]]["plotted"] and body["source_filter"] is None          # both qualify, each carries its label
+    only = {r["analysis_id"]: r for r in (await client.get("/api/portal/front-analyses/compare?source=CSV_IMPORT")).json()["rows"]}
+    assert only[ai["id"]]["plotted"] and not only[asim["id"]]["plotted"] and "Simulation is not the selected source" in only[asim["id"]]["exclusion_reason"]
+    sim_only = (await client.get("/api/portal/front-analyses/compare?source=SIMULATION")).json()
+    assert sim_only["source_filter"] == "SIMULATION" and sim_only["n_plotted"] == 1
+    assert sim_only["n_plotted"] == sum(1 for r in sim_only["rows"] if r["plotted"] and r["source_mode"] == "SIMULATION")
+    text = (await client.get("/api/portal/front-analyses/compare.csv?source=SIMULATION")).text
+    out = {r["analysis_id"]: r for r in csv.DictReader(io.StringIO(text))}
+    assert out[str(asim["id"])]["source_mode"] == "SIMULATION" and out[str(asim["id"])]["plotted"] == "yes"
+    assert out[str(ai["id"])]["source_mode"] == "CSV_IMPORT" and out[str(ai["id"])]["plotted"] == "no" and "not the selected source" in out[str(ai["id"])]["exclusion_reason"]

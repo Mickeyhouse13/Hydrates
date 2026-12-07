@@ -8,7 +8,7 @@ import { portalApi } from '../utils/portalApi';
 import type { FrontCompareRow, FrontConditions } from '../types/portal';
 
 const row = (over: Partial<FrontCompareRow>): FrontCompareRow => ({
-  plotted: true, exclusion_reason: null, analysis_id: 1, run_id: 'r1', experiment_id: 'e1', created_utc: '', interval: { t_from_s: 0, t_to_s: 12 }, window: null, n_fit_points: 7,
+  plotted: true, exclusion_reason: null, source_mode: 'CSV_IMPORT', source_label: 'Imported data (review)', analysis_id: 1, run_id: 'r1', experiment_id: 'e1', created_utc: '', interval: { t_from_s: 0, t_to_s: 12 }, window: null, n_fit_points: 7,
   rate_um_s: 50, rate_sigma_total_um_s: 1, rate_ci95_halfwidth_um_s: 2, rate_sigma_fit_um_s: 0, rate_sigma_calibration_um_s: 1, rate_px_s: 20, um_per_px: 2.5, um_per_px_sigma: 0.05,
   calibration_reference: 'stage micrometer', subcooling_basis: 'fluid_estimate', subcooling_k: 7.5, subcooling_spread_k: 0.2, subcooling_label: 'est', equilibrium_reference: 'm',
   pressure_mean_bar: 60, pressure_basis: 'absolute', rail_temperature_mean_c: 4, flow_water_ul_min: null, flow_methane_sccm: null, telemetry_samples: 13, telemetry_coverage: 1,
@@ -22,6 +22,15 @@ describe('RateSubcoolingChart', () => {
     expect(screen.getAllByTestId('rate-ybar')).toHaveLength(2);
     expect(screen.getAllByTestId('rate-xbar')).toHaveLength(2);
     expect(screen.getByTestId('rate-chart').getAttribute('data-n')).toBe('2');
+  });
+
+  it('marks each point with its data source: filled for imported data, hollow for simulation', () => {
+    renderWithMantine(<RateSubcoolingChart rows={[row({}), row({ analysis_id: 2, source_mode: 'SIMULATION', source_label: 'Simulation', subcooling_k: 4.5 })]} />);
+    const pts = screen.getAllByTestId('rate-point');
+    expect(pts.map((p) => p.getAttribute('data-source'))).toEqual(['CSV_IMPORT', 'SIMULATION']);
+    expect(pts[0].querySelector('circle')?.getAttribute('fill')).not.toBe('none');
+    expect(pts[1].querySelector('circle')?.getAttribute('fill')).toBe('none');
+    expect(pts[1].querySelector('title')?.textContent).toContain('Simulation');
   });
 
   it('says plainly when nothing can be plotted', () => {
@@ -60,9 +69,10 @@ describe('ConditionsCard', () => {
 
 describe('comparison export link', () => {
   it('carries the chosen basis and only the flow bounds that are filled in', () => {
-    const u = portalApi.frontCompareCsvUrl({ basis: 'rail', waterMin: '0.5', waterMax: '', methaneMin: ' ', methaneMax: '2' });
+    const u = portalApi.frontCompareCsvUrl({ basis: 'rail', source: 'SIMULATION', waterMin: '0.5', waterMax: '', methaneMin: ' ', methaneMax: '2' });
     expect(u).toContain('/api/portal/front-analyses/compare.csv?');
     expect(u).toContain('subcooling_basis=rail');
+    expect(u).toContain('source=SIMULATION');
     expect(u).toContain('water_min=0.5');
     expect(u).toContain('methane_max=2');
     expect(u).not.toContain('water_max');
