@@ -187,7 +187,7 @@ async def test_comparison_plots_only_physical_rates_with_subcooling_and_exports_
     assert r.status_code == 200
     body = r.json()
     rows = {x["analysis_id"]: x for x in body["rows"]}
-    assert body["n_total"] == 4 and body["n_plotted"] == 2 and body["subcooling_basis"] == "fluid_estimate"
+    assert body["n_total"] == 4 and body["n_plotted"] == 2 and body["subcooling_basis"] == "rail"
     c, w = rows[ac["id"]], rows[aw["id"]]
     assert c["plotted"] and w["plotted"] and c["rate_um_s"] == pytest.approx(V_TRUE_UM_S) and w["rate_um_s"] == pytest.approx(V_TRUE_UM_S / 2)
     assert c["subcooling_k"] > w["subcooling_k"] and c["subcooling_k"] - w["subcooling_k"] == pytest.approx(3.0, abs=0.05)
@@ -195,9 +195,16 @@ async def test_comparison_plots_only_physical_rates_with_subcooling_and_exports_
     n, g = rows[an["id"]], rows[ag["id"]]
     assert not n["plotted"] and "no physical rate" in n["exclusion_reason"] and n["rate_um_s"] is None and n["rate_px_s"] == pytest.approx(V_PX_S)
     assert not g["plotted"] and "subcooling not established" in g["exclusion_reason"] and g["rate_um_s"] == pytest.approx(V_TRUE_UM_S)
-    # rail basis is selectable and differs from the fluid estimate by the offset
-    rail = {x["analysis_id"]: x for x in (await client.get("/api/portal/front-analyses/compare?subcooling_basis=rail")).json()["rows"]}
-    assert rail[ac["id"]]["subcooling_k"] - c["subcooling_k"] == pytest.approx(physics.FLUID_OFFSET_K) and rail[ac["id"]]["subcooling_basis"] == "rail"
+    # the default is the measured rail basis, identical in the plot data and the CSV; the fluid estimate is opt-in, provisional and lower by the offset
+    assert c["subcooling_basis"] == "rail" and "measured by the rail sensor" in c["subcooling_label"]
+    dflt_csv = {x["analysis_id"]: x for x in csv.DictReader(io.StringIO((await client.get("/api/portal/front-analyses/compare.csv")).text))}
+    assert dflt_csv[str(ac["id"])]["subcooling_basis"] == "rail" and float(dflt_csv[str(ac["id"])]["subcooling_k"]) == pytest.approx(c["subcooling_k"])
+    assert (await client.get("/api/portal/front-analyses/compare?subcooling_basis=nonsense")).json()["subcooling_basis"] == "rail"      # unknown values never select the estimate
+    fl = {x["analysis_id"]: x for x in (await client.get("/api/portal/front-analyses/compare?subcooling_basis=fluid_estimate")).json()["rows"]}
+    assert c["subcooling_k"] - fl[ac["id"]]["subcooling_k"] == pytest.approx(physics.FLUID_OFFSET_K) and fl[ac["id"]]["subcooling_basis"] == "fluid_estimate"
+    assert "ESTIMATED" in fl[ac["id"]]["subcooling_label"]
+    fl_csv = {x["analysis_id"]: x for x in csv.DictReader(io.StringIO((await client.get("/api/portal/front-analyses/compare.csv?subcooling_basis=fluid_estimate")).text))}
+    assert fl_csv[str(ac["id"])]["subcooling_basis"] == "fluid_estimate" and float(fl_csv[str(ac["id"])]["subcooling_k"]) == pytest.approx(fl[ac["id"]]["subcooling_k"])
     # a flow comparison range excludes records with no flow read-back instead of guessing
     f = (await client.get("/api/portal/front-analyses/compare?water_min=0.5&water_max=2")).json()
     assert f["n_plotted"] == 0 and all("no water flow reading" in x["exclusion_reason"] for x in f["rows"] if x["rate_um_s"] is not None)

@@ -40,7 +40,7 @@ export function RateSubcoolingChart({ rows, onSelect, selected }: { rows: FrontC
         const cx = sx(p.subcooling_k as number), cy = sy(p.rate_um_s as number), ex = p.subcooling_spread_k ?? 0, ey = p.rate_sigma_total_um_s ?? 0;
         const color = COLORS[runs.indexOf(p.run_id ?? p.experiment_id) % COLORS.length];
         return (
-          <g key={p.analysis_id} data-testid="rate-point" data-analysis={p.analysis_id} data-rate={p.rate_um_s} data-subcooling={p.subcooling_k} data-source={p.source_mode ?? ''}
+          <g key={p.analysis_id} data-testid="rate-point" data-analysis={p.analysis_id} data-rate={p.rate_um_s} data-subcooling={p.subcooling_k} data-source={p.source_mode ?? ''} data-basis={p.subcooling_basis ?? ''}
             style={{ cursor: onSelect ? 'pointer' : undefined }} onClick={() => onSelect?.(p.analysis_id)}>
             <line data-testid="rate-ybar" x1={cx} x2={cx} y1={sy((p.rate_um_s as number) - ey)} y2={sy((p.rate_um_s as number) + ey)} stroke={color} strokeWidth={1.5} />
             <line data-testid="rate-xbar" x1={sx((p.subcooling_k as number) - ex)} x2={sx((p.subcooling_k as number) + ex)} y1={cy} y2={cy} stroke={color} strokeWidth={1.5} />

@@ -11,7 +11,7 @@ import { RateSubcoolingChart } from './RateSubcoolingChart';
 const n = (v: number | null, d = 2) => (v === null ? '—' : v.toFixed(d));
 
 export function FrontComparison() {
-  const [q, setQ] = useState<FrontCompareQuery>({ basis: 'fluid_estimate', source: '', waterMin: '', waterMax: '', methaneMin: '', methaneMax: '' });
+  const [q, setQ] = useState<FrontCompareQuery>({ basis: 'rail', source: '', waterMin: '', waterMax: '', methaneMin: '', methaneMax: '' });
   const [data, setData] = useState<{ key: string; res: FrontCompare | null; error: string | null } | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const key = JSON.stringify(q);
@@ -33,7 +33,7 @@ export function FrontComparison() {
       <Card withBorder p="sm">
         <Group gap="sm" align="flex-end" wrap="wrap">
           <NativeSelect size="xs" label="Subcooling temperature basis" value={q.basis} onChange={(e) => set({ basis: e.currentTarget.value as FrontCompareQuery['basis'] })} data-testid="fc-basis"
-            data={[{ value: 'fluid_estimate', label: 'Fluid temperature (estimated)' }, { value: 'rail', label: 'Rail temperature (measured)' }]} w={230} />
+            data={[{ value: 'rail', label: 'Rail temperature (measured)' }, { value: 'fluid_estimate', label: 'Fluid temperature (ESTIMATE, provisional)' }]} w={230} />
           <NativeSelect size="xs" label="Data source" value={q.source} onChange={(e) => set({ source: e.currentTarget.value as FrontCompareQuery['source'] })} data-testid="fc-source"
             data={[{ value: '', label: 'All sources (labelled)' }, { value: 'CSV_IMPORT', label: 'Imported data (review) only' }, { value: 'SIMULATION', label: 'Simulation only' }]} w={210} />
           <TextInput size="xs" label="Water flow from (µL/min)" value={q.waterMin} onChange={(e) => set({ waterMin: e.currentTarget.value })} w={150} data-testid="fc-water-min" />
@@ -48,7 +48,7 @@ export function FrontComparison() {
         <>
           <Group gap="xs">
             <Badge variant="light" data-testid="fc-count">{cur.res.n_plotted} of {cur.res.n_total} saved analyses plotted</Badge>
-            <Text size="xs" c="dimmed">Subcooling basis: {cur.res.subcooling_basis === 'rail' ? 'rail sensor reading (measured at the rail, not in the fluid)' : 'fluid temperature ESTIMATED from the rail (unvalidated 0.34 K offset)'}</Text>
+            <Text size="xs" c="dimmed">Subcooling basis: {cur.res.subcooling_basis === 'rail' ? 'rail sensor reading (measured at the rail, not in the fluid)' : 'fluid temperature ESTIMATED from the rail (provisional: unvalidated 0.34 K offset)'}</Text>
           </Group>
           <Card withBorder p="sm">
             <RateSubcoolingChart rows={rows} onSelect={setSel} selected={sel} />

@@ -135,12 +135,12 @@ def _compare_rows(basis: str, flow: dict, source: str | None = None) -> list[dic
 
 
 def _compare_args(subcooling_basis, water_min, water_max, methane_min, methane_max, source=None):
-    basis = "rail" if subcooling_basis == "rail" else "fluid_estimate"
+    basis = "fluid_estimate" if subcooling_basis == "fluid_estimate" else "rail"      # rail (measured) is the default; the fluid estimate is opt-in
     return basis, source if source in ("SIMULATION", "CSV_IMPORT") else None, {"water_min": fc._rng(water_min), "water_max": fc._rng(water_max), "methane_min": fc._rng(methane_min), "methane_max": fc._rng(methane_max)}
 
 
 @router.get("/front-analyses/compare")
-async def compare(subcooling_basis: str = Query("fluid_estimate"), water_min: str | None = None, water_max: str | None = None,
+async def compare(subcooling_basis: str = Query("rail"), water_min: str | None = None, water_max: str | None = None,
                   methane_min: str | None = None, methane_max: str | None = None, source: str | None = None):
     """Saved analyses of every run side by side: physical rate against subcooling. Pixel-rate and condition-less analyses stay listed but are not plotted."""
     basis, src, flow = _compare_args(subcooling_basis, water_min, water_max, methane_min, methane_max, source)
@@ -150,7 +150,7 @@ async def compare(subcooling_basis: str = Query("fluid_estimate"), water_min: st
 
 
 @router.get("/front-analyses/compare.csv")
-async def compare_csv(subcooling_basis: str = Query("fluid_estimate"), water_min: str | None = None, water_max: str | None = None,
+async def compare_csv(subcooling_basis: str = Query("rail"), water_min: str | None = None, water_max: str | None = None,
                       methane_min: str | None = None, methane_max: str | None = None, source: str | None = None):
     basis, src, flow = _compare_args(subcooling_basis, water_min, water_max, methane_min, methane_max, source)
     return Response(fc.comparison_csv(_compare_rows(basis, flow, src)), media_type="text/csv",

@@ -1,10 +1,11 @@
-import { describe, it, expect } from 'vitest';
-import { screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { renderWithMantine } from './helpers';
 import { RateSubcoolingChart } from '../components/growth/RateSubcoolingChart';
 import { ConditionsCard } from '../components/growth/ConditionsCard';
 import { portalApi } from '../utils/portalApi';
+import { FrontComparison } from '../components/growth/FrontComparison';
 import type { FrontCompareRow, FrontConditions } from '../types/portal';
 
 const row = (over: Partial<FrontCompareRow>): FrontCompareRow => ({
@@ -77,5 +78,18 @@ describe('comparison export link', () => {
     expect(u).toContain('methane_max=2');
     expect(u).not.toContain('water_max');
     expect(u).not.toContain('methane_min');
+  });
+});
+
+describe('FrontComparison defaults', () => {
+  it('starts on the measured rail basis, and its export link uses that same basis', async () => {
+    const spy = vi.spyOn(portalApi, 'frontCompare').mockResolvedValue({ ok: true, data: { subcooling_basis: 'rail', source_filter: null, rows: [], n_plotted: 0, n_total: 0, note: '' } });
+    renderWithMantine(<MemoryRouter><FrontComparison /></MemoryRouter>);
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    expect(spy.mock.calls[0][0].basis).toBe('rail');
+    expect((screen.getByTestId('fc-basis') as HTMLSelectElement).value).toBe('rail');
+    expect(screen.getByTestId('fc-csv').getAttribute('href')).toContain('subcooling_basis=rail');
+    expect(screen.getByRole('option', { name: /ESTIMATE, provisional/ })).toBeTruthy();
+    spy.mockRestore();
   });
 });

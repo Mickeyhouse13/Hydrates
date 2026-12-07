@@ -115,11 +115,16 @@ def test_a_conditions_chart_window_comparison_and_csv(page, stack):
     page.get_by_test_id("rate-chart").scroll_into_view_if_needed()
     shot(page, "step7-rate-vs-subcooling.png")
 
-    # rail basis shifts subcooling by exactly the fluid offset; flow range excludes records with no flow read-back
+    # the first plot is on the measured rail basis and its CSV link uses the same basis; the fluid estimate is opt-in and lower by exactly the offset
+    assert page.get_by_test_id("fc-basis").input_value() == "rail" and "subcooling_basis=rail" in page.get_by_test_id("fc-csv").get_attribute("href")
+    assert {p.get_attribute("data-basis") for p in page.get_by_test_id("rate-point").all()} == {"rail"}
+    page.get_by_test_id("fc-basis").select_option("fluid_estimate")
+    page.wait_for_function("() => [...document.querySelectorAll('[data-testid=rate-point]')].every(p => p.dataset.basis === 'fluid_estimate')", timeout=20000)
+    assert "provisional" in page.get_by_test_id("front-comparison").inner_text()
+    est_sc = float(page.locator(f"[data-testid=rate-point][data-analysis='{ac}']").get_attribute("data-subcooling"))
+    assert abs((sc - est_sc) - 0.34) < 1e-6
     page.get_by_test_id("fc-basis").select_option("rail")
-    page.wait_for_function("() => [...document.querySelectorAll('[data-testid=rate-point]')].every(p => Number(p.dataset.subcooling) > 0)")
-    rail_sc = float(page.locator(f"[data-testid=rate-point][data-analysis='{ac}']").get_attribute("data-subcooling"))
-    assert abs((rail_sc - sc) - 0.34) < 1e-6
+    page.wait_for_function("() => [...document.querySelectorAll('[data-testid=rate-point]')].every(p => p.dataset.basis === 'rail')", timeout=20000)
     page.get_by_test_id("fc-water-min").fill("0.5")
     page.wait_for_function("() => document.querySelector('[data-testid=fc-count]')?.textContent.startsWith('0 of 3')", timeout=20000)
     assert "no water flow reading" in page.locator("[data-testid=fc-row]").first.inner_text()
@@ -134,10 +139,11 @@ def test_a_conditions_chart_window_comparison_and_csv(page, stack):
     page.get_by_test_id("ra-conditions").wait_for(timeout=20000)
 
     # the CSV carries run ids, analysis ids, intervals, calibration references and links back to the frames
-    text = page.request.get(f"{stack.url}/api/portal/front-analyses/compare.csv?subcooling_basis=fluid_estimate").text()
+    text = page.request.get(f"{stack.url}/api/portal/front-analyses/compare.csv").text()
     rows = {r["analysis_id"]: r for r in csv.DictReader(io.StringIO(text))}
     r1 = rows[str(ac)]
     assert r1["plotted"] == "yes" and r1["run_id"] == cold and r1["calibration_reference"] == CAL["reference"] and float(r1["interval_t_to_s"]) == pytest.approx((N - 1) * DT)
     assert len(r1["frame_links"].split(";")) == N and r1["frame_links"].split(";")[0].startswith(f"/experiments/{cold}?tab=evidence")
+    assert r1["subcooling_basis"] == "rail" and float(r1["subcooling_k"]) == pytest.approx(sc)                       # the CSV matches the first plot
     assert rows[str(ab)]["plotted"] == "no" and rows[str(ab)]["rate_um_s"] == ""
     assert not page.errors
