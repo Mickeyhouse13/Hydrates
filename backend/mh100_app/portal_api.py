@@ -101,14 +101,59 @@ def _not_found(key: str) -> JSONResponse:
 # Evidence (existing files only; never touches an adapter)
 # ---------------------------------------------------------------------------
 
+CHART_LINK_HALF_WINDOW_S = 30.0
+IMAGE_SUFFIXES = (".png", ".jpg")
+
+
+def _evidence_link(key: str, tab_item: str) -> str:
+    """App route that reopens this exact frame or spectrum in the portal's Evidence tab."""
+    return f"/experiments/{key}?" + urllib.parse.urlencode({"tab": "evidence", "item": tab_item})
+
+
+def _alignment_chart_link(key: str, alignment: dict | None, item: str) -> str | None:
+    """A chart link exists only when the operator stored an explicit alignment (the same run, basis and window as notes use)."""
+    if not alignment or alignment.get("x") is None:
+        return None
+    x = float(alignment["x"])
+    q = {"run": key, "basis": "timestamp" if alignment["time_basis"] == "source_timestamp" else "elapsed",
+         "from": f"{x - CHART_LINK_HALF_WINDOW_S:.3f}", "to": f"{x + CHART_LINK_HALF_WINDOW_S:.3f}", "evidence": item}
+    return "/thermal?" + urllib.parse.urlencode(q)
+
+
+def _processed_results(root: pathlib.Path, sub: str, stem: str) -> list[dict]:
+    out = []
+    d = root / sub
+    for meta in sorted(d.glob(f"{stem}.processed.*.json")):
+        m = _read_sidecar(meta)
+        data = meta.with_suffix(".csv")
+        if m is None or not data.is_file():
+            continue
+        out.append({"id": f"{sub}/{data.name}", "file": f"{sub}/{data.name}", "method": m.get("method"), "created_utc": m.get("created_utc"),
+                    "actor": m.get("actor"), "input_sha256": m.get("input_sha256"), "peak_suggestions": m.get("suggested_peaks") or []})
+    return out
+
+
+def _read_sidecar(path: pathlib.Path) -> dict | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def _evidence(eid: str) -> list[dict]:
     root = _st()._exp_dir(eid)
+    exp, ctx = _resolve(eid)
+    key = ctx["run_id"] if ctx else eid
+    obs_by_item: dict[str, list[dict]] = {}
+    for o in _st().list_observations(eid):
+        obs_by_item.setdefault(o["evidence_id"], []).append(o)
     out: list[dict] = []
     for sub, kind in EVIDENCE_DIRS.items():
         d = root / sub
         if not d.is_dir():
             continue
-        for data in sorted(p for p in d.iterdir() if p.is_file() and p.suffix in (".png", ".csv") and not p.is_symlink()):
+        for data in sorted(p for p in d.iterdir() if p.is_file() and p.suffix in IMAGE_SUFFIXES + (".csv",) and not p.is_symlink()
+                           and ".processed." not in p.name and ".original." not in p.name and not p.name.startswith(".")):
             sidecar = data.with_suffix(".json")
             meta: dict[str, Any] | None = None
             meta_problem = None
@@ -130,8 +175,12 @@ def _evidence(eid: str) -> list[dict]:
                     acquired, acquired_basis = fm["file_mtime_unix_s"], "source_file_mtime"
             requested_by = meta.get("requested_by")
             hw = meta.get("hardware_synchronized") is True
+            item_id = f"{sub}/{data.name}"
+            alignment = meta.get("alignment")
+            imported = meta.get("origin") == "import"
+            orig = meta.get("original_file")
             out.append({
-                "id": f"{sub}/{data.name}", "kind": kind, "file": f"{sub}/{data.name}", "media": "image/png" if data.suffix == ".png" else "text/csv",
+                "id": item_id, "kind": kind, "file": item_id, "media": {".png": "image/png", ".jpg": "image/jpeg"}.get(data.suffix, "text/csv"),
                 "size_bytes": data.stat().st_size,
                 "captured_utc": _iso(meta.get("capture_wall_unix_s")), "t_s": meta.get("t_s"),
                 "acquired_utc": _iso(acquired), "acquisition_timestamp_source": acquired_basis,
@@ -141,8 +190,32 @@ def _evidence(eid: str) -> list[dict]:
                 "clock_basis": meta.get("clock_basis"),
                 "pixel_scale_calibrated": meta.get("pixel_scale_calibrated") if kind == "image" else None,
                 "provenance": "recorded" if not meta_problem else "missing", "provenance_note": meta_problem,
+                # Step 5: imported (saved) evidence. Absent on captures and legacy files, which stay readable unchanged.
+                "origin": "import" if imported else "capture",
+                "run_id": meta.get("run_id") if imported else (ctx["run_id"] if ctx else None), "experiment_id": eid,
+                "imported_utc": _iso(meta.get("imported_unix_s")), "imported_by": meta.get("imported_by"),
+                "original_file": (f"{sub}/{pathlib.PurePosixPath(orig).name}" if orig else (item_id if imported else None)),
+                "original_filename": (meta.get("import") or {}).get("filename"), "sha256": (meta.get("import") or {}).get("sha256"),
+                "time_basis": meta.get("time_basis") or ("unaligned" if imported else None),
+                "alignment": alignment,
+                "dimensions": meta.get("dimensions"),
+                "calibration": (meta.get("calibration") if imported else None),
+                "source_note": meta.get("source_note"),
+                "spectrum": ({k: meta.get(k) for k in ("n_points", "x_unit", "y_unit", "delimiter", "order", "units_stated", "units_assumed")}
+                             if kind == "raman" and imported else None),
+                "instrument_metadata": meta.get("instrument_metadata"), "sample_location": meta.get("sample_location"),
+                "header_acquired_text": meta.get("header_acquired_text"),
+                "processing": _processed_results(root, sub, data.stem) if kind == "raman" else [],
+                "observations": [_observation_view(o, key) for o in obs_by_item.get(item_id, [])],
+                "open_link": _evidence_link(key, item_id), "chart_link": _alignment_chart_link(key, alignment, item_id),
             })
     return out
+
+
+def _observation_view(o: dict, key: str) -> dict:
+    return {"id": o["id"], "evidence_id": o["evidence_id"], "run_id": o["run_id"], "kind": o["kind"], "status": o["status"], "data": o["data"],
+            "note": o["note"], "assignment": o["assignment"], "created_utc": o["created_utc"], "actor": o["actor"],
+            "reviewed_utc": o["reviewed_utc"], "reviewed_by": o["reviewed_by"], "open_link": _evidence_link(key, o["evidence_id"])}
 
 
 # ---------------------------------------------------------------------------
@@ -347,6 +420,16 @@ def _timeline(exp, ctx: dict | None, steps: list[dict] | None) -> list[dict]:
             if a["resolved_utc"]:
                 items.append({"ts_utc": a["resolved_utc"], "source": "review", "kind": "review_flag_resolved", "step_index": None,
                               "detail": {"id": a["id"], "text": a["text"]}})
+        for e in _evidence(exp.id):
+            if e["origin"] == "import":
+                items.append({"ts_utc": e["imported_utc"], "source": "review", "kind": "evidence_imported", "step_index": None, "actor": e["imported_by"],
+                              "detail": {"file": e["file"], "evidence_kind": e["kind"], "source": e["source"], "acquired_utc": e["acquired_utc"],
+                                         "imported_utc": e["imported_utc"], "time_basis": e["time_basis"], "open_link": e["open_link"],
+                                         "chart_link": e["chart_link"]}})
+            for o in e["observations"]:
+                items.append({"ts_utc": o["created_utc"], "source": "review", "kind": "evidence_observation", "step_index": None, "actor": o["actor"],
+                              "detail": {"id": o["id"], "file": e["file"], "observation": o["kind"], "status": o["status"], "data": o["data"],
+                                         "note": o["note"], "assignment": o["assignment"], "open_link": o["open_link"], "chart_link": e["chart_link"]}})
         for h in _tracking(exp.id)["history"]:
             items.append({"ts_utc": h["created_utc"], "source": "review", "kind": "plan_tracking_started", "step_index": None,
                           "detail": {"plan_name": h["plan_name"], "plan_revision": h["plan_revision"], "tol_t": h["tol_t"], "tol_p": h["tol_p"],
@@ -375,10 +458,11 @@ def _evidence_counts(eid: str) -> dict:
     """Counts by file name only (no sidecar is parsed), so listing many records stays cheap."""
     root = _st()._exp_dir(eid)
 
-    def n(sub: str, suffix: str) -> int:
+    def n(sub: str, suffixes: tuple[str, ...]) -> int:
         d = root / sub
-        return sum(1 for p in d.iterdir() if p.suffix == suffix and p.is_file() and not p.is_symlink()) if d.is_dir() else 0
-    return {"images": n("images", ".png"), "raman": n("raman", ".csv")}
+        return sum(1 for p in d.iterdir() if p.suffix in suffixes and p.is_file() and not p.is_symlink() and ".processed." not in p.name
+                   and not p.name.startswith(".")) if d.is_dir() else 0
+    return {"images": n("images", IMAGE_SUFFIXES), "raman": n("raman", (".csv",))}
 
 
 def _detail(exp, ctx: dict | None) -> dict:
@@ -527,7 +611,7 @@ async def get_evidence_file(key: str, path: str):
     target = root / rel.parts[0] / rel.parts[1]
     if target.is_symlink() or not target.is_file() or target.resolve().parent.parent != root:
         return _err("file_missing", f"{path} is not saved with this record.")
-    media = "image/png" if target.suffix == ".png" else "text/csv" if target.suffix == ".csv" else "application/json"
+    media = {".png": "image/png", ".jpg": "image/jpeg", ".csv": "text/csv", ".txt": "text/plain"}.get(target.suffix, "application/json")
     return FileResponse(target, media_type=media, headers={"Cache-Control": "no-store"})
 
 
@@ -820,9 +904,16 @@ def package_extras(eid: str) -> dict[str, bytes]:
     ev = _evidence(exp.id)
     if not ev:
         missing.append({"artifact": "evidence/", "reason": "No microscope images or Raman spectra are saved with this record."})
+    obs_all = [o for e in ev for o in e["observations"]]
+    if obs_all:
+        add("run/evidence_observations.json", "evidence_observations", json.dumps(obs_all, indent=2, default=str).encode())
     for e in ev:
         included.append({"path": "evidence/" + e["file"], "kind": e["kind"], "synchronization": e["synchronization"],
-                         "acquired_utc": e["acquired_utc"], "captured_utc": e["captured_utc"]})
+                         "acquired_utc": e["acquired_utc"], "captured_utc": e["captured_utc"],
+                         "evidence_id": e["id"], "origin": e["origin"], "source": e["source"], "imported_utc": e["imported_utc"],
+                         "time_basis": e["time_basis"], "alignment": e["alignment"], "original_file": e["original_file"],
+                         "sha256": e["sha256"], "processed_results": [r["file"] for r in e["processing"]],
+                         "observations": [o["id"] for o in e["observations"]]})
         if e["provenance"] == "missing":
             missing.append({"artifact": "evidence/" + e["file"].rsplit(".", 1)[0] + ".json", "reason": e["provenance_note"]})
     if ctx is None:
@@ -841,6 +932,7 @@ def package_extras(eid: str) -> dict[str, bytes]:
         "plan_tracking": [{k: h[k] for k in ("plan_revision", "plan_name", "tol_t", "tol_p", "time_basis", "origin_x", "origin_kind", "created_utc", "stopped_utc", "actor")}
                           for h in _tracking(exp.id)["history"]],
         "monitoring_annotations": [{"id": a["id"], **a["monitor"]} for a in ann if a.get("monitor")],
+        "evidence_observations": [{k: o[k] for k in ("id", "evidence_id", "kind", "status", "created_utc", "actor")} for o in obs_all],
         "review_summary": detail["summary"]["review_summary"], "needs_review": detail["review"]["needs_review"],
         "included_artifacts": included, "missing_artifacts": missing,
         "hardware_commands_issued": False,
