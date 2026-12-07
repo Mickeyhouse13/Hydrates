@@ -233,6 +233,15 @@ def _read_jsonl(path: pathlib.Path) -> list[dict]:
     return rows
 
 
+def _flow(values: dict) -> dict:
+    """Flow read-backs recorded with a sample (None when the channel was not recorded)."""
+    out = {}
+    for name, ch in (("flow_ch4_sccm", "q_ch4_sccm"), ("flow_h2o_ul_min", "q_h2o_ul_min")):
+        v = (values or {}).get(ch)
+        out[name] = v.get("value") if isinstance(v, dict) and isinstance(v.get("value"), (int, float)) else None
+    return out
+
+
 def _telemetry(exp, ctx: dict | None) -> dict:
     """Every sample of the record at full resolution (callers page or reduce it; the package keeps all of it)."""
     base = {"run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id if exp else None,
@@ -252,7 +261,7 @@ def _telemetry(exp, ctx: dict | None) -> dict:
             if not isinstance(t, dict) or not isinstance(p, dict) or t.get("value") is None or p.get("value") is None:
                 continue
             samples.append({"t_s": f.get("t_s"), "t_run_s": None, "source_timestamp_utc": None,
-                            "rail_temperature_c": t["value"], "upstream_pressure_bar": p["value"], "kind": t.get("kind")})
+                            "rail_temperature_c": t["value"], "upstream_pressure_bar": p["value"], "kind": t.get("kind"), **_flow(v)})
         return {**base, "available": True, "samples": samples, "n_samples": len(samples), "reason": None}
 
     cfg = ctx["source_snapshot"]["config"]
@@ -301,7 +310,8 @@ def _telemetry(exp, ctx: dict | None) -> dict:
         if t is None or p is None:
             continue
         samples.append({"t_s": f.get("t_s"), "t_run_s": (ms - start_ms) / 1000 if ms is not None and start_ms is not None else None,
-                        "source_timestamp_utc": None, "rail_temperature_c": t, "upstream_pressure_bar": p, "kind": n.get("kind") or "simulated"})
+                        "source_timestamp_utc": None, "rail_temperature_c": t, "upstream_pressure_bar": p, "kind": n.get("kind") or "simulated",
+                        **_flow(f.get("values"))})
     return {**base, "available": True, "samples": samples, "n_samples": len(samples), "reason": None, "time_basis": tb,
             "window": window, "excluded": {"other_revision": other_rev, "outside_window": outside}}
 
@@ -906,9 +916,13 @@ def package_extras(eid: str) -> dict[str, bytes]:
         missing.append({"artifact": "evidence/", "reason": "No microscope images or Raman spectra are saved with this record."})
     from . import front_analysis as _fa
     analyses = _st().list_front_analyses(exp.id)
+    from . import front_conditions as _fc
+    ev_by_id = {e["id"]: e for e in ev}
+    run_key = ctx["run_id"] if ctx else exp.id
+    conds = {a["id"]: _fc.conditions(_fc.window(a["payload"]["result"], ev_by_id, run_key), tele, _x_of) for a in analyses}
     for a in analyses:
         add(f"run/front_propagation/analysis_{a['id']}.json", "front_propagation_analysis", json.dumps(_fa.summary(a) | {"points": a["payload"]["result"]["points"],
-            "inputs": a["payload"]["inputs"]}, indent=2, default=str).encode())
+            "inputs": a["payload"]["inputs"], "conditions": conds[a["id"]]}, indent=2, default=str).encode())
         add(f"run/front_propagation/analysis_{a['id']}_points.csv", "front_propagation_points", _fa.points_csv(a))
     obs_all = [o for e in ev for o in e["observations"]]
     if obs_all:
@@ -938,7 +952,7 @@ def package_extras(eid: str) -> dict[str, bytes]:
         "plan_tracking": [{k: h[k] for k in ("plan_revision", "plan_name", "tol_t", "tol_p", "time_basis", "origin_x", "origin_kind", "created_utc", "stopped_utc", "actor")}
                           for h in _tracking(exp.id)["history"]],
         "monitoring_annotations": [{"id": a["id"], **a["monitor"]} for a in ann if a.get("monitor")],
-        "front_propagation_analyses": [_fa.summary(a) for a in analyses],
+        "front_propagation_analyses": [_fa.summary(a) | {"conditions": conds[a["id"]]} for a in analyses],
         "evidence_observations": [{k: o[k] for k in ("id", "evidence_id", "kind", "status", "created_utc", "actor")} for o in obs_all],
         "review_summary": detail["summary"]["review_summary"], "needs_review": detail["review"]["needs_review"],
         "included_artifacts": included, "missing_artifacts": missing,

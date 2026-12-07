@@ -1,6 +1,6 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
-  EvidenceObservation, FrontResult, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind } from '../types/portal';
+  EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind } from '../types/portal';
 
 const BASE = import.meta.env.VITE_API_URL || '';
 
@@ -21,6 +21,13 @@ async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: u
   if (r.ok) return { ok: true, data: data as T };
   const e = (data ?? {}) as Partial<PortalError>;
   return { ok: false, status: r.status, error: { error: e.error ?? `Request failed (${r.status})`, code: e.code ?? 'http' } };
+}
+
+function compareQs(q: FrontCompareQuery): string {
+  const p = new URLSearchParams({ subcooling_basis: q.basis });
+  if (q.source) p.set('source', q.source);
+  for (const [k, v] of [['water_min', q.waterMin], ['water_max', q.waterMax], ['methane_min', q.methaneMin], ['methane_max', q.methaneMax]]) if (v.trim() !== '') p.set(k, v.trim());
+  return `?${p.toString()}`;
 }
 
 export const portalApi = {
@@ -76,6 +83,8 @@ export const portalApi = {
   saveFront: (key: string, body: FrontAnalysisInputs & { request_id: string }) =>
     call<{ analysis: SavedFrontAnalysis; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/front-analyses`, body),
   frontAnalyses: (key: string) => call<{ analyses: SavedFrontAnalysis[] }>('GET', `/runs/${encodeURIComponent(key)}/front-analyses`),
+  frontCompare: (q: FrontCompareQuery) => call<FrontCompare>('GET', `/front-analyses/compare${compareQs(q)}`),
+  frontCompareCsvUrl: (q: FrontCompareQuery) => `${BASE}/api/portal/front-analyses/compare.csv${compareQs(q)}`,
   evidenceUrl: (key: string, path: string) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/evidence/file?path=${encodeURIComponent(path)}`,
   packageUrl: (key: string) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/package`,
 };

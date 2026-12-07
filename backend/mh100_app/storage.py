@@ -427,6 +427,9 @@ class Storage:
     def list_front_analyses(self, eid: str) -> list[dict]:
         return [self._analysis_row(r) for r in self.db.execute("SELECT * FROM front_analyses WHERE experiment_id=? ORDER BY id", (eid,)).fetchall()]
 
+    def list_all_front_analyses(self) -> list[dict]:
+        return [self._analysis_row(r) for r in self.db.execute("SELECT * FROM front_analyses ORDER BY id").fetchall()]
+
     # -- users ---------------------------------------------------------------------
 
     def count_users(self) -> int:

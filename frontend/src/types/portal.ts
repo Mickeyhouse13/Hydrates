@@ -206,7 +206,35 @@ export interface FrontAnalysisInputs {
   interval: { t_from_s?: number; t_to_s?: number } | null; shared_reference: boolean; note: string | null;
 }
 
+export interface ConditionStats { n: number; mean: number; min: number; max: number; sd: number; unit: string }
+export interface FrontWindow {
+  available: boolean; reasons: string[]; basis?: 'timestamp' | 'elapsed'; time_basis?: string; x_from?: number; x_to?: number; duration_s?: number;
+  chart_link?: string; unit?: string; frame_ids?: string[];
+}
+export interface SubcoolingBasis { basis: 'rail' | 'fluid_estimate'; label: string; mean_k: number; spread_k: number; n: number; offset_k?: number; offset_sigma_k?: number }
+export interface FrontConditions {
+  available: boolean; reasons: string[]; window: FrontWindow;
+  coverage?: { status: 'none' | 'partial' | 'full'; n_samples: number; window_s: number; fraction: number; max_gap_s: number | null; start_gap_s: number; end_gap_s: number };
+  pressure_basis?: string; source_mode?: string; bound_revision?: number | null;
+  pressure?: (ConditionStats & { basis: string; channel: string }) | null;
+  temperature?: (ConditionStats & { label: string; kinds: string[] }) | null;
+  flow?: { available: boolean; reason?: string; water?: ConditionStats; methane?: ConditionStats } | null;
+  subcooling?: { available: boolean; reasons: string[]; equilibrium_reference?: string; t_eq_c_mean?: number; note?: string; rail?: SubcoolingBasis; fluid_estimate?: SubcoolingBasis } | null;
+}
+
 export interface SavedFrontAnalysis {
   id: number; run_id: string | null; experiment_id: string; created_utc: string; actor: string | null; inputs: FrontAnalysisInputs; result: FrontResult;
-  computed_utc: string; open_link: string;
+  computed_utc: string; open_link: string; conditions: FrontConditions | null;
 }
+
+export interface FrontCompareRow {
+  plotted: boolean; exclusion_reason: string | null; source_mode: string | null; source_label: string; analysis_id: number; run_id: string | null; experiment_id: string; created_utc: string;
+  interval: { t_from_s: number | null; t_to_s: number | null }; window: { basis: string; x_from: number; x_to: number } | null; n_fit_points: number | null;
+  rate_um_s: number | null; rate_sigma_total_um_s: number | null; rate_ci95_halfwidth_um_s: number | null; rate_sigma_fit_um_s: number | null;
+  rate_sigma_calibration_um_s: number | null; rate_px_s: number | null; um_per_px: number | null; um_per_px_sigma: number | null; calibration_reference: string | null;
+  subcooling_basis: string | null; subcooling_k: number | null; subcooling_spread_k: number | null; subcooling_label: string | null; equilibrium_reference: string | null;
+  pressure_mean_bar: number | null; pressure_basis: string | null; rail_temperature_mean_c: number | null; flow_water_ul_min: number | null; flow_methane_sccm: number | null;
+  telemetry_samples: number | null; telemetry_coverage: number | null; frame_ids: string[]; frame_links: string[]; chart_link: string | null; analysis_link: string; key: string;
+}
+export interface FrontCompare { subcooling_basis: 'rail' | 'fluid_estimate'; source_filter: string | null; rows: FrontCompareRow[]; n_plotted: number; n_total: number; note: string }
+export interface FrontCompareQuery { basis: 'rail' | 'fluid_estimate'; source: '' | 'SIMULATION' | 'CSV_IMPORT'; waterMin: string; waterMax: string; methaneMin: string; methaneMax: string }

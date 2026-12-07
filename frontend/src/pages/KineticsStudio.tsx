@@ -11,6 +11,7 @@ import {
 import {
   IconAlertTriangle, IconDownload, IconFileTypeSvg, IconPhoto, IconFileTypePdf, IconCalculator,
 } from '@tabler/icons-react';
+import { FrontComparison } from '../components/growth/FrontComparison';
 import { kineticsApi, type FigureData, type MH100FitResult } from '../utils/api';
 
 const CHEN_PRESSURES = [30.0, 39.6, 49.5, 60.8, 71.5, 80.9];
@@ -27,6 +28,7 @@ const FIGURE_TABS: { id: string; label: string }[] = [
   { id: '8a', label: 'Fig 8(a) · Model' },
   { id: '8b', label: 'Fig 8(b) · Alt. model' },
   { id: '8c', label: 'Fig 8(c) · Residuals' },
+  { id: 'front', label: 'Front rate vs subcooling' },
 ];
 
 const COLORS = ['#4dabf7', '#51cf66', '#fcc419', '#ff8787', '#da77f2', '#20c997', '#845ef7'];
@@ -105,6 +107,7 @@ export function KineticsStudio() {
   const params = useMemo(() => ({ pressure_bar: pressureBar, subcooling_k: subcoolingK }), [pressureBar, subcoolingK]);
 
   const refresh = async () => {
+    if (figId === 'front') { setFigure(null); setError(null); return; }
     setLoading(true);
     setError(null);
     try {
@@ -145,7 +148,7 @@ export function KineticsStudio() {
         residuals) say so plainly when none has been recorded yet.
       </Text>
 
-      <Card withBorder p="md">
+      {figId !== 'front' && <Card withBorder p="md">
         <Group gap="sm" wrap="wrap" align="flex-end">
           {figId === '3b' ? (
             <Select label="Reference pressure (published only)" data={CHEN_PRESSURES.map((p) => ({ value: String(p), label: `${p.toFixed(1)} bar` }))}
@@ -162,13 +165,15 @@ export function KineticsStudio() {
             <Tooltip label="Export PDF"><ActionIcon variant="light" component="a" href={figure ? kineticsApi.exportUrl(figId, 'pdf', params) : undefined} download><IconFileTypePdf size={16} /></ActionIcon></Tooltip>
           </Group>
         </Group>
-      </Card>
+      </Card>}
 
       <Tabs value={figId} onChange={(v) => v && setFigId(v)}>
         <Tabs.List style={{ flexWrap: 'wrap' }}>
           {FIGURE_TABS.map((t) => <Tabs.Tab key={t.id} value={t.id}>{t.label}</Tabs.Tab>)}
         </Tabs.List>
       </Tabs>
+
+      {figId === 'front' && <FrontComparison />}
 
       {error && (
         <Alert color="red" variant="light" icon={<IconAlertTriangle size={16} />}>{error}</Alert>
@@ -209,7 +214,7 @@ export function KineticsStudio() {
         </Card>
       )}
 
-      <Card withBorder p="md">
+      {figId !== 'front' && <Card withBorder p="md">
         <Group justify="space-between" mb="xs">
           <Text fw={600}>Separate MH-100 model fit</Text>
           <Button size="xs" leftSection={<IconCalculator size={14} />} onClick={runFit} loading={fitBusy}>
@@ -236,7 +241,7 @@ export function KineticsStudio() {
             )}
           </Stack>
         )}
-      </Card>
+      </Card>}
     </Stack>
   );
 }

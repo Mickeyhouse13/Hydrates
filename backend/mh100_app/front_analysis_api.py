@@ -10,9 +10,11 @@ import json
 import platform
 
 from fastapi import APIRouter, Body
-from fastapi.responses import JSONResponse
+from fastapi import Query
+from fastapi.responses import JSONResponse, Response
 
 from . import front_analysis as fa
+from . import front_conditions as fc
 from . import portal_api as pa
 
 router = APIRouter(prefix="/api/portal")
@@ -67,9 +69,15 @@ def _inputs(body: dict) -> dict:
             "shared_reference": body.get("shared_reference") is True, "note": (str(body.get("note") or "").strip()[:1000]) or None}
 
 
-def view(a: dict, key: str) -> dict:
-    return {"id": a["id"], "run_id": a["run_id"], "experiment_id": a["experiment_id"], "created_utc": a["created_utc"], "actor": a["actor"],
-            "request_id": a["request_id"], **a["payload"], "open_link": f"/hydrate?view=run-analysis&run={key}&analysis={a['id']}"}
+def _conditions(a: dict, exp, ctx, key: str, evidence: list[dict] | None = None, tele: dict | None = None) -> dict:
+    ev = {e["id"]: e for e in (evidence if evidence is not None else pa._evidence(exp.id))}
+    win = fc.window(a["payload"]["result"], ev, key)
+    return fc.conditions(win, tele if tele is not None else pa._telemetry(exp, ctx), pa._x_of)
+
+
+def view(a: dict, key: str, cond: dict | None = None) -> dict:
+    return {"conditions": cond, **{"id": a["id"], "run_id": a["run_id"], "experiment_id": a["experiment_id"], "created_utc": a["created_utc"], "actor": a["actor"],
+            "request_id": a["request_id"], **a["payload"], "open_link": f"/hydrate?view=run-analysis&run={key}&analysis={a['id']}"}}
 
 
 @router.post("/runs/{key}/front-analyses/compute")
@@ -93,7 +101,7 @@ async def save(key: str, body: dict = Body(...)):
     if not created and row["payload"]["inputs"] != inputs:
         return pa._err("request_id_conflict", "This request_id was already used for a different analysis.", 409)
     rk = ctx["run_id"] if ctx else exp.id
-    return JSONResponse({"analysis": view(row, rk), "duplicate": not created}, status_code=201 if created else 200)
+    return JSONResponse({"analysis": view(row, rk, _conditions(row, exp, ctx, rk)), "duplicate": not created}, status_code=201 if created else 200)
 
 
 @router.get("/runs/{key}/front-analyses")
@@ -102,5 +110,48 @@ async def list_analyses(key: str):
     if exp is None:
         return pa._not_found(key)
     rk = ctx["run_id"] if ctx else exp.id
+    ev, tele = pa._evidence(exp.id), pa._telemetry(exp, ctx)
     return {"run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id,
-            "analyses": [view(a, rk) for a in pa._st().list_front_analyses(exp.id)]}
+            "analyses": [view(a, rk, _conditions(a, exp, ctx, rk, ev, tele)) for a in pa._st().list_front_analyses(exp.id)]}
+
+
+def _compare_rows(basis: str, flow: dict, source: str | None = None) -> list[dict]:
+    """One row per saved analysis of every run, newest last. Telemetry and evidence are read once per experiment."""
+    cache: dict[str, tuple] = {}
+    rows = []
+    for a in pa._st().list_all_front_analyses():
+        eid = a["experiment_id"]
+        if eid not in cache:
+            exp = pa._st().get_experiment(eid)
+            ctx = pa._st().get_run_context_by_experiment(eid) if exp else None
+            cache[eid] = (exp, ctx, pa._evidence(eid) if exp else [], pa._telemetry(exp, ctx) if exp else None)
+        exp, ctx, ev, tele = cache[eid]
+        if exp is None:
+            continue
+        key = ctx["run_id"] if ctx else exp.id
+        rows.append(fc.row(a, _conditions(a, exp, ctx, key, ev, tele), key, pa._evidence_link, basis, flow,
+                           (tele or {}).get("source_mode") or (ctx or {}).get("source_mode") or exp.mode.value, source))
+    return rows
+
+
+def _compare_args(subcooling_basis, water_min, water_max, methane_min, methane_max, source=None):
+    basis = "fluid_estimate" if subcooling_basis == "fluid_estimate" else "rail"      # rail (measured) is the default; the fluid estimate is opt-in
+    return basis, source if source in ("SIMULATION", "CSV_IMPORT") else None, {"water_min": fc._rng(water_min), "water_max": fc._rng(water_max), "methane_min": fc._rng(methane_min), "methane_max": fc._rng(methane_max)}
+
+
+@router.get("/front-analyses/compare")
+async def compare(subcooling_basis: str = Query("rail"), water_min: str | None = None, water_max: str | None = None,
+                  methane_min: str | None = None, methane_max: str | None = None, source: str | None = None):
+    """Saved analyses of every run side by side: physical rate against subcooling. Pixel-rate and condition-less analyses stay listed but are not plotted."""
+    basis, src, flow = _compare_args(subcooling_basis, water_min, water_max, methane_min, methane_max, source)
+    rows = _compare_rows(basis, flow, src)
+    return {"subcooling_basis": basis, "source_filter": src, "flow_filter": flow, "rows": rows, "n_plotted": sum(1 for r in rows if r["plotted"]), "n_total": len(rows),
+            "note": "Only analyses with a physical (um/s) rate and an established subcooling are plotted. Rates in px/s are never plotted."}
+
+
+@router.get("/front-analyses/compare.csv")
+async def compare_csv(subcooling_basis: str = Query("rail"), water_min: str | None = None, water_max: str | None = None,
+                      methane_min: str | None = None, methane_max: str | None = None, source: str | None = None):
+    basis, src, flow = _compare_args(subcooling_basis, water_min, water_max, methane_min, methane_max, source)
+    return Response(fc.comparison_csv(_compare_rows(basis, flow, src)), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="front_rate_vs_subcooling.csv"'})
