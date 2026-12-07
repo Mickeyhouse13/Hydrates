@@ -92,6 +92,7 @@ export function LogNotesTab({ recKey, rec, version, onChanged }: Props) {
                 <Text size="xs" c="dimmed" w={150} style={{ flexShrink: 0 }}>{i.ts_utc ? fmtTs(i.ts_utc) : 'no wall-clock time'}</Text>
                 <Badge size="sm" variant="light" color={d.color} style={{ flexShrink: 0 }}>{d.label}</Badge>
                 <Text size="sm" style={{ minWidth: 0, wordBreak: 'break-word' }}>{d.text}{i.actor ? <Text span size="xs" c="dimmed" data-testid="log-actor"> — by {i.actor}</Text> : null}</Text>
+                {d.itemLink && <Anchor component={Link} to={d.itemLink} size="xs" style={{ whiteSpace: 'nowrap', flexShrink: 0 }} data-testid="log-open-evidence">Open item</Anchor>}
                 {d.link && <Anchor component={Link} to={d.link} size="xs" style={{ whiteSpace: 'nowrap', flexShrink: 0 }} data-testid="log-open-chart">Open chart interval</Anchor>}
               </Group>
             );

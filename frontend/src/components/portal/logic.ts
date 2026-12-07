@@ -1,12 +1,13 @@
 /** Pure helpers of the Experimental Portal (kept out of the component files so they can be unit tested). */
 import type { PortalSample, PortalTelemetry, TimelineItem } from '../../types/portal';
+import { fmtTs } from './format';
 
 const PAGE_NAME: Record<string, string> = { thermal: 'Thermal & Pressure', pt: 'P-T Trajectory', overview: 'Overview' };
 function fmtMonitorX(x: number, basis: string): string {
   return basis === 'source_timestamp' ? new Date(x * 1000).toISOString().replace('.000Z', 'Z') : `${+x.toFixed(1)} s`;
 }
 
-export function describe(i: TimelineItem): { label: string; text: string; color: string; link?: string } {
+export function describe(i: TimelineItem): { label: string; text: string; color: string; link?: string; itemLink?: string } {
   const d = i.detail as Record<string, unknown>;
   const s = (k: string) => (d[k] === undefined || d[k] === null ? '' : String(d[k]));
   switch (i.kind) {
@@ -27,6 +28,18 @@ export function describe(i: TimelineItem): { label: string; text: string; color:
       if (!m) return { label: 'Chart note', text: s('text'), color: 'indigo' };
       const when = m.selection === 'point' ? `at ${fmtMonitorX(m.x_from, m.time_basis)}` : `${fmtMonitorX(m.x_from, m.time_basis)} → ${fmtMonitorX(m.x_to, m.time_basis)}`;
       return { label: 'Chart note', text: `${s('text')} — ${PAGE_NAME[m.chart] ?? m.chart}, ${m.channel === 'both' ? 'temperature and pressure' : m.channel}, ${when}, source revision ${m.source_revision ?? '—'}`, color: 'indigo', link: m.link };
+    }
+    case 'evidence_imported': {
+      const kind = s('evidence_kind') === 'image' ? 'frame' : 'spectrum';
+      const when = d.acquired_utc ? `acquired ${fmtTs(String(d.acquired_utc))}` : 'acquisition time not recorded';
+      const aligned = d.chart_link ? 'time aligned' : 'time alignment unknown';
+      return { label: `Saved ${kind}`, text: `${s('file')} (${s('source').replace(/_/g, ' ')}); ${when}; ${aligned}`, color: 'violet', link: (d.chart_link as string) || undefined, itemLink: s('open_link') || undefined };
+    }
+    case 'evidence_observation': {
+      const data = d.data as { x_px?: number; y_px?: number; position_cm1?: number } | undefined;
+      const what = d.observation === 'peak' ? `Peak marker ${(data?.position_cm1 ?? 0).toFixed(1)} cm⁻¹ (${s('status')}${d.assignment ? `: ${s('assignment')}` : ''})`
+        : `${d.observation === 'candidate_onset' ? 'Candidate onset' : 'Front position'} at x ${data?.x_px} px, y ${data?.y_px} px`;
+      return { label: 'Evidence observation', text: `${what} on ${s('file')}${d.note ? ` — ${s('note')}` : ''}`, color: 'grape', link: (d.chart_link as string) || undefined, itemLink: s('open_link') || undefined };
     }
     case 'review_note': return { label: 'Review note', text: s('text'), color: 'indigo' };
     case 'review_flag': return { label: 'Flagged for review', text: s('text'), color: 'orange' };

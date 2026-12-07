@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Stack, Title, Grid, Card, Button, Text } from '@mantine/core';
 import { VideoStream } from '../components/VideoStream';
 import { post } from '../utils/api';
+import { FrameEvidencePanel } from '../components/evidence/FrameEvidencePanel';
 
 interface Props {
   mode: string;
@@ -105,6 +106,10 @@ export function LiveImaging({ mode }: Props) {
           </Card>
         </Grid.Col>
       </Grid>
+
+      <Card withBorder p="md" data-testid="run-evidence-view">
+        <FrameEvidencePanel />
+      </Card>
     </Stack>
   );
 }
