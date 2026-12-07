@@ -1,6 +1,6 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
-  EvidenceObservation, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind } from '../types/portal';
+  EvidenceObservation, FrontResult, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind } from '../types/portal';
 
 const BASE = import.meta.env.VITE_API_URL || '';
 
@@ -71,6 +71,11 @@ export const portalApi = {
     call<{ observation: EvidenceObservation; duplicate: boolean; chart_link: string | null }>('POST', `/runs/${encodeURIComponent(key)}/observations`, body),
   reviewObservation: (key: string, id: number, body: { status: 'confirmed' | 'rejected'; assignment?: string }) =>
     call<{ observation: EvidenceObservation }>('POST', `/runs/${encodeURIComponent(key)}/observations/${id}/review`, body),
+  computeFront: (key: string, body: Omit<FrontAnalysisInputs, 'note'>) =>
+    call<{ result: FrontResult }>('POST', `/runs/${encodeURIComponent(key)}/front-analyses/compute`, body),
+  saveFront: (key: string, body: FrontAnalysisInputs & { request_id: string }) =>
+    call<{ analysis: SavedFrontAnalysis; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/front-analyses`, body),
+  frontAnalyses: (key: string) => call<{ analyses: SavedFrontAnalysis[] }>('GET', `/runs/${encodeURIComponent(key)}/front-analyses`),
   evidenceUrl: (key: string, path: string) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/evidence/file?path=${encodeURIComponent(path)}`,
   packageUrl: (key: string) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/package`,
 };

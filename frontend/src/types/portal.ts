@@ -177,3 +177,36 @@ export interface PlanTracking {
   tol_t: number; tol_p: number; time_basis: 'elapsed' | 'source_timestamp'; origin_x: number; origin_kind: 'run_start' | 'operator_aligned';
   source_revision: number | null; created_utc: string; stopped_utc: string | null; active: boolean;
 }
+
+export interface FrontPoint {
+  observation_id: number; evidence_id: string; frame_file: string; acquired_utc: string | null; t_s: number | null; x_px: number; y_px: number;
+  position_px: number; position_um: number | null; usable_time: boolean; in_fit: boolean; residual_px: number | null; residual_um: number | null;
+  exclusion_reason: string | null; calibration: EvidenceCalibration | null;
+}
+
+export interface FrontFit {
+  available: boolean; reason?: string; n?: number; v_px_s?: number; sigma_fit_px_s?: number; theil_sen_px_s?: number; intercept_px?: number;
+  resid_rms_px?: number; r2?: number | null; dof?: number; method?: string;
+}
+
+export interface FrontPhysical {
+  available: boolean; reasons?: string[]; v_um_s?: number; sigma_fit_um_s?: number; sigma_cal_um_s?: number; sigma_total_um_s?: number;
+  ci95_halfwidth_um_s?: number; um_per_px?: number; um_per_px_sigma?: number; calibration_reference?: string; direction?: string;
+}
+
+export interface FrontResult {
+  axis: { defined_by: 'image_x_default' | 'operator_points'; origin: { x_px: number; y_px: number }; direction: { x_px: number; y_px: number } };
+  time_zero: { source: string; observation_id?: number; evidence_id?: string; acquired_utc?: string | null; reason?: string };
+  interval: { t_from_s: number | null; t_to_s: number | null };
+  points: FrontPoint[]; shared_reference_declared: boolean; fit: FrontFit | null; physical: FrontPhysical | null;
+}
+
+export interface FrontAnalysisInputs {
+  mark_ids: number[]; onset_mark_id: number | null; axis: { origin: { x_px: number; y_px: number }; through: { x_px: number; y_px: number } } | null;
+  interval: { t_from_s?: number; t_to_s?: number } | null; shared_reference: boolean; note: string | null;
+}
+
+export interface SavedFrontAnalysis {
+  id: number; run_id: string | null; experiment_id: string; created_utc: string; actor: string | null; inputs: FrontAnalysisInputs; result: FrontResult;
+  computed_utc: string; open_link: string;
+}
