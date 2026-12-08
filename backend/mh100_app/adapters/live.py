@@ -83,8 +83,11 @@ class LiveLabviewCsvBridge(LiveSerialSensors):
     protocol = "poll LabVIEW file; canonical MH-100 channel column names; no hardware commands"
     channels = LiveSerialSensors.channels + ("t_hot_c", "t_coolant_in_c", "enclosure_dewpoint_c")
 
-    def __init__(self, path: str | Path, stale_file_after_s: float = 5.0):
+    def __init__(self, path: str | Path, stale_file_after_s: float = 5.0, extra_channels: tuple[str, ...] = ()):
         super().__init__()
+        # Extra canonical channels this export may also carry (e.g. the PHD ULTRA pump channels when LabVIEW
+        # owns the pump's COM port); the class-level tuple is not mutated.
+        self.channels = tuple(dict.fromkeys(type(self).channels + tuple(extra_channels)))
         self.path = Path(path)
         self.stale_file_after_s = stale_file_after_s
         self._header: list[str] = []

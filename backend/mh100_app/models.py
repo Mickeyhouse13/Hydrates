@@ -45,6 +45,9 @@ class Sample(BaseModel):
     kind: Kind
     quality: Quality = Quality.OK
     source: str = ""
+    # Host wall-clock (unix s) at which the reading was actually received from the instrument. Only set by
+    # adapters that poll a device (e.g. the pump); distinct from t_s (bus elapsed time of the sampling tick).
+    received_unix_s: float | None = None
 
 
 class TelemetryFrame(BaseModel):
