@@ -45,11 +45,11 @@ Done on `claude/controller-integration` (the findings above describe the code be
 - Both parsers fixed, with captured replies as test fixtures.
 - Controller writes one feed per device (`feed.py`), named with the web app's channel ids.
 - The web app reads the feeds (`adapters/controller_feed.py`); rows older than 10 s are marked stale.
-- Checked end to end with simulated devices only.
+- Checked end to end with simulated devices and with the real instruments (pump idle, 2026-12-08).
 
 Remaining:
 
-- Check the feeds with the real instruments.
+- Check the pump feed while the pump is running.
 - The Bronkhorst card still labels flow "instrument units (unconfirmed)" although the feed only passes g/h H2O.
 - `claude/webapp-browser` conflicts with main in `main.py`, `stage_api.py` and several frontend files.
 - Add future devices (ISCO, pressure DAQ) as one driver file plus one GUI tab each.
