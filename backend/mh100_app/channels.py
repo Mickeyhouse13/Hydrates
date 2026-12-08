@@ -58,10 +58,13 @@ CHANNELS: dict[str, ChannelDef] = {c.id: c for c in [
     ChannelDef(id="isco_co2_volume_ul", label="CO₂ pump volume", unit="µL", kind=Kind.MEASURED,
                description="Teledyne ISCO CO₂ feed pump remaining/dispensed volume read-back (pump-reported; which of the two is "
                            "unconfirmed). No driver yet."),
-    ChannelDef(id="bronkhorst_water_mass_flow", label="Bronkhorst water mass flow", unit="instrument units (unconfirmed)", kind=Kind.MEASURED,
-               description="INDEPENDENT measurement from a Bronkhorst meter, if one is installed on the water line. Distinct from the Harvard "
-                           "pump-reported rate (pump_rate_h2o_ul_min). No driver and installation unconfirmed: reports missing.",
-               uncertainty_note="model, unit, interface and installation unconfirmed"),
+    ChannelDef(id="bronkhorst_water_mass_flow", label="Bronkhorst water mass flow", unit="g/h", kind=Kind.MEASURED,
+               description="INDEPENDENT measurement from the Bronkhorst ML120 meter on the water line (read-only RS232 ProPar). Published "
+                           "in g/h only after the instrument's own capacity unit is read and recognised. Distinct from the Harvard "
+                           "pump-reported rate (pump_rate_h2o_ul_min). Missing unless MH100_LIVE_BRONKHORST_PORT is set.",
+               uncertainty_note="real-instrument reading and fluid/installation unverified"),
+    ChannelDef(id="bronkhorst_temperature_c", label="Bronkhorst sensor temperature", unit="°C", kind=Kind.MEASURED,
+               description="Meter-body temperature reported by the Bronkhorst ML120; not the reactor or fluid temperature."),
     ChannelDef(id="purge_slpm", label="N₂ purge", unit="sL/min", kind=Kind.MEASURED),
     ChannelDef(id="enclosure_dewpoint_c", label="Enclosure dew point", unit="°C", kind=Kind.MEASURED),
     ChannelDef(id="hydrate_status", label="Hydrate status (INFERRED)", unit="-", kind=Kind.INFERRED,

@@ -116,7 +116,9 @@ def _make_bus() -> TelemetryBus:
         # (pressure/flow), which stay honestly missing until a real DAQ is selected.
         from .adapters.te_log import LiveTELogReader, resolve_te_log_config, resolve_te_source
         from .adapters.phd_ultra import LivePhdUltraPump, resolve_pump_config
+        from .adapters.bronkhorst import LiveBronkhorst, resolve_bronkhorst_config
         pump_cfg = resolve_pump_config(os.environ, live=True)
+        bronk_cfg = resolve_bronkhorst_config(os.environ, live=True)
         te_log_cfg = resolve_te_log_config(os.environ, live=True)
         if te_log_cfg is not None and not te_log_cfg.checkpoint_path:      # resume after a backend restart from a saved cursor
             import dataclasses
@@ -133,6 +135,8 @@ def _make_bus() -> TelemetryBus:
             members.append(LiveTETemperatureController(port=LIVE_TE_CONTROLLER_PORT, protocol_family=LIVE_TE_CONTROLLER_PROTOCOL_FAMILY))
         if pump_cfg is not None:
             members.append(LivePhdUltraPump(pump_cfg.port, pump_cfg.baud))
+        if bronk_cfg is not None:
+            members.append(LiveBronkhorst(bronk_cfg.port, bronk_cfg.baud))
         sensors = LiveCompositeSensors(tuple(members))
         camera = (LiveImageDirectoryCamera(
             LIVE_CAMERA_IMAGE_DIR,
