@@ -112,6 +112,12 @@ export interface ReactorLocation { id: number; supersedes: number | null; supers
   spot_um?: number | null; channel?: string; evidence_id: string | null; open_link: string | null; note: string | null; stage_revision: string | null }
 export interface ReactorMapRecord { run_id: string | null; stage_revision: StageRevisionRef | null; coordinates: string; locations: ReactorLocation[] }
 
+export interface KineticsFitInput { analysis_id: number; run_id: string | null; interval: { t_from_s: number | null; t_to_s: number | null }; time_origin: unknown;
+  source_mode: string | null; pressure_mean_bar: number; subcooling_k: number; subcooling_basis: string; rate_um_s: number; rate_sigma_total_um_s: number | null;
+  predicted_um_s: number; residual_um_s: number }
+export interface KineticsFit { id?: number; created_utc?: string; actor?: string | null; model: string; response: string; x: string; label: string; pressure_range_bar: [number, number];
+  inputs: KineticsFitInput[]; result: { K: number; n: number; sigma_K: number; sigma_n: number; r_squared: number; n_points: number; used_measurement_uncertainty: boolean; source: string } }
+
 export type ObservationKind = 'candidate_onset' | 'front_position' | 'peak';
 
 export interface EvidenceObservation {
