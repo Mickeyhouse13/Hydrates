@@ -26,9 +26,10 @@ CHANNELS: dict[str, ChannelDef] = {c.id: c for c in [
     ChannelDef(id="t_coolant_in_c", label="Coolant inlet", unit="°C", kind=Kind.MEASURED),
     ChannelDef(id="tec_current_a", label="TEC current", unit="A", kind=Kind.MEASURED, description="controller read-back"),
     ChannelDef(id="q_ch4_sccm", label="Methane flow", unit="sccm (0 °C, 1 atm)", kind=Kind.MEASURED,
-               description="Teledyne ISCO 65DM syringe pump (methane) — read-back via serial; volumetric converted to sccm at STP"),
+               description="Methane flow (sccm at STP). SOURCE UNCONFIRMED: no verified instrument feeds this channel yet; the earlier assumption that an ISCO 65DM syringe pump supplies it is NOT supported (the lab's ISCO is a CO₂ feed pump)."),
     ChannelDef(id="q_h2o_ul_min", label="Water flow", unit="µL/min", kind=Kind.MEASURED,
-               description="Teledyne ISCO 65DM syringe pump (water) — read-back via serial"),
+               description="Water flow through the reactor. SOURCE UNCONFIRMED: no verified instrument feeds this channel yet; the earlier assumption that an ISCO 65DM syringe pump supplies it is NOT supported. Distinct from pump_rate_h2o_ul_min "
+               "(the Harvard PHD ULTRA's own report)."),
     ChannelDef(id="pump_rate_h2o_ul_min", label="Pump-reported water rate", unit="µL/min", kind=Kind.MEASURED,
                description="Harvard PHD ULTRA 4400 `status` read-back (fL/s converted); signed: + infuse, − withdraw. "
                            "The pump's own reported rate, NOT an independent measurement of flow through the capillary.",
@@ -41,6 +42,16 @@ CHANNELS: dict[str, ChannelDef] = {c.id: c for c in [
                description="Harvard PHD ULTRA 4400 `status` elapsed time"),
     ChannelDef(id="pump_received_unix_s", label="Pump last update (host receipt)", unit="s (unix)", kind=Kind.MEASURED,
                description="Host wall-clock time at which the last `status` reply was received"),
+    ChannelDef(id="isco_co2_pressure_bar", label="CO₂ pump pressure", unit="bar", kind=Kind.MEASURED,
+               description="Teledyne ISCO CO₂ feed pump (D-Series controller): the PUMP's own pressure read-back, NOT reactor pressure "
+                           "(p_up_bar/p_down_bar). Gauge/absolute basis unconfirmed. No driver yet: reports missing until the controller's "
+                           "PC interface is confirmed.",
+               uncertainty_note="pump-head model and controller connection unconfirmed"),
+    ChannelDef(id="isco_co2_rate_ul_min", label="CO₂ pump rate", unit="µL/min", kind=Kind.MEASURED,
+               description="Teledyne ISCO CO₂ feed pump flow read-back (pump-reported), not an independent flow measurement. No driver yet."),
+    ChannelDef(id="isco_co2_volume_ul", label="CO₂ pump volume", unit="µL", kind=Kind.MEASURED,
+               description="Teledyne ISCO CO₂ feed pump remaining/dispensed volume read-back (pump-reported; which of the two is "
+                           "unconfirmed). No driver yet."),
     ChannelDef(id="purge_slpm", label="N₂ purge", unit="sL/min", kind=Kind.MEASURED),
     ChannelDef(id="enclosure_dewpoint_c", label="Enclosure dew point", unit="°C", kind=Kind.MEASURED),
     ChannelDef(id="hydrate_status", label="Hydrate status (INFERRED)", unit="-", kind=Kind.INFERRED,
