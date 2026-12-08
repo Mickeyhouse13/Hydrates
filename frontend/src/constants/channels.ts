@@ -24,6 +24,7 @@ export const CHANNEL_UNITS: Record<string, string> = {
   isco_co2_pressure_bar: 'bar',
   isco_co2_rate_ul_min: 'µL/min',
   isco_co2_volume_ul: 'µL',
+  bronkhorst_water_mass_flow: 'instrument units (unconfirmed)',
   purge_slpm: 'sL/min',
   enclosure_dewpoint_c: '°C',
   hydrate_status: 'inferred',

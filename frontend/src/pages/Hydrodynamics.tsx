@@ -5,6 +5,7 @@ import { TimeChart } from '../components/TimeChart';
 import type { Series } from '../components/TimeChart';
 import { get } from '../utils/api';
 import { PumpMonitorCard } from '../components/PumpMonitorCard';
+import { BronkhorstCard, Co2PumpCard } from '../components/Co2AndFlowCards';
 import type { TelemetryFrame } from '../types';
 
 const GAS_SERIES: Series[] = [
@@ -77,6 +78,8 @@ export function Hydrodynamics({ frames }: Props) {
     <Stack gap="md">
       <Title order={3}>Hydrodynamics</Title>
       <PumpMonitorCard frame={frames.length ? frames[frames.length - 1] : null} />
+      <Co2PumpCard frame={frames.length ? frames[frames.length - 1] : null} />
+      <BronkhorstCard frame={frames.length ? frames[frames.length - 1] : null} />
 
       {/* Flow rates chart */}
       <Grid>
