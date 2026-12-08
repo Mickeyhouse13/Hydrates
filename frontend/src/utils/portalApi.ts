@@ -30,6 +30,12 @@ function compareQs(q: FrontCompareQuery): string {
   return `?${p.toString()}`;
 }
 
+export interface TeLogRow {
+  t_s: number | null; frame_wall_unix_s: number | null; receipt_unix_s: number | null; source_unix_s: number | null;
+  control_temperature_c: number; setpoint_c: number; quality: string | null; source: string | null;
+}
+export interface TemperatureLog { run_id: string | null; experiment_id: string; n_rows: number; rows: TeLogRow[]; note: string }
+
 export const portalApi = {
   list: (p: { q?: string; source?: string; status?: string } = {}) => {
     const qs = new URLSearchParams(Object.entries(p).filter(([, v]) => v) as [string, string][]).toString();
@@ -37,6 +43,7 @@ export const portalApi = {
   },
   record: (key: string) => call<{ record: PortalRecord }>('GET', `/runs/${encodeURIComponent(key)}`),
   telemetry: (key: string, offset = 0, limit = 500) => call<PortalTelemetry>('GET', `/runs/${encodeURIComponent(key)}/telemetry?offset=${offset}&limit=${limit}`),
+  temperatureLog: (key: string) => call<TemperatureLog>('GET', `/runs/${encodeURIComponent(key)}/temperature-log`),
   evidence: (key: string) => call<{ evidence: PortalEvidence[] }>('GET', `/runs/${encodeURIComponent(key)}/evidence`),
   timeline: (key: string) => call<{ timeline: TimelineItem[] }>('GET', `/runs/${encodeURIComponent(key)}/timeline`),
   addNote: (key: string, text: string, request_id: string) =>

@@ -11,6 +11,8 @@ export const CHANNEL_UNITS: Record<string, string> = {
   subcooling_est_k: 'K (estimated)',
   t_hot_c: '°C',
   t_coolant_in_c: '°C',
+  te_control_temp_c: '°C',
+  te_setpoint_c: '°C',
   tec_current_a: 'A',
   q_ch4_sccm: 'sccm (0 °C, 1 atm)',
   q_h2o_ul_min: 'µL/min',

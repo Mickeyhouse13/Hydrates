@@ -590,6 +590,18 @@ async def get_record(key: str):
     return {"record": _detail(exp, ctx)}
 
 
+@router.get("/runs/{key}/temperature-log")
+def run_temperature_log(key: str):
+    """Recorded TE-log readings (control-sensor temperature and setpoint) of this run, with source and receipt times."""
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    rows = _te_log_rows(exp.id)
+    return {"run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id, "n_rows": len(rows), "rows": rows,
+            "traces": {"control_temperature_c": "Control-sensor temperature", "setpoint_c": "Temperature setpoint"},
+            "note": "Control-sensor location is unconfirmed; not rail temperature."}
+
+
 @router.get("/runs/{key}/telemetry")
 async def get_telemetry(key: str, offset: int = Query(0, ge=0), limit: int = Query(PAGE_DEFAULT, ge=1, le=PAGE_MAX),
                         chart_points: int = Query(CHART_POINTS, ge=50, le=10000)):
@@ -908,6 +920,28 @@ def _pump_readings_csv(eid: str) -> bytes | None:
     return buf.getvalue().encode("utf-8") if n else None
 
 
+def _te_log_rows(eid: str | None) -> list[dict]:
+    """Control-sensor temperature + setpoint rows recorded with the run (TE Technology log), deduplicated per source reading."""
+    if not eid:
+        return []
+    path = _st()._exp_dir(eid) / "telemetry_samples.jsonl"
+    if not path.is_file():
+        return []
+    from .adapters.te_log import log_rows
+    return log_rows(_read_jsonl(path))
+
+
+def _te_log_csv(rows: list[dict]) -> bytes:
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    cols = ["t_s", "frame_wall_unix_s", "receipt_unix_s", "source_unix_s", "control_temperature_c", "setpoint_c", "quality", "source"]
+    w.writerow(["t_s", "frame_wall_unix_s", "backend_receipt_unix_s", "source_log_unix_s", "control_sensor_temperature_c",
+                "temperature_setpoint_c", "quality", "source"])
+    for r in rows:
+        w.writerow(["" if r[c] is None else r[c] for c in cols])
+    return buf.getvalue().encode("utf-8")
+
+
 def package_extras(eid: str) -> dict[str, bytes]:
     """Files added to the experiment evidence archive: run manifest, run record, samples, timeline and notes."""
     exp, ctx = _resolve(eid)
@@ -940,6 +974,9 @@ def package_extras(eid: str) -> dict[str, bytes]:
         add("run/samples.csv", "run_samples", buf.getvalue().encode("utf-8"))
     else:
         missing.append({"artifact": "run/samples.csv", "reason": tele["reason"]})
+    te_rows = _te_log_rows(exp.id)
+    if te_rows:
+        add("run/temperature_log.csv", "te_temperature_setpoint_log", _te_log_csv(te_rows))
     pump_csv = _pump_readings_csv(exp.id)
     if pump_csv is not None:
         add("run/pump_readings.csv", "pump_reported_readings", pump_csv)

@@ -48,6 +48,8 @@ class Sample(BaseModel):
     # Host wall-clock (unix s) at which the reading was actually received from the instrument. Only set by
     # adapters that poll a device (e.g. the pump); distinct from t_s (bus elapsed time of the sampling tick).
     received_unix_s: float | None = None
+    # Timestamp the SOURCE wrote for this reading (e.g. a log row), unix s UTC; None when the source has none or its zone is unverified.
+    source_unix_s: float | None = None
 
 
 class TelemetryFrame(BaseModel):
