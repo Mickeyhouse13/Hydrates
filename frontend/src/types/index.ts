@@ -12,6 +12,8 @@ export interface Sample {
   kind: Kind;
   quality: Quality;
   source: string;
+  /** Host wall-clock (unix s) at which a polled instrument's reading was received; absent for other channels. */
+  received_unix_s?: number | null;
 }
 
 export interface TelemetryFrame {

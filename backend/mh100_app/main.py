@@ -37,6 +37,9 @@ from .setup_api import router as setup_router
 from .run_control import router as run_control_router
 from .portal_api import router as portal_router
 from .evidence_api import router as evidence_router
+from .reactor_map_api import router as reactor_map_router
+from .kinetics_runs_api import router as kinetics_runs_router
+from .figure_runs_api import router as figure_runs_router
 from .front_analysis_api import router as front_router
 from . import security
 from .security import api_key_middleware, configured_api_key
@@ -69,7 +72,9 @@ LIVE_CAMERA_SIGMA_UM_PER_PX = os.environ.get("MH100_LIVE_CAMERA_SIGMA_UM_PER_PX"
 # Serial port the TE Technology controller's virtual COM port shows up on. Defaults to the repo's own
 # prior observation (COM9, docs/tec_integration_decision.md item 4) but is overridable since that
 # assignment can change across reboots/machines.
-LIVE_TE_CONTROLLER_PORT = os.environ.get("MH100_LIVE_TE_CONTROLLER_PORT", "COM9")
+# No default: the TE software on the ThinkCentre owns COM9, so a direct serial reader must be an explicit choice and is
+# mutually exclusive with the TE log reader (adapters/te_log.py::resolve_te_source).
+LIVE_TE_CONTROLLER_PORT = os.environ.get("MH100_LIVE_TE_CONTROLLER_PORT") or None
 # Which of the two candidate protocols (see LiveTETemperatureController's docstring, 2026-11-17 finding)
 # the physical controller actually speaks: "tc720" (USB, default) or "rs485" (TC-24-25-family, addressed).
 # This repo cannot determine which from software alone -- it's a one-glance physical check (nameplate, or
@@ -109,9 +114,26 @@ def _make_bus() -> TelemetryBus:
         # take priority over its still-stubbed versions of the same two channels (see
         # LiveCompositeSensors' docstring); LiveSerialSensors alone still owns the DAQ-only channels
         # (pressure/flow), which stay honestly missing until a real DAQ is selected.
-        sensors = LiveCompositeSensors((LiveLabviewCsvBridge(LIVE_DAQ_CSV_PATH) if LIVE_DAQ_CSV_PATH else LiveSerialSensors(),
-                                        LiveTETemperatureController(port=LIVE_TE_CONTROLLER_PORT,
-                                                                     protocol_family=LIVE_TE_CONTROLLER_PROTOCOL_FAMILY)))
+        from .adapters.te_log import LiveTELogReader, resolve_te_log_config, resolve_te_source
+        from .adapters.phd_ultra import LivePhdUltraPump, resolve_pump_config
+        pump_cfg = resolve_pump_config(os.environ, live=True)
+        te_log_cfg = resolve_te_log_config(os.environ, live=True)
+        if te_log_cfg is not None and not te_log_cfg.checkpoint_path:      # resume after a backend restart from a saved cursor
+            import dataclasses
+            os.makedirs(DATA_DIR, exist_ok=True)
+            te_log_cfg = dataclasses.replace(te_log_cfg, checkpoint_path=os.path.join(DATA_DIR, "te_log_checkpoint.json"))
+        te_source = resolve_te_source(os.environ, live=True)   # "log" | "serial" | None; both set is an error
+        members = [LiveLabviewCsvBridge(LIVE_DAQ_CSV_PATH)
+                   if LIVE_DAQ_CSV_PATH else LiveSerialSensors(),
+                   # With the TE software's log configured, the TE software owns COM9: never open the port here too.
+                   ]
+        if te_source == "log":
+            members.append(LiveTELogReader(te_log_cfg))
+        elif te_source == "serial":
+            members.append(LiveTETemperatureController(port=LIVE_TE_CONTROLLER_PORT, protocol_family=LIVE_TE_CONTROLLER_PROTOCOL_FAMILY))
+        if pump_cfg is not None:
+            members.append(LivePhdUltraPump(pump_cfg.port, pump_cfg.baud))
+        sensors = LiveCompositeSensors(tuple(members))
         camera = (LiveImageDirectoryCamera(
             LIVE_CAMERA_IMAGE_DIR,
             um_per_px=float(LIVE_CAMERA_UM_PER_PX) if LIVE_CAMERA_UM_PER_PX else None,
@@ -202,6 +224,9 @@ app.include_router(setup_router)
 app.include_router(run_control_router)
 app.include_router(portal_router)
 app.include_router(evidence_router)
+app.include_router(reactor_map_router)
+app.include_router(kinetics_runs_router)
+app.include_router(figure_runs_router)
 app.include_router(front_router)
 
 # Serve frontend build if present

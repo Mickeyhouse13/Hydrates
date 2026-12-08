@@ -79,6 +79,7 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const [params, updateParams] = useMonitorParams();
   const data = useMonitorData(source, ctxRun, params);
   const run = data.run;
+  const tracked = usePlanTracking(data.key);   // the plan saved WITH the run (server-stored); the page's rehearsal plan below is separate and local
   const [preset, setPreset] = useState<string>('paper');
   const [plan, setPlan] = useState<PlanStep[]>(PAPER_PLAN);
   const [running, setRunning] = useState(false);
@@ -101,11 +102,14 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const windowSamples = useMemo(() => (windowed ? samplesInRunWindow(source.samples, run) : source.samples), [windowed, source.samples, run]);
   const csvRec = useMemo<Rec[]>(() => {
     if (review) {                                                  // a saved run opened from the portal: its own record, not the active source
+      const tr = tracked.tracking;                                 // setpoints come from the plan SAVED with the run, never the page's plan
+      const savedPlan = tr ? tr.plan.map((s) => ({ ...s, note: s.note ?? '' })) : null;
+      const sameAxis = tr ? (tr.time_basis === 'source_timestamp' ? 'timestamp' : 'elapsed') === data.basis : false;
       return data.points.filter((pt) => pt.tC !== null && pt.pBar !== null).map((pt) => {
         const e = (pt.elapsedS ?? 0) / 60;
-        const spn = setpointAt(plan, e);
+        const spn = savedPlan && tr && sameAxis ? setpointAt(savedPlan, (pt.x - tr.origin_x) / 60) : null;
         return { wall: pt.obsMs ?? 0, elapsedMin: e, running: true, tC: pt.tC!, pBar: pt.pBar!, spT: spn?.tC ?? null, spP: spn?.pBar ?? null,
-          stepName: spn ? plan[spn.stepIndex].name : '', runId: run?.run_id ?? null, rev: pt.rev, x: pt.x, obsMs: pt.obsMs };
+          stepName: spn && savedPlan ? savedPlan[spn.stepIndex].name : '', runId: run?.run_id ?? null, rev: pt.rev, x: pt.x, obsMs: pt.obsMs };
       });
     }
     if (!isCsv) return [];
@@ -117,7 +121,7 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
         pBar: x.upstream_pressure_bar, spT: spn?.tC ?? null, spP: spn?.pBar ?? null, stepName: spn ? plan[spn.stepIndex].name : '', runId: null, rev: x.config_revision,
         x: xs[i]?.x ?? null, obsMs: xs[i]?.obsMs ?? null };
     });
-  }, [review, isCsv, data.points, windowSamples, plan, run]);
+  }, [review, isCsv, data.points, data.basis, windowSamples, plan, run, tracked.tracking]);
   const planRef = useRef(plan);
   useEffect(() => { planRef.current = plan; });
   const reviewRef = useRef(review);
@@ -176,7 +180,6 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const inZone = eqOk && tC !== null && pBar !== null ? pBar > peqBar(tC) : null;
   const basis: Basis = data.basis;
   // The plan the operator explicitly tracks for this run (server-stored). The rehearsal clock above is separate and local.
-  const tracked = usePlanTracking(data.key);
   const { canWrite } = useAuth();
   const trackCmp = useMemo(() => comparePlan(tracked.tracking, data.points, basis, data.pressureBasis), [tracked.tracking, data.points, basis, data.pressureBasis]);
   const [trackMsg, setTrackMsg] = useState<string | null>(null);
@@ -252,13 +255,20 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
 
   const exportCsv = () => {
     const planName = { paper: 'Yin 2018 (7 steps)', capillary: 'Capillary demo', custom: 'Custom' }[preset] ?? preset;
-    const csv = buildTrajectoryCsv(series, {
-      mode, planName, plan, tolTK: tolT, tolPBar: tolP, speed,
+    const tr = tracked.tracking;
+    // A saved run exports ITS OWN plan, tolerances, source revision and pressure basis, whatever plan the page holds or source is active now.
+    const csv = review && run ? buildTrajectoryCsv(series, {
+      mode: 'SAVED_RUN', planName: tr ? (tr.plan_name ?? 'unnamed plan') : 'none saved with this run', plan: tr ? tr.plan.map((s) => ({ ...s, note: s.note ?? '' })) : [],
+      tolTK: tr?.tol_t ?? null, tolPBar: tr?.tol_p ?? null, speed: null, subcooling: data.pressureBasis === 'absolute',
+      source: { runId: run.run_id, experimentId: run.experiment_id ?? null, mode: data.sourceMode ?? run.source.mode, revision: run.source.bound_revision,
+        filename: run.source.filename, pressureBasis: data.pressureBasis ?? run.source.pressure_basis },
+    }) : buildTrajectoryCsv(series, {
+      mode, planName, plan, tolTK: tolT, tolPBar: tolP, speed, subcooling: eqOk,
       source: { runId, experimentId: run?.experiment_id ?? null, mode: source.mode ?? 'NONE', revision: source.revision, filename: source.filename, pressureBasis: source.active?.config.pressure_basis ?? null },
     });
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     const a = document.createElement('a');
-    a.href = url; a.download = `pt_trajectory_${mode.toLowerCase()}.csv`; a.click();
+    a.href = url; a.download = review && run ? `pt_trajectory_${run.run_id}.csv` : `pt_trajectory_${mode.toLowerCase()}.csv`; a.click();
     URL.revokeObjectURL(url);
   };
 

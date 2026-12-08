@@ -20,7 +20,9 @@ from .identity import current_actor
 
 router = APIRouter(prefix="/api/portal")
 
-OBSERVATION_KINDS = {"candidate_onset": "image", "front_position": "image", "peak": "raman"}
+OBSERVATION_KINDS = {"candidate_onset": "image", "front_position": "image", "peak": "raman", "flow_regime": "image"}
+# What the operator SAW in a saved frame (or over an interval). Deliberately separate from the Taylor-flow calculator's model prediction.
+FLOW_REGIMES = ("taylor_slug", "bubbly", "slug", "annular", "stratified", "single_phase_liquid", "single_phase_gas", "other")
 PEAK_STATUSES = ("manual", "suggested", "confirmed", "rejected")
 
 
@@ -351,7 +353,23 @@ async def add_observation(key: str, body: dict = Body(...)):
         return pa._err("evidence_not_found", f"{body.get('evidence_id')!r} is not a saved {OBSERVATION_KINDS[kind]} of this run.")
     note = (str(body.get("note") or "").strip()[:1000]) or None
     try:
-        if kind in ("candidate_onset", "front_position"):
+        if kind == "flow_regime":
+            regime = str(body.get("regime") or "")
+            if regime not in FLOW_REGIMES:
+                raise ImportError_("invalid_observation", f"regime must be one of {', '.join(FLOW_REGIMES)}.", 422)
+            interval = None
+            if body.get("t_from_s") is not None or body.get("t_to_s") is not None:
+                a, b = _num(body.get("t_from_s"), "t_from_s"), _num(body.get("t_to_s"), "t_to_s")
+                if not (b > a >= 0):
+                    raise ImportError_("invalid_observation", "The interval must satisfy 0 <= t_from_s < t_to_s (seconds on the run's elapsed axis).", 422)
+                interval = {"t_from_s": a, "t_to_s": b, "time_basis": "elapsed"}
+            mp = body.get("model_prediction")
+            data = {"regime": regime, "scope": "interval" if interval else "frame", "interval": interval, "label": "observed",
+                    # the calculator's prediction, if the operator carried it over, stays labelled as a MODEL result
+                    "model_prediction": ({"regime": str(mp.get("regime") or "")[:80], "basis": str(mp.get("basis") or "")[:200], "label": "model result"}
+                                         if isinstance(mp, dict) and mp.get("regime") else None)}
+            status = "operator_observed"
+        elif kind in ("candidate_onset", "front_position"):
             dims = item.get("dimensions")
             if not dims:
                 w = h = None
@@ -405,3 +423,81 @@ async def review_observation(key: str, obs_id: int, body: dict = Body(...)):
     if row is None:
         return pa._err("observation_not_found", f"No peak marker {obs_id} on this run.")
     return {"observation": pa._observation_view(row, ctx["run_id"] if ctx else exp.id)}
+
+
+# ---------------------------------------------------------------------------
+# Residence-time estimates (Hydrodynamics): geometry + flow sources + assumptions, saved with the run
+# ---------------------------------------------------------------------------
+
+import math as _math
+
+FLOW_SOURCES = ("pump_reported", "measured", "manual", "model")
+
+
+def _pos(body: dict, name: str, hi: float | None = None) -> float:
+    v = _num(body.get(name), name)
+    if not (v > 0) or (hi is not None and v > hi):
+        raise ImportError_("invalid_estimate", f"{name} must be positive" + (f" and at most {hi}" if hi else "") + ".", 422)
+    return v
+
+
+def _residence_view(row: dict, key: str) -> dict:
+    return {"id": row["id"], "run_id": row["run_id"], "created_utc": row["created_utc"], "actor": row["actor"], **row["payload"]}
+
+
+@router.get("/runs/{key}/residence-estimates")
+async def list_residence_estimates(key: str):
+    exp, ctx, bad = _run_or_404(key)
+    if bad:
+        return bad
+    rk = ctx["run_id"] if ctx else exp.id
+    return {"run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id,
+            "estimates": [_residence_view(r, rk) for r in pa._st().list_residence_estimates(exp.id)]}
+
+
+@router.post("/runs/{key}/residence-estimates")
+async def add_residence_estimate(key: str, body: dict = Body(...)):
+    """residence time = V / Q for each flow source the operator names. V = pi (d/2)^2 L + dead volume. The estimate stores the
+    geometry, every flow source with where it came from, the assumptions (operator text), and the result; the result is a
+    simple plug-flow volume/flow estimate, NOT a measurement, and uncertainty is propagated only from the sigmas supplied."""
+    exp, ctx, bad = _run_or_404(key, body)
+    if bad:
+        return bad
+    try:
+        d_um, l_mm = _pos(body, "inner_diameter_um", 5000), _pos(body, "length_mm", 5000)
+        dead_ul = _num(body.get("dead_volume_ul") or 0, "dead_volume_ul")
+        if dead_ul < 0:
+            raise ImportError_("invalid_estimate", "dead_volume_ul cannot be negative.", 422)
+        sd, sl = (_num(body.get(n) or 0, n) for n in ("sigma_inner_diameter_um", "sigma_length_mm"))
+        srcs = body.get("flow_sources")
+        if not isinstance(srcs, list) or not srcs:
+            raise ImportError_("invalid_estimate", "At least one flow source is needed.", 422)
+        assumptions = [str(a).strip()[:300] for a in (body.get("assumptions") or []) if str(a).strip()]
+        if not assumptions:
+            raise ImportError_("assumptions_required", "State the assumptions behind the estimate (for example single-phase plug flow, no dead volume other than that entered).", 422)
+        vol = _math.pi * (d_um / 2000.0) ** 2 * l_mm + dead_ul          # mm^3 == uL
+        rel_v = _math.hypot(2 * sd / d_um, sl / l_mm)
+        results = []
+        for s in srcs:
+            if not isinstance(s, dict):
+                raise ImportError_("invalid_estimate", "Each flow source must be an object.", 422)
+            src = str(s.get("source") or "")
+            if src not in FLOW_SOURCES:
+                raise ImportError_("invalid_estimate", f"flow source 'source' must be one of {', '.join(FLOW_SOURCES)}.", 422)
+            q = _pos(s, "q_ul_min")
+            sq = _num(s.get("sigma_q_ul_min") or 0, "sigma_q_ul_min")
+            t = vol / q * 60.0
+            results.append({"label": str(s.get("label") or "")[:80], "source": src, "channel": (str(s.get("channel") or "")[:80] or None),
+                            "q_ul_min": q, "sigma_q_ul_min": sq or None, "residence_time_s": t,
+                            "sigma_residence_time_s": t * _math.hypot(rel_v if not dead_ul else 0.0, sq / q) if (sd or sl or sq) else None,
+                            "note": "pump-reported flow, not an independent measurement" if src == "pump_reported" else None})
+    except ImportError_ as e:
+        return _fail(e)
+    payload = {"geometry": {"inner_diameter_um": d_um, "length_mm": l_mm, "dead_volume_ul": dead_ul, "volume_ul": vol,
+                            "sigma_inner_diameter_um": sd or None, "sigma_length_mm": sl or None},
+               "flow_sources": results, "assumptions": assumptions, "method": "plug-flow volume / volumetric flow",
+               "label": "estimate (model), not a measurement", "note": (str(body.get("note") or "").strip()[:500] or None),
+               "stage_revision": (ctx["meta"].get("stage_revision") or {}).get("id") if ctx else None}
+    row, created = pa._st().add_residence_estimate(exp.id, ctx["run_id"] if ctx else None, payload, str(body.get("request_id") or "") or None)
+    rk = ctx["run_id"] if ctx else exp.id
+    return JSONResponse({"estimate": _residence_view(row, rk), "duplicate": not created}, status_code=201 if created else 200)

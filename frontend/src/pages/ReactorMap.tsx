@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Stack, Title, Text, Card, Group, Badge, NumberInput, SegmentedControl, Slider, Alert, Grid, Loader, Button } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
+import { RunStageMap } from '../components/RunStageMap';
 import { Heatmap } from '../components/Heatmap';
 import { PAPER_STEP_F1, simulateMap, type MapResult } from '../utils/sandHydrateModel';
 
@@ -15,7 +16,7 @@ const FIELDS: { value: Field; label: string; unit: string }[] = [
   { value: 'sG', label: 'Gas S_G', unit: '–' },
 ];
 
-export function ReactorMap() {
+export function ReactorMap({ runKey = null }: { runKey?: string | null }) {
   const [fa, setFa] = useState<number>(1.0);
   const [kEff, setKEff] = useState<number>(2.5);
   const [hours, setHours] = useState<number>(6);
@@ -55,6 +56,8 @@ export function ReactorMap() {
         <Title order={2}>Reactor Map</Title>
         <Badge color="orange" variant="light">SIMULATED · coarse 2-D model</Badge>
       </Group>
+      <RunStageMap runKey={runKey} />
+      <Title order={4}>Simulated sand-reactor model (separate from the run record above)</Title>
       <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="Qualitative only">
         18 × 32 axisymmetric grid of the 102 mm × 120 mm Yin et al. (2018) sand reactor during Step F1 (cooling from 288 K to 274.5 K).
         Uniform pressure, wall-cooled boundaries, local kinetics. It will not reproduce the paper's TOUGH+Hydrate fields exactly; it shows the

@@ -67,17 +67,17 @@ export default function App() {
             <Route index element={<Overview frames={legacyFrames} mode={mode} run={runCtx.run} source={source} transport={transport} />} />
             <Route path="/imaging" element={<LiveImaging mode={mode} />} />
             <Route path="/raman" element={<Raman />} />
-            <Route path="/hydrodynamics" element={<Hydrodynamics frames={legacyFrames} />} />
+            <Route path="/hydrodynamics" element={<Hydrodynamics frames={legacyFrames} runKey={runCtx.run?.run_id ?? null} />} />
             <Route path="/hydrate" element={<HydrateGrowth frames={legacyFrames} />} />
             <Route path="/thermal" element={<ThermalPressure frames={legacyFrames} source={source} run={runCtx.run} />} />
             <Route path="/experiments" element={<Experiments />} />
             <Route path="/experiments/:key" element={<Experiments />} />
             <Route path="/protocols" element={<RunControl ctx={runCtx} source={source} frames={legacyFrames} mode={mode} />} />
             <Route path="/comparison" element={<MethodComparison />} />
-            <Route path="/kinetics" element={<KineticsStudio />} />
+            <Route path="/kinetics" element={<KineticsStudio runKey={runCtx.run?.run_id ?? null} />} />
             <Route path="/pt-trajectory" element={<PTTrajectory source={source} runId={runCtx.run?.run_id ?? null} run={runCtx.run} mode={mode} />} />
-            <Route path="/formation" element={<FormationKinetics />} />
-            <Route path="/reactor-map" element={<ReactorMap />} />
+            <Route path="/formation" element={<FormationKinetics runKey={runCtx.run?.run_id ?? null} />} />
+            <Route path="/reactor-map" element={<ReactorMap runKey={runCtx.run?.run_id ?? null} />} />
             <Route path="/stage" element={<StageFiles />} />
             <Route path="/setup" element={<InstrumentSetup mode={mode} source={source} transport={transport} />} />
             <Route path="/status" element={<SystemStatus />} />

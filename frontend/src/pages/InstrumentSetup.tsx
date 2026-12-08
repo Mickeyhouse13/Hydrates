@@ -446,7 +446,7 @@ export function InstrumentSetup({ mode: appMode, source, transport }: Props) {
                 </Table.Tbody>
               </Table>
               <Text size="xs" c="dimmed">
-                Existing laboratory hardware (owner-confirmed, not individually verified): 2× Teledyne ISCO 65DM pumps, Equilibar ZF1SNN8 BPR,
+                Existing laboratory hardware (owner-confirmed, not individually verified): a Teledyne ISCO CO₂ feed pump (D-Series controller; head model unconfirmed), Equilibar ZF1SNN8 BPR,
                 2× WIKA A-10 transducers, NI cDAQ-9171, HORIBA LabRAM HR Evolution (LabSpec 6), TE Technology controller. See config/equipment.yaml.
               </Text>
             </Stack>
