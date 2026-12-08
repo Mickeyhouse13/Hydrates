@@ -141,8 +141,8 @@ def test_recorded_rows_dedupe_and_package_csv_matches_source(tmp_path, monkeypat
     rows = portal_api._te_log_rows("x")
     assert [r["control_temperature_c"] for r in rows] == [24.7, 24.8]                    # the repeated reading is one row
     lines = portal_api._te_log_csv(rows).decode().splitlines()
-    assert lines[0].startswith("t_s,frame_wall_unix_s,backend_receipt_unix_s,source_log_unix_s,source_log_timestamp_text,control_sensor_temperature_c")
-    assert lines[2].split(",")[3:7] == ["105.0", "", "24.8", "10.0"] and len(lines) == 3
+    assert lines[0].startswith("event,t_s,frame_wall_unix_s,backend_receipt_unix_s,source_log_unix_s,source_log_timestamp_text,control_sensor_temperature_c")
+    assert lines[2].split(",")[4:8] == ["105.0", "", "24.8", "10.0"] and len(lines) == 3
     assert portal_api.run_temperature_log is not None
 
 
@@ -187,8 +187,8 @@ async def test_rows_written_between_polls_are_all_recorded_exactly_once_and_surv
     rows = portal_api._te_log_rows("x")                        # "reopen the run"
     assert [x["control_temperature_c"] for x in rows] == [20.0, 20.5, 31.0, 29.0, 21.0, 20.2]   # the 31.0 excursion is kept, each once
     csv_lines = portal_api._te_log_csv(rows).decode().splitlines()                                   # "export"
-    assert len(csv_lines) == 7 and [l.split(",")[5] for l in csv_lines[1:]] == ["20.0", "20.5", "31.0", "29.0", "21.0", "20.2"]
-    assert csv_lines[3].split(",")[4] == "2023-11-14T22:15:02"                                       # original log timestamp text kept
+    assert len(csv_lines) == 7 and [l.split(",")[6] for l in csv_lines[1:]] == ["20.0", "20.5", "31.0", "29.0", "21.0", "20.2"]
+    assert csv_lines[3].split(",")[5] == "2023-11-14T22:15:02"                                       # original log timestamp text kept
 
 
 @pytest.mark.asyncio
@@ -207,7 +207,8 @@ async def test_unmatched_last_row_after_file_replace_flags_a_possible_gap(tmp_pa
     await r.read(1.0)
     f.write_text(HEADER + row("2023-11-14T22:20:00", 15.0) + row("2023-11-14T22:20:01", 15.5))
     out = await r.read(2.0)
-    assert [x["temp"] for x in out[T.CH_CONTROL].rows] == [15.0, 15.5] and r.possible_gap and "gap" in r.status(0.0).detail
+    evs = out[T.CH_CONTROL].rows
+    assert evs[0]["event"] == "gap" and [x["temp"] for x in evs[1:]] == [15.0, 15.5] and r.possible_gap and "gap" in r.status(0.0).detail
 
 def test_te_log_and_direct_serial_are_mutually_exclusive_and_serial_has_no_default_port():
     log = {"MH100_LIVE_TE_LOG_PATH": "x"}
@@ -219,3 +220,42 @@ def test_te_log_and_direct_serial_are_mutually_exclusive_and_serial_has_no_defau
         T.resolve_te_source({**log, "MH100_LIVE_TE_CONTROLLER_PORT": "COM9"}, live=True)
     import mh100_app.main as m
     assert m.LIVE_TE_CONTROLLER_PORT is None or "MH100_LIVE_TE_CONTROLLER_PORT" in __import__("os").environ
+
+
+@pytest.mark.asyncio
+async def test_a_batch_larger_than_the_per_poll_cap_drains_across_polls_without_losing_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(T, "MAX_ROWS_PER_POLL", 3)
+    r, f, *_ = make(tmp_path, HEADER + row("2023-11-14T22:15:00", 20.0))
+    await r.read(0.0)
+    with open(f, "a") as fh:
+        for i in range(1, 11):
+            fh.write(row(f"2023-11-14T22:15:{i:02d}", 20.0 + i))
+    got = []
+    for k in range(1, 6):                                                    # live value is the newest from the first poll on
+        out = await r.read(float(k))
+        assert out[T.CH_CONTROL].value == 30.0
+        got += [x["temp"] for x in out[T.CH_CONTROL].rows]
+    assert got == [20.0 + i for i in range(1, 11)] and not r.possible_gap     # all 10 rows, in order, exactly once
+
+
+@pytest.mark.asyncio
+async def test_a_replaced_shorter_file_saves_a_visible_gap_event_in_the_record_and_export(tmp_path, monkeypatch):
+    from mh100_app import portal_api
+    big = HEADER + "".join(row(f"2023-11-14T22:15:{i:02d}", 20.0 + i) for i in range(10))
+    r, f, *_ = make(tmp_path, big)
+    frames = []
+    for t in (1.0, 2.0, 3.0):
+        if t == 2.0:
+            f.write_text(HEADER + row("2023-11-14T22:30:00", 12.0))            # shorter replacement: continuity cannot be shown
+        out = await r.read(t)
+        frames.append({"t_s": t, "sampled_wall_unix_s": t, "values": {k: v.model_dump() for k, v in out.items()}})
+    (tmp_path / "telemetry_samples.jsonl").write_text("\n".join(json.dumps(x) for x in frames) + "\n")
+    class St:
+        def _exp_dir(self, eid): return tmp_path
+    monkeypatch.setattr(portal_api, "_st", lambda: St())
+    events = portal_api._te_log_rows("x")
+    kinds = [e["event"] for e in events]
+    assert kinds.count("gap") == 1 and kinds.index("gap") < kinds.index("row", 1)           # gap sits before the new file's rows
+    assert [e["control_temperature_c"] for e in events if e["event"] == "row"] == [29.0, 12.0] and r.restarts == 1
+    lines = portal_api._te_log_csv(events).decode().splitlines()
+    assert any(l.startswith("gap,") and "continuity" in l for l in lines)                      # visible in the export

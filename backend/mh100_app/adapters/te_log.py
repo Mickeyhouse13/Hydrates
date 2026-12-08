@@ -16,6 +16,7 @@ Behaviour:
 from __future__ import annotations
 
 import math
+from collections import deque
 import os
 import time
 from dataclasses import dataclass
@@ -31,6 +32,7 @@ CH_SETPOINT = "te_setpoint_c"
 TE_LOG_CHANNELS = (CH_CONTROL, CH_SETPOINT)
 TAIL_BYTES = 64 * 1024
 MAX_ROWS_PER_POLL = 2000
+MAX_PENDING = 200_000
 DELIMITERS = (",", "\t", ";")
 
 
@@ -129,6 +131,8 @@ class LiveTELogReader(SensorAdapter):
         self._cur: dict | None = None        # latest row: values, source_unix_s, received_unix_s, seen_mono
         self.restarts = 0
         self.possible_gap = False
+        self.gaps = 0
+        self._pending: deque = deque()
         self.last_error: str | None = None
         self.clock_discrepancy_s: float | None = None
 
@@ -165,7 +169,7 @@ class LiveTELogReader(SensorAdapter):
             if col not in header:
                 raise ValueError(f"configured column {col!r} not in log header {header}")
         if self._header is not None and (header != self._header or st.st_size < self._size):
-            self.restarts += 1; self._cur = None; self._row_key = None
+            self.restarts += 1                                              # continuity is judged by _new_rows (gap event), not cleared here
         self._header, self._size = header, st.st_size
         ti, ci, si = (header.index(c) for c in (self.cfg.time_col, self.cfg.temp_col, self.cfg.setpoint_col))
         rows: list[dict] = []
@@ -195,30 +199,46 @@ class LiveTELogReader(SensorAdapter):
             self._connected = False
             return {ch: missing_sample(t_s, ch, self.source) for ch in self.channels} if self._cur is None else self._samples(t_s)
         self._connected = True
-        if row is not None:
-            key = (row["time_text"], row["temp"], row["setpoint"])
-            if key != self._row_key:                                        # a new row (duplicates are not re-counted)
-                recv = self._wall()
-                new = self._new_rows(rows)
-                self._row_key = key
-                self._cur = {**row, "received_unix_s": recv, "seen_mono": self._clock(),
-                             "rows": [{**r, "receipt_unix_s": recv} for r in new[-MAX_ROWS_PER_POLL:]]}
+        recv = self._wall()
+        if rows:
+            latest = rows[-1]
+            new = self._new_rows(rows, recv)                                # data rows and/or a gap event, oldest first
+            self._row_key = (latest["time_text"], latest["temp"], latest["setpoint"])
+            self._pending.extend(new)
+            if len(self._pending) > MAX_PENDING:                            # backlog beyond any sane size: say so, never drop silently
+                dropped = len(self._pending) - MAX_PENDING
+                for _ in range(dropped):
+                    self._pending.popleft()
+                self._pending.appendleft(self._gap(recv, f"backlog overflow: {dropped} oldest unrecorded rows were discarded"))
+            if self._cur is None or new:
+                self._cur = {**latest, "received_unix_s": recv, "seen_mono": self._clock(), "rows": []}
                 self.last_update_s = t_s
-            else:
-                self._cur["rows"] = []                                      # nothing new this poll
+        if self._cur is not None:
+            # Drain across polls: the per-poll cap limits work, it never discards rows.
+            batch = [self._pending.popleft() for _ in range(min(MAX_ROWS_PER_POLL, len(self._pending)))]
+            self._cur["rows"] = batch
         return self._samples(t_s)
 
-    def _new_rows(self, rows: list[dict]) -> list[dict]:
-        """Complete rows after the last one already reported. First poll / no match: only the latest row (a backend restart
-        or a replaced file must not replay history; the export also collapses repeats)."""
+    @staticmethod
+    def _gap(recv: float, note: str) -> dict:
+        return {"event": "gap", "note": note, "receipt_unix_s": recv}
+
+    def _new_rows(self, rows: list[dict], recv: float) -> list[dict]:
+        """Complete rows after the last one already reported. First poll: only the latest row (a backend restart must not
+        replay history; the export also collapses repeats). If the last reported row cannot be found (file replaced, or more
+        rows than the tail window), continuity cannot be proven: a gap event is saved ahead of the rows that ARE available."""
+        stamp = lambda r: {**r, "event": "row", "receipt_unix_s": recv}
         if self._row_key is None:
-            return rows[-1:]
+            return [stamp(r) for r in rows[-1:]]
         keys = [(r["time_text"], r["temp"], r["setpoint"]) for r in rows]
         for i in range(len(keys) - 1, -1, -1):
             if keys[i] == self._row_key:
-                return rows[i + 1:]
-        self.possible_gap = True                                            # last reported row not in the window: restart or overflow
-        return rows
+                return [stamp(r) for r in rows[i + 1:]]
+        self.possible_gap = True
+        self.gaps += 1
+        return [self._gap(recv, "log replaced or rewritten, or more rows than the read window: continuity with the previously "
+                                "recorded rows could not be established; rows between may be missing")] + [stamp(r) for r in rows]
+
     def _samples(self, t_s) -> dict[str, Sample]:
         c = self._cur
         if c is None:
@@ -255,23 +275,36 @@ class LiveTELogReader(SensorAdapter):
         return InstrumentStatus(**{**st.model_dump(), "detail": "; ".join(bits)})
 
 
-def log_rows(frames: list[dict]) -> list[dict]:
-    """Recorded frames -> one row per distinct source row. Uses every row a frame carries (`rows`), falls back to the frame's
-    latest value for records made before that existed; the same source row is never listed twice."""
+def log_events(frames: list[dict]) -> list[dict]:
+    """Recorded frames -> data rows and gap events in recorded order. Each distinct source row is listed once; records made
+    before `rows` existed fall back to the frame's latest value."""
     out, seen = [], set()
     for f in frames:
         v = f.get("values") or {}
         c, s = v.get(CH_CONTROL), v.get(CH_SETPOINT)
-        if not isinstance(c, dict) or not isinstance(s, dict) or c.get("value") is None or s.get("value") is None:
+        if not isinstance(c, dict) or not isinstance(s, dict):
             continue
-        items = c.get("rows") if c.get("rows") is not None else [{"time_text": None, "temp": c["value"], "setpoint": s["value"], "source_unix_s": c.get("source_unix_s"),
-                                   "receipt_unix_s": c.get("received_unix_s")}]
+        items = c.get("rows")
+        if items is None:
+            if c.get("value") is None or s.get("value") is None:
+                continue
+            items = [{"event": "row", "time_text": None, "temp": c["value"], "setpoint": s["value"],
+                      "source_unix_s": c.get("source_unix_s"), "receipt_unix_s": c.get("received_unix_s")}]
         for r in items:
+            base = {"t_s": f.get("t_s"), "frame_wall_unix_s": f.get("sampled_wall_unix_s"), "receipt_unix_s": r.get("receipt_unix_s"),
+                    "quality": c.get("quality"), "source": c.get("source")}
+            if r.get("event") == "gap":
+                out.append({**base, "event": "gap", "note": r.get("note"), "source_unix_s": None, "source_time_text": None,
+                            "control_temperature_c": None, "setpoint_c": None})
+                continue
             key = (r.get("time_text"), r.get("source_unix_s"), r["temp"], r["setpoint"], None if r.get("time_text") else r.get("receipt_unix_s"))
             if key in seen:
                 continue
             seen.add(key)
-            out.append({"t_s": f.get("t_s"), "frame_wall_unix_s": f.get("sampled_wall_unix_s"), "receipt_unix_s": r.get("receipt_unix_s"),
-                        "source_unix_s": r.get("source_unix_s"), "source_time_text": r.get("time_text"),
-                        "control_temperature_c": r["temp"], "setpoint_c": r["setpoint"], "quality": c.get("quality"), "source": c.get("source")})
+            out.append({**base, "event": "row", "note": None, "source_unix_s": r.get("source_unix_s"), "source_time_text": r.get("time_text"),
+                        "control_temperature_c": r["temp"], "setpoint_c": r["setpoint"]})
     return out
+
+
+def log_rows(frames: list[dict]) -> list[dict]:
+    return [e for e in log_events(frames) if e["event"] == "row"]

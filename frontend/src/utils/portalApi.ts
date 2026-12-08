@@ -34,7 +34,8 @@ export interface TeLogRow {
   t_s: number | null; frame_wall_unix_s: number | null; receipt_unix_s: number | null; source_unix_s: number | null;
   source_time_text?: string | null; control_temperature_c: number; setpoint_c: number; quality: string | null; source: string | null;
 }
-export interface TemperatureLog { run_id: string | null; experiment_id: string; n_rows: number; rows: TeLogRow[]; note: string }
+export interface TeLogGap { t_s: number | null; receipt_unix_s: number | null; note: string | null }
+export interface TemperatureLog { run_id: string | null; experiment_id: string; n_rows: number; rows: TeLogRow[]; gaps?: TeLogGap[]; note: string }
 
 export const portalApi = {
   list: (p: { q?: string; source?: string; status?: string } = {}) => {
