@@ -1,27 +1,8 @@
 /** Small time chart for the Lab Controller pages: the last N minutes, with real gaps where there was no valid reading. */
 
-export interface LabSeries { label: string; color: string; dashed?: boolean; values: (number | null)[] }
+import { bounds, linePath, type LabSeries } from './chartMath';
 
 const W = 1000, H = 190, LEFT = 56, RIGHT = 16, TOP = 8, BOTTOM = 22;
-
-export function bounds(series: LabSeries[]): [number, number] {
-  const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
-  if (!all.length) return [-1, 1];
-  const lo = Math.min(...all), hi = Math.max(...all);
-  const pad = (hi - lo) * 0.15 || Math.max(Math.abs(hi) * 0.2, 1);
-  return [lo - pad, hi + pad];
-}
-
-/** SVG path that lifts the pen over every missing reading. */
-export function linePath(values: (number | null)[], x: (i: number) => number, y: (v: number) => number): string {
-  let d = '', down = false;
-  values.forEach((v, i) => {
-    if (v === null) { down = false; return; }
-    d += `${down ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
-    down = true;
-  });
-  return d;
-}
 
 export function LabChart({ times, from, to, series, testId }: { times: number[]; from: number; to: number; series: LabSeries[]; testId: string }) {
   const [lo, hi] = bounds(series);

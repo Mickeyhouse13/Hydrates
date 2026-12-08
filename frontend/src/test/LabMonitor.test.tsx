@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linePath } from '../components/lab/LabChart';
+import { linePath } from '../components/lab/chartMath';
 import { readout, type LabHistory } from '../components/lab/data';
 
 const history = (quality: string, value: number | null): LabHistory => ({

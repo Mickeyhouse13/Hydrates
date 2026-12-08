@@ -82,9 +82,14 @@ export function useSourceData(frames: TelemetryFrame[], transport: Transport): S
   }, [transport, reload]);
 
   const last = frames.length ? frames[frames.length - 1] : null;
+  // Lab Controller frames carry no T/P series: an OK reading on the stream is what "receiving" means there.
   useEffect(() => {
-    // Lab Controller frames carry no T/P series: an OK reading on the stream is what "receiving" means there.
-    if (last?.source_mode === 'LAB_CONTROLLER' && Object.values(last.values).some((v) => v.quality === 'ok')) setLastArrivalMs(Date.now());
+    if (last?.source_mode !== 'LAB_CONTROLLER' || !Object.values(last.values).some((v) => v.quality === 'ok')) return;
+    const id = setTimeout(() => setLastArrivalMs(Date.now()), 0);
+    return () => clearTimeout(id);
+  }, [last]);
+
+  useEffect(() => {
     const n = last?.normalized;
     if (!n || n.source_mode !== 'SIMULATION') return;
     if (last.config_revision == null) return;
