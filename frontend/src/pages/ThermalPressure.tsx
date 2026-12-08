@@ -13,6 +13,7 @@ import { MonitorBar } from '../components/monitor/MonitorBar';
 import { MonitorChart, type Band } from '../components/monitor/MonitorChart';
 import { SelectionNote } from '../components/monitor/SelectionNote';
 import { SampleDisplay } from '../components/SampleDisplay';
+import { TeLogPanel } from '../components/TeLogPanel';
 import { detectGaps, formatX, nearestIndex, type Basis } from '../utils/monitor';
 
 interface Props { frames: TelemetryFrame[]; source: SourceData; run?: LabRun | null }
@@ -86,6 +87,7 @@ export function ThermalPressure({ frames, source, run: ctxRun = null }: Props) {
           The only thing it saves is an operator note in the application's records.
         </Text>
       </Alert>
+      <TeLogPanel frames={frames} runKey={data.run?.run_id ?? null} />
       <MonitorBar data={data} params={params} onOnly={(v) => update({ only: v })} here="/thermal" />
       <Text size="xs" c="dimmed" data-testid="thermal-data-info" data-count={points.length} data-state={data.state} data-review={String(data.review)}
         data-basis={basis} data-first-x={first ?? ''} data-last-x={last ?? ''} data-gaps={gaps.length}

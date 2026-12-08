@@ -109,10 +109,14 @@ def _make_bus() -> TelemetryBus:
         # take priority over its still-stubbed versions of the same two channels (see
         # LiveCompositeSensors' docstring); LiveSerialSensors alone still owns the DAQ-only channels
         # (pressure/flow), which stay honestly missing until a real DAQ is selected.
+        from .adapters.te_log import LiveTELogReader, resolve_te_log_config
         from .adapters.phd_ultra import LivePhdUltraPump, resolve_pump_config
         pump_cfg = resolve_pump_config(os.environ, live=True)
+        te_log_cfg = resolve_te_log_config(os.environ, live=True)
         members = [LiveLabviewCsvBridge(LIVE_DAQ_CSV_PATH)
                    if LIVE_DAQ_CSV_PATH else LiveSerialSensors(),
+                   # With the TE software's log configured, the TE software owns COM9: never open the port here too.
+                   LiveTELogReader(te_log_cfg) if te_log_cfg is not None else
                    LiveTETemperatureController(port=LIVE_TE_CONTROLLER_PORT, protocol_family=LIVE_TE_CONTROLLER_PROTOCOL_FAMILY)]
         if pump_cfg is not None:
             members.append(LivePhdUltraPump(pump_cfg.port, pump_cfg.baud))

@@ -24,6 +24,12 @@ CHANNELS: dict[str, ChannelDef] = {c.id: c for c in [
     ChannelDef(id="subcooling_est_k", label="Subcooling (ESTIMATE)", unit="K", kind=Kind.ESTIMATED, description="t_eq − t_fluid_est"),
     ChannelDef(id="t_hot_c", label="TEC hot side", unit="°C", kind=Kind.MEASURED, description="hot-plate sensor, if instrumented"),
     ChannelDef(id="t_coolant_in_c", label="Coolant inlet", unit="°C", kind=Kind.MEASURED),
+    ChannelDef(id="te_control_temp_c", label="Control-sensor temperature", unit="°C", kind=Kind.MEASURED,
+               description="TE Technology controller control-sensor reading, from the TE software's timestamped log (read-only file handoff). "
+                           "Sensor LOCATION is unconfirmed, so this is NOT treated as rail temperature (t_rail_c).",
+               uncertainty_note="log column mapping, units and clock must be verified against a real log (docs/commissioning/TE_LOG_CONTRACT.md)"),
+    ChannelDef(id="te_setpoint_c", label="Temperature setpoint", unit="°C", kind=Kind.MEASURED,
+               description="TE Technology controller setpoint, from the same log (read-back; MH-100 never sets it)"),
     ChannelDef(id="tec_current_a", label="TEC current", unit="A", kind=Kind.MEASURED, description="controller read-back"),
     ChannelDef(id="q_ch4_sccm", label="Methane flow", unit="sccm (0 °C, 1 atm)", kind=Kind.MEASURED,
                description="Methane flow (sccm at STP). SOURCE UNCONFIRMED: no verified instrument feeds this channel yet; the earlier assumption that an ISCO 65DM syringe pump supplies it is NOT supported (the lab's ISCO is a CO₂ feed pump)."),
