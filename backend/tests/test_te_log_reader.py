@@ -22,10 +22,10 @@ class Clk:
     def __call__(self): return self.t
 
 
-def make(tmp_path, content=HEADER, **kw):
+def make(tmp_path, content=HEADER, checkpoint_path=None, **kw):
     f = tmp_path / "te_fixture.csv"
     f.write_text(content)
-    cfg = T.TeLogConfig(str(f), "Timestamp", "Control Sensor (C)", "Setpoint (C)", tz="UTC", **kw)
+    cfg = T.TeLogConfig(str(f), "Timestamp", "Control Sensor (C)", "Setpoint (C)", tz="UTC", checkpoint_path=checkpoint_path, **kw)
     clk = Clk()
     wall = {"t": 1_700_000_100.0}
     r = T.LiveTELogReader(cfg, clock=clk, wall=lambda: wall["t"])
@@ -62,7 +62,7 @@ async def test_duplicate_rows_are_not_new_samples(tmp_path):
     a = await r.read(1.0)
     wall["t"] += 5; clk.t += 1
     b = await r.read(2.0)                                                                # unchanged file
-    assert b[T.CH_CONTROL].received_unix_s == a[T.CH_CONTROL].received_unix_s            # still the first receipt time
+    assert b[T.CH_CONTROL].received_unix_s == a[T.CH_CONTROL].received_unix_s and b[T.CH_CONTROL].rows == []   # nothing new
     f.write_text(HEADER + row() + row("2023-11-14T22:15:05", 24.9))
     c = await r.read(3.0)
     assert c[T.CH_CONTROL].value == 24.9 and c[T.CH_CONTROL].received_unix_s == 1_700_000_105.0
@@ -74,7 +74,7 @@ async def test_file_restart_resets_without_error(tmp_path):
     await r.read(1.0)
     f.write_text(HEADER + row("2023-11-14T22:16:00", 11.0))                                # replaced by a shorter, new file
     out = await r.read(2.0)
-    assert out[T.CH_CONTROL].value == 11.0 and r.restarts == 1
+    assert out[T.CH_CONTROL].value == 11.0 and r.restarts == 1 and out[T.CH_CONTROL].rows[0]["event"] == "gap"
 
 
 @pytest.mark.asyncio
@@ -128,22 +128,16 @@ def test_config_requires_an_explicit_verified_mapping():
     assert c.delimiter == "\t" and c.stale_after_s == 30.0
 
 
-def test_recorded_rows_dedupe_and_package_csv_matches_source(tmp_path, monkeypatch):
-    from mh100_app import portal_api
-    class St:
-        def _exp_dir(self, eid): return tmp_path
-    monkeypatch.setattr(portal_api, "_st", lambda: St())
-    def fr(t, c, sp, src, rcv):
-        mk = lambda ch, v: {"channel": ch, "value": v, "quality": "ok", "source": "live-te-log:te_fixture.csv", "source_unix_s": src, "received_unix_s": rcv}
-        return {"t_s": t, "sampled_wall_unix_s": 1e9 + t, "values": {T.CH_CONTROL: mk(T.CH_CONTROL, c), T.CH_SETPOINT: mk(T.CH_SETPOINT, sp)}}
-    frames = [fr(1, 24.7, 10.0, 100.0, 101.0), fr(2, 24.7, 10.0, 100.0, 101.0), fr(3, 24.8, 10.0, 105.0, 106.0), {"t_s": 4, "values": {}}]
-    (tmp_path / "telemetry_samples.jsonl").write_text("\n".join(json.dumps(x) for x in frames) + "\n")
-    rows = portal_api._te_log_rows("x")
-    assert [r["control_temperature_c"] for r in rows] == [24.7, 24.8]                    # the repeated reading is one row
-    lines = portal_api._te_log_csv(rows).decode().splitlines()
-    assert lines[0].startswith("t_s,frame_wall_unix_s,backend_receipt_unix_s,source_log_unix_s,control_sensor_temperature_c")
-    assert lines[2].split(",")[3:6] == ["105.0", "24.8", "10.0"] and len(lines) == 3
-    assert portal_api.run_temperature_log is not None
+def test_te_log_and_direct_serial_are_mutually_exclusive_and_serial_has_no_default_port():
+    log = {"MH100_LIVE_TE_LOG_PATH": "x"}
+    assert T.resolve_te_source(log, live=True) == "log"
+    assert T.resolve_te_source({"MH100_LIVE_TE_CONTROLLER_PORT": "COM9"}, live=True) == "serial"
+    assert T.resolve_te_source({}, live=True) is None                  # LIVE alone no longer opens COM9
+    assert T.resolve_te_source({**log, "MH100_LIVE_TE_CONTROLLER_PORT": "COM9"}, live=False) is None
+    with pytest.raises(T.TeLogConfigError, match="mutually exclusive"):
+        T.resolve_te_source({**log, "MH100_LIVE_TE_CONTROLLER_PORT": "COM9"}, live=True)
+    import mh100_app.main as m
+    assert m.LIVE_TE_CONTROLLER_PORT is None or "MH100_LIVE_TE_CONTROLLER_PORT" in __import__("os").environ
 
 
 @pytest.mark.asyncio
@@ -162,13 +156,155 @@ async def test_log_readings_flow_through_the_bus_into_the_run_record(tmp_path):
     assert v[T.CH_CONTROL]["value"] == 24.73 and v[T.CH_CONTROL]["source_unix_s"] == 1_700_000_100.0 and v[T.CH_SETPOINT]["value"] == 10.0
 
 
-def test_te_log_and_direct_serial_are_mutually_exclusive_and_serial_has_no_default_port():
-    log = {"MH100_LIVE_TE_LOG_PATH": "x"}
-    assert T.resolve_te_source(log, live=True) == "log"
-    assert T.resolve_te_source({"MH100_LIVE_TE_CONTROLLER_PORT": "COM9"}, live=True) == "serial"
-    assert T.resolve_te_source({}, live=True) is None                  # LIVE alone no longer opens COM9
-    assert T.resolve_te_source({**log, "MH100_LIVE_TE_CONTROLLER_PORT": "COM9"}, live=False) is None
-    with pytest.raises(T.TeLogConfigError, match="mutually exclusive"):
-        T.resolve_te_source({**log, "MH100_LIVE_TE_CONTROLLER_PORT": "COM9"}, live=True)
-    import mh100_app.main as m
-    assert m.LIVE_TE_CONTROLLER_PORT is None or "MH100_LIVE_TE_CONTROLLER_PORT" in __import__("os").environ
+
+
+# ---------- regression: the three data-loss cases, through the real Storage recorder, reopened-run endpoint and export ----------
+import io
+import zipfile
+
+from mh100_app.models import Mode, TelemetryFrame
+
+
+def _frame(out, t):
+    return TelemetryFrame(t_s=t, mode=Mode.LIVE, values=out, sampled_wall_unix_s=1_700_000_000.0 + t).model_dump(mode="json")
+
+
+class Run:
+    """A real Storage experiment fed exactly the way the bus feeds it (storage.append_telemetry), read back through the portal API."""
+    def __init__(self, storage, client):
+        from mh100_app.models import ExperimentCreate
+        self.storage, self.client = storage, client
+        self.eid = storage.create_experiment(ExperimentCreate(title="TE log regression"), Mode.LIVE).id
+        self.n = 0
+
+    async def poll(self, reader):
+        self.n += 1
+        out = await reader.read(float(self.n))
+        self.storage.append_telemetry(self.eid, _frame(out, float(self.n)))
+        return out
+
+    def resend_last(self, out):                              # a retry that re-delivers the same frame
+        self.storage.append_telemetry(self.eid, _frame(out, float(self.n)))
+
+    async def reopened(self):
+        body = (await self.client.get(f"/api/portal/runs/{self.eid}/temperature-log")).json()
+        z = zipfile.ZipFile(io.BytesIO((await self.client.get(f"/api/portal/runs/{self.eid}/package")).content))
+        name = next(n for n in z.namelist() if n.endswith("run/temperature_log.csv"))
+        import csv
+        export = list(csv.DictReader(io.StringIO(z.read(name).decode())))
+        return body, export
+
+
+@pytest.fixture
+def run_env(client, storage, monkeypatch):
+    from mh100_app import portal_api
+    return lambda: Run(storage, client)
+
+
+@pytest.mark.asyncio
+async def test_case1_batch_above_the_cap_loses_nothing(tmp_path, monkeypatch, run_env):
+    monkeypatch.setattr(T, "MAX_ROWS_PER_POLL", 3)
+    r, f, *_ = make(tmp_path, HEADER + row("2023-11-14T22:15:00", 20.0))
+    run = run_env()
+    await run.poll(r)
+    with open(f, "a") as fh:
+        for i in range(1, 5):                                                    # four appended readings, cap three
+            fh.write(row(f"2023-11-14T22:15:0{i}", 20.0 + i))
+    first = await run.poll(r)
+    assert first[T.CH_CONTROL].value == 24.0 and len(first[T.CH_CONTROL].rows) == 3        # live = newest; 3 handed to the recorder
+    second = await run.poll(r)
+    assert [x["temp"] for x in second[T.CH_CONTROL].rows] == [24.0]                       # the next poll drains the rest
+    body, export = await run.reopened()
+    assert [x["control_temperature_c"] for x in body["rows"]] == [20.0, 21.0, 22.0, 23.0, 24.0] and not body["gaps"]
+    assert [x["control_sensor_temperature_c"] for x in export if x["event"] == "row"] == ["20.0", "21.0", "22.0", "23.0", "24.0"]
+
+
+@pytest.mark.asyncio
+async def test_case2_shorter_replacement_file_keeps_its_first_rows_and_saves_a_gap(tmp_path, run_env):
+    r, f, *_ = make(tmp_path, HEADER + "".join(row(f"2023-11-14T22:15:0{i}", 20.0 + i) for i in range(5)))
+    run = run_env()
+    await run.poll(r)
+    f.write_text(HEADER + row("2023-11-14T22:30:00", 12.0) + row("2023-11-14T22:30:01", 13.0))     # shorter: two complete rows
+    out = await run.poll(r)
+    assert [x.get("temp", x["event"]) for x in out[T.CH_CONTROL].rows] == ["gap", 12.0, 13.0]       # gap first, then BOTH rows
+    body, export = await run.reopened()
+    assert len(body["gaps"]) == 1 and [x["control_temperature_c"] for x in body["rows"]] == [24.0, 12.0, 13.0]
+    assert [e["event"] for e in export] == ["row", "gap", "row", "row"] and "continuity" in export[1]["note"]
+
+
+@pytest.mark.asyncio
+async def test_case3_identical_looking_rows_are_distinct_and_retries_do_not_duplicate(tmp_path, run_env):
+    r, f, *_ = make(tmp_path, HEADER + row("2023-11-14T22:15:00", 20.0))
+    run = run_env()
+    await run.poll(r)
+    with open(f, "a") as fh:                                                     # same timestamp text, same setpoint: 31 then back to 20
+        fh.write(row("2023-11-14T22:15:00", 31.0)); fh.write(row("2023-11-14T22:15:00", 20.0))
+    out = await run.poll(r)
+    assert [x["temp"] for x in out[T.CH_CONTROL].rows] == [31.0, 20.0] and out[T.CH_CONTROL].value == 20.0   # live stays the latest
+    run.resend_last(out)                                                         # a retry delivers the same frame again
+    body, export = await run.reopened()
+    assert [x["control_temperature_c"] for x in body["rows"]] == [20.0, 31.0, 20.0]                          # excursion kept, no duplicates
+    ids = [e["source_row_id"] for e in export]
+    assert len(ids) == 3 == len(set(ids))
+
+
+@pytest.mark.asyncio
+async def test_backend_restart_resumes_from_the_checkpoint_without_loss_or_replay(tmp_path, run_env):
+    ck = str(tmp_path / "ckpt.json")
+    r, f, clk, wall = make(tmp_path, HEADER + row("2023-11-14T22:15:00", 20.0), checkpoint_path=ck)
+    run = run_env()
+    await run.poll(r)
+    with open(f, "a") as fh:
+        fh.write(row("2023-11-14T22:15:01", 21.0))
+    await run.poll(r)
+    await run.poll(r)                                                            # checkpoint saved once the batch was handed off
+    with open(f, "a") as fh:                                                     # rows written while the backend is down
+        fh.write(row("2023-11-14T22:15:02", 22.0)); fh.write(row("2023-11-14T22:15:03", 23.0))
+    r2 = T.LiveTELogReader(r.cfg, clock=clk, wall=lambda: wall["t"])             # "restart": new process, same checkpoint
+    out = await run.poll(r2)
+    assert [x["temp"] for x in out[T.CH_CONTROL].rows] == [22.0, 23.0]           # resumes: nothing lost, nothing replayed
+    body, _ = await run.reopened()
+    assert [x["control_temperature_c"] for x in body["rows"]] == [20.0, 21.0, 22.0, 23.0] and not body["gaps"]
+
+
+@pytest.mark.asyncio
+async def test_restart_before_the_last_batch_was_checkpointed_redelivers_rows_that_export_drops(tmp_path, run_env):
+    ck = str(tmp_path / "ckpt.json")
+    r, f, clk, wall = make(tmp_path, HEADER + row("2023-11-14T22:15:00", 20.0), checkpoint_path=ck)
+    run = run_env()
+    await run.poll(r)
+    with open(f, "a") as fh:
+        fh.write(row("2023-11-14T22:15:01", 21.0))
+    await run.poll(r)                                                            # handed off, but killed before the next poll saved it
+    r2 = T.LiveTELogReader(r.cfg, clock=clk, wall=lambda: wall["t"])
+    out = await run.poll(r2)                                                     # resumes from the older checkpoint: 21.0 comes again
+    assert [x["temp"] for x in out[T.CH_CONTROL].rows] == [21.0]
+    body, export = await run.reopened()
+    assert [x["control_temperature_c"] for x in body["rows"]] == [20.0, 21.0]    # same row id -> exported once
+
+
+@pytest.mark.asyncio
+async def test_restart_with_a_checkpoint_that_no_longer_matches_the_file_records_a_gap(tmp_path, run_env):
+    ck = str(tmp_path / "ckpt.json")
+    r, f, clk, wall = make(tmp_path, HEADER + row("2023-11-14T22:15:00", 20.0) + row("2023-11-14T22:15:01", 21.0), checkpoint_path=ck)
+    run = run_env()
+    await run.poll(r); await run.poll(r)
+    f.write_text(HEADER + row("2023-11-14T23:00:00", 5.0) + row("2023-11-14T23:00:01", 6.0) + row("2023-11-14T23:00:02", 7.0))   # replaced while down
+    r2 = T.LiveTELogReader(r.cfg, clock=clk, wall=lambda: wall["t"])
+    await run.poll(r2)
+    body, _ = await run.reopened()
+    assert len(body["gaps"]) == 1
+    assert [x["control_temperature_c"] for x in body["rows"]][-3:] == [5.0, 6.0, 7.0]
+
+
+@pytest.mark.asyncio
+async def test_a_malformed_complete_line_is_reported_not_silently_skipped(tmp_path):
+    r, f, *_ = make(tmp_path, HEADER + row("2023-11-14T22:15:00", 20.0))
+    await r.read(0.0)
+    with open(f, "a") as fh:
+        fh.write("2023-11-14T22:15:01,oops,10\n"); fh.write(row("2023-11-14T22:15:02", 22.0))
+    out = await r.read(1.0)
+    ev = out[T.CH_CONTROL].rows
+    assert [e["event"] for e in ev] == ["gap", "row"] and "could not be parsed" in ev[0]["note"] and r.skipped_rows == 1
+
+

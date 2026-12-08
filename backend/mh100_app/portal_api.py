@@ -591,13 +591,15 @@ async def get_record(key: str):
 
 
 @router.get("/runs/{key}/temperature-log")
-def run_temperature_log(key: str):
+async def run_temperature_log(key: str):
     """Recorded TE-log readings (control-sensor temperature and setpoint) of this run, with source and receipt times."""
     exp, ctx = _resolve(key)
     if exp is None:
         return _not_found(key)
-    rows = _te_log_rows(exp.id)
-    return {"run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id, "n_rows": len(rows), "rows": rows,
+    events = _te_log_rows(exp.id)
+    rows = [e for e in events if e["event"] == "row"]
+    gaps = [e for e in events if e["event"] == "gap"]
+    return {"run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id, "n_rows": len(rows), "rows": rows, "gaps": gaps,
             "traces": {"control_temperature_c": "Control-sensor temperature", "setpoint_c": "Temperature setpoint"},
             "note": "Control-sensor location is unconfirmed; not rail temperature."}
 
@@ -927,16 +929,16 @@ def _te_log_rows(eid: str | None) -> list[dict]:
     path = _st()._exp_dir(eid) / "telemetry_samples.jsonl"
     if not path.is_file():
         return []
-    from .adapters.te_log import log_rows
-    return log_rows(_read_jsonl(path))
+    from .adapters.te_log import log_events
+    return log_events(_read_jsonl(path))
 
 
 def _te_log_csv(rows: list[dict]) -> bytes:
     buf = io.StringIO()
     w = csv.writer(buf)
-    cols = ["t_s", "frame_wall_unix_s", "receipt_unix_s", "source_unix_s", "control_temperature_c", "setpoint_c", "quality", "source"]
-    w.writerow(["t_s", "frame_wall_unix_s", "backend_receipt_unix_s", "source_log_unix_s", "control_sensor_temperature_c",
-                "temperature_setpoint_c", "quality", "source"])
+    cols = ["event", "row_id", "t_s", "frame_wall_unix_s", "receipt_unix_s", "source_unix_s", "source_time_text", "control_temperature_c", "setpoint_c", "quality", "source", "note"]
+    w.writerow(["event", "source_row_id", "t_s", "frame_wall_unix_s", "backend_receipt_unix_s", "source_log_unix_s", "source_log_timestamp_text",
+                "control_sensor_temperature_c", "temperature_setpoint_c", "quality", "source", "note"])
     for r in rows:
         w.writerow(["" if r[c] is None else r[c] for c in cols])
     return buf.getvalue().encode("utf-8")
