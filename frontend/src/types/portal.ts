@@ -48,6 +48,8 @@ export interface PortalRecord {
   experiment_id: string | null;
   title: string | null;
   legacy: boolean;
+  /** Rev B stage file set frozen into the run at creation (null when the run recorded none). */
+  stage_revision?: { id: string; label: string; n_files: number; manifest_sha256: string; status: string; captured_utc: string } | null;
   header: {
     source_mode: string | null; source_label: string | null; bound_revision: number | null;
     run_status: string | null; experiment_status: string | null; status: string | null;
