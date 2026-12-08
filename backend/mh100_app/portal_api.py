@@ -934,8 +934,8 @@ def _te_log_rows(eid: str | None) -> list[dict]:
 def _te_log_csv(rows: list[dict]) -> bytes:
     buf = io.StringIO()
     w = csv.writer(buf)
-    cols = ["t_s", "frame_wall_unix_s", "receipt_unix_s", "source_unix_s", "control_temperature_c", "setpoint_c", "quality", "source"]
-    w.writerow(["t_s", "frame_wall_unix_s", "backend_receipt_unix_s", "source_log_unix_s", "control_sensor_temperature_c",
+    cols = ["t_s", "frame_wall_unix_s", "receipt_unix_s", "source_unix_s", "source_time_text", "control_temperature_c", "setpoint_c", "quality", "source"]
+    w.writerow(["t_s", "frame_wall_unix_s", "backend_receipt_unix_s", "source_log_unix_s", "source_log_timestamp_text", "control_sensor_temperature_c",
                 "temperature_setpoint_c", "quality", "source"])
     for r in rows:
         w.writerow(["" if r[c] is None else r[c] for c in cols])

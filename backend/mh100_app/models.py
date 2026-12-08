@@ -50,6 +50,9 @@ class Sample(BaseModel):
     received_unix_s: float | None = None
     # Timestamp the SOURCE wrote for this reading (e.g. a log row), unix s UTC; None when the source has none or its zone is unverified.
     source_unix_s: float | None = None
+    # Every complete NEW source row that arrived since the previous poll (oldest first), for sources that write faster than
+    # they are polled (e.g. the TE log). `value` stays the latest reading; these let the run record keep intermediate readings.
+    rows: list[dict] | None = None
 
 
 class TelemetryFrame(BaseModel):

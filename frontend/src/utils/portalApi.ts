@@ -32,7 +32,7 @@ function compareQs(q: FrontCompareQuery): string {
 
 export interface TeLogRow {
   t_s: number | null; frame_wall_unix_s: number | null; receipt_unix_s: number | null; source_unix_s: number | null;
-  control_temperature_c: number; setpoint_c: number; quality: string | null; source: string | null;
+  source_time_text?: string | null; control_temperature_c: number; setpoint_c: number; quality: string | null; source: string | null;
 }
 export interface TemperatureLog { run_id: string | null; experiment_id: string; n_rows: number; rows: TeLogRow[]; note: string }
 

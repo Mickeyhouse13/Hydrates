@@ -30,6 +30,7 @@ CH_CONTROL = "te_control_temp_c"
 CH_SETPOINT = "te_setpoint_c"
 TE_LOG_CHANNELS = (CH_CONTROL, CH_SETPOINT)
 TAIL_BYTES = 64 * 1024
+MAX_ROWS_PER_POLL = 2000
 DELIMITERS = (",", "\t", ";")
 
 
@@ -115,6 +116,7 @@ class LiveTELogReader(SensorAdapter):
         self._row_key: tuple | None = None
         self._cur: dict | None = None        # latest row: values, source_unix_s, received_unix_s, seen_mono
         self.restarts = 0
+        self.possible_gap = False
         self.last_error: str | None = None
         self.clock_discrepancy_s: float | None = None
 
@@ -125,7 +127,7 @@ class LiveTELogReader(SensorAdapter):
         import csv
         return next(csv.reader([line], delimiter=delim), [])
 
-    def _read_latest(self) -> dict | None:
+    def _read_rows(self) -> list[dict]:
         st = self.path.stat()
         with open(self.path, "rb") as f:                                   # read-only
             head = f.readline(8192)
@@ -154,7 +156,8 @@ class LiveTELogReader(SensorAdapter):
             self.restarts += 1; self._cur = None; self._row_key = None
         self._header, self._size = header, st.st_size
         ti, ci, si = (header.index(c) for c in (self.cfg.time_col, self.cfg.temp_col, self.cfg.setpoint_col))
-        for line in reversed(lines):
+        rows: list[dict] = []
+        for line in lines:
             if not line.strip() or line == header_line:
                 continue
             cells = [c.strip() for c in self._split(line, delim)]
@@ -166,13 +169,14 @@ class LiveTELogReader(SensorAdapter):
                 continue
             if not (math.isfinite(temp) and math.isfinite(sp)):
                 continue
-            return {"time_text": cells[ti], "temp": temp, "setpoint": sp,
-                    "source_unix_s": parse_timestamp(cells[ti], self.cfg.time_format, self.cfg.tz)}
-        return None
+            rows.append({"time_text": cells[ti], "temp": temp, "setpoint": sp,
+                         "source_unix_s": parse_timestamp(cells[ti], self.cfg.time_format, self.cfg.tz)})
+        return rows
 
     async def read(self, t_s):
         try:
-            row = self._read_latest()
+            rows = self._read_rows()
+            row = rows[-1] if rows else None
             self.last_error = None if row else "no complete valid row yet"
         except (OSError, ValueError) as exc:
             self.last_error, row = f"{type(exc).__name__}: {exc}", None
@@ -182,11 +186,27 @@ class LiveTELogReader(SensorAdapter):
         if row is not None:
             key = (row["time_text"], row["temp"], row["setpoint"])
             if key != self._row_key:                                        # a new row (duplicates are not re-counted)
+                recv = self._wall()
+                new = self._new_rows(rows)
                 self._row_key = key
-                self._cur = {**row, "received_unix_s": self._wall(), "seen_mono": self._clock()}
+                self._cur = {**row, "received_unix_s": recv, "seen_mono": self._clock(),
+                             "rows": [{**r, "receipt_unix_s": recv} for r in new[-MAX_ROWS_PER_POLL:]]}
                 self.last_update_s = t_s
+            else:
+                self._cur["rows"] = []                                      # nothing new this poll
         return self._samples(t_s)
 
+    def _new_rows(self, rows: list[dict]) -> list[dict]:
+        """Complete rows after the last one already reported. First poll / no match: only the latest row (a backend restart
+        or a replaced file must not replay history; the export also collapses repeats)."""
+        if self._row_key is None:
+            return rows[-1:]
+        keys = [(r["time_text"], r["temp"], r["setpoint"]) for r in rows]
+        for i in range(len(keys) - 1, -1, -1):
+            if keys[i] == self._row_key:
+                return rows[i + 1:]
+        self.possible_gap = True                                            # last reported row not in the window: restart or overflow
+        return rows
     def _samples(self, t_s) -> dict[str, Sample]:
         c = self._cur
         if c is None:
@@ -199,7 +219,9 @@ class LiveTELogReader(SensorAdapter):
                 self.clock_discrepancy_s = diff
                 stale = True                                                # cannot trust freshness from a skewed/old clock
         q = Quality.STALE if stale else Quality.OK
-        return {CH_CONTROL: self._sample(t_s, CH_CONTROL, c["temp"], c, q), CH_SETPOINT: self._sample(t_s, CH_SETPOINT, c["setpoint"], c, q)}
+        ctrl = self._sample(t_s, CH_CONTROL, c["temp"], c, q)
+        ctrl.rows = c.get("rows")      # [] = nothing new this poll; absent (None) only in records made before this field existed
+        return {CH_CONTROL: ctrl, CH_SETPOINT: self._sample(t_s, CH_SETPOINT, c["setpoint"], c, q)}
 
     def _sample(self, t_s, ch, v, c, q):
         return Sample(t_s=t_s, channel=ch, value=v, kind=Kind.MEASURED, quality=q, source=self.source,
@@ -212,6 +234,8 @@ class LiveTELogReader(SensorAdapter):
             bits.append(f"CLOCK DISCREPANCY: host receipt differs from the log timestamp by {self.clock_discrepancy_s:+.0f} s")
         if self._cur is not None and self._cur["source_unix_s"] is None:
             bits.append("log timestamp has no verified time zone, so absolute source time is not recorded")
+        if self.possible_gap:
+            bits.append("a gap in the recorded rows is possible (the last reported row was not found in the log tail)")
         if self.restarts:
             bits.append(f"{self.restarts} file restart(s) handled")
         if self.last_error:
@@ -220,18 +244,22 @@ class LiveTELogReader(SensorAdapter):
 
 
 def log_rows(frames: list[dict]) -> list[dict]:
-    """Recorded frames -> one row per distinct source reading (consecutive repeats of the same row are dropped)."""
-    out, last = [], None
+    """Recorded frames -> one row per distinct source row. Uses every row a frame carries (`rows`), falls back to the frame's
+    latest value for records made before that existed; the same source row is never listed twice."""
+    out, seen = [], set()
     for f in frames:
         v = f.get("values") or {}
         c, s = v.get(CH_CONTROL), v.get(CH_SETPOINT)
         if not isinstance(c, dict) or not isinstance(s, dict) or c.get("value") is None or s.get("value") is None:
             continue
-        key = (c.get("source_unix_s"), c.get("received_unix_s"), c["value"], s["value"])
-        if key == last:
-            continue
-        last = key
-        out.append({"t_s": f.get("t_s"), "frame_wall_unix_s": f.get("sampled_wall_unix_s"), "receipt_unix_s": c.get("received_unix_s"),
-                    "source_unix_s": c.get("source_unix_s"), "control_temperature_c": c["value"], "setpoint_c": s["value"],
-                    "quality": c.get("quality"), "source": c.get("source")})
+        items = c.get("rows") if c.get("rows") is not None else [{"time_text": None, "temp": c["value"], "setpoint": s["value"], "source_unix_s": c.get("source_unix_s"),
+                                   "receipt_unix_s": c.get("received_unix_s")}]
+        for r in items:
+            key = (r.get("time_text"), r.get("source_unix_s"), r["temp"], r["setpoint"], None if r.get("time_text") else r.get("receipt_unix_s"))
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({"t_s": f.get("t_s"), "frame_wall_unix_s": f.get("sampled_wall_unix_s"), "receipt_unix_s": r.get("receipt_unix_s"),
+                        "source_unix_s": r.get("source_unix_s"), "source_time_text": r.get("time_text"),
+                        "control_temperature_c": r["temp"], "setpoint_c": r["setpoint"], "quality": c.get("quality"), "source": c.get("source")})
     return out

@@ -13,9 +13,12 @@ const SERIES: Series[] = [
 ];
 
 const rowsToFrames = (rows: TeLogRow[]): TelemetryFrame[] => {
-  const t0 = rows.length ? (rows[0].t_s ?? 0) : 0;
+  // Several log rows can arrive within one poll (same t_s): place them by the log's own timestamp when every row has one.
+  const bySource = rows.length > 0 && rows.every((r) => r.source_unix_s != null);
+  const xOf = (r: TeLogRow) => (bySource ? (r.source_unix_s as number) : (r.t_s ?? 0));
+  const t0 = rows.length ? xOf(rows[0]) : 0;
   const mk = (ch: string, v: number, r: TeLogRow) => ({ t_s: r.t_s ?? 0, channel: ch, value: v, kind: 'measured', quality: r.quality ?? 'ok', source: r.source ?? '' });
-  return rows.map((r) => ({ t_s: (r.t_s ?? 0) - t0, mode: 'LIVE', values: { te_control_temp_c: mk('te_control_temp_c', r.control_temperature_c, r),
+  return rows.map((r) => ({ t_s: xOf(r) - t0, mode: 'LIVE', values: { te_control_temp_c: mk('te_control_temp_c', r.control_temperature_c, r),
     te_setpoint_c: mk('te_setpoint_c', r.setpoint_c, r) } }) as unknown as TelemetryFrame);
 };
 
