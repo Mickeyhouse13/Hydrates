@@ -115,6 +115,10 @@ def _make_bus() -> TelemetryBus:
         from .adapters.phd_ultra import LivePhdUltraPump, resolve_pump_config
         pump_cfg = resolve_pump_config(os.environ, live=True)
         te_log_cfg = resolve_te_log_config(os.environ, live=True)
+        if te_log_cfg is not None and not te_log_cfg.checkpoint_path:      # resume after a backend restart from a saved cursor
+            import dataclasses
+            os.makedirs(DATA_DIR, exist_ok=True)
+            te_log_cfg = dataclasses.replace(te_log_cfg, checkpoint_path=os.path.join(DATA_DIR, "te_log_checkpoint.json"))
         te_source = resolve_te_source(os.environ, live=True)   # "log" | "serial" | None; both set is an error
         members = [LiveLabviewCsvBridge(LIVE_DAQ_CSV_PATH)
                    if LIVE_DAQ_CSV_PATH else LiveSerialSensors(),

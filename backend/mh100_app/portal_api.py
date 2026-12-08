@@ -591,7 +591,7 @@ async def get_record(key: str):
 
 
 @router.get("/runs/{key}/temperature-log")
-def run_temperature_log(key: str):
+async def run_temperature_log(key: str):
     """Recorded TE-log readings (control-sensor temperature and setpoint) of this run, with source and receipt times."""
     exp, ctx = _resolve(key)
     if exp is None:
@@ -936,8 +936,8 @@ def _te_log_rows(eid: str | None) -> list[dict]:
 def _te_log_csv(rows: list[dict]) -> bytes:
     buf = io.StringIO()
     w = csv.writer(buf)
-    cols = ["event", "t_s", "frame_wall_unix_s", "receipt_unix_s", "source_unix_s", "source_time_text", "control_temperature_c", "setpoint_c", "quality", "source", "note"]
-    w.writerow(["event", "t_s", "frame_wall_unix_s", "backend_receipt_unix_s", "source_log_unix_s", "source_log_timestamp_text",
+    cols = ["event", "row_id", "t_s", "frame_wall_unix_s", "receipt_unix_s", "source_unix_s", "source_time_text", "control_temperature_c", "setpoint_c", "quality", "source", "note"]
+    w.writerow(["event", "source_row_id", "t_s", "frame_wall_unix_s", "backend_receipt_unix_s", "source_log_unix_s", "source_log_timestamp_text",
                 "control_sensor_temperature_c", "temperature_setpoint_c", "quality", "source", "note"])
     for r in rows:
         w.writerow(["" if r[c] is None else r[c] for c in cols])

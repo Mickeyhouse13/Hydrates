@@ -36,8 +36,15 @@ Values are assumed to be in °C; confirm against the TE display before trusting 
 
 ## Behaviour
 Only complete rows are used; half-written last lines are ignored; a shorter file or changed header is treated as a restart.
-The same row is never counted twice (repeats collapse in the export). Rows written between polls are all recorded; very large batches drain over several polls (nothing is discarded). If continuity with the last recorded row cannot be established (file replaced, or more rows than the read window) a **gap event** is saved with the run and shown after reopening and in the export (`event=gap`). Each sample keeps the log's own timestamp
-(`source_unix_s`, only when the zone is known) and the backend receipt time (`received_unix_s`) separately. A log timestamp
+Progress is tracked by **byte offset**, so rows that look identical (same timestamp text and values) are still distinct rows; a row's identity is
+`<file generation>:<byte offset>` and the export lists each identity once (retries do not duplicate). Rows written between polls are all
+recorded; a batch above the per-poll cap drains over the following polls (the cursor only advances through rows handed to the recorder).
+A truncated, replaced or rotated file (or a header change) is detected before the cursor resets: a **gap event** is saved with the run
+(shown after reopening, `event=gap` in the export) and the new file is read from its start. Complete but unparseable lines also produce
+a gap event. The cursor is checkpointed (`MH100_LIVE_TE_LOG_CHECKPOINT`, default `<data dir>/te_log_checkpoint.json`); after a backend restart the
+reader resumes from it, and a checkpoint that no longer matches the file records a gap. A first start with no checkpoint reports only the newest
+row. Logs must be UTF-8/single-byte text with newline-terminated rows (UTF-16 is rejected). Each sample keeps the log's own timestamp
+and the backend receipt time separately. A log timestamp
 more than the clock tolerance from the host clock is flagged ("CLOCK DISCREPANCY") and the reading marked stale; a row that
 stops changing for the stale limit, or a missing file, is stale/unavailable. Recorded under the active run:
 `telemetry_samples.jsonl`, `GET /api/portal/runs/{id}/temperature-log`, and `run/temperature_log.csv` in the run package.
