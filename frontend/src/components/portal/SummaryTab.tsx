@@ -66,6 +66,7 @@ export function SummaryTab({ rec }: { rec: PortalRecord }) {
             {s.setup ? (
               <Stack gap={6}>
                 <Row label="Source" value={rec.header.source_label} testid="summary-source" />
+                <Row label="Stage revision" value={rec.stage_revision ? `${rec.stage_revision.id} — ${rec.stage_revision.label}, ${rec.stage_revision.n_files} files (planning only)` : null} testid="summary-stage-revision" />
                 <Row label="Bound revision" value={`Revision ${s.setup.revision}`} testid="summary-revision" />
                 <Row label="File" value={s.setup.filename} />
                 <Row label="Pressure basis" value={s.setup.pressure_basis === 'unknown' ? 'unknown' : s.setup.pressure_basis} testid="summary-pressure-basis" />

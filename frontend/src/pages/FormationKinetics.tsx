@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react';
 import { Stack, Title, Text, Card, Group, Badge, NumberInput, SegmentedControl, Alert, Grid, Table, Button } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
+import { RunKineticsFit } from '../components/RunKineticsFit';
 import { SimpleChart, type ChartSeries } from '../components/SimpleChart';
 import {
   PAPER_STEP_F1, PAPER_F1_PRESSURE_MPA, simulateLumped, bathTemperatureK, type ReactionMode,
@@ -18,7 +19,7 @@ const PAPER_FA_F2 = [
   ['0 – 2 h', '1.5e-3'], ['2 – 6 h', '7.6e-4'], ['6 – 24 h', '2.5e-4'], ['24 – 72 h', '6.0e-5'],
 ];
 
-export function FormationKinetics() {
+export function FormationKinetics({ runKey = null }: { runKey?: string | null }) {
   const [mode, setMode] = useState<ReactionMode>('kinetic');
   const [fa, setFa] = useState<number>(FA_TUNED);
   const [k0, setK0] = useState<number>(PAPER_STEP_F1.k0);
@@ -63,6 +64,8 @@ export function FormationKinetics() {
         <Title order={2}>Formation Kinetics</Title>
         <Badge color="orange" variant="light">SIMULATED · literature-based</Badge>
       </Group>
+      <RunKineticsFit runKey={runKey} />
+      <Title order={4}>Literature-based sand-reactor model (separate from fits above)</Title>
       <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="Indicative model, not a prediction for MH-100">
         Lumped 0-D model of Step F1 in the Yin et al. (2018) 1 L sand reactor (excess-water method, 9.5 MPa, cooled from 288 K to 274.5 K).
         It is not the paper's TOUGH+Hydrate simulator, and the comparison data points are read by eye from the paper's figures.

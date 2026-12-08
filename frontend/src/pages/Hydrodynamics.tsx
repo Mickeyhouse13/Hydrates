@@ -4,6 +4,7 @@ import { Stack, Title, Grid, Card, Text, Badge, Group, Button, Code, NumberInput
 import { TimeChart } from '../components/TimeChart';
 import type { Series } from '../components/TimeChart';
 import { get } from '../utils/api';
+import { FlowRegimePanel } from '../components/FlowRegimePanel';
 import { PumpMonitorCard } from '../components/PumpMonitorCard';
 import { BronkhorstCard, Co2PumpCard } from '../components/Co2AndFlowCards';
 import type { TelemetryFrame } from '../types';
@@ -38,6 +39,7 @@ interface RestrictionResponse {
 
 interface Props {
   frames: TelemetryFrame[];
+  runKey?: string | null;
 }
 
 const INITIAL_QG = 1.84;
@@ -50,7 +52,7 @@ async function requestRestriction(): Promise<RestrictionResponse | null> {
   try { return await get<RestrictionResponse>('/api/analysis/restriction'); } catch { return null; }
 }
 
-export function Hydrodynamics({ frames }: Props) {
+export function Hydrodynamics({ frames, runKey = null }: Props) {
   const [hydro, setHydro] = useState<HydroResult | null>(null);
   const [restriction, setRestriction] = useState<RestrictionResponse | null>(null);
   const [qg, setQg] = useState<number>(INITIAL_QG);
@@ -148,6 +150,7 @@ export function Hydrodynamics({ frames }: Props) {
           </Card>
         </Grid.Col>
       </Grid>
+      <FlowRegimePanel runKey={runKey} modelPrediction={hydro ? { regime: hydro.regime, basis: `Taylor-flow calculator at ${qg} sccm gas / ${ql} µL/min water` } : null} />
     </Stack>
   );
 }

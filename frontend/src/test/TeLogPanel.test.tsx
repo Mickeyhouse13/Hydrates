@@ -35,4 +35,10 @@ describe('TeLogPanel', () => {
     await waitFor(() => expect(screen.getByTestId('te-log-panel').getAttribute('data-source')).toBe('recorded'));
     expect(screen.getByTestId('te-log-panel').getAttribute('data-points')).toBe('2');
   });
+  it('shows a recorded gap event after reopening a run', async () => {
+    vi.spyOn(portalApi, 'temperatureLog').mockResolvedValue({ ok: true, data: { run_id: 'R2', experiment_id: 'e', n_rows: 0, note: '', rows: [],
+      gaps: [{ t_s: 2, receipt_unix_s: 1700000002, note: 'continuity could not be established' }] } });
+    view([frame()], 'R2');
+    await waitFor(() => expect(screen.getByTestId('te-log-gaps').textContent).toContain('1 gap recorded'));
+  });
 });

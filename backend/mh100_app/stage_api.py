@@ -7,6 +7,7 @@ the folders below, so no request path can reach anything else on disk. All geome
 from __future__ import annotations
 
 import csv
+import hashlib
 import pathlib
 
 from fastapi import APIRouter
@@ -46,6 +47,34 @@ def _files() -> dict[str, dict]:
                 out[rel] = {"path": rel, "name": p.name, "group": gid, "bytes": p.stat().st_size,
                             "kind": p.suffix.lower().lstrip(".")}
     return out
+
+
+_REV_CACHE: dict = {}
+
+
+def current_revision() -> dict:
+    """The exact Rev B stage file set as a reproducible revision: id = 'revb-' + first 12 hex of a SHA-256 over every served
+    file's path and content (and the BOM). Attached to a run so the run records WHICH geometry/files it used; a later change
+    to any file gives a different id. PLANNING_ONLY: it identifies files, it does not certify the physical stage."""
+    files = _files()
+    paths = sorted(files) + (["bom.csv"] if (_STAGE / "bom.csv").is_file() else [])
+    sig = tuple((p, (_STAGE / p).stat().st_mtime_ns, (_STAGE / p).stat().st_size) for p in paths)
+    if _REV_CACHE.get("sig") == sig:
+        return _REV_CACHE["rev"]
+    entries, top = [], hashlib.sha256()
+    for p in paths:
+        digest = hashlib.sha256((_STAGE / p).read_bytes()).hexdigest()
+        entries.append({"path": p, "sha256": digest, "bytes": (_STAGE / p).stat().st_size})
+        top.update(p.encode() + b"\0" + digest.encode() + b"\n")
+    rev = {"id": "revb-" + top.hexdigest()[:12], "label": "Rev B (KIMBLE stack)", "status": "PLANNING_ONLY",
+           "manifest_sha256": top.hexdigest(), "n_files": len(entries), "files": entries}
+    _REV_CACHE.update(sig=sig, rev=rev)
+    return rev
+
+
+@router.get("/revision")
+async def revision():
+    return current_revision()
 
 
 @router.get("/manifest")
