@@ -50,6 +50,5 @@ Done on `claude/controller-integration` (the findings above describe the code be
 Remaining:
 
 - Check the pump feed while the pump is running.
-- The Bronkhorst card still labels flow "instrument units (unconfirmed)" although the feed only passes g/h H2O.
 - `claude/webapp-browser` conflicts with main in `main.py`, `stage_api.py` and several frontend files.
 - Add future devices (ISCO, pressure DAQ) as one driver file plus one GUI tab each.
