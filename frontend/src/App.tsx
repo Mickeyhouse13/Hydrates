@@ -74,7 +74,7 @@ export default function App() {
             <Route path="/experiments/:key" element={<Experiments />} />
             <Route path="/protocols" element={<RunControl ctx={runCtx} source={source} frames={legacyFrames} mode={mode} />} />
             <Route path="/comparison" element={<MethodComparison />} />
-            <Route path="/kinetics" element={<KineticsStudio />} />
+            <Route path="/kinetics" element={<KineticsStudio runKey={runCtx.run?.run_id ?? null} />} />
             <Route path="/pt-trajectory" element={<PTTrajectory source={source} runId={runCtx.run?.run_id ?? null} run={runCtx.run} mode={mode} />} />
             <Route path="/formation" element={<FormationKinetics runKey={runCtx.run?.run_id ?? null} />} />
             <Route path="/reactor-map" element={<ReactorMap runKey={runCtx.run?.run_id ?? null} />} />

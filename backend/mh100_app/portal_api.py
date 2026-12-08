@@ -1000,6 +1000,12 @@ def package_extras(eid: str) -> dict[str, bytes]:
     kf = _st().list_kinetics_fits(exp.id)
     if kf:
         add("run/kinetics_fits.json", "kinetics_fits", json.dumps([{"id": r["id"], "created_utc": r["created_utc"], "actor": r["actor"], **r["payload"]} for r in kf], indent=2, default=str).encode())
+    from . import figure_runs_api as _fr
+    for r in _st().list_figure_specs(exp.id):
+        fig = _fr.render(r["payload"]["spec"])
+        add(f"run/figures/figure_{r['id']}.json", "figure_spec", json.dumps({"id": r["id"], "created_utc": r["created_utc"], "actor": r["actor"], **r["payload"]}, indent=2, default=str).encode())
+        if fig.get("ok"):
+            add(f"run/figures/figure_{r['id']}_data.csv", "figure_data", _fr.data_csv(fig))
     from . import reactor_map_api as _rm
     rm = _rm.map_record(exp, ctx)
     if rm["locations"]:
