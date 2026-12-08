@@ -504,6 +504,8 @@ def _detail(exp, ctx: dict | None) -> dict:
         "key": ctx["run_id"] if ctx else eid, "run_id": ctx["run_id"] if ctx else None, "experiment_id": eid,
         "title": ctx["name"] if ctx else (exp.title if exp else None),
         "legacy": ctx is None,
+        # frozen at run creation: which Rev B file set (ids + hashes) this run used; None for runs that never recorded one
+        "stage_revision": (ctx["meta"].get("stage_revision") if ctx else None),
         "header": {
             "source_mode": ctx["source_mode"] if ctx else (exp.mode.value if exp else None),
             "source_label": (("Simulation" if ctx["source_mode"] == "SIMULATION" else "Imported data (review session)") if ctx
