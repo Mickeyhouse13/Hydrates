@@ -38,12 +38,18 @@ Recommended: **Controller is the only program that opens the ports; the web app 
 Controller's log files.** One owner, and control stays out of the browser. It means TE's software is not run
 alongside it.
 
-## Order of work
+## Status
 
-1. Branch from `origin/main` and commit `Controller/` there. `claude/webapp-browser` conflicts with main in
-   `main.py`, `stage_api.py` and several frontend files, so handle it separately.
-2. Fix the two parsers, with the captured replies as test fixtures.
-3. Controller logs: one fixed file per device, cloud channel names, receipt time, source and stale flag.
-4. Point the web app at those logs. The TE log reader should take the temperature file as it is
-   (`time`, `temperature`, `setpoint` columns; not yet tested). Pump and flow need the same reader generalised.
-5. Add future devices (ISCO, pressure DAQ) as one driver file plus one GUI tab each.
+Done on `claude/controller-integration` (the findings above describe the code before these fixes):
+
+- Both parsers fixed, with captured replies as test fixtures.
+- Controller writes one feed per device (`feed.py`), named with the web app's channel ids.
+- The web app reads the feeds (`adapters/controller_feed.py`); rows older than 10 s are marked stale.
+- Checked end to end with simulated devices only.
+
+Remaining:
+
+- Check the feeds with the real instruments.
+- The Bronkhorst card still labels flow "instrument units (unconfirmed)" although the feed only passes g/h H2O.
+- `claude/webapp-browser` conflicts with main in `main.py`, `stage_api.py` and several frontend files.
+- Add future devices (ISCO, pressure DAQ) as one driver file plus one GUI tab each.

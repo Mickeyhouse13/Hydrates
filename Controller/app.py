@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import messagebox, ttk
 
+import feed
 import flow_meter
 import syringe_pump
 import temp_controller
@@ -101,6 +102,7 @@ class DeviceTab(ttk.Frame):
         self._log_file = None
         self._log_writer = None
         self.log_mirror = None  # set by the master tab
+        self.feed: feed.Feed | None = None  # set by the app; read by the web app
         self.columnconfigure(1, weight=1)
 
         bar = ttk.Frame(self)
@@ -230,6 +232,8 @@ class DeviceTab(ttk.Frame):
                 for var in self.values.values():
                     var.set("–")  # never leave stale readings on screen
                 self._close_log()
+                if self.feed:
+                    self.feed.close()
             else:
                 self.write_log(payload if kind == "log" else f"ERROR {payload}")
         self.after(100, self._drain)
@@ -239,6 +243,11 @@ class DeviceTab(ttk.Frame):
         for key, _, formatter in self.readings:
             value = data.get(key)
             self.values[key].set("n/a" if value is None else formatter(value))
+        if self.feed:
+            try:
+                self.feed.write(data)
+            except OSError as error:
+                self.write_log(f"ERROR web feed: {error}")
         if not self.logging.get():
             self._close_log()
             return
@@ -601,6 +610,10 @@ class App(tk.Tk):
             notebook.add(tab, text=tab.title)
             self.tabs.append(tab)
         self.master_tab.attach(*self.tabs)
+        feed_dir = LOG_DIR / ("feed-sim" if simulate else "feed")  # simulated data never mixes with real
+        for tab, (name, to_row) in zip(self.tabs, (("temperature", feed.temperature_row),
+                                                   ("pump", feed.pump_row), ("flow", feed.flow_row))):
+            tab.feed = feed.Feed(feed_dir / f"{name}.csv", to_row)
         self.notebook = notebook
         self.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -616,6 +629,8 @@ class App(tk.Tk):
         deadline = time.monotonic() + 2
         for worker in workers:
             worker.join(max(0, deadline - time.monotonic()))
+        for tab in self.tabs:
+            tab.feed.close()
         self.destroy()
 
 

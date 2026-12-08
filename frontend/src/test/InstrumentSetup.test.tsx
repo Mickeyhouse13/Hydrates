@@ -120,6 +120,10 @@ describe('legacy pages follow the active source', () => {
   it('shows nothing from the old stream when there is no source', () => {
     expect(framesForActiveSource([frame(1, 1)], { ...base, active: null, mode: null, revision: null, samples: [], latest: null })).toEqual([]);
   });
+  it('keeps LIVE instrument frames when there is no source to select', () => {
+    const live = { ...frame(1, 1), mode: 'LIVE' } as ReturnType<typeof frame>;
+    expect(framesForActiveSource([live, frame(2, 1)], { ...base, active: null, mode: null, revision: null, samples: [], latest: null })).toEqual([live]);
+  });
   it('turns a loaded CSV into frames with only rail T and upstream P', () => {
     const csv = { ...ns(5, 3), source_mode: 'CSV_IMPORT' } as NormalizedSample;
     const out = framesForActiveSource([frame(2, 1)], { ...base, active: cfg(5, 'CSV_IMPORT'), mode: 'CSV_IMPORT', revision: 5, samples: [csv], latest: csv });

@@ -127,3 +127,10 @@ def test_config():
 
 def test_channels_registered():
     assert CHANNELS["bronkhorst_water_mass_flow"].unit == "g/h" and "bronkhorst_temperature_c" in CHANNELS
+
+
+@pytest.mark.parametrize("raw,param,text", [
+    (b":1980027162004D4C3132305630302D4141442D43432D302D5300\r\n", P.MODEL, "ML120V00-AAD-CC-0-S"),
+    (b":1080027163004D31383231323938354100\r\n", P.SERIAL, "M18212985A")])
+def test_null_terminated_strings_captured_from_the_meter(raw, param, text):
+    assert P.decode_reply(raw, param) == text

@@ -16,6 +16,11 @@ python -m unittest -v  # tests, no hardware touched
 | `serialport.py` | serial I/O and USB-ID port discovery |
 | `app.py` | GUI: Master Control tab plus one tab per device |
 | `simulators.py` | fake devices |
+| `feed.py` | writes `logs/feed/*.csv` while connected, for the web app |
+| `start_webapp.ps1` | runs the read-only web app on those feeds |
+
+Web app: build `frontend/` once (`npm run build`), then open http://127.0.0.1:8100 after running
+`.\start_webapp.ps1` (`-Sim` reads the simulated feeds).
 
 Running a driver file directly prints one read-only snapshot.
 

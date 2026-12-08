@@ -1,6 +1,9 @@
 """python -m unittest -v   (no hardware is touched)"""
+import csv
+import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import app
@@ -84,6 +87,11 @@ class Drivers(unittest.TestCase):
 
 class Gui(unittest.TestCase):
     def test_buttons_drive_the_simulated_devices(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.object(app, "LOG_DIR", Path(folder.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         window = app.App(simulate=True)
         window.withdraw()
         temp, pump, flow = window.tabs
@@ -126,6 +134,13 @@ class Gui(unittest.TestCase):
             wait(lambda: not any(tab.worker for tab in window.tabs))
         finally:
             window.close()
+        columns = {"temperature": "te_control_temp_c", "pump": "pump_rate_h2o_ul_min",
+                   "flow": "bronkhorst_water_mass_flow"}
+        for name, column in columns.items():
+            with open(Path(folder.name) / "feed-sim" / f"{name}.csv", encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertTrue(rows[-1][column])
+            self.assertRegex(rows[-1]["time"], r"[+-]\d\d:\d\d$")  # time zone included
 
 
 if __name__ == "__main__":

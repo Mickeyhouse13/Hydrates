@@ -3,9 +3,10 @@ import type { Sample, TelemetryFrame } from '../types';
 
 /** Pages that still read raw telemetry frames follow the ACTIVE source: an imported CSV is shown as frames made
  * from its normalized samples (only rail T and upstream P exist, so other channels stay empty); a simulation
- * source keeps only frames stamped with the active revision; with no source nothing from the old stream is shown. */
+ * source keeps only frames stamped with the active revision; with no source nothing from the old stream is shown,
+ * except LIVE instrument frames: a LIVE app has no source to select, and its instrument cards need them. */
 export function framesForActiveSource(frames: TelemetryFrame[], source: SourceData): TelemetryFrame[] {
-  if (!source.active) return source.initialized ? [] : frames;
+  if (!source.active) return source.initialized ? frames.filter((f) => f.mode === 'LIVE') : frames;
   if (source.mode === 'CSV_IMPORT') {
     return source.samples.slice(-600).map((x) => {
       const t = x.elapsed_s ?? 0;
