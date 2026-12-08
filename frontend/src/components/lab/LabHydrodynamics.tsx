@@ -12,7 +12,7 @@ const STATES = ['Idle', 'Infusing', 'Withdrawing', 'Stalled'];
 
 export function LabHydrodynamics({ run }: { run: LabRun | null }) {
   const [seconds, setSeconds] = useLabWindow();
-  const { history, instruments, savedId, offline } = useLabData(seconds, run);
+  const { history, instruments, savedId, offline, finishedId, showView } = useLabData(seconds, run);
   const rate = readout(history, 'pump_rate_h2o_ul_min', offline);
   const set = readout(history, 'pump_infuse_rate_set_ul_min', offline);
   const volume = readout(history, 'pump_volume_ul', offline);
@@ -32,7 +32,7 @@ export function LabHydrodynamics({ run }: { run: LabRun | null }) {
   return (
     <Stack gap="md" data-testid="lab-hydrodynamics">
       <PageHead title="Hydrodynamics" subtitle="Water injection, independent mass flow and CO₂ pump readback." action="Open Master Control" page="master"
-        seconds={seconds} onSeconds={setSeconds} savedId={savedId} offline={offline} />
+        seconds={seconds} onSeconds={setSeconds} savedId={savedId} offline={offline} finishedId={finishedId} showView={showView} />
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Stat id="lab-rate" label="Harvard current rate" value={compact(rate.value)} unit="µL/min" note={rate.note ?? `Pump-reported · ${motor}`} />
         <Stat id="lab-rate-set" label="Harvard infuse rate set" value={setValue} unit={setUnit} note={set.note ?? 'Configured rate readback'} />

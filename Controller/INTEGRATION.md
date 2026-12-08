@@ -43,12 +43,14 @@ alongside it.
 Done on `claude/controller-integration` (the findings above describe the code before these fixes):
 
 - Both parsers fixed, with captured replies as test fixtures.
-- Controller writes one feed per device (`feed.py`), named with the web app's channel ids.
-- The web app reads the feeds (`adapters/controller_feed.py`); rows older than 10 s are marked stale.
-- Checked end to end with simulated devices and with the real instruments (pump idle, 2026-12-08).
+- Controller writes one feed per device, with identity, port and settings beside it.
+- A `LAB_CONTROLLER` source records, reopens and exports runs from those feeds.
+- One window with a sidebar; Hydrodynamics and Thermal & Pressure show the controller's readbacks.
+- Checked end to end with simulated devices (2026-12-08).
 
 Remaining:
 
-- Check the pump feed while the pump is running.
+- Repeat the end-to-end check with the real instruments, including the pump while it is running.
+- Overview and P-T Trajectory show no rail temperature or pressure: no verified source supplies them.
 - `claude/webapp-browser` conflicts with main in `main.py`, `stage_api.py` and several frontend files.
 - Add future devices (ISCO, pressure DAQ) as one driver file plus one GUI tab each.

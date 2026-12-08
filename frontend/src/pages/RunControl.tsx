@@ -50,7 +50,7 @@ function eventText(e: RunEvent): string {
   switch (e.kind) {
     case 'created': return `Run created (protocol ${d.template}, source revision ${d.source_revision}, ${d.source_mode})`;
     case 'checklist': return `${d.confirmed ? 'Confirmed' : 'Unconfirmed'}: ${d.label}`;
-    case 'started': return d.review_session ? 'Review session started (imported data)' : 'Run started (simulation)';
+    case 'started': return d.review_session ? 'Review session started (imported data)' : d.source_mode === 'LAB_CONTROLLER' ? 'Run started (Lab Controller)' : 'Run started (simulation)';
     case 'paused': return 'Run workflow paused (connection and samples unaffected)';
     case 'resumed': return 'Run workflow resumed';
     case 'step_confirmed': return `Step ${(e.step_index ?? 0) + 1} confirmed: ${d.title}${d.notes ? ` — ${d.notes}` : ''}`;
@@ -206,12 +206,12 @@ function SourceSummary({ source }: { source: SourceData }) {
   return (
     <Stack gap={2} data-testid="setup-source">
       <Group gap="xs">
-        <Badge color={a.mode === 'SIMULATION' ? 'yellow' : 'blue'}>{a.mode === 'SIMULATION' ? 'SIMULATION' : 'IMPORTED DATA'}</Badge>
+        <Badge color={a.mode === 'SIMULATION' ? 'yellow' : a.mode === 'LAB_CONTROLLER' ? 'green' : 'blue'}>{a.mode === 'SIMULATION' ? 'SIMULATION' : a.mode === 'LAB_CONTROLLER' ? 'LAB CONTROLLER' : 'IMPORTED DATA'}</Badge>
         <Text size="sm" fw={600}>Revision {a.revision}</Text>
         {a.config.source.filename && <Text size="sm">{a.config.source.filename}</Text>}
       </Group>
       <Text size="xs" c="dimmed">
-        {a.mode === 'SIMULATION' ? 'Generated signals, no hardware.' : 'A review session replays the file as saved, with its original sample timestamps.'}
+        {a.mode === 'SIMULATION' ? 'Generated signals, no hardware.' : a.mode === 'LAB_CONTROLLER' ? 'Records the instrument readbacks from the desktop controller.' : 'A review session replays the file as saved, with its original sample timestamps.'}
         {' '}Pressure basis: {a.config.pressure_basis}.
       </Text>
       <Text size="xs" c="dimmed">
@@ -347,7 +347,7 @@ function ReadinessCard({ run, source }: { run: LabRun | null; source: SourceData
         source.active ? (
           <Group gap="xs" data-testid="readiness-ok">
             <IconCheck size={16} color="var(--mantine-color-green-7)" aria-label="ok" />
-            <Text size="sm">Saved source revision {source.active.revision} ({source.active.mode === 'SIMULATION' ? 'simulation' : 'imported data'}) is ready to bind.</Text>
+            <Text size="sm">Saved source revision {source.active.revision} ({source.active.mode === 'SIMULATION' ? 'simulation' : source.active.mode === 'LAB_CONTROLLER' ? 'Lab Controller' : 'imported data'}) is ready to bind.</Text>
           </Group>
         ) : (
           <Group gap="xs" data-testid="readiness-missing">

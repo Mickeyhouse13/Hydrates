@@ -14,15 +14,16 @@ python -m unittest -v  # tests, no hardware touched
 | `syringe_pump.py` | Harvard PHD ULTRA driver |
 | `flow_meter.py` | Bronkhorst ML120 driver |
 | `serialport.py` | serial I/O and USB-ID port discovery |
-| `app.py` | GUI: Master Control tab plus one tab per device |
+| `app.py` | the window: grouped sidebar, Master Control and one control page per device |
 | `simulators.py` | fake devices |
-| `feed.py` | writes `logs/feed/*.csv` while connected, for the web app |
-| `monitor.py` | Lab Monitor tab: the whole web dashboard inside the controller window |
+| `feed.py` | writes `logs/feed/*.csv` and `*.json` while connected; the local telemetry interface |
+| `monitor.py` | shows the MH-100 pages inside the window |
 | `start_webapp.ps1` | runs the same web app without the controller window |
 
-Lab Monitor: build `frontend/` once (`npm run build`), then open the **Lab Monitor** tab. It starts the web app,
-shows it with Microsoft Edge and ends both when the controller closes. To use a browser instead, run
-`.\start_webapp.ps1` and open http://127.0.0.1:8100 (`-Sim` reads the simulated feeds).
+MH-100 pages: build `frontend/` once (`npm run build`). Sidebar entries outside **Control** start the web app,
+show it with Microsoft Edge and end both when the window closes. The web app never opens a serial port; it reads
+the feeds, records runs from them (source **Lab Controller**) and exports them from the Experimental Portal.
+Port numbers are found from each device's USB id and can be changed on its page.
 
 Running a driver file directly prints one read-only snapshot.
 

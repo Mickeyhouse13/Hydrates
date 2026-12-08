@@ -3,8 +3,9 @@ import { Anchor, Badge, Button, Card, Divider, Group, SegmentedControl, Stack, T
 import { openControl, type ControlPage } from '../../utils/embedded';
 import { WINDOWS, type Instrument } from './data';
 
-export function PageHead({ title, subtitle, action, page, seconds, onSeconds, savedId, offline }: {
+export function PageHead({ title, subtitle, action, page, seconds, onSeconds, savedId, offline, finishedId, showView }: {
   title: string; subtitle: string; action: string; page: ControlPage; seconds: number; onSeconds: (s: number) => void; savedId: string | null; offline: boolean;
+  finishedId: string | null; showView: (v: string) => void;
 }) {
   return (
     <Group justify="space-between" align="flex-start">
@@ -14,8 +15,9 @@ export function PageHead({ title, subtitle, action, page, seconds, onSeconds, sa
       </div>
       <Group gap="sm">
         {offline && <Badge color="red" data-testid="lab-offline">Dashboard server not responding</Badge>}
-        {savedId ? <Badge color="indigo" variant="light" data-testid="lab-saved">Saved run {savedId}</Badge>
-          : <SegmentedControl size="xs" aria-label="Time window" data={WINDOWS} value={String(seconds)} onChange={(v) => onSeconds(Number(v))} />}
+        {finishedId && <SegmentedControl size="xs" aria-label="Live or saved run" data-testid="lab-view" value={savedId ? 'saved' : 'live'} onChange={showView}
+          data={[{ value: 'live', label: 'Live' }, { value: 'saved', label: `Saved run ${finishedId}` }]} />}
+        {!savedId && <SegmentedControl size="xs" aria-label="Time window" data={WINDOWS} value={String(seconds)} onChange={(v) => onSeconds(Number(v))} />}
         <Button variant="default" onClick={() => openControl(page)}>{action} →</Button>
       </Group>
     </Group>

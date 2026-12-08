@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import ctypes
 import queue
 import sys
 import threading
@@ -628,16 +629,19 @@ NAVIGATION = (
 
 class App(tk.Tk):
     def __init__(self, simulate: bool = False):
+        # Draw in real pixels on scaled displays; the embedded dashboard (Edge) does, and the two must agree.
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
         super().__init__()
+        self.scale = self.winfo_fpixels("1i") / 96
         self.title("Lab Controller" + (" (SIMULATION)" if simulate else ""))
-        self.minsize(1100, 720)
+        self.minsize(self.px(1000), self.px(680))
         sims = (None, None, None)
         if simulate:
             import simulators
             sims = (simulators.SimTemperatureController, simulators.SimSyringePump, simulators.SimFlowMeter)
-        self.geometry("1360x820")
+        self.geometry(f"{min(self.px(1360), self.winfo_screenwidth())}x{min(self.px(820), self.winfo_screenheight())}")
         self._header()
-        side = tk.Frame(self, background="white", width=220)
+        side = tk.Frame(self, background="white", width=self.px(215))
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
         tk.Frame(self, background="#e2e8f0", width=1).pack(side="left", fill="y")
@@ -669,6 +673,10 @@ class App(tk.Tk):
                 self.nav[key] = item
         self.show("master")
         self.protocol("WM_DELETE_WINDOW", self.close)
+
+    def px(self, size: int) -> int:
+        """A length designed at 100 % display scaling, in this screen's pixels."""
+        return round(size * self.scale)
 
     def _header(self) -> None:
         bar = tk.Frame(self, background="white")

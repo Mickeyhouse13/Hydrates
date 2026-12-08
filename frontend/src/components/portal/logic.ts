@@ -13,7 +13,7 @@ export function describe(i: TimelineItem): { label: string; text: string; color:
   switch (i.kind) {
     case 'created': return { label: 'Run created', text: `Protocol ${s('template')}, source revision ${s('source_revision')} (${s('source_mode')})`, color: 'gray' };
     case 'checklist': return { label: d.confirmed ? 'Checklist confirmed' : 'Checklist unconfirmed', text: s('label'), color: 'gray' };
-    case 'started': return { label: d.review_session ? 'Review started' : 'Run started', text: d.review_session ? 'Imported data (review session)' : 'Simulation', color: 'green' };
+    case 'started': return { label: d.review_session ? 'Review started' : 'Run started', text: d.review_session ? 'Imported data (review session)' : d.source_mode === 'LAB_CONTROLLER' ? 'Lab Controller' : 'Simulation', color: 'green' };
     case 'paused': return { label: 'Workflow paused', text: 'Connection and samples unaffected', color: 'orange' };
     case 'resumed': return { label: 'Workflow resumed', text: '', color: 'green' };
     case 'step_confirmed': return { label: `Step ${(i.step_index ?? 0) + 1} confirmed`, text: `${s('title')}${d.notes ? ` — ${s('notes')}` : ''}`, color: 'teal' };

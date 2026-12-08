@@ -4,6 +4,7 @@ The page is drawn by Microsoft Edge, whose window is re-parented into this tab. 
 """
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import json
 import os
@@ -34,6 +35,8 @@ for _name, _args, _result in (
         ("SetParent", [wintypes.HWND, wintypes.HWND], wintypes.HWND),
         ("GetWindowLongW", [wintypes.HWND, ctypes.c_int], wintypes.LONG),
         ("SetWindowLongW", [wintypes.HWND, ctypes.c_int, wintypes.LONG], wintypes.LONG),
+        ("GetClientRect", [wintypes.HWND, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
+        ("SetThreadDpiAwarenessContext", [ctypes.c_void_p], ctypes.c_void_p),
         ("MoveWindow", [wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.BOOL], wintypes.BOOL),
         ("IsWindow", [wintypes.HWND], wintypes.BOOL)):
     getattr(user32, _name).argtypes, getattr(user32, _name).restype = _args, _result
@@ -41,6 +44,16 @@ kernel32.CreateJobObjectW.restype = wintypes.HANDLE
 kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
 kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+
+@contextlib.contextmanager
+def physical_pixels():
+    """Edge works in real pixels; this program is scaled by Windows. Size Edge's window in Edge's units."""
+    previous = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))  # per-monitor aware
+    try:
+        yield
+    finally:
+        user32.SetThreadDpiAwarenessContext(previous)
 
 
 class _JobLimits(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
@@ -210,7 +223,13 @@ class MonitorTab(ttk.Frame):
         """Size the Edge window so only the page shows; its own title bar sits above the visible area."""
         if not self.hwnd or not user32.IsWindow(self.hwnd):
             return
-        width, height = self.view.winfo_width(), self.view.winfo_height()
+        with physical_pixels():
+            self._place()
+
+    def _place(self) -> None:
+        area = wintypes.RECT()
+        user32.GetClientRect(self.view.winfo_id(), ctypes.byref(area))
+        width, height = area.right, area.bottom
         page = find_window(lambda h: _text(user32.GetClassNameW, h) == "Chrome_RenderWidgetHostHWND", self.hwnd)
         left = top = right = bottom = 0
         if page:

@@ -11,7 +11,7 @@ const temp = (v: number | null) => (v === null ? '—' : v.toFixed(2).replace('-
 
 export function LabThermal({ run }: { run: LabRun | null }) {
   const [seconds, setSeconds] = useLabWindow();
-  const { history, instruments, savedId, offline } = useLabData(seconds, run);
+  const { history, instruments, savedId, offline, finishedId, showView } = useLabData(seconds, run);
   const nav = useNavigate();
   const control = readout(history, 'te_control_temp_c', offline);
   const setpoint = readout(history, 'te_setpoint_c', offline);
@@ -28,7 +28,7 @@ export function LabThermal({ run }: { run: LabRun | null }) {
   return (
     <Stack gap="md" data-testid="lab-thermal">
       <PageHead title="Thermal & Pressure" subtitle="Temperature, setpoint, alarms and reactor pressure on the run time axis." action="Temperature Controller" page="temperature"
-        seconds={seconds} onSeconds={setSeconds} savedId={savedId} offline={offline} />
+        seconds={seconds} onSeconds={setSeconds} savedId={savedId} offline={offline} finishedId={finishedId} showView={showView} />
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Stat id="lab-control-temp" label="TE control sensor" value={temp(control.value)} unit="°C" note={control.note ?? ['TC-36-25', te?.port].filter(Boolean).join(' · ')} />
         <Stat id="lab-setpoint" label="Controller setpoint" value={temp(setpoint.value)} unit="°C" note={setpoint.note ?? 'TE setpoint readback'} />

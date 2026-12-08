@@ -23,8 +23,14 @@ export function useLabWindow(): [number, (s: number) => void] {
   return [seconds, (s) => { sessionStorage.setItem(WINDOW_KEY, String(s)); setSeconds(s); }];
 }
 
+const VIEW_KEY = 'mh100.labView';
+
+/** Live by default; the selected finished run is shown only when the operator asks for it, and that choice is kept. */
 export function useLabData(seconds: number, run: LabRun | null) {
-  const savedId = run && (run.status === 'ended' || run.status === 'interrupted') && run.source.mode === 'LAB_CONTROLLER' ? run.run_id : null;
+  const finishedId = run && (run.status === 'ended' || run.status === 'interrupted') && run.source.mode === 'LAB_CONTROLLER' ? run.run_id : null;
+  const [view, setView] = useState(() => sessionStorage.getItem(VIEW_KEY) ?? 'live');
+  const showView = (v: string) => { sessionStorage.setItem(VIEW_KEY, v); setView(v); };
+  const savedId = view === 'saved' ? finishedId : null;
   const [history, setHistory] = useState<LabHistory | null>(null);
   const [instruments, setInstruments] = useState<Instruments | null>(null);
   const [offline, setOffline] = useState(false);
@@ -42,7 +48,7 @@ export function useLabData(seconds: number, run: LabRun | null) {
     return () => { alive = false; clearInterval(id); };
   }, [seconds, savedId]);
 
-  return { history, instruments, savedId, offline };
+  return { history, instruments, savedId, offline, finishedId, showView };
 }
 
 export const clock = (unix: number | null | undefined) => (unix ? new Date(unix * 1000).toLocaleTimeString() : '—');

@@ -208,7 +208,7 @@ def build_state(ctx: dict) -> dict:
                       "foreign_samples_skipped": b.foreign_samples_skipped if recording else 0},
         "app_mode": b.mode.value,
         "scope": {"allowed_modes": [m.value for m in ALLOWED_MODES], "hardware_commands": False,
-                  "note": "Simulation and imported-data review only. Pause pauses the run workflow; "
+                  "note": "Records and reviews data; sends no instrument commands. Pause pauses the run workflow; "
                           "connection and sample availability are separate."},
         "events": _st().list_run_events(ctx["run_id"]),
         "read_only": ctx["status"] in (ENDED, INTERRUPTED),

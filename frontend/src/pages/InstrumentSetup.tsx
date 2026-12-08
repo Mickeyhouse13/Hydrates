@@ -393,7 +393,7 @@ export function InstrumentSetup({ mode: appMode, source, transport }: Props) {
             <div><Text size="xs" c="dimmed">Saved revision</Text><Text fw={700} data-testid="active-revision">Revision {active.revision}</Text>
               <Text size="xs" c="dimmed">activated {active.activated_utc ?? active.created_utc}</Text></div>
             <div><Text size="xs" c="dimmed">Source</Text>
-              <Text fw={600}>{active.mode === 'SIMULATION' ? 'Simulation (generated signals)' : `Imported CSV · ${active.config.source.filename}`}</Text>
+              <Text fw={600}>{active.mode === 'SIMULATION' ? 'Simulation (generated signals)' : active.mode === 'LAB_CONTROLLER' ? 'Lab Controller instrument readbacks' : `Imported CSV · ${active.config.source.filename}`}</Text>
               {active.mode === 'CSV_IMPORT' && <Text size="xs" c="dimmed">{active.n_samples} samples · sha256 {active.config.source.sha256?.slice(0, 12)}…</Text>}</div>
             <div><Text size="xs" c="dimmed">Channel mapping</Text>
               <Text size="sm">Time ← <Code>{active.config.channel_mapping.time}</Code></Text>

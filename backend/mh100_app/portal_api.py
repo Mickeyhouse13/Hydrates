@@ -550,7 +550,7 @@ def _detail(exp, ctx: dict | None) -> dict:
         "stage_revision": (ctx["meta"].get("stage_revision") if ctx else None),
         "header": {
             "source_mode": ctx["source_mode"] if ctx else (exp.mode.value if exp else None),
-            "source_label": (("Simulation" if ctx["source_mode"] == "SIMULATION" else "Imported data (review session)") if ctx
+            "source_label": (run_control.SOURCE_LABELS.get(ctx["source_mode"], ctx["source_mode"]) if ctx
                              else f"Legacy record ({exp.mode.value})" if exp else None),
             "bound_revision": ctx["source_revision"] if ctx else None,
             "run_status": run_status, "experiment_status": exp.status if exp else None,
