@@ -208,3 +208,14 @@ async def test_unmatched_last_row_after_file_replace_flags_a_possible_gap(tmp_pa
     f.write_text(HEADER + row("2023-11-14T22:20:00", 15.0) + row("2023-11-14T22:20:01", 15.5))
     out = await r.read(2.0)
     assert [x["temp"] for x in out[T.CH_CONTROL].rows] == [15.0, 15.5] and r.possible_gap and "gap" in r.status(0.0).detail
+
+def test_te_log_and_direct_serial_are_mutually_exclusive_and_serial_has_no_default_port():
+    log = {"MH100_LIVE_TE_LOG_PATH": "x"}
+    assert T.resolve_te_source(log, live=True) == "log"
+    assert T.resolve_te_source({"MH100_LIVE_TE_CONTROLLER_PORT": "COM9"}, live=True) == "serial"
+    assert T.resolve_te_source({}, live=True) is None                  # LIVE alone no longer opens COM9
+    assert T.resolve_te_source({**log, "MH100_LIVE_TE_CONTROLLER_PORT": "COM9"}, live=False) is None
+    with pytest.raises(T.TeLogConfigError, match="mutually exclusive"):
+        T.resolve_te_source({**log, "MH100_LIVE_TE_CONTROLLER_PORT": "COM9"}, live=True)
+    import mh100_app.main as m
+    assert m.LIVE_TE_CONTROLLER_PORT is None or "MH100_LIVE_TE_CONTROLLER_PORT" in __import__("os").environ
