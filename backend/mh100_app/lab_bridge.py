@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 from typing import Mapping
 
@@ -27,3 +28,18 @@ def instrument_descriptions(folder: str | Path) -> dict:
         except (OSError, ValueError):
             out[name] = {}
     return out
+
+
+def read_route(folder: str | Path) -> dict:
+    """The dashboard page the desktop window last asked for."""
+    try:
+        return json.loads((Path(folder) / "ui-route.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def request_desktop(folder: str | Path, page: str, path: str) -> None:
+    """Tell the desktop window to open one of its control pages, or which dashboard page is showing."""
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    body = {"seq": time.time_ns(), "page": page, "path": path}
+    (Path(folder) / "ui-request.json").write_text(json.dumps(body), encoding="utf-8")

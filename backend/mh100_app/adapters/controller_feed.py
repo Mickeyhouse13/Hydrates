@@ -1,8 +1,8 @@
 """Read-only reader for the desktop controller's CSV feeds (Controller/feed.py).
 
 The desktop controller owns the three serial ports and writes temperature.csv, pump.csv and flow.csv. The web
-app never opens those ports when MH100_LIVE_CONTROLLER_FEED is set. Temperature goes through the existing TE log
-reader (so the run record keeps every row); pump and flow report the newest complete row.
+app never opens those ports when MH100_LIVE_CONTROLLER_FEED is set. Each feed reports its newest complete row; a blank
+cell (e.g. the control temperature during an open-sensor alarm) is a missing reading, not the previous value.
 
 A reading older than `stale_after_s` by its own timestamp is STALE, so a closed controller never looks live.
 """
@@ -19,7 +19,7 @@ from ..models import InstrumentStatus, Quality, Kind, Sample
 from .base import SensorAdapter, missing_sample
 from .bronkhorst import BRONKHORST_CHANNELS
 from .phd_ultra import CH_RECEIVED, PUMP_CHANNELS
-from .te_log import CH_CONTROL, CH_SETPOINT, LiveTELogReader, TeLogConfig, parse_timestamp
+from .te_log import CH_CONTROL, CH_SETPOINT, parse_timestamp
 
 CONFLICTS = ("MH100_LIVE_PHD_PORT", "MH100_LIVE_BRONKHORST_PORT", "MH100_LIVE_TE_CONTROLLER_PORT",
              "MH100_LIVE_TE_LOG_PATH")
@@ -111,23 +111,8 @@ class LiveControllerFeed(SensorAdapter):
         return InstrumentStatus(**{**st.model_dump(), "detail": detail})
 
 
-class ControllerTemperatureFeed(LiveTELogReader):
-    """The TE log reader on the controller's temperature feed, described as what it is."""
-
-    def __init__(self, cfg: TeLogConfig, **kwargs):
-        super().__init__(cfg, **kwargs)
-        self.name = f"Desktop controller feed ({self.path.name}, read-only)"
-
-    def status(self, now_s, stale_after_s=5.0):
-        st = super().status(now_s, stale_after_s)
-        detail = "read-only file feed; the desktop controller owns the serial port"
-        if self.last_error:
-            detail += f"; last error: {self.last_error}"
-        return InstrumentStatus(**{**st.model_dump(), "detail": detail})
-
-
-def controller_feed_members(env: Mapping[str, str], checkpoint_dir: str) -> list | None:
-    """The three feed readers when MH100_LIVE_CONTROLLER_FEED names the controller's feed folder, else None."""
+def controller_feed_members(env: Mapping[str, str]) -> list | None:
+    """The feed readers when MH100_LIVE_CONTROLLER_FEED names the controller's feed folder, else None."""
     folder = (env.get(ENV) or "").strip()
     if not folder:
         return None
@@ -136,14 +121,7 @@ def controller_feed_members(env: Mapping[str, str], checkpoint_dir: str) -> list
         raise ControllerFeedConfigError(
             f"{ENV} means the desktop controller owns the instruments; unset " + ", ".join(clashes))
     root = Path(folder)
-    Path(checkpoint_dir).mkdir(parents=True, exist_ok=True)
-    temperature = TeLogConfig(str(root / "temperature.csv"), "time", CH_CONTROL, CH_SETPOINT,
-                              stale_after_s=STALE_AFTER_S,
-                              checkpoint_path=str(Path(checkpoint_dir) / "te_log_checkpoint.json"))
-    return [ControllerTemperatureFeed(temperature),
-            LiveControllerFeed(root / "temperature.csv", TE_STATE_CHANNELS),
-            LiveControllerFeed(root / "pump.csv", (*PUMP_CHANNELS, CH_RATE_SET)),
-            LiveControllerFeed(root / "flow.csv", BRONKHORST_CHANNELS)]
+    return [LiveControllerFeed(root / f"{name}.csv", channels) for name, channels in FEED_CHANNELS.items()]
 
 
 # What the bridge delivers, per instrument. Units come from the channel registry.

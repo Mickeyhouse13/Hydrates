@@ -82,6 +82,7 @@ export interface PortalRecord {
 }
 
 export interface PortalSample {
+  channels?: Record<string, { value: number | null; quality: string; source: string; collected_utc: string | null }>;
   t_s: number | null; t_run_s: number | null; source_timestamp_utc: string | null;
   rail_temperature_c: number | null; upstream_pressure_bar: number | null; kind: string | null;
 }
@@ -96,6 +97,9 @@ export interface PortalTelemetry {
   offset?: number; chart?: PortalSample[]; downsampled?: boolean; chart_points?: number;
   window?: { from_utc: string | null; to_utc: string | null };
   excluded?: { other_revision: number; outside_window: number };
+  /** Lab Controller runs only. */
+  channel_units?: Record<string, string>;
+  instruments?: Record<string, { identity?: string; port?: string }>;
 }
 
 export interface EvidenceAlignment {

@@ -46,7 +46,7 @@ async def test_all_three_feeds_reach_the_web_channels(tmp_path):
     write(tmp_path, "pump", feed.pump_row, PUMP)
     write(tmp_path, "flow", feed.flow_row, FLOW)
     out = {}
-    for member in controller_feed_members({"MH100_LIVE_CONTROLLER_FEED": str(tmp_path)}, str(tmp_path / "data")):
+    for member in controller_feed_members({"MH100_LIVE_CONTROLLER_FEED": str(tmp_path)}):
         out.update(await member.read(1.0))
     assert (out[CH_CONTROL].value, out[CH_SETPOINT].value) == (-2.0, -7.0)
     assert (out[CH_RATE].value, out[CH_VOLUME].value, out[CH_STATE].value) == (-5.0, -2.0, 2.0)
@@ -75,9 +75,9 @@ async def test_missing_file_and_unavailable_flow_are_missing_not_zero(tmp_path):
 
 
 def test_feed_excludes_direct_instrument_settings(tmp_path):
-    assert controller_feed_members({}, str(tmp_path)) is None
+    assert controller_feed_members({}) is None
     with pytest.raises(ControllerFeedConfigError):
-        controller_feed_members({"MH100_LIVE_CONTROLLER_FEED": "x", "MH100_LIVE_PHD_PORT": "COM3"}, str(tmp_path))
+        controller_feed_members({"MH100_LIVE_CONTROLLER_FEED": "x", "MH100_LIVE_PHD_PORT": "COM3"})
 
 
 def test_open_sensor_withholds_the_control_temperature_only():
@@ -108,7 +108,7 @@ async def test_a_lab_controller_run_is_recorded_reopened_and_exported(tmp_path, 
             writers[name].write(data)
 
     poll()
-    members = controller_feed_members({"MH100_LIVE_CONTROLLER_FEED": str(folder)}, str(tmp_path / "data"))
+    members = controller_feed_members({"MH100_LIVE_CONTROLLER_FEED": str(folder)})
     bus = TelemetryBus(LiveCompositeSensors(members), None, None, mode=Mode.LIVE, sample_interval_s=0.05)
     storage = Storage(str(tmp_path / "data"))
     await bus.start()
@@ -130,6 +130,9 @@ async def test_a_lab_controller_run_is_recorded_reopened_and_exported(tmp_path, 
             assert (await client.post(f"/api/lab-runs/{rid}/finish", json={})).status_code == 200
             saved = (await client.get(f"/api/portal/runs/{rid}/telemetry")).json()
             package = await client.get(f"/api/portal/runs/{rid}/package")
+            history = (await client.get(f"/api/lab/history?run={rid}")).json()
+            live = (await client.get("/api/lab/history?seconds=60")).json()
+            route = await client.post("/api/lab/ui", json={"page": "pump"})
     finally:
         await bus.stop()
         for writer in writers.values():
@@ -138,6 +141,8 @@ async def test_a_lab_controller_run_is_recorded_reopened_and_exported(tmp_path, 
     assert saved["channel_units"]["bronkhorst_water_mass_flow"] == "g/h"
     flow = saved["samples"][-1]["channels"]["bronkhorst_water_mass_flow"]
     assert flow["value"] == -0.064 and flow["source"] == "controller-feed:flow.csv" and flow["collected_utc"]
+    assert history["last_valid"]["bronkhorst_water_mass_flow"]["value"] == -0.064
+    assert history["latest"]["pump_rate_h2o_ul_min"]["collected_unix_s"] and live["points"] and route.json()["ok"]
     assert package.status_code == 200
     names = zipfile.ZipFile(io.BytesIO(package.content)).namelist()
     assert any(n.endswith("telemetry_samples.jsonl") for n in names), names

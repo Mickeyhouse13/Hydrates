@@ -1,5 +1,5 @@
 /** Instrument Setup / normalized sample contract (mirrors backend/mh100_app/source_config.py). */
-export type SourceMode = 'SIMULATION' | 'CSV_IMPORT';
+export type SourceMode = 'SIMULATION' | 'CSV_IMPORT' | 'LAB_CONTROLLER';
 export type PressureBasis = 'absolute' | 'gauge' | 'unknown';
 export type CalStatus = 'corrected' | 'not_corrected' | 'unknown';
 

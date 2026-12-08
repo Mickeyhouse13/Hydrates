@@ -30,6 +30,10 @@ import { StageFiles } from './pages/StageFiles';
 import { FormationKinetics } from './pages/FormationKinetics';
 import { ReactorMap } from './pages/ReactorMap';
 import { PTTrajectory } from './pages/PTTrajectory';
+import { EmbeddedShell } from './components/lab/EmbeddedShell';
+import { LabHydrodynamics } from './components/lab/LabHydrodynamics';
+import { LabThermal } from './components/lab/LabThermal';
+import { embedded } from './utils/embedded';
 
 const theme = createTheme({
   primaryColor: 'blue',
@@ -63,13 +67,16 @@ export default function App() {
       <AuthGate>
       <BrowserRouter>
         <Routes>
-          <Route element={<Layout mode={mode} connected={connected} transport={transport} source={source} />}>
+          <Route element={embedded ? <EmbeddedShell run={runCtx.run} source={source} />
+            : <Layout mode={mode} connected={connected} transport={transport} source={source} />}>
             <Route index element={<Overview frames={legacyFrames} mode={mode} run={runCtx.run} source={source} transport={transport} />} />
             <Route path="/imaging" element={<LiveImaging mode={mode} />} />
             <Route path="/raman" element={<Raman />} />
-            <Route path="/hydrodynamics" element={<Hydrodynamics frames={legacyFrames} runKey={runCtx.run?.run_id ?? null} />} />
+            <Route path="/hydrodynamics" element={<Hydrodynamics frames={legacyFrames} runKey={runCtx.run?.run_id ?? null}
+              lab={source.mode === 'LAB_CONTROLLER' ? <LabHydrodynamics run={runCtx.run} /> : null} />} />
             <Route path="/hydrate" element={<HydrateGrowth frames={legacyFrames} />} />
-            <Route path="/thermal" element={<ThermalPressure frames={legacyFrames} source={source} run={runCtx.run} />} />
+            <Route path="/thermal" element={source.mode === 'LAB_CONTROLLER' ? <LabThermal run={runCtx.run} />
+              : <ThermalPressure frames={legacyFrames} source={source} run={runCtx.run} />} />
             <Route path="/experiments" element={<Experiments />} />
             <Route path="/experiments/:key" element={<Experiments />} />
             <Route path="/protocols" element={<RunControl ctx={runCtx} source={source} frames={legacyFrames} mode={mode} />} />

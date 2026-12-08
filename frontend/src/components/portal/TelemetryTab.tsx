@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Card, Group, Loader, ScrollArea, Stack, Table, Te
 import { portalApi } from '../../utils/portalApi';
 import type { PortalTelemetry } from '../../types/portal';
 import { PortalChart } from './PortalChart';
+import { LabTelemetry } from './LabTelemetry';
 import { fmtTs, SOURCE_COLOR } from './format';
 
 const PAGE = 500;
@@ -34,6 +35,7 @@ export function TelemetryTab({ recKey }: { recKey: string }) {
   if (!t) return <Group gap="xs"><Loader size="xs" /><Text size="sm" c="dimmed">Loading this run's samples…</Text></Group>;
 
   const imported = t.source_mode === 'CSV_IMPORT';
+  const lab = t.source_mode === 'LAB_CONTROLLER';
   const unknownBasis = t.pressure_basis === 'unknown' || !t.pressure_basis;
   const asTimestamp = t.time_basis.kind === 'source_timestamp';
   return (
@@ -46,10 +48,10 @@ export function TelemetryTab({ recKey }: { recKey: string }) {
         </Badge>
         <Badge variant="light" color="gray" data-testid="telemetry-time-basis">{asTimestamp ? 'Source timestamps' : 'Elapsed time'}</Badge>
       </Group>
-      <Text size="xs" c="dimmed" data-testid="telemetry-time-label">
+      {lab ? <Text size="xs" c="dimmed" data-testid="telemetry-time-label">Time axis: {t.time_basis.label}. Units are shown per channel.</Text> : <Text size="xs" c="dimmed" data-testid="telemetry-time-label">
         Time axis: {t.time_basis.label}. Units: rail temperature in {t.units.rail_temperature}, upstream pressure in {t.units.upstream_pressure}
         {unknownBasis ? ' (the pressure basis — absolute or gauge — was not recorded, so it is shown as unknown)' : ''}.
-      </Text>
+      </Text>}
       {imported && <Alert color="indigo" variant="light">Review session of imported data: no new samples were recorded. These are the historical samples of the saved setup revision, with their original timestamps.</Alert>}
       {!imported && t.window && (
         <Text size="xs" c="dimmed">Recorded run window: {fmtTs(t.window.from_utc)} → {fmtTs(t.window.to_utc)}; samples of setup revision {t.bound_revision} only
@@ -59,6 +61,15 @@ export function TelemetryTab({ recKey }: { recKey: string }) {
         <Alert color="yellow" variant="light" title="Telemetry unavailable" data-testid="telemetry-unavailable">{t.reason}</Alert>
       ) : t.n_samples === 0 ? (
         <Alert color="gray" variant="light" data-testid="telemetry-empty">This run has no samples inside its recorded window.</Alert>
+      ) : lab ? (
+        <>
+          <Text size="xs" c="dimmed" data-testid="telemetry-count">{t.n_samples} samples</Text>
+          <LabTelemetry t={t} rows={rows} />
+          <Group gap="xs">
+            <Text size="xs" c="dimmed">Showing {rows.length} of {t.n_samples}</Text>
+            {rows.length < t.n_samples && <Button size="compact-xs" variant="light" loading={more} onClick={loadMore}>Load more</Button>}
+          </Group>
+        </>
       ) : (
         <>
           <Card withBorder p="sm"><PortalChart telemetry={t.chart ? { ...t, samples: t.chart } : t} /></Card>

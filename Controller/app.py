@@ -507,6 +507,9 @@ class MasterTab(ttk.Frame):
         ttk.Button(top, text="Connect all", command=lambda: self.connect_all(True)).pack(side="left")
         ttk.Button(top, text="Disconnect all", command=lambda: self.connect_all(False)).pack(side="left", padx=5)
         red_button(top, "STOP ALL", self.stop_all).pack(side="right", ipadx=30)
+        self.outcomes: dict = {}
+        self.outcome_box = ttk.LabelFrame(self, text="Last Stop All", padding=6)
+        self.outcome_box.pack(fill="x", pady=(8, 0))
         self.columns = ttk.Frame(self)
         self.columns.pack(fill="x", pady=8)
         self.log = tk.Text(self, height=6, state="disabled", wrap="word")
@@ -535,8 +538,11 @@ class MasterTab(ttk.Frame):
         self._button(box, flow, "Stop total", flow.stop_total, 1, 1)
         self._button(box, flow, "Reset total", flow.reset_total, 2, 0, span=2)
 
-        for tab in self.devices:
-            tab.log_mirror = self.write_log
+        for row, tab in enumerate(self.devices):
+            tab.log_mirror = lambda message, tab=tab: self.device_log(tab, message)
+            ttk.Label(self.outcome_box, text=tab.title, width=24).grid(row=row, column=0, sticky="w")
+            self.outcomes[tab] = tk.StringVar(value="not used yet")
+            ttk.Label(self.outcome_box, textvariable=self.outcomes[tab]).grid(row=row, column=1, sticky="w")
 
     def _column(self, index: int, tab: DeviceTab, keys: tuple):
         """One device panel; returns the frame for its controls."""
@@ -582,9 +588,21 @@ class MasterTab(ttk.Frame):
     def stop_all(self) -> None:
         for tab in self.devices:
             if tab.worker:
+                self.outcomes[tab].set(f"{tab.stop_label}: sent, waiting for the instrument")
                 tab.stop()
             else:
+                self.outcomes[tab].set("NOT stopped: not connected")
                 self.write_log(f"WARNING {tab.title} is not connected and was NOT stopped")
+
+    def device_log(self, tab, message: str) -> None:
+        text = message.removeprefix(f"{tab.title}: ")
+        if self.outcomes[tab].get().endswith("waiting for the instrument"):
+            now = f"{datetime.now():%H:%M:%S}"
+            if text == f"OK: {tab.stop_label}":
+                self.outcomes[tab].set(f"{tab.stop_label}: confirmed {now}")
+            elif text.startswith("ERROR"):
+                self.outcomes[tab].set(f"FAILED {now}: {text.removeprefix('ERROR ')}")
+        self.write_log(message)
 
     def write_log(self, message: str) -> None:
         self.log.configure(state="normal")
@@ -594,39 +612,99 @@ class MasterTab(ttk.Frame):
         self.log.configure(state="disabled")
 
 
+CONTROL_KEYS = ("master", "temperature", "pump", "flow")
+# Sidebar: (group, ((key, label), ...)). Keys starting with "/" are dashboard pages.
+NAVIGATION = (
+    ("Control", tuple(zip(CONTROL_KEYS, ("Master Control", "Temperature Controller", "Syringe Pump", "Flow Meter")))),
+    ("Monitor", (("/", "Overview"), ("/pt-trajectory", "P–T Trajectory"), ("/thermal", "Thermal & Pressure"),
+                 ("/hydrodynamics", "Hydrodynamics"), ("/imaging", "Live Imaging"), ("/raman", "Raman"))),
+    ("Experiment", (("/protocols", "Protocols & Run Control"), ("/experiments", "Experimental Portal"))),
+    ("Analysis", (("/hydrate", "Hydrate Growth"), ("/formation", "Formation Kinetics"),
+                  ("/reactor-map", "Reactor Map"), ("/kinetics", "Kinetics & Figure Studio"),
+                  ("/comparison", "Method Comparison"))),
+    ("System", (("/setup", "Instrument Setup"), ("/stage", "Rev B Stage Files"), ("/status", "System Status"))),
+)
+
+
 class App(tk.Tk):
     def __init__(self, simulate: bool = False):
         super().__init__()
         self.title("Lab Controller" + (" (SIMULATION)" if simulate else ""))
-        self.minsize(820, 640)
+        self.minsize(1100, 720)
         sims = (None, None, None)
         if simulate:
             import simulators
             sims = (simulators.SimTemperatureController, simulators.SimSyringePump, simulators.SimFlowMeter)
-        notebook = ttk.Notebook(self)
-        notebook.pack(fill="both", expand=True)
-        self.master_tab = MasterTab(notebook)
-        notebook.add(self.master_tab, text="Master Control")
-        self.tabs = []
-        for tab_class, sim in zip((TemperatureTab, PumpTab, FlowTab), sims):
-            tab = tab_class(notebook, sim)
-            notebook.add(tab, text=tab.title)
-            self.tabs.append(tab)
+        self.geometry("1360x820")
+        self._header()
+        side = tk.Frame(self, background="white", width=220)
+        side.pack(side="left", fill="y")
+        side.pack_propagate(False)
+        tk.Frame(self, background="#e2e8f0", width=1).pack(side="left", fill="y")
+        self.content = ttk.Frame(self)
+        self.content.pack(side="left", fill="both", expand=True)
+
+        self.master_tab = MasterTab(self.content)
+        self.tabs = [tab_class(self.content, sim)
+                     for tab_class, sim in zip((TemperatureTab, PumpTab, FlowTab), sims)]
         self.master_tab.attach(*self.tabs)
         feed_dir = LOG_DIR / ("feed-sim" if simulate else "feed")  # simulated data never mixes with real
         for tab, (name, to_row) in zip(self.tabs, (("temperature", feed.temperature_row),
                                                    ("pump", feed.pump_row), ("flow", feed.flow_row))):
             tab.feed = feed.Feed(feed_dir / f"{name}.csv", to_row)
         data_dir = LOG_DIR / "monitor-data-sim" if simulate else monitor.REPO / "mh100_data"
-        self.monitor_tab = monitor.MonitorTab(notebook, feed_dir, data_dir, LOG_DIR / "monitor")
-        notebook.add(self.monitor_tab, text=self.monitor_tab.title)
-        notebook.bind("<<NotebookTabChanged>>", self._tab_changed)
-        self.notebook = notebook
+        self.monitor_tab = monitor.MonitorTab(self.content, feed_dir, data_dir, LOG_DIR / "monitor",
+                                              self._web_request)
+        self.control_pages = dict(zip(CONTROL_KEYS, (self.master_tab, *self.tabs)))
+        self.nav: dict = {}
+        self.current = None
+        for group, items in NAVIGATION:
+            tk.Label(side, text=group.upper(), background="white", foreground="#64748b", anchor="w",
+                     font=("Segoe UI", 8, "bold")).pack(fill="x", padx=14, pady=(8, 1))
+            for key, label in items:
+                item = tk.Label(side, text=label, background="white", foreground="#1e293b", anchor="w",
+                                font=("Segoe UI", 10), padx=14, pady=2, cursor="hand2")
+                item.pack(fill="x")
+                item.bind("<Button-1>", lambda _, key=key: self.show(key))
+                self.nav[key] = item
+        self.show("master")
         self.protocol("WM_DELETE_WINDOW", self.close)
 
-    def _tab_changed(self, _event) -> None:
-        if self.notebook.select() == str(self.monitor_tab):
-            self.monitor_tab.open()  # started on first use
+    def _header(self) -> None:
+        bar = tk.Frame(self, background="white")
+        bar.pack(fill="x")
+        tk.Label(bar, text="MH", background="#1c7ed6", foreground="white", font=("Segoe UI", 10, "bold"),
+                 padx=6, pady=3).pack(side="left", padx=(14, 8), pady=6)
+        tk.Label(bar, text="Lab Controller", background="white", font=("Segoe UI", 14, "bold")).pack(side="left")
+        tk.Label(bar, text="MH-100", background="white", foreground="#475569",
+                 font=("Segoe UI", 11)).pack(side="left", padx=12)
+        tk.Label(bar, text="Local workstation", background="#e7f1fb", foreground="#1c5d99",
+                 font=("Segoe UI", 9), padx=8).pack(side="right", padx=14)
+        tk.Frame(self, background="#e2e8f0", height=1).pack(fill="x")
+
+    def _highlight(self, key: str) -> None:
+        for name, item in self.nav.items():
+            item.configure(background="#e7f1fb" if name == key else "white",
+                           foreground="#1c5d99" if name == key else "#1e293b")
+
+    def show(self, key: str) -> None:
+        """Switch pages. Device sessions live in the pages and are never reopened by this."""
+        page = self.control_pages.get(key, self.monitor_tab)
+        if page is not self.current:
+            if self.current:
+                self.current.pack_forget()
+            page.pack(fill="both", expand=True)
+            self.current = page
+        self._highlight(key)
+        if page is self.monitor_tab:
+            self.monitor_tab.navigate(key)
+
+    def _web_request(self, request: dict) -> None:
+        """A link inside the dashboard: open a control page, or follow the page's own navigation."""
+        if request.get("page") in self.control_pages:
+            self.show(request["page"])
+        elif request.get("path") in self.nav and self.current is self.monitor_tab:
+            self._highlight(request["path"])
 
     def close(self) -> None:
         running = [t for t in self.tabs if t.worker and (t.last.get("running") or t.last.get("output_on"))]
@@ -648,6 +726,7 @@ class App(tk.Tk):
 
 def main() -> None:
     app = App(simulate="--sim" in sys.argv)
+    app.state("zoomed")
     for tab in app.tabs:
         if tab.port.get():
             tab.toggle_connection()  # connecting only reads; nothing is changed

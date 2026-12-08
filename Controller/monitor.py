@@ -1,14 +1,16 @@
-"""Lab Monitor tab: runs the read-only web app on this controller's feeds and shows it inside the window.
+"""Dashboard pages: runs the read-only web app on this controller's feeds and shows it inside the window.
 
 The page is drawn by Microsoft Edge, whose window is re-parented into this tab. Nothing here opens a COM port.
 """
 from __future__ import annotations
 
 import ctypes
+import json
 import os
 import socket
 import subprocess
 import sys
+import time
 import tkinter as tk
 from ctypes import wintypes
 from pathlib import Path
@@ -96,16 +98,43 @@ def _text(function, hwnd) -> str:
 class MonitorTab(ttk.Frame):
     title = "Lab Monitor"
 
-    def __init__(self, parent, feed_dir: Path, data_dir: Path, work_dir: Path):
+    def __init__(self, parent, feed_dir: Path, data_dir: Path, work_dir: Path, on_request=None):
         super().__init__(parent)
+        self.on_request, self.path = on_request, "/"
         self.feed_dir, self.data_dir, self.work_dir = feed_dir, data_dir, work_dir
+        self._request_seq = self._read_request().get("seq")
         self.job = self.server = self.browser = self.hwnd = self._timer = None
         self.url = ""
         self.message = tk.StringVar()
-        ttk.Label(self, textvariable=self.message, padding=6).pack(fill="x")
+        self.notice = ttk.Label(self, textvariable=self.message, padding=6)
         self.view = tk.Frame(self, background="white")
         self.view.pack(fill="both", expand=True)
         self.view.bind("<Configure>", lambda _: self._fit())
+        self.message.trace_add("write", lambda *_: self.notice.pack(fill="x", before=self.view)
+                               if self.message.get() else self.notice.pack_forget())
+        self.after(400, self._poll_requests)
+
+    def navigate(self, path: str) -> None:
+        """Show a dashboard page. The page moves itself without reloading, so the run and time window are kept."""
+        self.path = path
+        self.feed_dir.mkdir(parents=True, exist_ok=True)
+        (self.feed_dir / "ui-route.json").write_text(json.dumps({"seq": time.time_ns(), "path": path}),
+                                                     encoding="utf-8")
+        self.open()
+
+    def _read_request(self) -> dict:
+        try:
+            return json.loads((self.feed_dir / "ui-request.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def _poll_requests(self) -> None:
+        request = self._read_request()
+        if request.get("seq") != self._request_seq:
+            self._request_seq = request.get("seq")
+            if self.on_request:
+                self.on_request(request)
+        self.after(400, self._poll_requests)
 
     def open(self) -> None:
         """Start the web app and its view; does nothing while both are alive."""
@@ -127,7 +156,7 @@ class MonitorTab(ttk.Frame):
                  "--app-dir", str(REPO / "backend"), "--host", "127.0.0.1", "--port", str(port)],
                 env=server_env(self.feed_dir, self.data_dir), stdout=log, stderr=log,
                 creationflags=subprocess.CREATE_NO_WINDOW)
-        self.message.set("Starting the Lab Monitor…")
+        self.message.set("Starting the dashboard…")
         self._await_server(port, edge, 150)
 
     def _spawn(self, command, **options) -> subprocess.Popen:
@@ -145,7 +174,7 @@ class MonitorTab(ttk.Frame):
             self._timer = self.after(200, self._await_server, port, edge, tries - 1)
             return
         self.browser = self._spawn([
-            str(edge), f"--app={self.url}", f"--user-data-dir={self.work_dir / 'edge-view'}",
+            str(edge), f"--app={self.url}{self.path}?embedded=1", f"--user-data-dir={self.work_dir / 'edge-view'}",
             # a view only: never sign the Windows account into this profile or sync into it
             "--disable-sync", "--disable-features=msImplicitSignin",
             "--no-first-run", "--no-default-browser-check", "--window-position=-32000,-32000"])
@@ -173,7 +202,7 @@ class MonitorTab(ttk.Frame):
         user32.SetWindowLongW(hwnd, -16, ctypes.c_long(style).value)
         user32.SetParent(hwnd, self.view.winfo_id())
         self.hwnd = hwnd
-        self.message.set(f"Read-only dashboard · also at {self.url}")
+        self.message.set("")
         self._fit()
         self.after(500, self._fit)  # Edge lays out its title bar after the move
 

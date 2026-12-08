@@ -139,7 +139,7 @@ def _make_bus() -> TelemetryBus:
             members.append(LiveBronkhorst(bronk_cfg.port, bronk_cfg.baud))
         # Desktop controller (Controller/) owns the ports and writes CSV feeds; refuses to combine with the above.
         from .adapters.controller_feed import controller_feed_members
-        members.extend(controller_feed_members(os.environ, DATA_DIR) or [])
+        members.extend(controller_feed_members(os.environ) or [])
         sensors = LiveCompositeSensors(tuple(members))
         camera = (LiveImageDirectoryCamera(
             LIVE_CAMERA_IMAGE_DIR,

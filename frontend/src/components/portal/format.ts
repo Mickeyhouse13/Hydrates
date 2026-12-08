@@ -14,4 +14,4 @@ export const STATUS_COLOR: Record<string, string> = {
   created: 'blue', recording: 'green', stopped: 'gray', failed: 'red',
 };
 
-export const SOURCE_COLOR: Record<string, string> = { SIMULATION: 'grape', CSV_IMPORT: 'teal', LEGACY: 'gray' };
+export const SOURCE_COLOR: Record<string, string> = { SIMULATION: 'grape', CSV_IMPORT: 'teal', LAB_CONTROLLER: 'green', LEGACY: 'gray' };

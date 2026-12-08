@@ -222,7 +222,7 @@ export function InstrumentSetup({ mode: appMode, source, transport }: Props) {
               <SegmentedControl fullWidth aria-label="Data source"
                 value={srcMode ?? 'NONE'}
                 onChange={(v) => { setSrcMode(v === 'NONE' ? null : (v as SourceMode)); setTest(null); setSaveNote(null); setSaveIssues([]); }}
-                data={[{ value: 'NONE', label: 'None' }, { value: 'SIMULATION', label: 'Simulation' }, { value: 'CSV_IMPORT', label: 'Import CSV' }]} />
+                data={[{ value: 'NONE', label: 'None' }, { value: 'SIMULATION', label: 'Simulation' }, { value: 'CSV_IMPORT', label: 'Import CSV' }, { value: 'LAB_CONTROLLER', label: 'Lab Controller' }]} />
               {srcMode === null && (
                 <Text size="sm" c="dimmed" mt="sm" data-testid="empty-source">
                   <Badge color="gray" size="sm" mr={6}>NO SOURCE</Badge>
