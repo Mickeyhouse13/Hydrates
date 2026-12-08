@@ -13,6 +13,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
 from . import source_config as sc
+from .lab_bridge import bridge_folder, instrument_descriptions
 from .models import Mode
 from .telemetry import ActiveSource
 
@@ -37,6 +38,13 @@ def configure(bus: "TelemetryBus", storage: "Storage") -> None:
     except Exception:
         logger.exception("could not read the active source configuration")
         active = None
+    # Bridged to the desktop controller: it is the source unless the operator imported a file.
+    if bridge_folder() and bus.mode == Mode.LIVE and (not active or active["config"]["mode"] == "SIMULATION"):
+        try:
+            cfg = sc.lab_controller_config(sc.SourceDraft(mode="LAB_CONTROLLER"))
+            active = storage.save_source_config(cfg, sc.content_hash(cfg), None, None, None)
+        except Exception:
+            logger.exception("could not activate the Lab Controller source")
     if active:
         bus.source_config = _active_source(active)
 
@@ -84,6 +92,12 @@ async def _evaluate(draft: sc.SourceDraft) -> tuple[sc.ValidationResult, list[di
                    "first_elapsed_s": preview[0]["elapsed_s"] if preview else None,
                    "last_elapsed_s": preview[-1]["elapsed_s"] if preview else None, "streaming": True}
         return sc.ValidationResult(True, [], preview, summary, [], cfg), None
+    if draft.mode == "LAB_CONTROLLER":
+        if _bus is None or _bus.mode != Mode.LIVE or not bridge_folder():
+            return sc.ValidationResult(False, [sc._issue("error", "controller_unavailable",
+                                                         "The Lab Controller source needs the app started by Lab Controller.")],
+                                       [], {}, [], None), None
+        return sc.ValidationResult(True, [], [], {"streaming": True}, [], sc.lab_controller_config(draft)), None
     if draft.csv is None:
         return sc.ValidationResult(False, [sc._issue("error", "no_file", "No CSV file has been chosen.")], [], {}, [], None), None
     res = sc.validate_csv(draft)
@@ -132,6 +146,13 @@ async def save_config(draft: sc.SourceDraft):
                             status_code=500)
     _bus.source_config = _active_source(row)         # atomic replace: later frames carry the new revision
     return {"saved": True, "created": True, "revision": row["revision"], "active": _summary(row)}
+
+
+@router.get("/api/lab/instruments")
+async def lab_instruments():
+    """The desktop controller's own description of each instrument it holds (identity, port, state, text settings)."""
+    folder = bridge_folder()
+    return {"bridged": bool(folder), "instruments": instrument_descriptions(folder) if folder else {}}
 
 
 @router.get("/api/setup/active")

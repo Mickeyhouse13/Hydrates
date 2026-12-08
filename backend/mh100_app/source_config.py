@@ -73,7 +73,7 @@ class ChannelCalibration(BaseModel):
 
 
 class SourceDraft(BaseModel):
-    mode: Literal["SIMULATION", "CSV_IMPORT"]
+    mode: Literal["SIMULATION", "CSV_IMPORT", "LAB_CONTROLLER"]
     csv: CsvSpec | None = None
     calibration: dict[str, ChannelCalibration] = Field(default_factory=dict)
     idempotency_key: str | None = None
@@ -436,6 +436,25 @@ def simulation_config(draft: SourceDraft) -> dict:
         "timestamp_basis": {"kind": "elapsed", "unit": "s"},
         "pressure_basis": "absolute",           # declared by the simulator's channel definition
         "equilibrium_gate": equilibrium_gate("absolute"),
+        "calibration": calibration_record(draft.calibration),
+    }
+
+
+def lab_controller_config(draft: SourceDraft) -> dict:
+    """Live readings from the desktop Lab Controller. No rail temperature or reactor pressure is among them, so the
+    normalized T/P series stays empty and nothing is relabelled to fill it."""
+    from .adapters.controller_feed import FEED_CHANNELS
+    from .channels import CHANNELS
+    units = {k: c.unit for k, c in CHANNELS.items()}
+    return {
+        "mode": "LAB_CONTROLLER",
+        "source": {"generator": "Lab Controller instrument feeds", "filename": None},
+        "channel_mapping": {name: list(ids) for name, ids in FEED_CHANNELS.items()},
+        "source_units": {ch: units[ch] for ids in FEED_CHANNELS.values() for ch in ids},
+        "normalized_units": {},
+        "timestamp_basis": {"kind": "timestamp", "basis": "Lab Controller read time; the instruments report no clock"},
+        "pressure_basis": "unknown",
+        "equilibrium_gate": equilibrium_gate("unknown"),
         "calibration": calibration_record(draft.calibration),
     }
 

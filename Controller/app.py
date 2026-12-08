@@ -223,6 +223,8 @@ class DeviceTab(ttk.Frame):
             if kind == "connected":
                 self.status.set(f"Connected: {payload}")
                 self._set_enabled(True)
+                if self.feed:
+                    self.feed.describe(identity=str(payload), port=self.port.get())
             elif kind == "data":
                 self._show(payload)
             elif kind == "disconnected":

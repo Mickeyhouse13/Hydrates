@@ -269,7 +269,9 @@ def _telemetry(exp, ctx: dict | None) -> dict:
     mode = ctx["source_mode"]
     rev = ctx["source_revision"]
     base.update({"source_mode": mode, "bound_revision": rev, "pressure_basis": basis,
-                 "label": "Simulation" if mode == "SIMULATION" else "Imported data (review session)"})
+                 "label": run_control.SOURCE_LABELS.get(mode, mode)})
+    if mode == "LAB_CONTROLLER":
+        return _lab_telemetry(base, ctx, rev, cfg)
     if mode == "CSV_IMPORT":
         sdir = _st()._source_dir(rev)
         if not (sdir / "samples.json").is_file():
@@ -312,6 +314,46 @@ def _telemetry(exp, ctx: dict | None) -> dict:
         samples.append({"t_s": f.get("t_s"), "t_run_s": (ms - start_ms) / 1000 if ms is not None and start_ms is not None else None,
                         "source_timestamp_utc": None, "rail_temperature_c": t, "upstream_pressure_bar": p, "kind": n.get("kind") or "simulated",
                         **_flow(f.get("values"))})
+    return {**base, "available": True, "samples": samples, "n_samples": len(samples), "reason": None, "time_basis": tb,
+            "window": window, "excluded": {"other_revision": other_rev, "outside_window": outside}}
+
+
+def _utc(unix_s) -> str | None:
+    if not isinstance(unix_s, (int, float)):
+        return None
+    return datetime.fromtimestamp(unix_s, timezone.utc).isoformat(timespec="milliseconds")
+
+
+def _lab_telemetry(base: dict, ctx: dict, rev: int, cfg: dict) -> dict:
+    """Samples a Lab Controller run recorded: every feed channel with its quality, source and read time."""
+    units = cfg.get("source_units") or {}
+    base = {**base, "channel_units": units, "instruments": ctx["source_snapshot"].get("instruments") or {}}
+    tb = {"kind": "elapsed", "label": "Elapsed time since run start; each reading keeps the time Lab Controller read it (UTC)"}
+    window = {"from_utc": ctx.get("started_utc"), "to_utc": ctx.get("ended_utc")}
+    eid = ctx.get("experiment_id")
+    path = _st()._exp_dir(eid) / "telemetry_samples.jsonl" if eid else None
+    if path is None or not path.is_file():
+        return {**base, "available": False, "time_basis": tb, "window": window,
+                "reason": "This run recorded no samples (it was never started, or recording produced none)."}
+    start_ms, end_ms = _parse_ms(ctx.get("started_utc")), _parse_ms(ctx.get("ended_utc"))
+    other_rev = outside = 0
+    samples = []
+    for f in _read_jsonl(path):
+        if f.get("config_revision") != rev:
+            other_rev += 1
+            continue
+        wall = f.get("sampled_wall_unix_s")
+        ms = wall * 1000 if isinstance(wall, (int, float)) else None
+        if start_ms is not None and (ms is None or ms < start_ms - 1) or end_ms is not None and (ms is None or ms > end_ms + 1):
+            outside += 1
+            continue
+        values = f.get("values") or {}
+        channels = {ch: {"value": s.get("value"), "quality": s.get("quality"), "source": s.get("source"),
+                         "collected_utc": _utc(s.get("source_unix_s"))}
+                    for ch in units if (s := values.get(ch)) is not None}
+        samples.append({"t_s": f.get("t_s"), "t_run_s": (ms - start_ms) / 1000 if ms is not None and start_ms is not None else None,
+                        "source_timestamp_utc": None, "rail_temperature_c": None, "upstream_pressure_bar": None,
+                        "kind": "measured", "channels": channels})
     return {**base, "available": True, "samples": samples, "n_samples": len(samples), "reason": None, "time_basis": tb,
             "window": window, "excluded": {"other_revision": other_rev, "outside_window": outside}}
 
@@ -577,8 +619,7 @@ async def list_records(q: str = "", source: str = "", status: str = ""):
             "title": title, "date_utc": ctx["created_utc"] if ctx else exp.created_utc,
             "protocol": {"id": tm["id"], "name": tm["name"]} if tm else None,
             "source_mode": row_source, "source_revision": ctx["source_revision"] if ctx else None,
-            "source_label": ("Simulation" if row_source == "SIMULATION" else "Imported data (review session)" if row_source == "CSV_IMPORT"
-                             else f"Legacy ({exp.mode.value})"),
+            "source_label": run_control.SOURCE_LABELS.get(row_source, f"Legacy ({exp.mode.value})"),
             "status": row_status, "legacy": ctx is None, "evidence": _evidence_counts(exp.id),
             "needs_review": any(a["kind"] == "flag" and a["resolved_utc"] is None for a in ann)})
     return {"runs": rows, "total": len(rows)}

@@ -14,17 +14,19 @@ import time
 from pathlib import Path
 from typing import Callable, Mapping
 
+from ..lab_bridge import ENV, bridge_folder, instrument_descriptions  # noqa: F401
 from ..models import InstrumentStatus, Quality, Kind, Sample
 from .base import SensorAdapter, missing_sample
 from .bronkhorst import BRONKHORST_CHANNELS
 from .phd_ultra import CH_RECEIVED, PUMP_CHANNELS
 from .te_log import CH_CONTROL, CH_SETPOINT, LiveTELogReader, TeLogConfig, parse_timestamp
 
-ENV = "MH100_LIVE_CONTROLLER_FEED"
 CONFLICTS = ("MH100_LIVE_PHD_PORT", "MH100_LIVE_BRONKHORST_PORT", "MH100_LIVE_TE_CONTROLLER_PORT",
              "MH100_LIVE_TE_LOG_PATH")
 STALE_AFTER_S = 10.0
 TAIL_BYTES = 4096
+TE_STATE_CHANNELS = ("te_output_on", "te_output_power_pct", "te_alarm_count")
+CH_RATE_SET = "pump_infuse_rate_set_ul_min"
 
 
 class ControllerFeedConfigError(ValueError):
@@ -139,5 +141,14 @@ def controller_feed_members(env: Mapping[str, str], checkpoint_dir: str) -> list
                               stale_after_s=STALE_AFTER_S,
                               checkpoint_path=str(Path(checkpoint_dir) / "te_log_checkpoint.json"))
     return [ControllerTemperatureFeed(temperature),
-            LiveControllerFeed(root / "pump.csv", PUMP_CHANNELS),
+            LiveControllerFeed(root / "temperature.csv", TE_STATE_CHANNELS),
+            LiveControllerFeed(root / "pump.csv", (*PUMP_CHANNELS, CH_RATE_SET)),
             LiveControllerFeed(root / "flow.csv", BRONKHORST_CHANNELS)]
+
+
+# What the bridge delivers, per instrument. Units come from the channel registry.
+FEED_CHANNELS = {
+    "temperature": (CH_CONTROL, CH_SETPOINT, *TE_STATE_CHANNELS),
+    "pump": (*PUMP_CHANNELS, CH_RATE_SET),
+    "flow": BRONKHORST_CHANNELS,
+}
