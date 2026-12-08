@@ -167,25 +167,9 @@ async def test_status_detail_flags_unverified_layout():
 def test_config_only_in_live_with_explicit_port_and_baud():
     assert resolve_pump_config({"MH100_LIVE_PHD_PORT": "COM5", "MH100_LIVE_PHD_BAUD": "115200"}, live=False) is None
     assert resolve_pump_config({}, live=True) is None
-    assert resolve_pump_config({"MH100_LIVE_PHD_PORT": "COM5", "MH100_LIVE_PHD_BAUD": "115200"}, live=True) == PumpConfig("serial", "COM5", 115200)
+    assert resolve_pump_config({"MH100_LIVE_PHD_PORT": "COM5", "MH100_LIVE_PHD_BAUD": "115200"}, live=True) == PumpConfig("COM5", 115200)
     with pytest.raises(PumpConfigError):
         resolve_pump_config({"MH100_LIVE_PHD_PORT": "COM5"}, live=True)           # baud must be explicit
-    with pytest.raises(PumpConfigError):
-        resolve_pump_config({"MH100_LIVE_PHD_PORT": "COM5", "MH100_LIVE_PHD_BAUD": "9600",
-                             "MH100_LIVE_PHD_LABVIEW_OWNS_PORT": "1"}, live=True)  # never a second session
-    assert resolve_pump_config({"MH100_LIVE_PHD_LABVIEW_OWNS_PORT": "1"}, live=True) == PumpConfig("labview-export")
-
-
-@pytest.mark.asyncio
-async def test_labview_export_path_reads_pump_columns_without_opening_a_port(tmp_path):
-    from mh100_app.adapters.live import LiveLabviewCsvBridge
-    from mh100_app.adapters.phd_ultra import PUMP_CHANNELS
-    f = tmp_path / "daq.csv"
-    f.write_text(f"t_s,p_up_bar,{CH_RATE},{CH_STATE}\n1.0,50,0.75,1\n")
-    b = LiveLabviewCsvBridge(f, extra_channels=PUMP_CHANNELS)
-    await b.connect()
-    out = await b.read(1.0)
-    assert out[CH_RATE].value == 0.75 and out[CH_STATE].value == 1.0 and out[CH_VOLUME].value is None
 
 
 @pytest.mark.asyncio

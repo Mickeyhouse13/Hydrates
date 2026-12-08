@@ -20,19 +20,11 @@ assumption with a captured real reply.
 * The run record gets it in `telemetry_samples.jsonl` and in the package file `run/pump_readings.csv`.
 
 ## Configuration (explicit; no defaults)
-Serial (this process owns the port):
 ```
 MH100_MODE=LIVE MH100_LIVE_PHD_PORT=COM5 MH100_LIVE_PHD_BAUD=<baud from the pump's Setup menu> ...
 ```
-LabVIEW already owns the port (software cannot detect this reliably — check Task Manager / LabVIEW VI, or
-whether another program can open the port; if LabVIEW has it open, use this mode): no second session is ever
-opened. LabVIEW must export the pump columns under the canonical channel ids above (state as the numeric code)
-into its CSV, and:
-```
-MH100_MODE=LIVE MH100_LIVE_PHD_LABVIEW_OWNS_PORT=1 MH100_LIVE_DAQ_CSV_PATH=<LabVIEW export.csv>
-```
-Setting both the port and the LabVIEW flag is rejected at start-up. In this mode the host receipt time is the
-dashboard sampling time, not the pump read time.
+The web app is the only program that talks to the pump: close any Harvard software or terminal session first, or the
+port cannot be opened and the card shows "unavailable" while the app retries with backoff.
 
 ## Bench check (open outlet, water only) — to be done in the lab
 1. Record: pump serial number/firmware, syringe type/diameter, set rate, USB vs RS-232, COM port, baud, address.
