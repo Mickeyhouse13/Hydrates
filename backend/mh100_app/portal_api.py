@@ -504,6 +504,8 @@ def _detail(exp, ctx: dict | None) -> dict:
         "key": ctx["run_id"] if ctx else eid, "run_id": ctx["run_id"] if ctx else None, "experiment_id": eid,
         "title": ctx["name"] if ctx else (exp.title if exp else None),
         "legacy": ctx is None,
+        # frozen at run creation: which Rev B file set (ids + hashes) this run used; None for runs that never recorded one
+        "stage_revision": (ctx["meta"].get("stage_revision") if ctx else None),
         "header": {
             "source_mode": ctx["source_mode"] if ctx else (exp.mode.value if exp else None),
             "source_label": (("Simulation" if ctx["source_mode"] == "SIMULATION" else "Imported data (review session)") if ctx
@@ -995,10 +997,23 @@ def package_extras(eid: str) -> dict[str, bytes]:
         add(f"run/front_propagation/analysis_{a['id']}.json", "front_propagation_analysis", json.dumps(_fa.summary(a) | {"points": a["payload"]["result"]["points"],
             "inputs": a["payload"]["inputs"], "conditions": conds[a["id"]]}, indent=2, default=str).encode())
         add(f"run/front_propagation/analysis_{a['id']}_points.csv", "front_propagation_points", _fa.points_csv(a))
+    kf = _st().list_kinetics_fits(exp.id)
+    if kf:
+        add("run/kinetics_fits.json", "kinetics_fits", json.dumps([{"id": r["id"], "created_utc": r["created_utc"], "actor": r["actor"], **r["payload"]} for r in kf], indent=2, default=str).encode())
     est = _st().list_residence_estimates(exp.id)
     if est:
         add("run/residence_time_estimates.json", "residence_time_estimates",
             json.dumps([{"id": r["id"], "created_utc": r["created_utc"], "actor": r["actor"], **r["payload"]} for r in est], indent=2, default=str).encode())
+    from . import figure_runs_api as _fr
+    for r in _st().list_figure_specs(exp.id):
+        fig = _fr.render(r["payload"]["spec"])
+        add(f"run/figures/figure_{r['id']}.json", "figure_spec", json.dumps({"id": r["id"], "created_utc": r["created_utc"], "actor": r["actor"], **r["payload"]}, indent=2, default=str).encode())
+        if fig.get("ok"):
+            add(f"run/figures/figure_{r['id']}_data.csv", "figure_data", _fr.data_csv(fig))
+    from . import reactor_map_api as _rm
+    rm = _rm.map_record(exp, ctx)
+    if rm["locations"]:
+        add("run/reactor_map.json", "reactor_map", json.dumps(rm, indent=2, default=str).encode())
     obs_all = [o for e in ev for o in e["observations"]]
     if obs_all:
         add("run/evidence_observations.json", "evidence_observations", json.dumps(obs_all, indent=2, default=str).encode())

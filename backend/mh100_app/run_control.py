@@ -317,6 +317,16 @@ async def create_lab_run(body: dict = Body(...)):
             "capillary": body.get("capillary") if isinstance(body.get("capillary"), dict) else {},
             "operator": str(body.get("operator") or "").strip()}
     params = {k: v for k, v in (body.get("params") or {}).items()}
+    # Stage revision: the exact Rev B file set this run used, frozen into the run record at creation.
+    want_stage = body.get("stage_revision") or None
+    if meta["capillary"].get("kind") == "stage" and not want_stage:
+        return _err("stage_revision_required", "A stage run must record the stage revision it uses.", 422)
+    if want_stage:
+        from .stage_api import current_revision
+        rev = current_revision()
+        if want_stage != rev["id"]:
+            return _err("stage_revision_changed", f"The stage files are now revision {rev['id']}, not {want_stage}. Review and retry.", 409)
+        meta["stage_revision"] = {**rev, "captured_utc": _now()}
     with _lock:
         if key:
             prior = _st().get_run_context_by_key(key)
@@ -345,7 +355,7 @@ async def create_lab_run(body: dict = Body(...)):
             title=name, operator=meta["operator"], notes=f"Run {run_id}",
             sample={"gas": meta["gas"], "liquid": meta["liquid"]},
             conditions={"run_id": run_id, "protocol": template.id, "protocol_version": template.version,
-                        "capillary": meta["capillary"], **params},
+                        "capillary": meta["capillary"], **({"stage_revision": meta["stage_revision"]["id"]} if meta.get("stage_revision") else {}), **params},
             data_sources={"run_id": run_id, "source_mode": active["mode"], "source_revision": active["revision"],
                           "source_filename": (cfg.get("source") or {}).get("filename"),
                           "pressure_basis": cfg.get("pressure_basis")}), _b().mode)

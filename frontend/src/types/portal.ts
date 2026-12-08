@@ -48,6 +48,8 @@ export interface PortalRecord {
   experiment_id: string | null;
   title: string | null;
   legacy: boolean;
+  /** Rev B stage file set frozen into the run at creation (null when the run recorded none). */
+  stage_revision?: { id: string; label: string; n_files: number; manifest_sha256: string; status: string; captured_utc: string } | null;
   header: {
     source_mode: string | null; source_label: string | null; bound_revision: number | null;
     run_status: string | null; experiment_status: string | null; status: string | null;
@@ -102,6 +104,25 @@ export interface EvidenceAlignment {
 }
 
 export interface EvidenceCalibration { um_per_px: number; um_per_px_sigma: number; reference: string }
+
+export interface StageRevisionRef { id: string; label: string; status: string; n_files: number; manifest_sha256?: string; captured_utc?: string }
+export type LocationKind = 'viewing_window' | 'raman_spot' | 'sensor';
+export interface ReactorLocation { id: number; supersedes: number | null; superseded: boolean; created_utc: string; actor: string | null; kind: LocationKind; label: string;
+  reference: string; x_mm: number; y_mm: number | null; uncertainty_mm: number | null; origin: string; width_mm?: number | null; height_mm?: number | null;
+  spot_um?: number | null; channel?: string; evidence_id: string | null; open_link: string | null; note: string | null; stage_revision: string | null }
+export interface ReactorMapRecord { run_id: string | null; stage_revision: StageRevisionRef | null; coordinates: string; locations: ReactorLocation[] }
+
+export interface KineticsFitInput { analysis_id: number; run_id: string | null; interval: { t_from_s: number | null; t_to_s: number | null }; time_origin: unknown;
+  source_mode: string | null; pressure_mean_bar: number; subcooling_k: number; subcooling_basis: string; rate_um_s: number; rate_sigma_total_um_s: number | null;
+  predicted_um_s: number; residual_um_s: number }
+export interface KineticsFit { id?: number; created_utc?: string; actor?: string | null; model: string; response: string; x: string; label: string; pressure_range_bar: [number, number];
+  inputs: KineticsFitInput[]; result: { K: number; n: number; sigma_K: number; sigma_n: number; r_squared: number; n_points: number; used_measurement_uncertainty: boolean; source: string } }
+
+export interface FigureSeriesSpec { run: string; field: string; label?: string; offset_s: number; t_from_s?: number | null; t_to_s?: number | null }
+export interface FigureSpec { title?: string | null; series: FigureSeriesSpec[] }
+export interface RenderedSeries extends FigureSeriesSpec { run_id: string; source_mode: string | null; unit: string; time_zero: string; t_original_s: number[]; t_aligned_s: number[]; values: number[]; n: number }
+export interface RenderedFigure { ok: true; title: string | null; x_label: string; y_label: string; unit: string; series: RenderedSeries[] }
+export interface SavedFigure { id: number; created_utc: string; actor: string | null; spec: FigureSpec; sources: { run_id: string; source_mode: string | null; source_revision: string | null }[]; data_sha256: string; n_points: number; unit: string }
 
 export type ObservationKind = 'candidate_onset' | 'front_position' | 'peak' | 'flow_regime';
 export const FLOW_REGIMES = ['taylor_slug', 'bubbly', 'slug', 'annular', 'stratified', 'single_phase_liquid', 'single_phase_gas', 'other'] as const;

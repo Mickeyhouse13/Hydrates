@@ -1,6 +1,6 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
-  EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ResidenceEstimate } from '../types/portal';
+  EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation, KineticsFit, FigureSpec, RenderedFigure, SavedFigure, ResidenceEstimate } from '../types/portal';
 
 const BASE = import.meta.env.VITE_API_URL || '';
 
@@ -68,6 +68,17 @@ export const portalApi = {
     time_basis: 'elapsed' | 'timestamp'; origin_x?: number; source_revision?: number | null }) =>
     call<{ tracking: PlanTracking; duplicate: boolean; history: PlanTracking[] }>('POST', `/runs/${encodeURIComponent(key)}/plan-tracking`, body),
   stopPlanTracking: (key: string) => call<{ tracking: PlanTracking | null; history: PlanTracking[] }>('DELETE', `/runs/${encodeURIComponent(key)}/plan-tracking`),
+  reactorMap: (key: string) => call<ReactorMapRecord>('GET', `/runs/${encodeURIComponent(key)}/reactor-map`),
+  addLocation: (key: string, body: Record<string, unknown>) => call<{ location: ReactorLocation; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/reactor-map/locations`, body),
+  kineticsFits: (key: string) => call<{ fits: KineticsFit[] }>('GET', `/runs/${encodeURIComponent(key)}/kinetics-fits`),
+  computeKineticsFit: (key: string, body: Record<string, unknown>) => call<{ fit: KineticsFit }>('POST', `/runs/${encodeURIComponent(key)}/kinetics-fits/compute`, body),
+  saveKineticsFit: (key: string, body: Record<string, unknown>) => call<{ fit: KineticsFit; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/kinetics-fits`, body),
+  figureFields: () => call<{ fields: { field: string; label: string; unit: string }[] }>('GET', '/figure-fields'),
+  previewFigure: (key: string, spec: FigureSpec) => call<{ figure: RenderedFigure }>('POST', `/runs/${encodeURIComponent(key)}/figures/preview`, { spec }),
+  saveFigure: (key: string, spec: FigureSpec, request_id: string) => call<{ figure: SavedFigure; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/figures`, { spec, request_id }),
+  figures: (key: string) => call<{ figures: SavedFigure[] }>('GET', `/runs/${encodeURIComponent(key)}/figures`),
+  reopenFigure: (key: string, id: number) => call<{ figure: SavedFigure; rendered: RenderedFigure | null; matches_saved?: boolean; error?: string }>('GET', `/runs/${encodeURIComponent(key)}/figures/${id}`),
+  figureDataUrl: (key: string, id: number) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/figures/${id}/data.csv`,
   residenceEstimates: (key: string) => call<{ estimates: ResidenceEstimate[] }>('GET', `/runs/${encodeURIComponent(key)}/residence-estimates`),
   addResidenceEstimate: (key: string, body: Record<string, unknown>) =>
     call<{ estimate: ResidenceEstimate; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/residence-estimates`, body),

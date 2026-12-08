@@ -184,6 +184,7 @@ function RunSummaryCard({ run }: { run: LabRun }) {
           <Table.Tr><Table.Td c="dimmed">Protocol</Table.Td><Table.Td>{run.template.id} — {run.template.name} (v{run.template.version})</Table.Td></Table.Tr>
           <Table.Tr><Table.Td c="dimmed">Gas / liquid</Table.Td><Table.Td>{run.meta.gas || '—'} / {run.meta.liquid || '—'}</Table.Td></Table.Tr>
           <Table.Tr><Table.Td c="dimmed">Capillary / stage</Table.Td><Table.Td>{cap?.kind ? `${cap.kind}: ` : ''}{cap?.label || '—'}</Table.Td></Table.Tr>
+          {run.meta.stage_revision && <Table.Tr><Table.Td c="dimmed">Stage revision</Table.Td><Table.Td data-testid="run-stage-revision">{run.meta.stage_revision.id} — {run.meta.stage_revision.label}</Table.Td></Table.Tr>}
           <Table.Tr><Table.Td c="dimmed">Conditions</Table.Td><Table.Td>{Object.entries(run.template_params).map(([k, v]) => `${k} = ${v}`).join(', ') || 'template defaults'}</Table.Td></Table.Tr>
           <Table.Tr><Table.Td c="dimmed">Experiment record</Table.Td><Table.Td data-testid="run-experiment-id">{run.experiment_id ?? '—'}</Table.Td></Table.Tr>
         </Table.Tbody>
@@ -235,6 +236,13 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const keyRef = useRef<string>(newId());
+  const [stageRev, setStageRev] = useState<{ id: string; label: string; n_files: number } | null>(null);
+  useEffect(() => {
+    if (capKind !== 'stage') return;
+    let alive = true;
+    void fetch(`${import.meta.env.VITE_API_URL || ''}/api/stage/revision`).then((r) => r.json()).then((j) => { if (alive) setStageRev(j); }).catch(() => { if (alive) setStageRev(null); });
+    return () => { alive = false; };
+  }, [capKind]);
 
   useEffect(() => { protocolApi.listTemplates().then((r) => setTemplates(r.templates as ProtocolTemplateMeta[])).catch(() => setErr('Could not load the protocol templates')); }, []);
   const tpl = templates.find((t) => t.id === templateId);
@@ -243,12 +251,14 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
   if (!source.active) missing.push('a saved source');
   if (!name.trim()) missing.push('a run name');
   if (mode !== 'SIMULATION') missing.push('SIMULATION mode');
+  if (capKind === 'stage' && !stageRev) missing.push('the stage revision (could not be read)');
   const create = async () => {
     setBusy(true); setErr(null);
     const params: Record<string, number> = { pressure_bar: pressure };
     if (templateId !== 'C') params.subcooling_k = subcooling;
     const r: RunResult = await runApi.create({
       template_id: templateId, params, name: name.trim(), gas, liquid, capillary: { kind: capKind, label: capLabel }, idempotency_key: keyRef.current,
+      ...(capKind === 'stage' && stageRev ? { stage_revision: stageRev.id } : {}),
     });
     setBusy(false);
     if (r.ok) { keyRef.current = newId(); ctx.adopt(r.run); onCreated(); }
@@ -282,6 +292,9 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
             value={capKind} onChange={(v) => v && setCapKind(v)} allowDeselect={false} />
           <TextInput label="Capillary / stage ID" value={capLabel} onChange={(e) => setCapLabel(e.currentTarget.value)} placeholder="e.g. cap-100um-A" />
         </Group>
+        {capKind === 'stage' && stageRev && (
+          <Text size="xs" data-testid="stage-revision-note">Stage revision recorded with this run: <b>{stageRev.id}</b> — {stageRev.label}, {stageRev.n_files} files (planning only; identifies the file set, does not certify the physical stage).</Text>
+        )}
         <div>
           <Text size="sm" fw={500} mb={4}>Saved source (from Instrument Setup)</Text>
           <SourceSummary source={source} />
