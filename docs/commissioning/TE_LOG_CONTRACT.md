@@ -6,7 +6,8 @@ never guessed; with no mapping set, the log reader is not enabled.
 
 Path: TE controller (COM9, address 99) → TE software on the Lenovo ThinkCentre (owns COM9) → timestamped log →
 (local folder, or lab-network share/transfer of complete files) → MH-100 backend → Thermal & Pressure + run record.
-MH-100 never opens COM9 when the log is configured and never writes to the controller or the log.
+MH-100 never opens COM9 when the log is configured and never writes to the controller or the log. The direct serial reader
+(`MH100_LIVE_TE_CONTROLLER_PORT`, no default any more) and the log reader are mutually exclusive: setting both stops start-up with an error.
 
 ## First acceptance test (needs the lab)
 One real log sample appears correctly on Thermal & Pressure, survives reopening the run, and is traceable to the original file.
