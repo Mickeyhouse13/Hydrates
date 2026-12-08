@@ -1,6 +1,6 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
-  EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind } from '../types/portal';
+  EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation } from '../types/portal';
 
 const BASE = import.meta.env.VITE_API_URL || '';
 
@@ -68,6 +68,8 @@ export const portalApi = {
     time_basis: 'elapsed' | 'timestamp'; origin_x?: number; source_revision?: number | null }) =>
     call<{ tracking: PlanTracking; duplicate: boolean; history: PlanTracking[] }>('POST', `/runs/${encodeURIComponent(key)}/plan-tracking`, body),
   stopPlanTracking: (key: string) => call<{ tracking: PlanTracking | null; history: PlanTracking[] }>('DELETE', `/runs/${encodeURIComponent(key)}/plan-tracking`),
+  reactorMap: (key: string) => call<ReactorMapRecord>('GET', `/runs/${encodeURIComponent(key)}/reactor-map`),
+  addLocation: (key: string, body: Record<string, unknown>) => call<{ location: ReactorLocation; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/reactor-map/locations`, body),
   evidenceFormats: () => call<EvidenceFormats>('GET', '/evidence/formats'),
   importFrame: (key: string, body: { request_id: string; filename: string; content_base64: string; source?: 'file_import' | 'preview_frame';
     source_note?: string; acquired_utc?: string; alignment?: { offset_s: number; original_timestamp_utc?: string };

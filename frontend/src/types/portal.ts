@@ -105,6 +105,13 @@ export interface EvidenceAlignment {
 
 export interface EvidenceCalibration { um_per_px: number; um_per_px_sigma: number; reference: string }
 
+export interface StageRevisionRef { id: string; label: string; status: string; n_files: number; manifest_sha256?: string; captured_utc?: string }
+export type LocationKind = 'viewing_window' | 'raman_spot' | 'sensor';
+export interface ReactorLocation { id: number; supersedes: number | null; superseded: boolean; created_utc: string; actor: string | null; kind: LocationKind; label: string;
+  reference: string; x_mm: number; y_mm: number | null; uncertainty_mm: number | null; origin: string; width_mm?: number | null; height_mm?: number | null;
+  spot_um?: number | null; channel?: string; evidence_id: string | null; open_link: string | null; note: string | null; stage_revision: string | null }
+export interface ReactorMapRecord { run_id: string | null; stage_revision: StageRevisionRef | null; coordinates: string; locations: ReactorLocation[] }
+
 export type ObservationKind = 'candidate_onset' | 'front_position' | 'peak';
 
 export interface EvidenceObservation {

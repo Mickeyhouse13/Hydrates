@@ -135,6 +135,19 @@ def _db(base: pathlib.Path) -> sqlite3.Connection:
         request_id TEXT,
         UNIQUE (experiment_id, request_id)
     )""")
+    # Reactor Map: where things were on the stage for this run (viewing window, Raman spot, sensors). Append-only; a correction is a
+    # new row that names the row it supersedes.
+    db.execute("""CREATE TABLE IF NOT EXISTS reactor_locations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        experiment_id TEXT NOT NULL,
+        run_id TEXT,
+        payload_json TEXT NOT NULL,
+        supersedes INTEGER,
+        created_utc TEXT NOT NULL,
+        actor TEXT,
+        request_id TEXT,
+        UNIQUE (experiment_id, request_id)
+    )""")
     # Hydrate front propagation (Step 6): a saved Run Analysis. The inputs (chosen front marks, axis, interval) and the computed
     # result are stored together and never edited; a new save is a new row. Marks and frames it points to are immutable.
     db.execute("""CREATE TABLE IF NOT EXISTS front_analyses (
@@ -390,6 +403,26 @@ class Storage:
         else:
             r = self.db.execute("SELECT * FROM evidence_observations WHERE experiment_id=? AND request_id=?", (eid, request_id)).fetchone()
         return self._observation_row(r), created
+
+    def add_reactor_location(self, eid: str, run_id: str | None, payload: dict, supersedes: int | None, request_id: str | None) -> tuple[dict, bool]:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.db:
+            cur = self.db.execute("INSERT OR IGNORE INTO reactor_locations (experiment_id,run_id,payload_json,supersedes,created_utc,actor,request_id) VALUES (?,?,?,?,?,?,?)",
+                                  (eid, run_id, json.dumps(payload, sort_keys=True), supersedes, now, current_actor(), request_id))
+            created = cur.rowcount == 1
+        r = (self.db.execute("SELECT * FROM reactor_locations WHERE id=?", (cur.lastrowid,)) if created else
+             self.db.execute("SELECT * FROM reactor_locations WHERE experiment_id=? AND request_id=?", (eid, request_id))).fetchone()
+        return self._location_row(r), created
+
+    @staticmethod
+    def _location_row(r) -> dict:
+        d = dict(r)
+        d["payload"] = json.loads(d.pop("payload_json"))
+        return d
+
+    def list_reactor_locations(self, eid: str) -> list[dict]:
+        return [self._location_row(r) for r in
+                self.db.execute("SELECT * FROM reactor_locations WHERE experiment_id=? ORDER BY id", (eid,)).fetchall()]
 
     def list_observations(self, eid: str) -> list[dict]:
         return [self._observation_row(r) for r in

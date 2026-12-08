@@ -997,6 +997,10 @@ def package_extras(eid: str) -> dict[str, bytes]:
         add(f"run/front_propagation/analysis_{a['id']}.json", "front_propagation_analysis", json.dumps(_fa.summary(a) | {"points": a["payload"]["result"]["points"],
             "inputs": a["payload"]["inputs"], "conditions": conds[a["id"]]}, indent=2, default=str).encode())
         add(f"run/front_propagation/analysis_{a['id']}_points.csv", "front_propagation_points", _fa.points_csv(a))
+    from . import reactor_map_api as _rm
+    rm = _rm.map_record(exp, ctx)
+    if rm["locations"]:
+        add("run/reactor_map.json", "reactor_map", json.dumps(rm, indent=2, default=str).encode())
     obs_all = [o for e in ev for o in e["observations"]]
     if obs_all:
         add("run/evidence_observations.json", "evidence_observations", json.dumps(obs_all, indent=2, default=str).encode())
