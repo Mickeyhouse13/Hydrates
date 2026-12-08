@@ -4,6 +4,7 @@ import { Stack, Title, Grid, Card, Text, Badge, Group, Button, Code, NumberInput
 import { TimeChart } from '../components/TimeChart';
 import type { Series } from '../components/TimeChart';
 import { get } from '../utils/api';
+import { PumpMonitorCard } from '../components/PumpMonitorCard';
 import type { TelemetryFrame } from '../types';
 
 const GAS_SERIES: Series[] = [
@@ -75,6 +76,7 @@ export function Hydrodynamics({ frames }: Props) {
   return (
     <Stack gap="md">
       <Title order={3}>Hydrodynamics</Title>
+      <PumpMonitorCard frame={frames.length ? frames[frames.length - 1] : null} />
 
       {/* Flow rates chart */}
       <Grid>
