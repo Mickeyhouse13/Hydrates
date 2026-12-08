@@ -103,14 +103,24 @@ export interface EvidenceAlignment {
 
 export interface EvidenceCalibration { um_per_px: number; um_per_px_sigma: number; reference: string }
 
-export type ObservationKind = 'candidate_onset' | 'front_position' | 'peak';
+export type ObservationKind = 'candidate_onset' | 'front_position' | 'peak' | 'flow_regime';
+export const FLOW_REGIMES = ['taylor_slug', 'bubbly', 'slug', 'annular', 'stratified', 'single_phase_liquid', 'single_phase_gas', 'other'] as const;
+export type FlowRegime = typeof FLOW_REGIMES[number];
+
+export interface ResidenceSource { label: string; source: 'pump_reported' | 'measured' | 'manual' | 'model'; channel: string | null; q_ul_min: number;
+  sigma_q_ul_min: number | null; residence_time_s: number; sigma_residence_time_s: number | null; note: string | null }
+export interface ResidenceEstimate { id: number; run_id: string | null; created_utc: string; actor: string | null;
+  geometry: { inner_diameter_um: number; length_mm: number; dead_volume_ul: number; volume_ul: number };
+  flow_sources: ResidenceSource[]; assumptions: string[]; method: string; label: string; note: string | null; stage_revision: string | null }
 
 export interface EvidenceObservation {
   id: number; evidence_id: string; run_id: string | null; kind: ObservationKind;
   /** frame marks: operator_marked. Peak markers: manual | suggested | confirmed | rejected */
-  status: 'operator_marked' | 'manual' | 'suggested' | 'confirmed' | 'rejected';
+  status: 'operator_marked' | 'operator_observed' | 'manual' | 'suggested' | 'confirmed' | 'rejected';
   data: { x_px?: number; y_px?: number; image_width_px?: number; image_height_px?: number;
-    position_cm1?: number; intensity?: number | null; view?: 'raw' | 'processed'; origin?: 'manual' | 'algorithm_suggestion'; processing_file?: string | null };
+    position_cm1?: number; intensity?: number | null; view?: 'raw' | 'processed'; origin?: 'manual' | 'algorithm_suggestion'; processing_file?: string | null;
+    regime?: FlowRegime; scope?: 'frame' | 'interval'; interval?: { t_from_s: number; t_to_s: number; time_basis: 'elapsed' } | null;
+    model_prediction?: { regime: string; basis: string; label: 'model result' } | null };
   note: string | null; assignment: string | null; created_utc: string; actor: string | null;
   reviewed_utc: string | null; reviewed_by: string | null; open_link: string;
 }

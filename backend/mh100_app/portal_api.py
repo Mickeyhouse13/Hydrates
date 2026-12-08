@@ -995,6 +995,10 @@ def package_extras(eid: str) -> dict[str, bytes]:
         add(f"run/front_propagation/analysis_{a['id']}.json", "front_propagation_analysis", json.dumps(_fa.summary(a) | {"points": a["payload"]["result"]["points"],
             "inputs": a["payload"]["inputs"], "conditions": conds[a["id"]]}, indent=2, default=str).encode())
         add(f"run/front_propagation/analysis_{a['id']}_points.csv", "front_propagation_points", _fa.points_csv(a))
+    est = _st().list_residence_estimates(exp.id)
+    if est:
+        add("run/residence_time_estimates.json", "residence_time_estimates",
+            json.dumps([{"id": r["id"], "created_utc": r["created_utc"], "actor": r["actor"], **r["payload"]} for r in est], indent=2, default=str).encode())
     obs_all = [o for e in ev for o in e["observations"]]
     if obs_all:
         add("run/evidence_observations.json", "evidence_observations", json.dumps(obs_all, indent=2, default=str).encode())
