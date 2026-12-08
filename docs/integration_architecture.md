@@ -85,29 +85,25 @@ Add a TCP Write block to the existing VI. MH-100 listens on a port. Cleanest rea
 - [ ] Determine the data export format the existing VI uses (if any)
 - [ ] Determine whether the VI source code is available for modification
 
-## 3. Teledyne ISCO 65DM Pumps (Pressure, Flow, Volume)
+## 3. Teledyne ISCO CO₂ Feed Pump (Pressure, Flow, Volume)
+
+**Correction (photos of the installed equipment):** the ISCO is the **CO₂ feed pump**, with a D-Series pump controller.
+Earlier text here and in `channels.py` assumed two ISCO 65DM pumps for methane and water; that is not supported.
+The pump-head model and how the controller connects to a PC are **unconfirmed**.
 
 ### Current State
-- Two pumps: methane and deionized water (OWNER_CONFIRMED_REUSE)
-- Communication: RS-232 serial (manufacturer spec); installed COM ports **UNKNOWN**
-- Max pressure: 10,000 psi / 690 bar
+- Channels exist (`isco_co2_pressure_bar`, `isco_co2_rate_ul_min`, `isco_co2_volume_ul`); **no driver**, so they report missing.
+- Pump pressure is the pump's own read-back and is never mixed with reactor pressure (`p_up_bar`/`p_down_bar`).
+- The water pump is a separate instrument: see the Harvard PHD ULTRA 4400 monitor (`docs/commissioning/PHD_ULTRA_BENCH_CHECK.md`).
 
-### Integration Path
-
-ISCO pumps support RS-232 serial commands for status queries: current pressure, flow rate, volume dispensed, run/stop state. The protocol is documented in the ISCO manual.
-
-**Read-only monitoring:**
-```
-MH-100 PumpAdapter → RS-232 serial → query pump status → parse response → TelemetryFrame channels (p_up_bar, q_ch4_sccm, q_h2o_ul_min)
-```
-
-**Safety constraint:** MH-100 reads pump status only. It does NOT send flow or pressure setpoint commands. The operator sets flow rates and pressure limits on the pump front panel or through the existing LabVIEW programme.
+### Safety constraint
+MH-100 reads status only. It does NOT send flow or pressure setpoint commands.
 
 ### Action Items
-- [ ] Identify COM ports for each pump
-- [ ] Verify RS-232 serial protocol (baud rate, command format) from the ISCO manual
-- [ ] Test serial read of pressure/flow/volume from each pump
-- [ ] Confirm that the existing LabVIEW programme does not conflict with a second serial connection (if LabVIEW also talks to the pumps, a serial port splitter or mediated access is needed)
+- [ ] Confirm the controller model and its PC connection (RS-232/USB/other), and whether existing software already uses it
+- [ ] Obtain Teledyne's documented read-only query set for that controller; do not guess commands
+- [ ] Confirm what the volume readback means (remaining vs dispensed) and the pressure basis (gauge vs absolute)
+- [ ] Bench-compare readings with the controller display before marking anything verified
 
 ## 4. TE Technology Controller (Temperature Control)
 

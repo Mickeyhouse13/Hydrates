@@ -111,8 +111,9 @@ export function SystemStatus() {
                 Actual LabSpec export has not been verified; .spc and automation are unsupported.
               </Text>
               <Text size="xs">
-                <strong>Pumps (ISCO 65DM):</strong> Read-only status via manufacturer protocol is planned,
-                but pump serial adapter, COM ports and telemetry integration are not yet implemented.
+                <strong>Pumps:</strong> The Harvard PHD ULTRA 4400 has a read-only monitor (reply layout unverified, bench check pending).
+                The Teledyne ISCO is the CO₂ feed pump (D-Series controller); its channels exist but no driver is implemented
+                until the controller's PC interface is confirmed.
               </Text>
               <Text size="xs">
                 <strong>Frontend:</strong> React + TypeScript + Vite, Mantine UI,
