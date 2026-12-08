@@ -70,3 +70,26 @@ describe('trajectory CSV export', () => {
     expect(buildTrajectoryCsv([{ ...rows[0], runId: null }], meta)).toContain('# run_id: none');
   });
 });
+
+describe('saved-run CSV export (does not depend on the page plan or the active source)', () => {
+  const rows = [{ wall: 1, elapsedMin: 1.5, running: true, tC: 5, pBar: 80, spT: null, spP: null, stepName: '', runId: 'run-7' }];
+  const src = { runId: 'run-7', experimentId: 'e7', mode: 'SIMULATION', revision: 3, filename: null, pressureBasis: 'gauge' };
+  it('records the saved run source and leaves subcooling blank unless the basis is absolute', () => {
+    const csv = buildTrajectoryCsv(rows, { mode: 'SAVED_RUN', planName: 'none saved with this run', plan: [], tolTK: null, tolPBar: null, speed: null, subcooling: false, source: src });
+    expect(csv).toContain('# config_revision: 3');
+    expect(csv).toContain('# pressure_basis: gauge');
+    expect(csv).toContain('# plan_revision: none');
+    expect(csv).toContain('# tolerance_T_K: n/a');
+    expect(csv).toContain('# subcooling: blank');
+    const data = csv.trim().split('\n').filter((l) => !l.startsWith('#') && !l.startsWith('wall_unix_ms'))[0].split(',');
+    expect(data[data.length - 1]).toBe('');
+  });
+  it('exports the saved custom plan and tolerances', () => {
+    const custom = [{ ...CAPILLARY_PLAN[0], name: 'Custom hold', minutes: 12 }];
+    const csv = buildTrajectoryCsv(rows, { mode: 'SAVED_RUN', planName: 'custom-x', plan: custom, tolTK: 0.3, tolPBar: 1.5, speed: null, subcooling: true, source: { ...src, pressureBasis: 'absolute' } });
+    expect(csv).toContain('# plan_name: custom-x');
+    expect(csv).toContain('Custom hold');
+    expect(csv).toContain('# tolerance_T_K: 0.3');
+    expect(csv).toContain(`# plan_revision: ${planRevision(custom)}`);
+  });
+});
