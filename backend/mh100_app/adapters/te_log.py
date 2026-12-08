@@ -72,6 +72,18 @@ def resolve_te_log_config(env: Mapping[str, str], live: bool) -> TeLogConfig | N
                        num("MH100_LIVE_TE_LOG_STALE_AFTER_S", 30.0), num("MH100_LIVE_TE_LOG_CLOCK_TOLERANCE_S", 120.0))
 
 
+def resolve_te_source(env: Mapping[str, str], live: bool) -> str | None:
+    """Which TE source runs: "log" (TE software owns COM9), "serial" (this app owns the port) or None. Never both."""
+    if not live:
+        return None
+    log = bool((env.get("MH100_LIVE_TE_LOG_PATH") or "").strip())
+    port = bool((env.get("MH100_LIVE_TE_CONTROLLER_PORT") or "").strip())
+    if log and port:
+        raise TeLogConfigError("MH100_LIVE_TE_LOG_PATH and MH100_LIVE_TE_CONTROLLER_PORT are mutually exclusive: the TE software "
+                               "owns COM9 on this setup, so MH-100 reads its log and never opens the port as well")
+    return "log" if log else "serial" if port else None
+
+
 def parse_timestamp(raw: str, fmt: str | None, tz: str | None) -> float | None:
     """Unix seconds (UTC), or None when the text cannot be parsed or has no known zone."""
     raw = raw.strip()
