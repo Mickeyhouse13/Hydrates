@@ -1000,6 +1000,10 @@ def package_extras(eid: str) -> dict[str, bytes]:
     kf = _st().list_kinetics_fits(exp.id)
     if kf:
         add("run/kinetics_fits.json", "kinetics_fits", json.dumps([{"id": r["id"], "created_utc": r["created_utc"], "actor": r["actor"], **r["payload"]} for r in kf], indent=2, default=str).encode())
+    est = _st().list_residence_estimates(exp.id)
+    if est:
+        add("run/residence_time_estimates.json", "residence_time_estimates",
+            json.dumps([{"id": r["id"], "created_utc": r["created_utc"], "actor": r["actor"], **r["payload"]} for r in est], indent=2, default=str).encode())
     from . import figure_runs_api as _fr
     for r in _st().list_figure_specs(exp.id):
         fig = _fr.render(r["payload"]["spec"])
