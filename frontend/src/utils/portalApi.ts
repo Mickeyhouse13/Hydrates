@@ -1,6 +1,6 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
-  EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation, KineticsFit } from '../types/portal';
+  EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation, KineticsFit, FigureSpec, RenderedFigure, SavedFigure } from '../types/portal';
 
 const BASE = import.meta.env.VITE_API_URL || '';
 
@@ -73,6 +73,12 @@ export const portalApi = {
   kineticsFits: (key: string) => call<{ fits: KineticsFit[] }>('GET', `/runs/${encodeURIComponent(key)}/kinetics-fits`),
   computeKineticsFit: (key: string, body: Record<string, unknown>) => call<{ fit: KineticsFit }>('POST', `/runs/${encodeURIComponent(key)}/kinetics-fits/compute`, body),
   saveKineticsFit: (key: string, body: Record<string, unknown>) => call<{ fit: KineticsFit; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/kinetics-fits`, body),
+  figureFields: () => call<{ fields: { field: string; label: string; unit: string }[] }>('GET', '/figure-fields'),
+  previewFigure: (key: string, spec: FigureSpec) => call<{ figure: RenderedFigure }>('POST', `/runs/${encodeURIComponent(key)}/figures/preview`, { spec }),
+  saveFigure: (key: string, spec: FigureSpec, request_id: string) => call<{ figure: SavedFigure; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/figures`, { spec, request_id }),
+  figures: (key: string) => call<{ figures: SavedFigure[] }>('GET', `/runs/${encodeURIComponent(key)}/figures`),
+  reopenFigure: (key: string, id: number) => call<{ figure: SavedFigure; rendered: RenderedFigure | null; matches_saved?: boolean; error?: string }>('GET', `/runs/${encodeURIComponent(key)}/figures/${id}`),
+  figureDataUrl: (key: string, id: number) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/figures/${id}/data.csv`,
   evidenceFormats: () => call<EvidenceFormats>('GET', '/evidence/formats'),
   importFrame: (key: string, body: { request_id: string; filename: string; content_base64: string; source?: 'file_import' | 'preview_frame';
     source_note?: string; acquired_utc?: string; alignment?: { offset_s: number; original_timestamp_utc?: string };

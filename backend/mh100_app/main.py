@@ -39,6 +39,7 @@ from .portal_api import router as portal_router
 from .evidence_api import router as evidence_router
 from .reactor_map_api import router as reactor_map_router
 from .kinetics_runs_api import router as kinetics_runs_router
+from .figure_runs_api import router as figure_runs_router
 from .front_analysis_api import router as front_router
 from . import security
 from .security import api_key_middleware, configured_api_key
@@ -225,6 +226,7 @@ app.include_router(portal_router)
 app.include_router(evidence_router)
 app.include_router(reactor_map_router)
 app.include_router(kinetics_runs_router)
+app.include_router(figure_runs_router)
 app.include_router(front_router)
 
 # Serve frontend build if present

@@ -118,6 +118,12 @@ export interface KineticsFitInput { analysis_id: number; run_id: string | null; 
 export interface KineticsFit { id?: number; created_utc?: string; actor?: string | null; model: string; response: string; x: string; label: string; pressure_range_bar: [number, number];
   inputs: KineticsFitInput[]; result: { K: number; n: number; sigma_K: number; sigma_n: number; r_squared: number; n_points: number; used_measurement_uncertainty: boolean; source: string } }
 
+export interface FigureSeriesSpec { run: string; field: string; label?: string; offset_s: number; t_from_s?: number | null; t_to_s?: number | null }
+export interface FigureSpec { title?: string | null; series: FigureSeriesSpec[] }
+export interface RenderedSeries extends FigureSeriesSpec { run_id: string; source_mode: string | null; unit: string; time_zero: string; t_original_s: number[]; t_aligned_s: number[]; values: number[]; n: number }
+export interface RenderedFigure { ok: true; title: string | null; x_label: string; y_label: string; unit: string; series: RenderedSeries[] }
+export interface SavedFigure { id: number; created_utc: string; actor: string | null; spec: FigureSpec; sources: { run_id: string; source_mode: string | null; source_revision: string | null }[]; data_sha256: string; n_points: number; unit: string }
+
 export type ObservationKind = 'candidate_onset' | 'front_position' | 'peak';
 
 export interface EvidenceObservation {
