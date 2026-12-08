@@ -1,5 +1,5 @@
+# Bronkhorst ML120 read-only driver
 
-## Bronkhorst ML120 read-only driver (added on branch `claude/bronkhorst-propar-driver`)
 
 Implemented from manual 9.17.027 (RS232 / ProPar ASCII, 38400 baud). Read-only: only reads on an allow-list
 (fmeasure, temperature, capacity unit, fluid name, serial, model, firmware, usertag) can be encoded.
