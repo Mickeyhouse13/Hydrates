@@ -109,14 +109,12 @@ def _make_bus() -> TelemetryBus:
         # take priority over its still-stubbed versions of the same two channels (see
         # LiveCompositeSensors' docstring); LiveSerialSensors alone still owns the DAQ-only channels
         # (pressure/flow), which stay honestly missing until a real DAQ is selected.
-        from .adapters.phd_ultra import PUMP_CHANNELS, LivePhdUltraPump, PumpConfigError, resolve_pump_config
+        from .adapters.phd_ultra import LivePhdUltraPump, resolve_pump_config
         pump_cfg = resolve_pump_config(os.environ, live=True)
-        if pump_cfg is not None and pump_cfg.source == "labview-export" and not LIVE_DAQ_CSV_PATH:
-            raise PumpConfigError("MH100_LIVE_PHD_LABVIEW_OWNS_PORT needs MH100_LIVE_DAQ_CSV_PATH (LabVIEW's export to read)")
-        members = [LiveLabviewCsvBridge(LIVE_DAQ_CSV_PATH, extra_channels=PUMP_CHANNELS if pump_cfg and pump_cfg.source == "labview-export" else ())
+        members = [LiveLabviewCsvBridge(LIVE_DAQ_CSV_PATH)
                    if LIVE_DAQ_CSV_PATH else LiveSerialSensors(),
                    LiveTETemperatureController(port=LIVE_TE_CONTROLLER_PORT, protocol_family=LIVE_TE_CONTROLLER_PROTOCOL_FAMILY)]
-        if pump_cfg is not None and pump_cfg.source == "serial":
+        if pump_cfg is not None:
             members.append(LivePhdUltraPump(pump_cfg.port, pump_cfg.baud))
         sensors = LiveCompositeSensors(tuple(members))
         camera = (LiveImageDirectoryCamera(

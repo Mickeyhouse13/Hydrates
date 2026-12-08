@@ -4,10 +4,8 @@ Polls the fixed `status` query (phd_ultra_protocol.STATUS_COMMAND) and nothing e
 a time; the pump is operated from its front panel. The published channels are the PUMP-REPORTED values and
 are kept separate from `q_h2o_ul_min` (flow read-back / independent measurement through the capillary).
 
-Two ways to get the readings (config is explicit, see `resolve_pump_config`):
-  * serial: this adapter opens MH100_LIVE_PHD_PORT at MH100_LIVE_PHD_BAUD (both required, no defaults);
-  * labview-export: LabVIEW owns the COM port, so this process never opens it; the same channels are read
-    from LabVIEW's CSV export by the existing LiveLabviewCsvBridge (see main._make_bus).
+Serial only: this adapter opens MH100_LIVE_PHD_PORT at MH100_LIVE_PHD_BAUD (both required, no defaults); the web
+app is the only program that talks to the pump, so no other program may hold the port open.
 Reply layout is UNVERIFIED -- see phd_ultra_protocol.py.
 """
 from __future__ import annotations
@@ -35,26 +33,19 @@ class PumpConfigError(ValueError):
 
 @dataclass(frozen=True)
 class PumpConfig:
-    source: str                 # "serial" | "labview-export"
-    port: str | None = None
-    baud: int | None = None
+    port: str
+    baud: int
 
 
 def resolve_pump_config(env: Mapping[str, str], live: bool) -> PumpConfig | None:
     """None = pump monitoring disabled. Enabled only in LIVE mode with an explicit source."""
     port = (env.get("MH100_LIVE_PHD_PORT") or "").strip()
     baud = (env.get("MH100_LIVE_PHD_BAUD") or "").strip()
-    lv = (env.get("MH100_LIVE_PHD_LABVIEW_OWNS_PORT") or "").strip().lower() in ("1", "true", "yes")
-    if not live or not (port or lv):
+    if not live or not port:
         return None
-    if lv:
-        if port:
-            raise PumpConfigError("MH100_LIVE_PHD_PORT and MH100_LIVE_PHD_LABVIEW_OWNS_PORT are mutually exclusive: "
-                                  "a second serial session on a port LabVIEW owns is never opened")
-        return PumpConfig("labview-export")
     if not baud.isdigit() or int(baud) <= 0:
         raise PumpConfigError("MH100_LIVE_PHD_BAUD must be set explicitly to a positive integer when MH100_LIVE_PHD_PORT is set")
-    return PumpConfig("serial", port, int(baud))
+    return PumpConfig(port, int(baud))
 
 
 class LivePhdUltraPump(SensorAdapter):
