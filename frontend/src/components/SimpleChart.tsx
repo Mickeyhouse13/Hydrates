@@ -1,6 +1,7 @@
 /** Small dependency-free SVG chart: any number of line and/or scatter series, each with its
  * own x values. Used for model/literature overlays where a shared-x chart would force
  * fabricating alignment. */
+import { niceTicks } from '../utils/chartTicks';
 import { useMemo } from 'react';
 
 export interface ChartSeries {
@@ -24,16 +25,6 @@ interface Props {
   title?: string;
   /** a vertical time cursor (x in the chart's own x units) with an optional caption */
   cursor?: { x: number; label?: string } | null;
-}
-
-function niceTicks(lo: number, hi: number, n = 5): number[] {
-  const span = hi - lo || 1;
-  const raw = span / n;
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
-  const out: number[] = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toFixed(10));
-  return out;
 }
 
 let chartCounter = 0;
