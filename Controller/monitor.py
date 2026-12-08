@@ -1,0 +1,202 @@
+"""Lab Monitor tab: runs the read-only web app on this controller's feeds and shows it inside the window.
+
+The page is drawn by Microsoft Edge, whose window is re-parented into this tab. Nothing here opens a COM port.
+"""
+from __future__ import annotations
+
+import ctypes
+import os
+import socket
+import subprocess
+import sys
+import tkinter as tk
+from ctypes import wintypes
+from pathlib import Path
+from tkinter import ttk
+
+REPO = Path(__file__).resolve().parent.parent
+TITLE = "MH-100"  # start of the web page's title
+EDGE_PATHS = [Path(os.environ.get(v, "")) / r"Microsoft\Edge\Application\msedge.exe"
+              for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+
+user32 = ctypes.WinDLL("user32")
+kernel32 = ctypes.WinDLL("kernel32")
+EnumProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+for _name, _args, _result in (
+        ("EnumWindows", [EnumProc, wintypes.LPARAM], wintypes.BOOL),
+        ("EnumChildWindows", [wintypes.HWND, EnumProc, wintypes.LPARAM], wintypes.BOOL),
+        ("GetWindowTextW", [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int], ctypes.c_int),
+        ("GetClassNameW", [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int], ctypes.c_int),
+        ("GetWindowThreadProcessId", [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)], wintypes.DWORD),
+        ("GetWindowRect", [wintypes.HWND, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
+        ("SetParent", [wintypes.HWND, wintypes.HWND], wintypes.HWND),
+        ("GetWindowLongW", [wintypes.HWND, ctypes.c_int], wintypes.LONG),
+        ("SetWindowLongW", [wintypes.HWND, ctypes.c_int, wintypes.LONG], wintypes.LONG),
+        ("MoveWindow", [wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.BOOL], wintypes.BOOL),
+        ("IsWindow", [wintypes.HWND], wintypes.BOOL)):
+    getattr(user32, _name).argtypes, getattr(user32, _name).restype = _args, _result
+kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+
+class _JobLimits(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+    _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                ("SchedulingClass", wintypes.DWORD), ("IoCounters", ctypes.c_uint64 * 6),
+                ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+
+def new_job() -> int:
+    """Processes put in the job end when it is closed, or when this program dies."""
+    job = kernel32.CreateJobObjectW(None, None)
+    limits = _JobLimits(LimitFlags=0x2000)  # KILL_ON_JOB_CLOSE
+    kernel32.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
+    return job
+
+
+def server_env(feed_dir: Path, data_dir: Path) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("MH100_LIVE_")}  # no second port owner
+    env.update(MH100_MODE="LIVE", MH100_LIVE_CONTROLLER_FEED=str(feed_dir), MH100_DATA_DIR=str(data_dir))
+    return env
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def find_window(match, parent=None) -> int | None:
+    found = []
+
+    def visit(hwnd, _):
+        if match(hwnd):
+            found.append(hwnd)
+        return not found
+
+    callback = EnumProc(visit)
+    if parent:
+        user32.EnumChildWindows(parent, callback, 0)
+    else:
+        user32.EnumWindows(callback, 0)
+    return found[0] if found else None
+
+
+def _text(function, hwnd) -> str:
+    buffer = ctypes.create_unicode_buffer(256)
+    function(hwnd, buffer, 256)
+    return buffer.value
+
+
+class MonitorTab(ttk.Frame):
+    title = "Lab Monitor"
+
+    def __init__(self, parent, feed_dir: Path, data_dir: Path, work_dir: Path):
+        super().__init__(parent)
+        self.feed_dir, self.data_dir, self.work_dir = feed_dir, data_dir, work_dir
+        self.job = self.server = self.browser = self.hwnd = self._timer = None
+        self.url = ""
+        self.message = tk.StringVar()
+        ttk.Label(self, textvariable=self.message, padding=6).pack(fill="x")
+        self.view = tk.Frame(self, background="white")
+        self.view.pack(fill="both", expand=True)
+        self.view.bind("<Configure>", lambda _: self._fit())
+
+    def open(self) -> None:
+        """Start the web app and its view; does nothing while both are alive."""
+        if self._timer or (self.hwnd and user32.IsWindow(self.hwnd) and self.server.poll() is None):
+            return
+        self.close()
+        edge = next((p for p in EDGE_PATHS if p.is_file()), None)
+        if edge is None:
+            return self.message.set("Microsoft Edge was not found.")
+        if not (REPO / "frontend" / "dist" / "index.html").is_file():
+            return self.message.set("Dashboard not built: run `npm run build` in the frontend folder.")
+        self.work_dir.mkdir(parents=True, exist_ok=True)
+        port = free_port()
+        self.url = f"http://127.0.0.1:{port}"
+        self.job = new_job()
+        with open(self.work_dir / "monitor.log", "w") as log:
+            self.server = self._spawn(
+                [str(Path(sys.executable).with_name("python.exe")), "-m", "uvicorn", "mh100_app.main:app",
+                 "--app-dir", str(REPO / "backend"), "--host", "127.0.0.1", "--port", str(port)],
+                env=server_env(self.feed_dir, self.data_dir), stdout=log, stderr=log,
+                creationflags=subprocess.CREATE_NO_WINDOW)
+        self.message.set("Starting the Lab Monitor…")
+        self._await_server(port, edge, 150)
+
+    def _spawn(self, command, **options) -> subprocess.Popen:
+        process = subprocess.Popen(command, **options)
+        kernel32.AssignProcessToJobObject(self.job, int(process._handle))
+        return process
+
+    def _await_server(self, port: int, edge: Path, tries: int) -> None:
+        self._timer = None
+        if self.server.poll() is not None or not tries:
+            return self.message.set(f"The web app did not start. See {self.work_dir / 'monitor.log'}")
+        try:
+            socket.create_connection(("127.0.0.1", port), 0.05).close()
+        except OSError:
+            self._timer = self.after(200, self._await_server, port, edge, tries - 1)
+            return
+        self.browser = self._spawn([
+            str(edge), f"--app={self.url}", f"--user-data-dir={self.work_dir / 'edge-view'}",
+            # a view only: never sign the Windows account into this profile or sync into it
+            "--disable-sync", "--disable-features=msImplicitSignin",
+            "--no-first-run", "--no-default-browser-check", "--window-position=-32000,-32000"])
+        self._await_window(100)
+
+    def _await_window(self, tries: int) -> None:
+        self._timer = None
+
+        def ours(hwnd):
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            return pid.value == self.browser.pid and _text(user32.GetWindowTextW, hwnd).startswith(TITLE)
+
+        hwnd = find_window(ours)
+        if hwnd:
+            self._embed(hwnd)
+        elif tries:
+            self._timer = self.after(200, self._await_window, tries - 1)
+        else:
+            self.message.set(f"Could not place the view in this tab. The dashboard is at {self.url}")
+
+    def _embed(self, hwnd: int) -> None:
+        style = user32.GetWindowLongW(hwnd, -16) & 0xFFFFFFFF
+        style = (style & ~0x80CF0000) | 0x40000000  # drop popup/caption/border, add WS_CHILD
+        user32.SetWindowLongW(hwnd, -16, ctypes.c_long(style).value)
+        user32.SetParent(hwnd, self.view.winfo_id())
+        self.hwnd = hwnd
+        self.message.set(f"Read-only dashboard · also at {self.url}")
+        self._fit()
+        self.after(500, self._fit)  # Edge lays out its title bar after the move
+
+    def _fit(self) -> None:
+        """Size the Edge window so only the page shows; its own title bar sits above the visible area."""
+        if not self.hwnd or not user32.IsWindow(self.hwnd):
+            return
+        width, height = self.view.winfo_width(), self.view.winfo_height()
+        page = find_window(lambda h: _text(user32.GetClassNameW, h) == "Chrome_RenderWidgetHostHWND", self.hwnd)
+        left = top = right = bottom = 0
+        if page:
+            outer, inner = wintypes.RECT(), wintypes.RECT()
+            user32.GetWindowRect(self.hwnd, ctypes.byref(outer))
+            user32.GetWindowRect(page, ctypes.byref(inner))
+            left, top = inner.left - outer.left, inner.top - outer.top
+            right, bottom = outer.right - inner.right, outer.bottom - inner.bottom
+        user32.MoveWindow(self.hwnd, -left, -top, width + left + right, height + top + bottom, True)
+
+    def close(self) -> None:
+        if self._timer:
+            self.after_cancel(self._timer)
+        if self.job:
+            kernel32.CloseHandle(self.job)  # ends the web app and Edge
+        if self.server:
+            self.server.wait(5)
+        self.job = self.server = self.browser = self.hwnd = self._timer = None

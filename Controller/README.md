@@ -17,10 +17,12 @@ python -m unittest -v  # tests, no hardware touched
 | `app.py` | GUI: Master Control tab plus one tab per device |
 | `simulators.py` | fake devices |
 | `feed.py` | writes `logs/feed/*.csv` while connected, for the web app |
-| `start_webapp.ps1` | runs the read-only web app on those feeds |
+| `monitor.py` | Lab Monitor tab: the whole web dashboard inside the controller window |
+| `start_webapp.ps1` | runs the same web app without the controller window |
 
-Web app: build `frontend/` once (`npm run build`), then open http://127.0.0.1:8100 after running
-`.\start_webapp.ps1` (`-Sim` reads the simulated feeds).
+Lab Monitor: build `frontend/` once (`npm run build`), then open the **Lab Monitor** tab. It starts the web app,
+shows it with Microsoft Edge and ends both when the controller closes. To use a browser instead, run
+`.\start_webapp.ps1` and open http://127.0.0.1:8100 (`-Sim` reads the simulated feeds).
 
 Running a driver file directly prints one read-only snapshot.
 

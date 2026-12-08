@@ -14,6 +14,7 @@ from tkinter import messagebox, ttk
 
 import feed
 import flow_meter
+import monitor
 import syringe_pump
 import temp_controller
 from serialport import find_port, list_ports
@@ -614,8 +615,16 @@ class App(tk.Tk):
         for tab, (name, to_row) in zip(self.tabs, (("temperature", feed.temperature_row),
                                                    ("pump", feed.pump_row), ("flow", feed.flow_row))):
             tab.feed = feed.Feed(feed_dir / f"{name}.csv", to_row)
+        data_dir = LOG_DIR / "monitor-data-sim" if simulate else monitor.REPO / "mh100_data"
+        self.monitor_tab = monitor.MonitorTab(notebook, feed_dir, data_dir, LOG_DIR / "monitor")
+        notebook.add(self.monitor_tab, text=self.monitor_tab.title)
+        notebook.bind("<<NotebookTabChanged>>", self._tab_changed)
         self.notebook = notebook
         self.protocol("WM_DELETE_WINDOW", self.close)
+
+    def _tab_changed(self, _event) -> None:
+        if self.notebook.select() == str(self.monitor_tab):
+            self.monitor_tab.open()  # started on first use
 
     def close(self) -> None:
         running = [t for t in self.tabs if t.worker and (t.last.get("running") or t.last.get("output_on"))]
@@ -631,6 +640,7 @@ class App(tk.Tk):
             worker.join(max(0, deadline - time.monotonic()))
         for tab in self.tabs:
             tab.feed.close()
+        self.monitor_tab.close()
         self.destroy()
 
 

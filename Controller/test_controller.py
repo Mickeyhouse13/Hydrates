@@ -8,6 +8,7 @@ from unittest import mock
 
 import app
 import flow_meter as fm
+import monitor
 import temp_controller as tc
 from flow_meter import FlowMeter
 from serialport import DeviceError
@@ -83,6 +84,14 @@ class Drivers(unittest.TestCase):
                          (2.5, 18, 0.0, 1))
         with self.assertRaises(DeviceError):
             device.set_setpoint(50)
+
+
+class Monitor(unittest.TestCase):
+    def test_web_app_gets_the_feeds_and_no_serial_port(self):
+        with mock.patch.dict(monitor.os.environ, {"MH100_LIVE_PHD_PORT": "COM3"}):
+            env = monitor.server_env(Path("feed"), Path("data"))
+        self.assertNotIn("MH100_LIVE_PHD_PORT", env)
+        self.assertEqual((env["MH100_MODE"], env["MH100_LIVE_CONTROLLER_FEED"]), ("LIVE", "feed"))
 
 
 class Gui(unittest.TestCase):
