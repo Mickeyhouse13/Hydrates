@@ -17,7 +17,7 @@ describe('PumpMonitorCard', () => {
     expect(screen.getByTestId('pump-rate').textContent).toContain('1.500');
     expect(screen.getByTestId('pump-volume').textContent).toContain('4.250');
     expect(screen.getByTestId('pump-state').textContent).toBe('withdrawing');
-    expect(screen.getByText('Pump-reported water rate')).toBeTruthy();
+    expect(screen.getByText('Harvard pump-reported water rate')).toBeTruthy();
     expect(screen.getByTestId('pump-last-update').textContent).not.toBe('—');
   });
   it('flags stale readings and unavailable readings', () => {

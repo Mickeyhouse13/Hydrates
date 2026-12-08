@@ -24,7 +24,7 @@ export function PumpMonitorCard({ frame }: { frame: TelemetryFrame | null }) {
       </Group>
       <Group gap="xl" align="flex-start">
         <Stack gap={0}>
-          <Text size="xs" c="dimmed">Pump-reported water rate</Text>
+          <Text size="xs" c="dimmed">Harvard pump-reported water rate</Text>
           <Text size="lg" fw={700} data-testid="pump-rate">{num(rate.value, 3)} <Text span size="xs" c="dimmed">µL/min</Text></Text>
         </Stack>
         <Stack gap={0}>
