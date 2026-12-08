@@ -1,6 +1,6 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
-  EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation, KineticsFit, FigureSpec, RenderedFigure, SavedFigure } from '../types/portal';
+  EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation, KineticsFit, FigureSpec, RenderedFigure, SavedFigure, ResidenceEstimate } from '../types/portal';
 
 const BASE = import.meta.env.VITE_API_URL || '';
 
@@ -79,6 +79,9 @@ export const portalApi = {
   figures: (key: string) => call<{ figures: SavedFigure[] }>('GET', `/runs/${encodeURIComponent(key)}/figures`),
   reopenFigure: (key: string, id: number) => call<{ figure: SavedFigure; rendered: RenderedFigure | null; matches_saved?: boolean; error?: string }>('GET', `/runs/${encodeURIComponent(key)}/figures/${id}`),
   figureDataUrl: (key: string, id: number) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/figures/${id}/data.csv`,
+  residenceEstimates: (key: string) => call<{ estimates: ResidenceEstimate[] }>('GET', `/runs/${encodeURIComponent(key)}/residence-estimates`),
+  addResidenceEstimate: (key: string, body: Record<string, unknown>) =>
+    call<{ estimate: ResidenceEstimate; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/residence-estimates`, body),
   evidenceFormats: () => call<EvidenceFormats>('GET', '/evidence/formats'),
   importFrame: (key: string, body: { request_id: string; filename: string; content_base64: string; source?: 'file_import' | 'preview_frame';
     source_note?: string; acquired_utc?: string; alignment?: { offset_s: number; original_timestamp_utc?: string };
@@ -93,7 +96,8 @@ export const portalApi = {
     call<ProcessingResult & { evidence?: PortalEvidence }>('POST', `/runs/${encodeURIComponent(key)}/evidence/raman/process`, body),
   observations: (key: string) => call<{ observations: EvidenceObservation[] }>('GET', `/runs/${encodeURIComponent(key)}/observations`),
   addObservation: (key: string, body: { request_id: string; evidence_id: string; kind: ObservationKind; x_px?: number; y_px?: number;
-    position_cm1?: number; intensity?: number; view?: 'raw' | 'processed'; origin?: 'manual' | 'algorithm_suggestion'; processing_file?: string; note?: string }) =>
+    position_cm1?: number; intensity?: number; view?: 'raw' | 'processed'; origin?: 'manual' | 'algorithm_suggestion'; processing_file?: string; note?: string;
+    regime?: string; t_from_s?: number; t_to_s?: number; model_prediction?: { regime: string; basis: string } }) =>
     call<{ observation: EvidenceObservation; duplicate: boolean; chart_link: string | null }>('POST', `/runs/${encodeURIComponent(key)}/observations`, body),
   reviewObservation: (key: string, id: number, body: { status: 'confirmed' | 'rejected'; assignment?: string }) =>
     call<{ observation: EvidenceObservation }>('POST', `/runs/${encodeURIComponent(key)}/observations/${id}/review`, body),

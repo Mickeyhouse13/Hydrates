@@ -43,8 +43,9 @@ function ObservationList({ e }: { e: PortalEvidence }) {
       <Text size="xs" fw={600}>Observations</Text>
       {e.observations.map((o) => (
         <Text key={o.id} size="xs" data-testid="evidence-observation">
-          {o.kind === 'peak' ? `Peak ${(o.data.position_cm1 as number).toFixed(1)} cm⁻¹ — ${o.status}${o.assignment ? `: ${o.assignment}` : ''}`
-            : `${o.kind === 'candidate_onset' ? 'Candidate onset' : 'Front position'}: x ${o.data.x_px} px, y ${o.data.y_px} px`}{o.actor ? ` — ${o.actor}` : ''}
+          {o.kind === 'flow_regime' ? `Observed flow regime: ${String(o.data.regime).replace(/_/g, ' ')}${o.data.interval ? ` (${o.data.interval.t_from_s}–${o.data.interval.t_to_s} s)` : ' (this frame)'}${o.data.model_prediction ? ` — calculator model result: ${o.data.model_prediction.regime}` : ''}${o.note ? ` — ${o.note}` : ''}`
+            : o.kind === 'peak' ? `Peak ${(o.data.position_cm1 as number).toFixed(1)} cm⁻¹ — ${o.status}${o.assignment ? `: ${o.assignment}` : ''}`
+          : `${o.kind === 'candidate_onset' ? 'Candidate onset' : 'Front position'}: x ${o.data.x_px} px, y ${o.data.y_px} px`}{o.actor ? ` — ${o.actor}` : ''}
         </Text>
       ))}
       {sep && <Text size="xs">Onset to front: {sep.px.toFixed(1)} px{sep.physical ? ` = ${sep.physical.um.toFixed(1)} µm` : ''}</Text>}
