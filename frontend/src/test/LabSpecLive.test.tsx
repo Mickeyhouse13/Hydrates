@@ -20,7 +20,8 @@ function stub(status: LabSpecStatus, onPost?: (body: unknown) => { status: numbe
       const r = onPost(JSON.parse(String(init?.body)));
       return { ok: r.status < 400, status: r.status, json: async () => r.body } as Response;
     }
-    const body = u.includes('/api/labspec/latest') ? { latest: { ...latest, x: [100, 200, 300, 400, 500], y: [1, 5, 2, 9, 1] } } : status;
+    const body = u.includes('/api/labspec/latest') ? { latest: { ...latest, x: [100, 200, 300, 400, 500], y: [1, 5, 2, 9, 1] } }
+      : u.includes('/api/labspec/detect') ? { detected: { folder: 'C:\\Users\\Other\\Their data' } } : status;
     return { ok: true, status: 200, json: async () => body } as Response;
   }));
 }
@@ -39,6 +40,15 @@ describe('LabSpec 6 live panel', () => {
     fireEvent.click(screen.getByTestId('labspec-save'));
     expect(await screen.findByTestId('labspec-settings-error')).toHaveTextContent('not an existing folder');
     expect(sent).toEqual({ folder: 'C:\\nope', units_cm1_confirmed: true, enabled: true });
+  });
+
+  it("offers LabSpec's last folder as a suggestion only; the field stays empty until the operator picks it", async () => {
+    stub(base);
+    renderWithMantine(<LabSpecLive />);
+    expect(await screen.findByTestId('labspec-detected')).toHaveTextContent('check it is yours');
+    expect(screen.getByTestId('labspec-folder')).toHaveValue('');
+    fireEvent.click(screen.getByTestId('labspec-use-detected'));
+    expect(screen.getByTestId('labspec-folder')).toHaveValue('C:\\Users\\Other\\Their data');
   });
 
   it('shows the newest spectrum, where it was saved, and tells the page to refresh its saved spectra', async () => {
@@ -61,6 +71,15 @@ describe('LabSpec 6 live panel', () => {
     renderWithMantine(<LabSpecLive />);
     await waitFor(() => expect(screen.getByTestId('labspec-target')).toHaveTextContent('No run is recording'));
     expect(screen.getByTestId('labspec-waiting')).toBeInTheDocument();
+  });
+
+  it("says the folder came from LabSpec's settings and asks for TXT while LabSpec saves LS6", async () => {
+    stub({ ...base, state: 'watching', folder: 'C:\\Data\\Ice', enabled: true, units_cm1_confirmed: true, source: 'labspec_settings',
+      ls6_files: { count: 2, latest_name: 'water_01.l6s' } });
+    renderWithMantine(<LabSpecLive />);
+    await waitFor(() => expect(screen.getByTestId('labspec-ls6')).toHaveTextContent('water_01.l6s'));
+    expect(screen.getByTestId('labspec-ls6')).toHaveTextContent('Data format to TXT');
+    expect(screen.getByTestId('labspec-folder-shown')).toHaveTextContent("read from LabSpec's settings");
   });
 
   it('flags a folder that has gone missing', async () => {

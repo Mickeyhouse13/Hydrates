@@ -41,9 +41,10 @@ def scan_twice():
 
 
 @pytest.fixture
-def watch(tmp_path):
+def watch(tmp_path, monkeypatch):
+    monkeypatch.setenv("MH100_LABSPEC_SETTINGS", str(tmp_path / "no-labspec-here.bin"))   # never this PC's real LabSpec
     lw.configure(tmp_path / "data")
-    lw._state.update({"latest": None, "events": [], "scan_error": None})
+    lw._state.update({"latest": None, "events": [], "scan_error": None, "ls6": None})
     lw._pending.clear()
     folder = tmp_path / "LabSpec Data"
     folder.mkdir()
@@ -177,3 +178,58 @@ async def test_turning_watching_off_stops_reading(client, watch):
     write(watch, "x.txt", single_txt())
     scan_twice()
     assert (await client.get("/api/labspec/status")).json()["state"] == "off" and lw._state["latest"] is None
+
+
+# -- set up from LabSpec's own settings ------------------------------------------------------------------------
+
+def fake_settings(tmp_path, folder) -> str:
+    """Laid out like LabSpec 6's OLLabSpec.bin: binary header, then the Auto save folder as a UTF-16 path, then recent files."""
+    p = tmp_path / "OLLabSpec.bin"
+    p.write_bytes(b"\x00\x01\x02)" * 200 + str(folder).encode("utf-16-le") + b"\x00\x00" * 40
+                  + (str(folder) + r"\Old\x_01.l6s").encode("utf-16-le") + b"\x00" * 64)
+    return str(p)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="LabSpec 6 settings hold Windows paths")
+@pytest.mark.asyncio
+async def test_detects_labspecs_auto_save_folder_and_sets_itself_up(client, watch, tmp_path, monkeypatch):
+    monkeypatch.setenv("MH100_LABSPEC_SETTINGS", fake_settings(tmp_path, watch))
+    assert (await client.get("/api/labspec/detect")).json()["detected"]["folder"] == str(watch)
+    assert lw.auto_configure() is True
+    s = (await client.get("/api/labspec/status")).json()
+    assert s["state"] == "watching" and s["folder"] == str(watch) and s["source"] == "labspec_settings" and s["units_cm1_confirmed"]
+    assert lw.auto_configure() is False                     # nothing changed
+
+
+def test_the_watch_never_takes_labspecs_folder_on_its_own():
+    assert lw.AUTO_CONFIGURE is False       # LabSpec is shared: its last-saved folder may be another user's
+
+
+@pytest.mark.skipif(os.name != "nt", reason="LabSpec 6 settings hold Windows paths")
+@pytest.mark.asyncio
+async def test_an_operator_chosen_folder_is_never_overridden(client, watch, tmp_path, monkeypatch):
+    other = tmp_path / "Elsewhere"
+    other.mkdir()
+    await configure_folder(client, other)
+    monkeypatch.setenv("MH100_LABSPEC_SETTINGS", fake_settings(tmp_path, watch))
+    assert lw.auto_configure() is False
+    assert lw.load_config()["folder"] == str(other)
+
+
+@pytest.mark.asyncio
+async def test_no_labspec_means_nothing_is_set(client, watch):
+    assert lw.detect_autosave_folder() is None and lw.auto_configure() is False
+    assert (await client.get("/api/labspec/status")).json()["state"] == "not_configured"
+
+
+@pytest.mark.asyncio
+async def test_ls6_files_get_a_clear_notice_to_switch_to_txt(client, watch):
+    await configure_folder(client, watch)
+    lw._save_config({**lw.load_config(), "since_unix": time.time() - 60})
+    write(watch, "Forming Ice/water_01.l6s", b"LabSpec6\x00\x00binary")
+    scan_twice()
+    s = (await client.get("/api/labspec/status")).json()
+    assert s["ls6_files"] == {"count": 1, "latest_name": "water_01.l6s"}
+    notices = [e for e in s["events"] if e.get("code") == "ls6_format"]
+    assert len(notices) == 1 and "Data format to TXT" in notices[0]["text"]
+    assert s["latest"] is None

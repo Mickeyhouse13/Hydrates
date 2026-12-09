@@ -7,10 +7,14 @@ function is called: the app only reads files LabSpec writes.
 
 ## Setting up live Raman
 
-1. In LabSpec 6: Acquisition › **Tags & Auto Save**. Tick *Auto save data*, choose **TXT** as the file format,
-   and note the main data folder.
-2. In the app: **Raman & Microscope › Raman spectra › LabSpec 6 integration**. Enter that folder, confirm it
-   holds Raman exports with Raman shift in cm⁻¹ (LabSpec's text export does not state units), and Save.
+1. In LabSpec 6: Acquisition › **Tags & Auto Save**. Tick *Auto save data* and set **Data format** to **TXT**.
+   LS6 (`.l6s`) is HORIBA's own binary format, which the app cannot read: while LabSpec saves LS6 the card shows
+   an orange notice saying which setting to change.
+2. In the app, **Raman & Microscope › LabSpec 6 integration**: enter your own Auto save folder (the same one
+   set in LabSpec), confirm cm⁻¹, Save. The card also shows LabSpec's last saved Auto save folder, read from
+   `C:\Horiba\LabSpec_6_*\Parameters\COMMON\OLLabSpec.bin`, with a **Use this** button. It is only a
+   suggestion: LabSpec is shared by several users and that file holds whoever saved last (and is only rewritten
+   when LabSpec closes), so the app never starts watching it on its own.
    The badge turns green: *Connected: watching the auto-save folder*.
 3. Start a run. Every acquisition LabSpec saves from then on is shown as the *Latest LabSpec spectrum* and
    saved to that run. With no run recording, spectra are shown but not saved.
