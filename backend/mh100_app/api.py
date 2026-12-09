@@ -265,8 +265,12 @@ async def raman_classify(resolution_cm1: float = 4.0):
 # ---------------------------------------------------------------------------
 
 @router.get("/api/analysis/equilibrium")
-async def equilibrium(p_bar: float = 50.0):
-    return {"t_eq_c": t_eq_c(p_bar), "p_bar": p_bar, "note": "Klauda-Sandler via p2f"}
+async def equilibrium(p_bar: float = 50.0, gas: str = "CH4"):
+    from .physics import equilibrium_key
+    key = equilibrium_key(gas)
+    return {"t_eq_c": t_eq_c(p_bar, gas), "p_bar": p_bar, "gas": key,
+            "note": "Klauda-Sandler via p2f" + (" (CO2 + water, cached 15-44.5 bar; model only)" if key == "CO2" else "")
+            if key else f"no hydrate equilibrium curve for {gas}"}
 
 
 @router.get("/api/analysis/hydro")
