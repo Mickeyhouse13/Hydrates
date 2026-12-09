@@ -1,8 +1,9 @@
-/** Overview dashboard — key indicators at a glance. */
+/** Overview dashboard — key indicators at a glance. The Lab Controller bench gets its own layout (BenchOverview);
+ * simulation and imported data keep the rail-temperature / pressure view below. */
 import { Grid, Card, Title, Text, Group, Stack, Badge, Anchor } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { SampleDisplay } from '../components/SampleDisplay';
-import { LabOverview } from '../components/lab/LabOverview';
+import { BenchOverview } from '../components/overview/BenchOverview';
 import { TimeChart } from '../components/TimeChart';
 import type { Series } from '../components/TimeChart';
 import type { TelemetryFrame, InstrumentStatus } from '../types';
@@ -41,7 +42,19 @@ const STATE_COLOR: Record<string, string> = { not_started: 'gray', running: 'gre
 const TRANSPORT_COLOR: Record<string, string> = { connected: 'green', connecting: 'yellow', disconnected: 'red' };
 const FRESH_COLOR: Record<string, string> = { receiving: 'green', waiting: 'yellow', stalled: 'red', loaded: 'blue', loading: 'gray', error: 'red', 'no-source': 'gray' };
 
-export function Overview({ frames: allFrames, run: ctxRun, source, transport }: Props) {
+export function Overview(props: Props) {
+  if (props.source.mode === 'LAB_CONTROLLER') {
+    return (
+      <Stack gap="md">
+        <Title order={3}>Overview</Title>
+        <BenchOverview run={props.run ?? null} source={props.source} transport={props.transport} />
+      </Stack>
+    );
+  }
+  return <SourceOverview {...props} />;
+}
+
+function SourceOverview({ frames: allFrames, run: ctxRun, source, transport }: Props) {
   const [params, update] = useMonitorParams();
   const data = useMonitorData(source, ctxRun ?? null, params);
   const run = data.run;
@@ -150,8 +163,6 @@ export function Overview({ frames: allFrames, run: ctxRun, source, transport }: 
             ? (frames.length === 0 ? `No samples of run ${run.run_id}'s source revision in its window yet.` : `Showing ${frames.length} samples of run ${run.run_id}'s window`)
             : `Showing ${frames.length} samples (all data)`}
         </Text>
-
-        {source.mode === 'LAB_CONTROLLER' && <LabOverview />}
 
         {/* Key values */}
         <Grid>

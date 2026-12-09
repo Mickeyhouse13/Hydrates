@@ -1,15 +1,24 @@
 /** Small time chart for the Lab Controller pages: the last N minutes, with real gaps where there was no valid reading. */
 
-import { bounds, linePath, type LabSeries } from './chartMath';
+import { bounds, gapSpans, linePath, timeBreaks, type LabSeries } from './chartMath';
 
 const W = 1000, H = 190, LEFT = 56, RIGHT = 16, TOP = 8, BOTTOM = 22;
 
-export function LabChart({ times, from, to, series, testId }: { times: number[]; from: number; to: number; series: LabSeries[]; testId: string }) {
+/** axis "ago": ticks count back from now (live); "elapsed": ticks count up from the start of a saved run. */
+export function LabChart({ times, from, to, series, testId, axis = 'ago' }: { times: number[]; from: number; to: number; series: LabSeries[]; testId: string; axis?: 'ago' | 'elapsed' }) {
   const [lo, hi] = bounds(series);
   const x = (i: number) => LEFT + ((times[i] - from) / Math.max(to - from, 1)) * (W - LEFT - RIGHT);
   const y = (v: number) => TOP + ((hi - v) / (hi - lo)) * (H - TOP - BOTTOM);
   const digits = hi - lo < 1 ? 3 : hi - lo < 10 ? 1 : 0;
-  const minutes = (to - from) / 60;
+  const span = Math.max(to - from, 0);
+  const tick = (f: number) => {
+    const s = axis === 'elapsed' ? f * span : (1 - f) * span;
+    if (axis === 'ago' && f === 1) return 'Now';
+    const text = span < 120 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
+    return axis === 'elapsed' ? `+${text}` : `−${text}`;
+  };
+  const breaks = timeBreaks(times);
+  const gaps = series.length ? gapSpans(times, series[0].values, breaks) : [];
   return (
     <div data-testid={testId}>
       <div style={{ display: 'flex', gap: 16, fontSize: 12, color: '#475569' }}>
@@ -29,10 +38,14 @@ export function LabChart({ times, from, to, series, testId }: { times: number[];
         })}
         {[0, 1 / 3, 2 / 3, 1].map((f) => (
           <text key={f} x={LEFT + f * (W - LEFT - RIGHT)} y={H - 6} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'} fontSize={11} fill="#64748b">
-            {f === 1 ? 'Now' : `−${Math.round(minutes * (1 - f))} min`}
+            {tick(f)}
           </text>
         ))}
-        {series.map((s) => <path key={s.label} d={linePath(s.values, x, y)} fill="none" stroke={s.color} strokeWidth={2} strokeDasharray={s.dashed ? '8 6' : undefined} />)}
+        {gaps.map(([a, b]) => {
+          const xa = LEFT + ((a - from) / Math.max(to - from, 1)) * (W - LEFT - RIGHT), xb = LEFT + ((b - from) / Math.max(to - from, 1)) * (W - LEFT - RIGHT);
+          return <rect key={a} data-testid={`${testId}-gap`} x={xa} y={TOP} width={Math.max(xb - xa, 2)} height={H - TOP - BOTTOM} fill="#94a3b8" opacity={0.18}><title>No valid sample</title></rect>;
+        })}
+        {series.map((s) => <path key={s.label} d={linePath(s.values, x, y, breaks)} fill="none" stroke={s.color} strokeWidth={2} strokeDasharray={s.dashed ? '8 6' : undefined} />)}
       </svg>
     </div>
   );

@@ -70,6 +70,21 @@ async def test_create_binds_revision_and_links_one_experiment(client):
 
 
 @pytest.mark.asyncio
+async def test_te_alarm_changes_while_recording_become_run_events(client):
+    await save_source(client, SIM)
+    rid = await ready_run(client, "alarm")
+    assert (await client.post(f"/api/lab-runs/{rid}/start")).status_code == 200
+    eid = run_control._st().get_run_context(rid)["experiment_id"]
+    frame = lambda n, q="ok": {"values": {"te_alarm_count": {"value": n, "quality": q}}, "sampled_wall_unix_s": 1000.0}
+    for f in (frame(0), frame(0), frame(1), frame(1), frame(5, "stale"), frame(2), frame(0)):
+        run_control.watch_alarms(eid, f)
+    run = (await client.get(f"/api/lab-runs/{rid}")).json()["run"]
+    al = [(e["kind"], e["detail"]["count"]) for e in run["events"] if e["kind"].startswith("alarm")]
+    assert al == [("alarm", 1), ("alarm", 2), ("alarm_cleared", 0)]
+    run_control.watch_alarms("not-a-run", frame(3))                 # an unknown experiment is ignored
+
+
+@pytest.mark.asyncio
 async def test_duplicate_create_returns_the_same_run(client):
     await save_source(client, SIM)
     a = (await create(client, "same")).json()

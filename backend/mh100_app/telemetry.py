@@ -102,6 +102,8 @@ class TelemetryBus:
         # experiment; frames of any other revision are counted, not attributed to the run.
         self.recording_revision: int | None = None
         self.foreign_samples_skipped = 0
+        # Called with (experiment_id, frame) after each frame is recorded, e.g. to log alarm changes as run events.
+        self.frame_hook = None
 
     # -- lifecycle ----------------------------------------------------------
 
@@ -168,6 +170,11 @@ class TelemetryBus:
                         self.foreign_samples_skipped += 1
                     else:
                         self.record_sink(self.experiment_id, fd)
+                        if self.frame_hook is not None:
+                            try:
+                                self.frame_hook(self.experiment_id, fd)
+                            except Exception:
+                                logger.exception("frame hook failed")      # never stops the recording
                 except Exception:
                     # A disk fault is a FAILED recording, never a merely logged
                     # warning with a still-green recording banner. In-memory
