@@ -72,7 +72,8 @@ def goto_protocols(page):
 
 def create_run(page, name="Demo run"):
     page.get_by_label("Run name").fill(name)
-    page.get_by_label("Gas").fill("CH4")
+    page.get_by_test_id("gas-select").click()                          # the form defaults to CO2; these runs stay CH4
+    page.get_by_role("option", name="CH₄ (methane)").click()
     page.get_by_label("Liquid").fill("deionized water")
     page.get_by_label("unregistered capillary ID").fill("cap-demo-1")   # the registry picker's free-text fallback
     page.get_by_test_id("create-run").click()
