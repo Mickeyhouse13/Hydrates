@@ -36,6 +36,11 @@ const EVIDENCE_LABEL: Record<string, string> = {
   temperature_stable: 'Temperature stable at target', pressure_stable: 'Pressure stable at target',
   equilibrium_replicate: 'Equilibrium replicate recorded', operator_confirmation: 'Operator confirmation',
 };
+/** Mirrors the server's run_control._mode_allowed: SIMULATION, or LIVE with readings coming from the desktop
+ *  Lab Controller's feeds (a LAB_CONTROLLER source can only be saved while the app is bridged). Read-only either way. */
+function runActionsAllowed(mode: Mode, source: SourceData): boolean {
+  return mode === 'SIMULATION' || (mode === 'LIVE' && source.active?.mode === 'LAB_CONTROLLER');
+}
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
 function fmtElapsed(s: number | null): string {
@@ -72,15 +77,16 @@ export function RunControl({ ctx, source, mode, frames }: Props) {
           <Title order={2}>Protocols &amp; Run Control</Title>
           <Text size="sm" c="dimmed">
             Create a run from a protocol and the saved source, then follow it from start to the Experimental Portal.
-            Simulation and imported-data review only; this page never commands an instrument.
+            Simulation, Lab Controller recording and imported-data review; this page never commands an instrument.
           </Text>
         </div>
       </Group>
 
       {ctx.error && <Alert color="red" variant="light" icon={<IconAlertTriangle size={16} />} title="Run context unavailable">{ctx.error}</Alert>}
-      {mode !== 'SIMULATION' && (
+      {!runActionsAllowed(mode, source) && (
         <Alert color="red" variant="filled" icon={<IconAlertTriangle size={16} />} title={`Application is in ${mode} mode`} data-testid="mode-blocked">
-          Run actions are available only in SIMULATION mode and are refused by the server in any other mode. No instrument is commanded from this page.
+          Run actions are available only in SIMULATION mode, or in LIVE mode with the Lab Controller as the saved source,
+          and are refused by the server otherwise. No instrument is commanded from this page.
         </Alert>
       )}
 
@@ -161,7 +167,7 @@ function RunHeader({ run, fetchedAtMs, onNew }: { run: LabRun; fetchedAtMs: numb
           </div>
           <div>
             <Text size="xs" c="dimmed">Source</Text>
-            <Badge color={run.source.mode === 'SIMULATION' ? 'yellow' : 'blue'} variant="light" data-testid="run-source-label">
+            <Badge color={run.source.mode === 'SIMULATION' ? 'yellow' : run.source.mode === 'LAB_CONTROLLER' ? 'green' : 'blue'} variant="light" data-testid="run-source-label">
               {run.source.label} · revision {run.source.bound_revision}
             </Badge>
           </div>
@@ -250,7 +256,7 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
   const missing: string[] = [];
   if (!source.active) missing.push('a saved source');
   if (!name.trim()) missing.push('a run name');
-  if (mode !== 'SIMULATION') missing.push('SIMULATION mode');
+  if (!runActionsAllowed(mode, source)) missing.push('SIMULATION mode, or the Lab Controller as the saved source in LIVE mode');
   if (capKind === 'stage' && !stageRev) missing.push('the stage revision (could not be read)');
   const create = async () => {
     setBusy(true); setErr(null);
@@ -358,7 +364,7 @@ function ReadinessCard({ run, source }: { run: LabRun | null; source: SourceData
       ) : (
         <Stack gap="xs" data-testid="readiness">
           <Group gap="xs">
-            <Badge color={run.source.mode === 'SIMULATION' ? 'yellow' : 'blue'}>{run.source.label}</Badge>
+            <Badge color={run.source.mode === 'SIMULATION' ? 'yellow' : run.source.mode === 'LAB_CONTROLLER' ? 'green' : 'blue'}>{run.source.label}</Badge>
             <Text size="sm">Bound to revision <b>{run.source.bound_revision}</b>{run.source.filename ? ` · ${run.source.filename}` : ''}</Text>
           </Group>
           <Text size="xs" c="dimmed">

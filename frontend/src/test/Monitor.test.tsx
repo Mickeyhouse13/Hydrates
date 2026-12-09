@@ -102,6 +102,20 @@ describe('Overview with no live source', () => {
     expect(screen.getByTestId('status-run-id')).toHaveTextContent('none selected');
     expect(screen.getByTestId('alerts-none')).toBeInTheDocument();
   });
+
+  it('with the Lab Controller receiving, explains the empty T/P charts instead of claiming no samples arrived', async () => {
+    stub({ '/api/lab-runs/active': () => ({ body: { run: null } }), '/api/instruments': () => ({ body: { mode: 'LIVE', instruments: [] } }) });
+    const lab: SourceData = {
+      ...noSource, status: 'receiving', mode: 'LAB_CONTROLLER', revision: 1, lastArrivalMs: Date.now(),
+      active: { revision: 1, created_utc: '', activated_utc: '', mode: 'LAB_CONTROLLER', n_samples: 0,
+        config: { mode: 'LAB_CONTROLLER', source: { filename: null }, pressure_basis: 'unknown', calibration: {} } } as unknown as SourceData['active'],
+    };
+    renderWithMantine(<MemoryRouter><Overview frames={[]} mode="LIVE" run={null} source={lab} transport="connected" /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId('monitor-state')).toHaveAttribute('data-state', 'no-eligible'));
+    expect(screen.getByTestId('monitor-state')).toHaveTextContent(/Lab Controller supplies no rail temperature or upstream pressure/);
+    expect(screen.getByTestId('monitor-state')).not.toHaveTextContent(/No samples have arrived/);
+    expect(screen.getByTestId('status-latest')).toHaveTextContent('No rail temperature or pressure from this source');
+  });
 });
 
 describe('Operator note on a selection', () => {

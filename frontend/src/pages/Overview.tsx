@@ -89,7 +89,8 @@ export function Overview({ frames: allFrames, run: ctxRun, source, transport }: 
           {(imported || data.review) && <Badge variant="outline" color={data.state === 'ready' ? 'blue' : data.state === 'unavailable' ? 'red' : 'gray'} data-testid="status-availability">
             {data.review ? 'Saved record' : 'Imported data'}: {data.state === 'ready' ? `${data.points.length} samples available` : data.state === 'unavailable' ? 'unavailable' : data.state === 'loading' ? 'loading' : 'no eligible samples'}</Badge>}
           <Text size="xs" c="dimmed" data-testid="status-latest">
-            {lastPoint ? `Latest sample observed ${formatX(lastPoint.x, data.basis)}${lastPoint.recvMs !== null ? `, received ${new Date(lastPoint.recvMs).toISOString().slice(11, 19)}Z` : ''}` : 'No sample yet'}
+            {lastPoint ? `Latest sample observed ${formatX(lastPoint.x, data.basis)}${lastPoint.recvMs !== null ? `, received ${new Date(lastPoint.recvMs).toISOString().slice(11, 19)}Z` : ''}`
+              : data.sourceMode === 'LAB_CONTROLLER' ? 'No rail temperature or pressure from this source' : 'No sample yet'}
             {gaps.length ? ` · ${gaps.length} data gap${gaps.length > 1 ? 's' : ''}` : ''}
           </Text>
         </Group>
