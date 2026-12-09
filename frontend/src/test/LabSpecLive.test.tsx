@@ -1,0 +1,71 @@
+/** LabSpec 6 live panel: folder setting, connection state, the newest auto-saved spectrum, and where it was saved. */
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithMantine } from './helpers';
+import { LabSpecLive, type LabSpecStatus } from '../components/evidence/LabSpecLive';
+
+const base: LabSpecStatus = {
+  state: 'not_configured', folder: null, enabled: false, units_cm1_confirmed: false, watching_since_utc: null, last_scan_utc: null,
+  scan_error: null, latest: null, events: [], saving_to: null,
+};
+const latest = {
+  id: 1, name: 'water_01.txt', file: 'C:\\LabSpec Data\\P\\S\\water_01.txt', file_written_utc: '2026-12-09T10:00:00Z', layout: 'array' as const,
+  n_spectra: 3, n_points: 5, position: -160, saved: { run_id: 'r42', run_name: 'CO2 at 300 psi', evidence_ids: ['raman/a-001.csv'] },
+};
+
+function stub(status: LabSpecStatus, onPost?: (body: unknown) => { status: number; body: unknown }) {
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    const u = String(url);
+    if (u.includes('/api/labspec/config') && onPost) {
+      const r = onPost(JSON.parse(String(init?.body)));
+      return { ok: r.status < 400, status: r.status, json: async () => r.body } as Response;
+    }
+    const body = u.includes('/api/labspec/latest') ? { latest: { ...latest, x: [100, 200, 300, 400, 500], y: [1, 5, 2, 9, 1] } } : status;
+    return { ok: true, status: 200, json: async () => body } as Response;
+  }));
+}
+
+describe('LabSpec 6 live panel', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('asks for the auto-save folder while not connected, and shows the server reason when it is refused', async () => {
+    let sent: unknown = null;
+    stub(base, (b) => { sent = b; return { status: 422, body: { error: 'C:\\nope is not an existing folder on this computer.' } }; });
+    renderWithMantine(<LabSpecLive />);
+    await waitFor(() => expect(screen.getByTestId('labspec-settings')).toBeInTheDocument());
+    expect(screen.getByTestId('labspec-state')).toHaveTextContent('Not connected');
+    fireEvent.change(screen.getByTestId('labspec-folder'), { target: { value: 'C:\\nope' } });
+    fireEvent.click(screen.getByTestId('labspec-units'));
+    fireEvent.click(screen.getByTestId('labspec-save'));
+    expect(await screen.findByTestId('labspec-settings-error')).toHaveTextContent('not an existing folder');
+    expect(sent).toEqual({ folder: 'C:\\nope', units_cm1_confirmed: true, enabled: true });
+  });
+
+  it('shows the newest spectrum, where it was saved, and tells the page to refresh its saved spectra', async () => {
+    stub({ ...base, state: 'watching', folder: 'C:\\LabSpec Data', enabled: true, units_cm1_confirmed: true, latest,
+      saving_to: { run_id: 'r42', name: 'CO2 at 300 psi', status: 'running' } });
+    const onNewSaved = vi.fn();
+    renderWithMantine(<LabSpecLive onNewSaved={onNewSaved} />);
+    await waitFor(() => expect(screen.getByTestId('labspec-latest')).toBeInTheDocument());
+    expect(screen.getByTestId('labspec-state')).toHaveAttribute('data-state', 'watching');
+    expect(screen.getByTestId('labspec-target')).toHaveTextContent('saved to run CO2 at 300 psi');
+    expect(screen.getByTestId('labspec-latest-saved')).toHaveTextContent('Saved to CO2 at 300 psi');
+    expect(screen.getByTestId('labspec-latest-facts')).toHaveTextContent('scan of 3 spectra');
+    expect(screen.getByTestId('raman-plot')).toHaveAttribute('data-points', '5');
+    expect(onNewSaved).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('labspec-settings')).toBeNull();
+  });
+
+  it('says spectra are not saved when no run is recording', async () => {
+    stub({ ...base, state: 'watching', folder: 'C:\\LabSpec Data', enabled: true, units_cm1_confirmed: true });
+    renderWithMantine(<LabSpecLive />);
+    await waitFor(() => expect(screen.getByTestId('labspec-target')).toHaveTextContent('No run is recording'));
+    expect(screen.getByTestId('labspec-waiting')).toBeInTheDocument();
+  });
+
+  it('flags a folder that has gone missing', async () => {
+    stub({ ...base, state: 'folder_missing', folder: 'E:\\LabSpec', enabled: true, units_cm1_confirmed: true });
+    renderWithMantine(<LabSpecLive />);
+    await waitFor(() => expect(screen.getByTestId('labspec-state')).toHaveTextContent('folder not found'));
+  });
+});

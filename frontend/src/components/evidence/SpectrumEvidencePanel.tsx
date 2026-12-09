@@ -119,10 +119,12 @@ function PeakRow({ o, canWrite, onReview }: { o: EvidenceObservation; canWrite: 
   );
 }
 
-export function SpectrumEvidencePanel() {
+/** refreshKey: bump it to re-read the run's spectra (the LabSpec watch folder saved a new one). */
+export function SpectrumEvidencePanel({ refreshKey = 0 }: { refreshKey?: number } = {}) {
   const { canWrite, readOnlyHint } = useAuth();
   const { runKey, rows, setRun, item, setItem } = useEvidenceRunChoice();
   const { items, error, loading, reload } = useRunEvidence(runKey);
+  useEffect(() => { if (refreshKey > 0) reload(); }, [refreshKey, reload]);
   const spectra = (items ?? []).filter((e) => e.kind === 'raman');
   const current = spectra.find((s) => s.id === item) ?? spectra[0] ?? null;
   const raw = useSpectrumFile(runKey, current?.file ?? null);
