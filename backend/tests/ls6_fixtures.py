@@ -16,10 +16,14 @@ def _f32(a) -> bytes:
     return np.asarray(a, "<f4").tobytes()
 
 
-def _text(acquired: str | None, full_time: str | None) -> bytes:
+def _text(acquired: str | None, full_time: str | None, full_time_fmt: str = "mm:ss") -> bytes:
+    """The text LabSpec stores: "Full time" in the format its label names ((mm:ss), (hh:mm) as text; (s) as a float64
+    in the record before the label), and "Acquired"."""
     out = b""
-    if full_time:
-        out += _rec(b"namm", b"", full_time.encode() + b"\0\0\0\0Full time(mm:ss)\0")
+    if full_time and full_time_fmt == "s":
+        out += _rec(b"\xdbal}", struct.pack("<d", float(full_time))) + _rec(b"namm", b"", b"\x0d\0\0\0Full time(s)\0")
+    elif full_time:
+        out += _rec(b"namm", b"", full_time.encode() + b"\0\0\0\0Full time(" + full_time_fmt.encode() + b")\0")
     if acquired:
         out += _rec(b"\xe1\xd3a{", b"", b"Acquired\0" + acquired.encode() + b"\0" * 7)
     return out
@@ -30,15 +34,19 @@ def axis(n: int = 400, start: float = 1000.0, step: float = 2.0) -> np.ndarray:
 
 
 def spectra_file(x, Y, positions=None, axis_name: str = "Z", x_unit: bytes = b"1/cm",
-                 acquired: str | None = "05.08.2026 14:28:06", full_time: str | None = "05:30") -> bytes:
-    """An .l6s (one row in Y) or .l6m (one row per position)."""
+                 acquired: str | None = "05.08.2026 14:28:06", full_time: str | None = "05:30", full_time_fmt: str = "mm:ss",
+                 positions_on_unit: bool = False) -> bytes:
+    """An .l6s (one row in Y) or .l6m (one row per position). positions_on_unit: lay the positions out as older files do,
+    straight after the uni| record with no record of their own."""
     Y = np.atleast_2d(np.asarray(Y, float))
     parts = [b"LabSpec6" + b"\0" * 24,
              _rec(b"typm", b"Intens"), _rec(b"uni|", b"Cnt"), _rec(b"\xdb\xd4l}", struct.pack("<II", 1, Y.size), _f32(Y)),
              _rec(b"typm", b"Spectr"), _rec(b"uni|", x_unit), _rec(b"temx", b"", _f32(x))]
-    if positions is not None:
+    if positions is not None and positions_on_unit:
+        parts += [_rec(b"typm", axis_name.encode()), _rec(b"uni|", b"\xb5m", _f32(positions))]
+    elif positions is not None:
         parts += [_rec(b"typm", axis_name.encode()), _rec(b"uni|", b"\xb5m"), _rec(b"\xe3tam", b"", _f32(positions))]
-    parts.append(_text(acquired, full_time))
+    parts.append(_text(acquired, full_time, full_time_fmt))
     return b"".join(parts)
 
 

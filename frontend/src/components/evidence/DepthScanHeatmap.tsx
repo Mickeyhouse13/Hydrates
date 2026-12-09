@@ -13,6 +13,7 @@ export interface Scan {
   scan_id: string; name: string; format: string; axis: string | null; position_unit: string | null; count: number; complete: boolean;
   positions: (number | null)[]; evidence_ids: string[]; acquired_utc: (string | null)[]; time_per_point: boolean;
   image: string | null; x: number[]; z: number[][]; z_min: number; z_max: number;
+  binned?: { native_points: number; columns: number } | null;
 }
 
 
@@ -92,6 +93,12 @@ function Heatmap({ scan, log, normalise, onPick }: { scan: Scan; log: boolean; n
             + (scan.acquired_utc[hover.row] ? ` · ${fmtTs(scan.acquired_utc[hover.row] as string)}` : '') + ' · click to open this spectrum'
           : 'Hover for position, shift and counts; click a row to open that spectrum.'}
       </Text>
+      {scan.binned && (
+        <Text size="xs" c="dimmed" ml={76} data-testid="scan-binned">
+          Each column averages about {Math.round(scan.binned.native_points / scan.binned.columns)} of the spectrum’s {scan.binned.native_points} points
+          ({scan.binned.columns} columns); choose a band above to see every point.
+        </Text>
+      )}
     </Stack>
   );
 }

@@ -22,8 +22,24 @@ def test_single_spectrum_reads_axis_intensities_and_acquisition_time():
     assert r["format"] == "LS6" and r["layout"] == "single" and r["n_spectra"] == 1 and r["n_points"] == len(x)
     assert np.allclose(r["x"], x) and np.allclose(r["spectra"][0]["y"], y, rtol=1e-6)
     assert r["x_unit"] == "cm-1" and r["x_unit_stated"] is True
-    started = datetime(2026, 8, 5, 14, 28, 6).astimezone().timestamp()
-    assert r["spectra"][0]["acquired_unix_s"] == started and r["timing"] == "labspec_acquired"
+    # "Acquired" is when the exposure ended; the spectrum's time is its middle
+    ended = datetime(2026, 8, 5, 14, 28, 6).astimezone().timestamp()
+    assert r["spectra"][0]["acquired_unix_s"] == ended - 165 and r["timing"] == "labspec_end_minus_half_full_time"
+    r = ls6.read_spectra(spectra_file(x, y, full_time=None))
+    assert r["spectra"][0]["acquired_unix_s"] == ended and r["timing"] == "labspec_acquired"
+
+
+@pytest.mark.parametrize("fmt, text, seconds", [("mm:ss", "05:30", 330), ("hh:mm", "1:19", 4740), ("s", "25", 25)])
+def test_full_time_in_each_format_labspec_writes(fmt, text, seconds):
+    r = ls6.read_spectra(spectra_file(axis(), np.ones((3, 400)), [0, 10, 20], full_time=text, full_time_fmt=fmt))
+    assert r["meta"]["full_time_s"] == seconds and r["timing"] == "labspec_start_plus_full_time"
+    t = [s["acquired_unix_s"] for s in r["spectra"]]
+    assert np.allclose(np.diff(t), seconds / 3)
+
+
+def test_older_files_whose_positions_follow_the_unit_record_keep_their_unit():
+    r = ls6.read_spectra(spectra_file(axis(), np.ones((3, 400)), [400, 500, 600], positions_on_unit=True))
+    assert r["position_axis"] == "Z" and r["position_unit"] == "um" and [s["position"] for s in r["spectra"]] == [400, 500, 600]
 
 
 def test_scan_reads_positions_unit_axis_and_spreads_the_times_over_the_scan():
@@ -87,6 +103,19 @@ def test_real_scans_match_labspecs_own_txt_export():
         assert np.allclose([s["position"] for s in r["spectra"]], [float(row[0]) for row in body]), f
         assert np.allclose(np.array([s["y"] for s in r["spectra"]]), [[float(v) for v in row[1:len(tx) + 1]] for row in body], rtol=1e-4, atol=0.06), f
         assert r["position_unit"] == "um" and r["position_axis"] == "Z" and r["timing"]
+
+
+@pytest.mark.skipif(not os.path.isdir(REAL), reason="the lab PC's LabSpec data is not on this machine")
+def test_every_real_scan_has_its_unit_and_a_time_per_point_and_every_file_its_full_time():
+    for f in glob.glob(os.path.join(REAL, "**", "*.l6[sm]"), recursive=True):
+        try:
+            r = ls6.read_spectra(open(f, "rb").read(), os.path.getmtime(f))
+        except ls6.LS6Unreadable as e:
+            assert "2-D maps" in str(e), f
+            continue
+        assert r["meta"]["full_time_s"], f
+        if r["layout"] == "scan":
+            assert r["position_unit"] == "um" and r["timing"] in ("labspec_start_to_file_written", "labspec_start_plus_full_time"), f
 
 
 @pytest.mark.skipif(not os.path.isdir(REAL), reason="the lab PC's LabSpec data is not on this machine")

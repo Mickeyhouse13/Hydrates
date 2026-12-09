@@ -43,6 +43,13 @@ def attrs(page, testid, *names):
     return {n: el.get_attribute(f"data-{n}") for n in names}
 
 
+def wait_availability(page, text: str, timeout: int = 15000) -> None:
+    """The availability line starts as "...: loading" and settles once the record is read: wait for the settled text."""
+    page.wait_for_function(
+        "(t) => (document.querySelector('[data-testid=status-availability]')?.innerText || '').toLowerCase().trim() === t",
+        arg=text, timeout=timeout)
+
+
 def wait_state(page, state):
     """The state banner starts as 'loading'; wait for the settled state before asserting on it."""
     page.wait_for_function("(s) => document.querySelector('[data-testid=monitor-state]')?.dataset.state === s", arg=state, timeout=15000)
@@ -123,7 +130,7 @@ def test_b_excursion_and_gap_overview_alert_to_window_and_pt_scrubbing(page, sta
     rid = start_review_run(page, "excursion fixture")
     page.get_by_text("Overview", exact=True).first.click()
     page.get_by_test_id("run-status-panel").wait_for()
-    assert page.get_by_test_id("status-availability").inner_text().lower() == "imported data: 14 samples available"
+    wait_availability(page, "imported data: 14 samples available")
     gap = page.get_by_test_id("alert-gap")
     gap.wait_for(timeout=15000)
     assert "180 s" in gap.inner_text() and "10:04:00" in gap.inner_text() and "10:07:00" in gap.inner_text()
@@ -290,7 +297,7 @@ def test_d_imported_run_reopened_from_the_portal_after_the_source_changed(page, 
     page.get_by_test_id("run-status-panel").wait_for()
     assert page.get_by_test_id("status-run-id").inner_text() == rid
     assert page.get_by_test_id("status-revision").inner_text().startswith(str(rev1))
-    assert page.get_by_test_id("status-availability").inner_text().lower() == "saved record: 14 samples available"
+    wait_availability(page, "saved record: 14 samples available")
     assert page.get_by_test_id("status-run-state").inner_text().lower() == "ended"
     assert "(basis unknown)" in page.get_by_test_id("status-p").inner_text()
     assert "2026-03-02T10:09:00Z" in page.get_by_test_id("status-latest").inner_text()
@@ -347,8 +354,7 @@ def test_e_stale_disconnected_and_no_eligible_sample_states(page, stack):
     assert "no samples inside its recorded window" in st.inner_text().lower()
     assert page.get_by_test_id("chart-temperature").count() == 0 and page.get_by_test_id("cursor-card").count() == 0
     page.get_by_test_id("monitor-link-overview").click()
-    page.get_by_test_id("status-availability").wait_for(timeout=15000)
-    assert page.get_by_test_id("status-availability").inner_text().lower() == "saved record: no eligible samples"
+    wait_availability(page, "saved record: no eligible samples")
     path.unlink()
     page.goto(stack.url + f"/thermal?run={rid}")
     st = wait_state(page, "unavailable")
