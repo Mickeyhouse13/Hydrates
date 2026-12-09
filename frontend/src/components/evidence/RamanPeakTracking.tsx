@@ -2,14 +2,16 @@
  *  Measurements come from backend/mh100_app/raman_peaks.py (baseline-subtracted band positions, heights, areas, ratios).
  *  Nothing here identifies a phase by itself: the plot shows the measured trend, with the reference positions beside it. */
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Badge, Card, Group, SegmentedControl, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Badge, Card, Group, SegmentedControl, Stack, Table, Text, Title } from '@mantine/core';
 import { useSearchParams } from 'react-router-dom';
 import { get } from '../../utils/api';
+import { portalApi } from '../../utils/portalApi';
 import { fmt, METRICS, type MetricKey, type Peaks } from './peakMetrics';
 
 interface Row {
   evidence_id: string; acquired_utc: string | null; t_run_s: number | null; temperature_c: number | null; temperature_dt_s: number | null;
-  scan: { position: number | null; index: number | null; count: number | null } | null; peaks: Peaks;
+  scan: { position: number | null; index: number | null; count: number | null; position_unit?: string | null; axis?: string | null } | null;
+  peaks: Peaks; time_per_point?: boolean; image?: string | null;
 }
 interface Tracking {
   run_id: string | null; rows: Row[]; snr_found: number;
@@ -18,7 +20,8 @@ interface Tracking {
 
 const W = 900, H = 220, L = 60, R = 16, T = 10, B = 34;
 
-function Plot({ pts, xLabel, yLabel, testId }: { pts: [number, number][]; xLabel: string; yLabel: string; testId: string }) {
+/** pts: [x, y, own time?]. A point without a time of its own (a TXT scan's points all carry the file's write time) is drawn hollow. */
+function Plot({ pts, xLabel, yLabel, testId }: { pts: [number, number, boolean?][]; xLabel: string; yLabel: string; testId: string }) {
   if (pts.length === 0) return null;
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   let [x0, x1] = [Math.min(...xs), Math.max(...xs)], [y0, y1] = [Math.min(...ys), Math.max(...ys)];
@@ -37,7 +40,8 @@ function Plot({ pts, xLabel, yLabel, testId }: { pts: [number, number][]; xLabel
         <text key={f} x={sx(v)} y={H - 16} textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'} fontSize={11} fill="#64748b">{v.toFixed(1)}</text>); })}
       <text x={(L + W - R) / 2} y={H - 2} textAnchor="middle" fontSize={11} fill="#475569">{xLabel}</text>
       <path d={pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ')} fill="none" stroke="#94a3b8" strokeWidth={1} />
-      {pts.map((p, i) => <circle key={i} cx={sx(p[0])} cy={sy(p[1])} r={3.5} fill="#2563eb" />)}
+      {pts.map((p, i) => <circle key={i} cx={sx(p[0])} cy={sy(p[1])} r={4} fill={p[2] === false ? '#ffffff' : '#2563eb'} stroke="#2563eb" strokeWidth={2}
+        data-own-time={p[2] === false ? 'no' : 'yes'} />)}
     </svg>
   );
 }
@@ -70,11 +74,15 @@ export function RamanPeakTracking({ refreshKey = 0 }: { refreshKey?: number }) {
   const available = useMemo(() => (Object.keys(METRICS) as MetricKey[]).filter((k) => data?.rows.some((r) => METRICS[k].get(r.peaks) !== null)), [data]);
   const shown: MetricKey = available.includes(metric) ? metric : available[0] ?? metric;
   const m = METRICS[shown];
-  const pts = useMemo(() => (data?.rows ?? []).flatMap((r): [number, number][] => {
+  const pts = useMemo(() => (data?.rows ?? []).flatMap((r): [number, number, boolean][] => {
     const v = m.get(r.peaks);
     const x = axis === 'time' ? (r.t_run_s === null ? null : r.t_run_s / 60) : axis === 'position' ? r.scan?.position ?? null : r.temperature_c;
-    return v === null || x === null ? [] : [[x, v]];
+    // only a scan point without a time of its own is marked: a single spectrum's file time is its time
+    return v === null || x === null ? [] : [[x, v, !(r.scan && r.time_per_point === false)]];
   }), [data, m, axis]);
+  const sharedTime = (data?.rows ?? []).some((r) => r.scan && r.time_per_point === false);
+  const posRow = data?.rows.find((r) => r.scan?.position != null);
+  const posLabel = posRow ? `${posRow.scan?.axis ?? 'scan position'} (${posRow.scan?.position_unit === 'um' ? 'µm' : posRow.scan?.position_unit ?? 'unit not stated in a TXT export'})` : 'scan position';
   const temps = useMemo(() => (data?.rows ?? []).flatMap((r): [number, number][] =>
     r.t_run_s !== null && r.temperature_c !== null ? [[r.t_run_s / 60, r.temperature_c]] : []), [data]);
 
@@ -101,10 +109,13 @@ export function RamanPeakTracking({ refreshKey = 0 }: { refreshKey?: number }) {
                       { value: 'position', label: 'vs scan position', disabled: !data.rows.some((r) => r.scan?.position != null) }]} />
                 </Group>
                 <Plot pts={pts} testId="peak-plot" yLabel={`${m.label}${m.unit ? ` (${m.unit})` : ''}`}
-                  xLabel={axis === 'time' ? 'minutes since run start' : axis === 'position' ? 'scan position (unit not stated by LabSpec; likely µm)'
+                  xLabel={axis === 'time' ? 'minutes since run start' : axis === 'position' ? posLabel
                     : `${data.temperature.label ?? 'temperature'} (°C)`} />
-                {axis === 'time' && data.rows.some((r) => r.scan) && (
-                  <Text size="xs" c="dimmed">The spectra of one scan share one time (when LabSpec wrote the file); use “vs scan position” to see along the scan.</Text>
+                {axis !== 'position' && sharedTime && (
+                  <Text size="xs" c="dimmed" data-testid="peak-shared-time">
+                    Hollow points: spectra of a scan saved as TXT, which records no times, so they all carry the moment the file was written.
+                    Save as LS6 to give each point its own time, or use “vs scan position”.
+                  </Text>
                 )}
                 <Text size="xs" c="dimmed" data-testid="peak-note">{m.note}</Text>
               </>
@@ -123,7 +134,7 @@ export function RamanPeakTracking({ refreshKey = 0 }: { refreshKey?: number }) {
             <Table fz="xs" striped mt={4} data-testid="peak-table">
               <Table.Thead><Table.Tr>
                 <Table.Th>min</Table.Th><Table.Th>°C</Table.Th><Table.Th>scan</Table.Th><Table.Th>O–H ratio</Table.Th>
-                <Table.Th>CO₂ lower / upper</Table.Th><Table.Th>split</Table.Th><Table.Th>CH₄</Table.Th>
+                <Table.Th>CO₂ lower / upper</Table.Th><Table.Th>split</Table.Th><Table.Th>CH₄</Table.Th><Table.Th>image</Table.Th>
               </Table.Tr></Table.Thead>
               <Table.Tbody>
                 {data.rows.slice(0, 500).map((r) => (
@@ -135,6 +146,7 @@ export function RamanPeakTracking({ refreshKey = 0 }: { refreshKey?: number }) {
                     <Table.Td>{r.peaks.co2?.found ? `${fmt(r.peaks.co2.lower?.position_cm1, 1)} / ${fmt(r.peaks.co2.upper?.position_cm1, 1)}` : '—'}</Table.Td>
                     <Table.Td>{fmt(METRICS.co2split.get(r.peaks), 1)}</Table.Td>
                     <Table.Td>{r.peaks.ch4?.band?.found ? `${fmt(r.peaks.ch4.band.position_cm1, 1)}${r.peaks.ch4.classification ? ` (${r.peaks.ch4.classification})` : ''}` : '—'}</Table.Td>
+                    <Table.Td>{r.image && runKey ? <Anchor size="xs" href={portalApi.evidenceUrl(runKey, r.image)} target="_blank">camera</Anchor> : '—'}</Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>

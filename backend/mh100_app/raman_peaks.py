@@ -242,12 +242,33 @@ def _nearest(series: list[tuple[float, float]], when: float | None) -> tuple[flo
     return (series[best][1], dt) if abs(dt) <= TEMPERATURE_MATCH_S else (None, dt)
 
 
-def _scan_position(sidecar: pathlib.Path) -> tuple[float | None, int | None, int | None]:
+def _sidecar(path: pathlib.Path) -> dict:
     try:
-        scan = (json.loads(sidecar.read_text(encoding="utf-8")).get("labspec") or {}).get("scan") or {}
+        return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None, None, None
-    return scan.get("position"), scan.get("index"), scan.get("count")
+        return {}
+
+
+def _scan_of(meta: dict) -> dict | None:
+    """The scan a spectrum belongs to, or None. Records saved before LS6 support have no scan_id: their original file groups them."""
+    scan = (meta.get("labspec") or {}).get("scan")
+    if not scan or not scan.get("index"):
+        return None
+    return {"position": scan.get("position"), "index": scan.get("index"), "count": scan.get("count"),
+            "position_unit": scan.get("position_unit"), "axis": scan.get("axis"),
+            "scan_id": scan.get("scan_id") or meta.get("original_file")}
+
+
+def _images_by_spectrum(root: pathlib.Path) -> dict[str, str]:
+    """Spectrum evidence id -> the camera image saved with it."""
+    out: dict[str, str] = {}
+    d = root / "images"
+    if d.is_dir():
+        for side in d.glob("*.json"):
+            meta = _sidecar(side)
+            if meta.get("linked_spectrum") and meta.get("image_file"):
+                out.setdefault(meta["linked_spectrum"], meta["image_file"])
+    return out
 
 
 def run_tracking(key: str) -> dict | None:
@@ -257,6 +278,7 @@ def run_tracking(key: str) -> dict | None:
     root = pa._st()._exp_dir(exp.id)
     temps, t_label, t_reason = _temperature_series(exp, ctx)
     start_ms = pa._parse_ms((ctx or {}).get("started_utc"))
+    images = _images_by_spectrum(root)
     rows = []
     for item in pa._evidence(exp.id):
         if item["kind"] != "raman" or not str(item["file"]).endswith(".csv"):
@@ -267,11 +289,12 @@ def run_tracking(key: str) -> dict | None:
         acquired_ms = pa._parse_ms(item.get("acquired_utc"))
         when = acquired_ms / 1000 if acquired_ms else None
         temp, dt = _nearest(temps, when)
-        pos, idx, count = _scan_position(path.with_suffix(".json"))
         rows.append({"evidence_id": item["id"], "acquired_utc": item.get("acquired_utc"), "acquired_unix_s": when,
                      "acquisition_timestamp_source": item.get("acquisition_timestamp_source"),
+                     # a scan's points share one time only when the file did not say when each was taken (TXT exports)
+                     "time_per_point": item.get("acquisition_timestamp_source") not in (None, "labspec_file_written", "operator_entered"),
                      "t_run_s": _r(when - start_ms / 1000, 1) if when is not None and start_ms is not None else None,
-                     "scan": {"position": pos, "index": idx, "count": count} if idx else None,
+                     "scan": _scan_of(_sidecar(path.with_suffix(".json"))), "image": images.get(item["id"]),
                      "temperature_c": _r(temp, 3), "temperature_dt_s": _r(dt, 1),
                      "peaks": _measure_file(path)})
     rows.sort(key=lambda r: (r["acquired_unix_s"] is None, r["acquired_unix_s"] or 0, (r["scan"] or {}).get("index") or 0))
@@ -284,6 +307,70 @@ def run_tracking(key: str) -> dict | None:
 @router.get("/runs/{key}")
 async def tracking(key: str):
     out = run_tracking(key)
+    if out is None:
+        return pa._not_found(key)
+    return out
+
+
+MAX_GRID = 1500             # Raman-shift columns sent for a heatmap
+
+
+def run_scans(key: str, lo: float | None = None, hi: float | None = None) -> dict | None:
+    """Every scan of a run (LabSpec depth or line scans) as one matrix: position (rows) against Raman shift (columns).
+    Each spectrum is put on a common shift grid by linear interpolation, at most MAX_GRID columns over [lo, hi]."""
+    exp, ctx = pa._resolve(key)
+    if exp is None:
+        return None
+    root = pa._st()._exp_dir(exp.id)
+    images = _images_by_spectrum(root)
+    groups: dict[str, list[tuple[dict, pathlib.Path, dict]]] = {}
+    for item in pa._evidence(exp.id):
+        if item["kind"] != "raman" or not str(item["file"]).endswith(".csv"):
+            continue
+        path = root / item["file"]
+        meta = _sidecar(path.with_suffix(".json"))
+        scan = _scan_of(meta)
+        if scan and path.is_file():
+            groups.setdefault(str(scan["scan_id"]), []).append((item, path, {**scan, "meta": meta}))
+    scans = []
+    for sid, members in groups.items():
+        members.sort(key=lambda m: m[2]["index"])
+        spectra = [_read_spectrum(p) for _, p, _ in members]
+        x_lo = max(min(s[0]) for s in spectra if s[0])
+        x_hi = min(max(s[0]) for s in spectra if s[0])
+        a, b = max(x_lo, lo if lo is not None else x_lo), min(x_hi, hi if hi is not None else x_hi)
+        if not b > a:
+            continue
+        n_native = max(sum(1 for v in s[0] if a <= v <= b) for s in spectra)
+        grid = np.linspace(a, b, max(2, min(MAX_GRID, n_native)))
+        z = []
+        for xs, ys in spectra:
+            order = np.argsort(xs)
+            z.append(np.interp(grid, np.asarray(xs)[order], np.asarray(ys)[order]))
+        z = np.asarray(z)
+        first = members[0][2]
+        lab = first["meta"].get("labspec") or {}
+        times = [pa._parse_ms(it.get("acquired_utc")) for it, _, _ in members]
+        scans.append({
+            "scan_id": sid, "name": pathlib.Path(lab.get("file") or "").name or sid, "format": lab.get("format") or "TXT",
+            "axis": first.get("axis"), "position_unit": first.get("position_unit"), "count": len(members),
+            "complete": len(members) == (first.get("count") or len(members)),
+            "positions": [m[2]["position"] for m in members], "evidence_ids": [it["id"] for it, _, _ in members],
+            "acquired_utc": [it.get("acquired_utc") for it, _, _ in members],
+            "time_per_point": members[0][0].get("acquisition_timestamp_source") not in (None, "labspec_file_written"),
+            "started_unix_s": min(t for t in times if t) / 1000 if any(times) else None,
+            "image": next((images[it["id"]] for it, _, _ in members if it["id"] in images), None),
+            "x": [_r(v, 2) for v in grid], "z": [[_r(v, 2) for v in row] for row in z],
+            "z_min": _r(float(z.min()), 2), "z_max": _r(float(z.max()), 2),
+        })
+    scans.sort(key=lambda s: (s["started_unix_s"] is None, s["started_unix_s"] or 0))
+    return {"run_id": (ctx or {}).get("run_id"), "experiment_id": exp.id, "scans": scans,
+            "window_cm1": [lo, hi], "generated_utc": datetime.now(timezone.utc).isoformat()}
+
+
+@router.get("/runs/{key}/scans")
+async def scans(key: str, lo: float | None = None, hi: float | None = None):
+    out = run_scans(key, lo, hi)          # on the event-loop thread: the run database must not be used from another thread
     if out is None:
         return pa._not_found(key)
     return out

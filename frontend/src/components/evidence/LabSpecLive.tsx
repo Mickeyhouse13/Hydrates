@@ -1,4 +1,4 @@
-/** LabSpec 6 live Raman: the watch-folder status, its setting, and the newest spectrum LabSpec auto-saved.
+/** LabSpec 6 live Raman: the watch-folder status, its setting, the newest spectrum and camera image LabSpec auto-saved.
  *  The app only reads LabSpec's auto-save folder; it never controls LabSpec. While a run records, each new
  *  spectrum is also saved to that run (the saved-spectra panel below then shows it). */
 import { useEffect, useRef, useState } from 'react';
@@ -15,14 +15,20 @@ const BASE = import.meta.env.VITE_API_URL || '';
 
 interface WatchEvent { ts_utc: string; kind: string; text: string }
 interface LatestSummary {
-  id: number; name: string; file: string; file_written_utc: string; layout: 'single' | 'array'; n_spectra: number; n_points: number;
+  id: number; name: string; file: string; file_written_utc: string; layout: 'single' | 'array' | 'scan'; n_spectra: number; n_points: number;
   position: number | null; saved: { run_id: string; run_name: string | null; evidence_ids: string[] } | null;
+  format?: 'LS6' | 'TXT'; position_unit?: string | null; position_axis?: string | null; acquired_utc?: string | null;
+}
+interface LatestImage {
+  id: number; name: string; file_written_utc: string; width_px: number; height_px: number; um_per_px: number | null;
+  saved: { run_id: string; run_name: string | null; evidence_id: string } | null;
 }
 export interface LabSpecStatus {
   state: 'not_configured' | 'off' | 'folder_missing' | 'watching'; folder: string | null; enabled: boolean; units_cm1_confirmed: boolean;
   watching_since_utc: string | null; last_scan_utc: string | null; scan_error: string | null; latest: LatestSummary | null;
   events: WatchEvent[]; saving_to: { run_id: string; name: string | null; status: string } | null;
-  source?: 'labspec_settings' | 'operator' | null; ls6_files?: { count: number; latest_name: string } | null;
+  source?: 'labspec_settings' | 'operator' | null;
+  format_seen?: { format: 'LS6' | 'TXT'; name: string; utc: string } | null; latest_image?: LatestImage | null;
 }
 interface Latest extends LatestSummary { x: number[]; y: number[]; peaks?: Peaks }
 
@@ -60,7 +66,8 @@ function Settings({ status, onSaved }: { status: LabSpecStatus | null; onSaved: 
   return (
     <Stack gap={6} data-testid="labspec-settings">
       <Text size="xs" c="dimmed">
-        In LabSpec 6, open Acquisition › Tags &amp; Auto Save, tick Auto save, choose TXT, and note the main data folder. Enter that folder here.
+        In LabSpec 6, open Acquisition › Tags &amp; Auto Save: tick Auto save Data and Video, keep Data format LS6 (recommended: it records units
+        and times; TXT also works), and pick the data folder with the folder button beside it. Enter the same folder here.
         Only files LabSpec writes after you press Save are read; nothing in the folder is changed.
       </Text>
       <TextInput label="LabSpec auto-save folder" placeholder="e.g. C:\Users\LabRAM\Documents\LabSpec Data" value={folder}
@@ -73,7 +80,7 @@ function Settings({ status, onSaved }: { status: LabSpecStatus | null; onSaved: 
           <Button size="compact-xs" variant="light" onClick={() => setFolder(detected)} data-testid="labspec-use-detected">Use this</Button>
         </Group>
       )}
-      <Checkbox label="This folder holds LabSpec Raman exports, with Raman shift in cm⁻¹ (LabSpec's text export does not state units)"
+      <Checkbox label="This folder holds LabSpec Raman data, with Raman shift in cm⁻¹ (LS6 files state their units; TXT exports do not)"
         checked={units} onChange={(e) => setUnits(e.currentTarget.checked)} data-testid="labspec-units" />
       <Switch label="Watch this folder" checked={enabled} onChange={(e) => setEnabled(e.currentTarget.checked)} data-testid="labspec-enabled" />
       {err && <Alert color="red" variant="light" data-testid="labspec-settings-error">{err}</Alert>}
@@ -82,6 +89,47 @@ function Settings({ status, onSaved }: { status: LabSpecStatus | null; onSaved: 
           data-testid="labspec-save">Save</Button>
       </Group>
     </Stack>
+  );
+}
+
+const unitText = (u: string | null | undefined) => (u === 'um' ? 'µm' : u ?? 'unit not stated');
+
+function FormatLine({ status }: { status: LabSpecStatus }) {
+  const f = status.format_seen;
+  if (status.state !== 'watching') return null;
+  if (!f) return <Text size="xs" c="dimmed" mt={4} data-testid="labspec-format">Waiting for LabSpec's first file to confirm the save format (LS6 or TXT).</Text>;
+  return (
+    <Text size="xs" mt={4} data-testid="labspec-format" data-format={f.format}>
+      Format confirmed: <b>{f.format}</b> (from {f.name}).
+      {f.format === 'TXT' ? ' TXT records no position unit and no times, so a scan’s points share the file’s time. LS6 records both.' : ''}
+    </Text>
+  );
+}
+
+/** Saves what is already in the folder (watching only reads new files) to the run chosen above, or the recording one. */
+function ImportExisting({ status, onDone }: { status: LabSpecStatus; onDone: () => void }) {
+  const { canWrite, readOnlyHint } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const run = new URLSearchParams(window.location.search).get('run');
+  if (status.state !== 'watching' || (!run && !status.saving_to)) return null;
+  const go = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await fetch(`${BASE}/api/labspec/import-existing`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(run ? { run } : {}) });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) setMsg({ ok: false, text: b.error ?? `Could not import (${r.status}).` });
+      else { setMsg({ ok: true, text: `${b.files} files read: ${b.saved} saved to the run${b.skipped ? `, ${b.skipped} skipped (see Activity)` : ''}.` }); onDone(); }
+    } catch { setMsg({ ok: false, text: 'The app server could not be reached.' }); }
+    setBusy(false);
+  };
+  return (
+    <Group gap="xs" mt={6} wrap="nowrap">
+      <Button size="compact-xs" variant="light" loading={busy} onClick={() => void go()} disabled={!canWrite} title={canWrite ? undefined : readOnlyHint}
+        data-testid="labspec-import-existing">Import files already in this folder</Button>
+      {msg && <Text size="xs" c={msg.ok ? 'green' : 'red'} data-testid="labspec-import-result">{msg.text}</Text>}
+    </Group>
   );
 }
 
@@ -136,12 +184,7 @@ export function LabSpecLive({ onNewSaved }: { onNewSaved?: () => void }) {
           {status.watching_since_utc ? ` · new files since ${fmtTs(status.watching_since_utc)}` : ''}
         </Text>
       )}
-      {status?.ls6_files && (
-        <Alert color="orange" variant="light" mt={6} data-testid="labspec-ls6">
-          LabSpec is saving in LS6 format ({status.ls6_files.latest_name}), which this app cannot read. In LabSpec, open
-          Acquisition › Tags &amp; Auto Save and set <b>Data format</b> to <b>TXT</b>; the next acquisition then appears here.
-        </Alert>
-      )}
+      {status && <FormatLine status={status} />}
       {status?.state === 'watching' && (
         <Text size="sm" mt={4} data-testid="labspec-target">
           {status.saving_to
@@ -149,6 +192,7 @@ export function LabSpecLive({ onNewSaved }: { onNewSaved?: () => void }) {
             : 'No run is recording: new spectra are shown here but not saved. Start a run to save them.'}
         </Text>
       )}
+      {status && <ImportExisting status={status} onDone={() => savedCb.current?.()} />}
       {status?.scan_error && <Alert color="red" variant="light" mt={6}>The folder could not be read: {status.scan_error}</Alert>}
       {showSettings && <Card withBorder p="sm" mt="sm"><Settings status={status} onSaved={(s) => { setStatus(s); setEditing(false); }} /></Card>}
 
@@ -164,7 +208,20 @@ export function LabSpecLive({ onNewSaved }: { onNewSaved?: () => void }) {
           <PeakSummary peaks={latest.peaks} />
           <Text size="xs" c="dimmed" data-testid="labspec-latest-facts">
             {latest.name} · written {fmtTs(latest.file_written_utc)} · {latest.n_points} points
-            {latest.layout === 'array' ? ` · scan of ${latest.n_spectra} spectra, showing the last (position ${latest.position}, unit not stated)` : ''}
+            {latest.format ? ` · ${latest.format}` : ''}
+            {latest.n_spectra > 1 ? ` · scan of ${latest.n_spectra} spectra, showing the last (${latest.position_axis ?? 'position'} ${latest.position} ${unitText(latest.position_unit)})` : ''}
+          </Text>
+        </Stack>
+      )}
+      {status?.latest_image && (
+        <Stack gap={2} mt="sm" data-testid="labspec-image" data-id={status.latest_image.id}>
+          <Title order={6}>Latest camera image</Title>
+          <img src={`${BASE}/api/labspec/latest-image?id=${status.latest_image.id}`} alt={`Camera image ${status.latest_image.name}`}
+            style={{ maxWidth: 420, width: '100%', borderRadius: 4 }} />
+          <Text size="xs" c="dimmed">
+            {status.latest_image.name} · {status.latest_image.width_px} × {status.latest_image.height_px} px
+            {status.latest_image.um_per_px ? ` · ${status.latest_image.um_per_px.toFixed(3)} µm/px (from LabSpec)` : ''}
+            {status.latest_image.saved ? ` · saved to ${status.latest_image.saved.run_name || status.latest_image.saved.run_id}` : ' · not saved'}
           </Text>
         </Stack>
       )}

@@ -1,6 +1,6 @@
 /** LabSpec 6 live panel: folder setting, connection state, the newest auto-saved spectrum, and where it was saved. */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithMantine } from './helpers';
 import { LabSpecLive, type LabSpecStatus } from '../components/evidence/LabSpecLive';
 
@@ -73,13 +73,44 @@ describe('LabSpec 6 live panel', () => {
     expect(screen.getByTestId('labspec-waiting')).toBeInTheDocument();
   });
 
-  it("says the folder came from LabSpec's settings and asks for TXT while LabSpec saves LS6", async () => {
+  it("confirms the format LabSpec is saving in from the newest file, and shows the camera image", async () => {
     stub({ ...base, state: 'watching', folder: 'C:\\Data\\Ice', enabled: true, units_cm1_confirmed: true, source: 'labspec_settings',
-      ls6_files: { count: 2, latest_name: 'water_01.l6s' } });
+      format_seen: { format: 'LS6', name: 'water_01.l6m', utc: '2026-12-09T10:00:00Z' },
+      latest_image: { id: 7, name: 'water_01.l6v', file_written_utc: '2026-12-09T10:00:00Z', width_px: 784, height_px: 688, um_per_px: 0.188, saved: null } });
     renderWithMantine(<LabSpecLive />);
-    await waitFor(() => expect(screen.getByTestId('labspec-ls6')).toHaveTextContent('water_01.l6s'));
-    expect(screen.getByTestId('labspec-ls6')).toHaveTextContent('Data format to TXT');
+    await waitFor(() => expect(screen.getByTestId('labspec-format')).toHaveAttribute('data-format', 'LS6'));
+    expect(screen.getByTestId('labspec-format')).toHaveTextContent('Format confirmed: LS6 (from water_01.l6m)');
+    expect(screen.getByTestId('labspec-image')).toHaveTextContent('0.188 µm/px (from LabSpec)');
+    expect(screen.getByTestId('labspec-image').querySelector('img')?.getAttribute('src')).toContain('/api/labspec/latest-image?id=7');
     expect(screen.getByTestId('labspec-folder-shown')).toHaveTextContent("read from LabSpec's settings");
+  });
+
+  it('waits for the first file before naming the format, and warns what TXT leaves out', async () => {
+    stub({ ...base, state: 'watching', folder: 'C:\\Data', enabled: true, units_cm1_confirmed: true });
+    renderWithMantine(<LabSpecLive />);
+    expect(await screen.findByTestId('labspec-format')).toHaveTextContent('Waiting for LabSpec');
+    cleanup();
+    stub({ ...base, state: 'watching', folder: 'C:\\Data', enabled: true, units_cm1_confirmed: true, format_seen: { format: 'TXT', name: 'a.txt', utc: '' } });
+    renderWithMantine(<LabSpecLive />);
+    await waitFor(() => expect(screen.getByTestId('labspec-format')).toHaveTextContent('TXT records no position unit and no times'));
+  });
+
+  it('imports the files already in the folder into the recording run', async () => {
+    const posts: unknown[] = [];
+    stub({ ...base, state: 'watching', folder: 'C:\\Data', enabled: true, units_cm1_confirmed: true,
+      saving_to: { run_id: 'r1', name: 'Ice run', status: 'running' } });
+    const inner = globalThis.fetch as unknown as (u: string, o?: RequestInit) => Promise<Response>;
+    vi.stubGlobal('fetch', vi.fn(async (u: string, o?: RequestInit) => {
+      if (String(u).includes('/api/labspec/import-existing')) {
+        posts.push(JSON.parse(String(o?.body)));
+        return { ok: true, status: 200, json: async () => ({ files: 3, saved: 2, skipped: 1, run_id: 'r1' }) } as Response;
+      }
+      return inner(u, o);
+    }));
+    renderWithMantine(<LabSpecLive />);
+    fireEvent.click(await screen.findByTestId('labspec-import-existing'));
+    expect(await screen.findByTestId('labspec-import-result')).toHaveTextContent('3 files read: 2 saved to the run, 1 skipped');
+    expect(posts).toEqual([{}]);
   });
 
   it('flags a folder that has gone missing', async () => {
