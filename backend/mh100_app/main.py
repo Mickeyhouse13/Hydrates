@@ -37,6 +37,7 @@ from .setup_api import router as setup_router
 from .run_control import router as run_control_router
 from .portal_api import router as portal_router
 from .evidence_api import router as evidence_router
+from . import labspec_watch
 from .reactor_map_api import router as reactor_map_router
 from .kinetics_runs_api import router as kinetics_runs_router
 from .figure_runs_api import router as figure_runs_router
@@ -231,6 +232,7 @@ app.include_router(setup_router)
 app.include_router(run_control_router)
 app.include_router(portal_router)
 app.include_router(evidence_router)
+app.include_router(labspec_watch.router)
 app.include_router(reactor_map_router)
 app.include_router(kinetics_runs_router)
 app.include_router(figure_runs_router)
@@ -248,6 +250,8 @@ async def startup():
     bus = _make_bus()
     configure(bus, storage)
     configure_protocols(storage)
+    labspec_watch.configure(DATA_DIR)
+    labspec_watch.start()      # reads LabSpec's auto-save folder once one is set on Raman & Microscope; idle until then
     await bus.start()
     logger.info("MH-100 app started — mode=%s, version=%s", MODE.value, __version__)
 
@@ -255,6 +259,7 @@ async def startup():
 @app.on_event("shutdown")
 async def shutdown():
     from .api import _bus
+    await labspec_watch.stop()
     if _bus:
         await _bus.stop()
     logger.info("MH-100 app shut down")

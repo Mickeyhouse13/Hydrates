@@ -182,6 +182,11 @@ def parse_labspec_text(raw: bytes) -> dict:
     is still previewed but the units are reported as not stated, and saving needs the operator to confirm cm-1.
     Delimiters: tab, semicolon, comma or runs of spaces; decimal point only. Every row must have exactly two finite numbers."""
     text = _decode_text(raw)
+    first = next((line for line in text.splitlines() if line.strip() and line.strip()[0] not in "#;"), "")
+    if _is_array_header(first.split("\t")):
+        rows = sum(1 for line in text.splitlines() if line.strip()) - 1
+        raise ImportError_("array_export", f"This is a LabSpec scan export ({rows} spectra, one per row). This dialog imports one spectrum; "
+                                            "save single spectra from LabSpec, or let the LabSpec watch folder import scans.")
     header: dict[str, str] = {}
     header_notes: list[str] = []
     names: list[str] | None = None
@@ -256,6 +261,77 @@ def parse_labspec_text(raw: bytes) -> dict:
             "units_stated": units_stated, "header": header, "header_notes": header_notes,
             "x_min": float(arr.min()), "x_max": float(arr.max()), "order": "descending" if diffs[0] < 0 else "ascending",
             "y_min": float(min(ys)), "y_max": float(max(ys)), "warnings": warnings}
+
+
+MAX_ARRAY_SPECTRA = 1000
+# A LabSpec Raman spectrum has hundreds to thousands of points. Map colour profiles and other small two-column exports
+# (e.g. "Blue map.txt": 50 points from -1000) are not spectra; the folder watcher skips files below this.
+MIN_WATCH_POINTS = 100
+
+
+def _is_array_header(fields: list[str]) -> bool:
+    return len(fields) > 3 and fields[0] == ""
+
+
+def parse_labspec_array(raw: bytes) -> dict:
+    """LabSpec "text with axis" export of an ARRAY (depth or line scan, time series): row 1 is the Raman shift axis after an
+    empty first cell; every following row is one spectrum, its first cell the scan position (unit not stated in the file).
+    Tab-separated, decimal point. Seen on the lab PC: 6 to 11 spectra x 896 to 10 912 points."""
+    text = _decode_text(raw)
+    rows = [line.rstrip("\r\n") for line in text.splitlines() if line.strip()]
+    if not rows:
+        raise ImportError_("too_few_points", "The file is empty.")
+    head = rows[0].split("\t")
+    if not _is_array_header(head):
+        raise ImportError_("not_array", "Row 1 is not a LabSpec array axis (an empty first cell, then Raman shift values).")
+    try:
+        axis = [float(v) for v in head[1:] if v.strip() != ""]
+    except ValueError:
+        raise ImportError_("non_numeric_value", "Row 1 (the Raman shift axis) has a value that is not a number.") from None
+    n = len(axis)
+    if n < MIN_POINTS:
+        raise ImportError_("too_few_points", f"The axis has only {n} points.")
+    if n > MAX_POINTS:
+        raise ImportError_("too_many_points", f"The axis has more than {MAX_POINTS} points.", 413)
+    arr = np.asarray(axis)
+    diffs = np.diff(arr)
+    if not (np.all(diffs > 0) or np.all(diffs < 0)):
+        raise ImportError_("non_monotonic_axis", "The Raman shift axis in row 1 is not strictly increasing or decreasing.")
+    if abs(float(arr.min())) > 20000 or abs(float(arr.max())) > 20000:
+        raise ImportError_("implausible_axis", "Raman shift values beyond ±20000 cm-1 were found in row 1.")
+    spectra = []
+    for lineno, line in enumerate(rows[1:], start=2):
+        fields = line.split("\t")
+        if fields and fields[-1].strip() == "":
+            fields = fields[:-1]
+        if len(fields) != n + 1:
+            raise ImportError_("wrong_column_count", f"Row {lineno} has {len(fields) - 1} intensities; the axis has {n}.", line=lineno)
+        try:
+            values = [float(v) for v in fields]
+        except ValueError:
+            if any(re.fullmatch(r"-?\d+,\d+", v.strip()) for v in fields[:5]):
+                raise ImportError_("decimal_comma", f"Row {lineno} uses a decimal comma. Export with a decimal point.", line=lineno) from None
+            raise ImportError_("non_numeric_value", f"Row {lineno} has a value that is not a number.", line=lineno) from None
+        if not all(math.isfinite(v) for v in values):
+            raise ImportError_("nonfinite_value", f"Row {lineno} has a non-finite value (NaN or infinity).", line=lineno)
+        spectra.append({"position": values[0], "y": values[1:]})
+        if len(spectra) > MAX_ARRAY_SPECTRA:
+            raise ImportError_("too_many_spectra", f"More than {MAX_ARRAY_SPECTRA} spectra in one file.", 413)
+    if not spectra:
+        raise ImportError_("too_few_points", "The file has an axis row but no spectra.")
+    return {"layout": "array", "x": axis, "spectra": spectra, "n_points": n, "n_spectra": len(spectra),
+            "x_min": float(arr.min()), "x_max": float(arr.max()), "order": "descending" if diffs[0] < 0 else "ascending",
+            "position_unit": None}
+
+
+def parse_labspec_export(raw: bytes) -> dict:
+    """Either supported LabSpec text layout, as a list of spectra: {"layout": "single"|"array", "x", "spectra": [{"position", "y"}]}."""
+    text = _decode_text(raw)
+    first = next((line for line in text.splitlines() if line.strip() and line.strip()[0] not in "#;"), "")
+    if _is_array_header(first.split("\t")):
+        return parse_labspec_array(raw)
+    single = parse_labspec_text(raw)
+    return {**single, "layout": "single", "spectra": [{"position": None, "y": single["y"]}], "n_spectra": 1, "position_unit": None}
 
 
 # -- processing -----------------------------------------------------------------------------------------
