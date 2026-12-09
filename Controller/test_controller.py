@@ -1,6 +1,8 @@
 """python -m unittest -v   (no hardware is touched)"""
 import contextlib
 import csv
+import importlib.machinery
+import importlib.util
 import queue
 import tempfile
 import time
@@ -147,6 +149,28 @@ class WorkerThread(unittest.TestCase):
         self.assertIn("disconnected", kinds)
 
 
+class KeepRunning(unittest.TestCase):
+    def setUp(self):
+        path = Path(__file__).with_name("keep_running.pyw")
+        loader = importlib.machinery.SourceFileLoader("keep_running", str(path))
+        self.module = importlib.util.module_from_spec(importlib.util.spec_from_loader("keep_running", loader))
+        loader.exec_module(self.module)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.module.LOG = Path(folder.name) / "restarts.log"
+
+    def test_restarts_after_a_crash_and_stops_when_closed(self):
+        with mock.patch.object(self.module.subprocess, "call", side_effect=[1, 1, 0]) as call:
+            self.assertEqual(self.module.run([], sleep=lambda s: None), 0)
+        self.assertEqual(call.call_count, 3)
+        self.assertIn("restarting", self.module.LOG.read_text(encoding="utf-8"))
+
+    def test_second_copy_is_not_restarted(self):
+        with mock.patch.object(self.module.subprocess, "call", return_value=app.EXIT_ALREADY_RUNNING) as call:
+            self.assertEqual(self.module.run([], sleep=lambda s: None), app.EXIT_ALREADY_RUNNING)
+        self.assertEqual(call.call_count, 1)
+
+
 class Monitor(unittest.TestCase):
     def test_web_app_gets_the_feeds_and_no_serial_port(self):
         with mock.patch.dict(monitor.os.environ, {"MH100_LIVE_PHD_PORT": "COM3"}):
@@ -210,6 +234,17 @@ class Gui(unittest.TestCase):
             window.master_tab.stop_all()
             wait(lambda: not temp.last["output_on"] and not pump.last["running"]
                  and flow.last["setpoint"] == 0)
+            flow._retry_delay = 0  # retry at once instead of after 5 s
+            flow.worker.shutdown()  # the link drops without the operator pressing Disconnect
+            wait(lambda: "Reconnected" in flow.log.get("1.0", "end") and flow.worker)
+            self.assertIn("Disconnected; retrying in 0 s", flow.log.get("1.0", "end"))
+            flow.disconnect()
+            wait(lambda: not flow.worker)
+            window.update()
+            self.assertIsNone(flow._retry)  # an operator's Disconnect is final
+            self.assertEqual(flow.status.get(), "Disconnected")
+            flow.connect()
+            wait(lambda: flow.worker and flow.last)
             window.master_tab.connect_all(False)
             wait(lambda: not any(tab.worker for tab in window.tabs))
         finally:

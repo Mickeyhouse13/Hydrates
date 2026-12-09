@@ -22,6 +22,8 @@ import temp_controller
 from serialport import find_port, list_ports
 
 POLL_SECONDS = 1.0
+RECONNECT_FIRST_S, RECONNECT_MAX_S = 5, 60  # after a dropout, retry after 5 s, then 10, 20, 40, 60, 60...
+EXIT_ALREADY_RUNNING = 3  # keep_running.pyw stops on this code and on 0 (window closed)
 LOG_DIR = Path(__file__).with_name("logs")
 
 
@@ -113,6 +115,9 @@ class DeviceTab(ttk.Frame):
         self._log_writer = None
         self.log_mirror = None  # set by the master tab
         self.feed: feed.Feed | None = None  # set by the app; read by the web app
+        self.keep_connected = False  # True from Connect until Disconnect: a lost link is reopened
+        self._retry = None
+        self._retry_delay = RECONNECT_FIRST_S
         self.columnconfigure(1, weight=1)
 
         bar = ttk.Frame(self)
@@ -201,14 +206,43 @@ class DeviceTab(ttk.Frame):
         return value
 
     def toggle_connection(self) -> None:
+        if self.worker or self._retry:
+            self.disconnect()
+        else:
+            self.connect()
+
+    def connect(self) -> None:
+        """Connect, and keep reconnecting after any dropout until Disconnect. Connecting only reads."""
+        self.keep_connected = True
+        self._cancel_retry()
+        self._retry_delay = RECONNECT_FIRST_S
+        if not self.worker:
+            self._start_worker()
+
+    def disconnect(self) -> None:
+        self.keep_connected = False
+        self._cancel_retry()
         if self.worker:
             self.connect_button.configure(state="disabled")
             self.worker.shutdown()
-            return
-        port = self.port.get()
+        else:
+            self.status.set("Disconnected")
+            self.connect_button.configure(text="Connect", state="normal")
+
+    def _cancel_retry(self) -> None:
+        if self._retry:
+            self.after_cancel(self._retry)
+            self._retry = None
+
+    def _start_worker(self) -> None:
+        self._retry = None
         if self.simulator:
             opener = lambda: self.device_class(self.simulator())
         else:
+            found = find_port(self.usb_key)  # Windows can give a re-plugged cable a new COM number
+            if found:
+                self.port.set(found)
+            port = self.port.get()
             opener = lambda: self.device_class.open(port or None)
         self.events = queue.Queue()
         self.worker = Worker(opener, self.events)
@@ -235,21 +269,32 @@ class DeviceTab(ttk.Frame):
             if kind == "connected":
                 self.status.set(f"Connected: {payload}")
                 self._set_enabled(True)
+                if self._retry_delay != RECONNECT_FIRST_S:
+                    self.write_log(f"Reconnected on {self.port.get()}")
+                self._retry_delay = RECONNECT_FIRST_S
                 if self.feed:
                     self.feed.describe(identity=str(payload), port=self.port.get())
             elif kind == "data":
                 self._show(payload)
             elif kind == "disconnected":
                 self.worker = None
-                self.status.set("Disconnected")
-                self.connect_button.configure(text="Connect", state="normal")
                 self._set_enabled(False)
                 for var in self.values.values():
                     var.set("–")  # never leave stale readings on screen
                 self._close_log()
                 if self.feed:
                     self.feed.close()
-                self.write_log("Disconnected")
+                if self.keep_connected:
+                    delay = self._retry_delay
+                    self._retry_delay = min(delay * 2, RECONNECT_MAX_S)
+                    self.status.set(f"Not connected: retrying in {delay} s")
+                    self.connect_button.configure(text="Disconnect", state="normal")  # stops the retries
+                    self.write_log(f"Disconnected; retrying in {delay} s")
+                    self._retry = self.after(delay * 1000, self._start_worker)
+                else:
+                    self.status.set("Disconnected")
+                    self.connect_button.configure(text="Connect", state="normal")
+                    self.write_log("Disconnected")
             else:
                 self.write_log(payload if kind == "log" else f"ERROR {payload}")
         self.after(100, self._drain)
@@ -595,8 +640,7 @@ class MasterTab(ttk.Frame):
 
     def connect_all(self, connect: bool) -> None:
         for tab in self.devices:
-            if connect != bool(tab.worker):
-                tab.toggle_connection()
+            tab.connect() if connect else tab.disconnect()
 
     def stop_all(self) -> None:
         for tab in self.devices:
@@ -615,7 +659,7 @@ class MasterTab(ttk.Frame):
                 self.outcomes[tab].set(f"{tab.stop_label}: confirmed {now}")
             elif text.startswith(f"ERROR {tab.stop_label}:"):  # not an earlier action's error
                 self.outcomes[tab].set(f"FAILED {now}: {text.removeprefix('ERROR ')}")
-            elif text == "Disconnected":
+            elif text.startswith("Disconnected"):
                 self.outcomes[tab].set(f"NOT confirmed {now}: the connection closed first")
         self.write_log(message)
 
@@ -736,6 +780,9 @@ class App(tk.Tk):
                 "Close", "Hardware is still active and will keep running:\n"
                 + "\n".join(t.title for t in running), icon="warning"):
             return
+        for tab in self.tabs:
+            tab.keep_connected = False  # closing ends the reconnect attempts too
+            tab._cancel_retry()
         workers = [t.worker for t in self.tabs if t.worker]
         for worker in workers:
             worker.shutdown()
@@ -748,12 +795,29 @@ class App(tk.Tk):
         self.destroy()
 
 
+def single_instance(simulate: bool) -> bool:
+    """Only one controller may own the COM ports (and the feed files) at a time."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    name = "Local\\MH100LabController" + ("-sim" if simulate else "")
+    single_instance.handle = kernel32.CreateMutexW(None, False, name)  # held until the process ends
+    return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+
+
 def main() -> None:
-    app = App(simulate="--sim" in sys.argv)
+    simulate = "--sim" in sys.argv
+    if not single_instance(simulate):
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showinfo("Lab Controller", "The Lab Controller is already running.", parent=root)
+        sys.exit(EXIT_ALREADY_RUNNING)
+    # While the controller runs, Windows must not sleep: a sleeping PC drops the USB serial links.
+    # The display may still turn off. The setting ends with this process.
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    app = App(simulate=simulate)
     app.state("zoomed")
     for tab in app.tabs:
-        if tab.port.get():
-            tab.toggle_connection()  # connecting only reads; nothing is changed
+        tab.connect()  # connecting only reads; a missing instrument is retried until it appears
     app.mainloop()
 
 
