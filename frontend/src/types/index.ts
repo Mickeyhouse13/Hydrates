@@ -112,6 +112,17 @@ export interface ProtocolTemplateMeta {
   validated_for_mh100: boolean;
   summary: string;
   n_steps: number;
+  /** false when the template does not apply to the chosen gas (e.g. A, Chen's CH4 table, for CO2) */
+  available?: boolean;
+  reason?: string;
+  gas?: string;
+  default_pressure_bar?: number | null;
+}
+
+/** What a guest gas supports, from GET /api/protocols/gases. */
+export interface GasInfo {
+  gas: 'CH4' | 'CO2'; name: string; p_range_bar: [number, number]; curve: string; validation: string;
+  default_pressure_bar: number; templates: string[]; chen2017_pressures_bar?: number[];
 }
 
 export interface StepTarget {

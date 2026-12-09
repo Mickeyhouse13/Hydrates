@@ -1,3 +1,4 @@
+import type { GasInfo } from '../types';
 /** API client for the MH-100 backend. */
 
 const BASE = import.meta.env.VITE_API_URL || '';
@@ -56,7 +57,8 @@ export function csvExportUrl(eid: string): string {
 // ---------------------------------------------------------------------------
 
 export const protocolApi = {
-  listTemplates: () => get<{ templates: unknown[] }>('/api/protocols/templates'),
+  listTemplates: (gas?: string) => get<{ templates: unknown[] }>('/api/protocols/templates', gas ? { gas } : undefined),
+  gases: () => get<{ gases: GasInfo[] }>('/api/protocols/gases'),
   previewTemplate: (id: string, params: Record<string, string | number>) =>
     get<unknown>(`/api/protocols/templates/${id}`, params),
   chenPressures: () => get<{ pressures_bar: number[] }>('/api/protocols/pressures/chen2017'),

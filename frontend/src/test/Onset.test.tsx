@@ -8,6 +8,7 @@ import { OnsetCard } from '../components/evidence/OnsetCard';
 import { OnsetComparison } from '../components/portal/OnsetComparison';
 import { CapillaryPicker } from '../components/CapillaryPicker';
 import { DepthScanHeatmap } from '../components/evidence/DepthScanHeatmap';
+import { InductionStatistics } from '../components/portal/InductionStatistics';
 
 const T0 = 1_800_000_000;
 const oh = (i: number, ratio: number, baseline: boolean) => ({ t: T0 + i * 60, evidence_id: `raman/s${i}.csv`, ratio, z: (ratio - 0.6) / 0.09, peak: ratio > 1, baseline });
@@ -49,6 +50,34 @@ const at = (path: string, el: React.ReactElement) => renderWithMantine(<MemoryRo
 
 describe('Hydrate onset', () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it('induction statistics: Kaplan-Meier with censor ticks, "not reached" medians, log-rank and the guards', async () => {
+    const km = (steps: [number, number][], cens: number[], median: number | null) => ({
+      steps: steps.map(([t, s]) => ({ t, n_risk: 3, events: 1, s, lo: Math.max(0, s - 0.2), hi: Math.min(1, s + 0.2), se: 0.1 })),
+      censored_times: cens, median_s: median, median_ci_s: [median, null], median_range_s: [median, median] });
+    const grp = (group: string, k: ReturnType<typeof km>, ev: number, ce: number, extra = {}) => ({
+      group, coating: group, subcooling_bin_k: [3, 4], n: ev + ce, events: ev, censored: ce, run_ids: [], km: k,
+      exponential: { events: ev, lambda: 1 / 1200, lambda_ci: [1 / 4000, 1 / 500], mean_s: 1200, mean_ci: [500, 4000], method: 'm' },
+      weibull: { events: ev, k: null, k_ci: [null, null], note: 'too few events' }, n_without_length: 0, subcooling_range_k: [3.1, 3.4],
+      lower_bound_runs: 0, planning: { runs_needed_for_20pct: 97, events_needed: 96 }, ...extra });
+    const stats = {
+      gas: 'CO2', group_by: 'coating', subcooling_bin_k: 1, include: 'auto', method: 'raman-onset-v1', cnt_trend: {}, excluded: [], notes: ['n1'],
+      groups: [grp('bare glass', km([[600, 0.75], [1200, 0.5]], [3600, 3600], 1200), 2, 2, { j_v_m3_s: 5.3e6 }),
+               grp('SBA-15', km([[120, 0.67]], [3600, 3600], null), 1, 2)],
+      log_rank: [{ subcooling_bin_k: [3, 4], chi2: 4.1, df: 1, p: 0.043, groups: [{ group: 'bare glass', observed: 2, expected: 2.6 }, { group: 'SBA-15', observed: 1, expected: 0.4 }], pairwise: [] }],
+      guards: ['SBA-15: 1 event(s); rates and shapes from fewer than 3 events are very uncertain'] };
+    stub({ '/api/onset/statistics': stats });
+    renderWithMantine(<InductionStatistics />);
+    fireEvent.click(screen.getByTestId('stats-load'));
+    await waitFor(() => expect(screen.getByTestId('km-plot')).toBeInTheDocument());
+    expect(screen.getAllByTestId('km-group')).toHaveLength(2);
+    expect(screen.getAllByTestId('km-censor')).toHaveLength(4);
+    expect(screen.getByTestId('stats-table')).toHaveTextContent('not reached');
+    expect(screen.getByTestId('stats-table')).toHaveTextContent('5.30e+6');
+    expect(screen.getByTestId('stats-logrank')).toHaveTextContent('χ² = 4.10, 1 df, p = 0.043');
+    expect(screen.getByTestId('stats-guards')).toHaveTextContent('fewer than 3 events');
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain('subcooling_bin_k=1');
+  });
 
   it('shows the onset, induction time, subcooling and the pore estimate, and plots the O-H indicator', async () => {
     const seen: (string | null)[] = [];

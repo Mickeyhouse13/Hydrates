@@ -25,7 +25,8 @@ NUMBERS = (("inner_diameter_um", "inner diameter", "µm", 1, 20000),
            ("coating_thickness_um", "coating thickness", "µm", 0, 1000),
            ("pore_size_nm", "pore size", "nm", 0.5, 100),
            ("bet_area_m2_g", "BET surface area", "m²/g", 1, 3000),
-           ("contact_angle_deg", "water contact angle", "°", 0, 180))
+           ("contact_angle_deg", "water contact angle", "°", 0, 180),
+           ("length_mm", "capillary length", "mm", 1, 5000))
 TEXTS = ("coating_name", "coating_method", "prepared_on", "notes")
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,39}$")
 

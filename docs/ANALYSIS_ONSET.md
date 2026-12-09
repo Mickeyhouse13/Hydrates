@@ -117,8 +117,8 @@ A repeated depth scan through the interface works as well, since each scan posit
 
 ## Known gaps
 
-- The protocol templates' targets use the CH₄ curve only: a CO₂ run at 26.5 bar cannot be created from a template yet,
-  so CO₂ runs are declared at a CH₄ pressure. The measured pressure is what onset uses.
+- Protocol templates B, C and D now take the gas: a CO₂ run is created at its own pressure (15–44.5 bar abs) and its
+  targets come from the CO₂ curve. Protocol A stays CH₄-only (it replicates Chen's CH₄ table).
 - The CO₂ curve is model-only until compared with published CO₂ L–H–V data.
 - Induction statistics (survival curves with censoring) are the next build; the medians shown use onsets only.
 

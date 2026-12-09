@@ -393,8 +393,10 @@ def run_onset(key: str) -> dict | None:
     final = _final(auto, review, tr["rows"])
     _timing(final, cond, temps, last_t, confinement)
     return {"run_id": (ctx or {}).get("run_id"), "experiment_id": exp.id, "name": (ctx or {}).get("name") or exp.title,
-            "capillary": {**{k: cap.get(k) for k in ("registry_id", "label", "coating", "coating_name", "pore_size_nm", "cycle")},
-                          "coating_label": coating_label(cap)},
+            "capillary": {**{k: cap.get(k) for k in ("registry_id", "label", "coating", "coating_name", "pore_size_nm", "cycle",
+                                                     "inner_diameter_um", "length_mm")},
+                          "coating_label": coating_label(cap),
+                          "water_length_mm": ((ctx or {}).get("meta") or {}).get("water_length_mm") or cap.get("length_mm")},
             "conditions": {**cond, "t_enter_utc": _iso(cond.get("t_enter")), "temperature_label": tr["temperature"]["label"]},
             "confinement": confinement, "auto": auto, "review": review, "reviews": reviews, "final": final, "tracks": tracks,
             "settings_changes": changes,
@@ -430,6 +432,11 @@ def _timing(final: dict, cond: dict, temps, last_t: float | None, confinement: d
     t_enter, teq = cond.get("t_enter"), cond.get("t_eq_c")
     final["utc"] = _iso(final.get("t"))
     final["bracket_from_utc"] = _iso(final.get("bracket_from_t"))
+    if t_enter is not None and teq is not None:
+        end = final.get("t") if final.get("found") else last_t
+        held = [teq - v for t, v in temps if t >= t_enter and (end is None or t <= end)]
+        if held:
+            final["hold_subcooling_k"] = _r(float(np.median(held)), 2)
     if final.get("found"):
         t = final["t"]
         if t_enter is not None:
@@ -496,9 +503,7 @@ async def review_onset(key: str, body: dict = Body(...)):
     return run_onset(key)
 
 
-@router.get("/compare")
-async def compare():
-    """Every run with Raman spectra: coating, conditions, onset or censoring, induction time and subcooling at onset."""
+def _compare_rows() -> list[dict]:
     rows = []
     for c in pa._st().list_run_contexts():
         o = run_onset(c["run_id"])
@@ -512,7 +517,17 @@ async def compare():
                      "found": f.get("found"), "source": f.get("source"), "confidence": f.get("confidence"), "censored": f.get("censored"),
                      "onset_utc": f.get("utc"), "induction_s": f.get("induction_s"), "induction_bracket_s": f.get("induction_bracket_s"),
                      "observed_without_onset_s": f.get("observed_without_onset_s"), "subcooling_k": f.get("subcooling_k"),
-                     "subcooling_vs_pore_k": f.get("subcooling_vs_pore_k"), "flags": (o["auto"].get("flags") or []) if f.get("source") == "automatic" else []})
+                     "subcooling_vs_pore_k": f.get("subcooling_vs_pore_k"), "flags": (o["auto"].get("flags") or []) if f.get("source") == "automatic" else [],
+                     "hold_subcooling_k": f.get("hold_subcooling_k"), "induction_note": f.get("induction_note"),
+                     "review": (o["review"] or {}).get("action"), "inner_diameter_um": o["capillary"].get("inner_diameter_um"),
+                     "water_length_mm": o["capillary"].get("water_length_mm")})
+    return rows
+
+
+@router.get("/compare")
+async def compare():
+    """Every run with Raman spectra: coating, conditions, onset or censoring, induction time and subcooling at onset."""
+    rows = _compare_rows()
     groups: dict[str, dict] = {}
     for r in rows:
         g = groups.setdefault(r["coating"], {"coating": r["coating"], "runs": 0, "with_onset": 0, "censored": 0, "induction_s": []})
@@ -524,3 +539,152 @@ async def compare():
                 "induction_s": None} for g in groups.values()]
     return {"runs": rows, "by_coating": sorted(summary, key=lambda g: g["coating"]), "method": METHOD,
             "note": "Medians use runs with an onset only; censored runs need survival statistics, not a median of the rest."}
+
+
+# -- induction statistics across runs -------------------------------------------------------------------------------------
+
+KM_ORDER = ("bare glass", "SBA-15", "SBA-16")
+
+
+def _geometry(r: dict) -> tuple[float, float] | None:
+    """(water volume [m^3], wetted wall area [m^2]) from the capillary inner diameter and the water-filled length."""
+    d, L = r.get("inner_diameter_um"), r.get("water_length_mm")
+    if not d or not L:
+        return None
+    rad, length = d * 1e-6 / 2, L * 1e-3
+    return math.pi * rad * rad * length, 2 * math.pi * rad * length
+
+
+def _cnt_trend(points: list[dict], gas: str | None) -> dict | None:
+    """ln(rate) against T_eq^4 / (T^3 dT^2) across subcooling bins: classical nucleation theory gives a straight line whose slope
+    sets the effective interfacial energy (Clausius-Clapeyron driving force). Preliminary: needs 3+ bins with events."""
+    pts = [p for p in points if p["rate"] and p["dt"] and p["dt"] > 0 and p["t_eq_k"]]
+    if len(pts) < 3:
+        return None
+    x = np.array([p["t_eq_k"] ** 4 / ((p["t_eq_k"] - p["dt"]) ** 3 * p["dt"] ** 2) for p in pts])
+    y = np.log([p["rate"] for p in pts])
+    slope, icpt = np.polyfit(x, y, 1)
+    r2 = float(np.corrcoef(x, y)[0, 1] ** 2)
+    out = {"n_bins": len(pts), "slope_k": float(slope), "intercept": float(icpt), "r2": r2,
+           "note": "preliminary: classical nucleation theory, Clausius-Clapeyron driving force, a rate per run (not per volume)"}
+    if gas == "CH4" and slope < 0:
+        from mh100.calculations import nucleation_hazard as nh
+        out["sigma_eff_j_m2"] = float((-3 * nh.KB ** 3 * nh.DH_HYD ** 2 * slope / (16 * math.pi * nh.V_HYD ** 2 * nh.R_GAS ** 2)) ** (1 / 3))
+    elif gas != "CH4":
+        out["note"] += "; no interfacial energy is given for CO2 (the module's hydrate constants are for CH4 hydrate)"
+    return out
+
+
+def induction_statistics(rows: list[dict], gas: str | None = "CO2", group_by: str = "coating", subcooling_bin_k: float | None = 1.0,
+                         include: str = "auto") -> dict:
+    """Survival statistics of induction times by group. Events are interval-censored onsets [bracket start, onset spectrum];
+    runs without hydrate are right-censored at their last spectrum. A rejected onset is a censored run, not a dropped one."""
+    from mh100.calculations import survival as sv
+    from mh100.calculations.equilibrium import gas_key
+    from .physics import induction_planning_summary
+    excluded, use = [], []
+    want = gas_key(gas) if gas else None
+    for r in rows:
+        why = (f"gas is {r.get('gas') or 'not recorded'}, not {want}" if want and gas_key(r.get("gas")) != want
+               else "no operator review" if include == "reviewed" and not r.get("review")
+               else "the run never entered the stability zone, or its temperature is unknown"
+               if not (r["found"] and r.get("induction_bracket_s")) and r.get("observed_without_onset_s") is None
+               else None)
+        (excluded.append({"run_id": r["run_id"], "reason": why}) if why else use.append(r))
+    binw = subcooling_bin_k if subcooling_bin_k and subcooling_bin_k > 0 else None
+
+    def gkey(r):
+        name = r["coating"]
+        if group_by == "coating_cycle":
+            name += " · " + ("first use" if (r.get("cycle") or 1) <= 1 else "reused")
+        dt = r.get("hold_subcooling_k")
+        b = (math.floor(dt / binw) * binw if dt is not None else None) if binw else None
+        return name, b
+
+    groups: dict[tuple, list[dict]] = {}
+    for r in use:
+        groups.setdefault(gkey(r), []).append(r)
+    order = {c: i for i, c in enumerate(KM_ORDER)}
+    out_groups, guards, cnt_pts = [], [], {}
+    for (name, b), rs in sorted(groups.items(), key=lambda kv: (kv[0][1] is None, kv[0][1] or 0, order.get(kv[0][0].split(" · ")[0], 9), kv[0][0])):
+        ev = [tuple(r["induction_bracket_s"]) for r in rs if r["found"] and r.get("induction_bracket_s")]
+        cens = [r["observed_without_onset_s"] for r in rs if not r["found"] and r.get("observed_without_onset_s") is not None]
+        times = [(lo + hi) / 2 for lo, hi in ev] + cens
+        flags = [True] * len(ev) + [False] * len(cens)
+        km = sv.kaplan_meier(times, flags)
+        km_early = sv.kaplan_meier([lo for lo, _ in ev] + cens, flags)["median"]
+        km_late = sv.kaplan_meier([hi for _, hi in ev] + cens, flags)["median"]
+        ex = sv.exponential_mle(ev, cens)
+        wb = sv.weibull_mle(ev, cens)
+        geo = [g for r in rs if (g := _geometry(r))]
+        j = {}
+        if ex["lambda"] is not None and len(geo) == len(rs):
+            v, a = float(np.mean([g[0] for g in geo])), float(np.mean([g[1] for g in geo]))
+            j = {"j_v_m3_s": ex["lambda"] / v, "j_v_ci": [x / v for x in ex["lambda_ci"]],
+                 "j_a_m2_s": ex["lambda"] / a, "j_a_ci": [x / a for x in ex["lambda_ci"]]}
+        dts = [r["hold_subcooling_k"] for r in rs if r.get("hold_subcooling_k") is not None]
+        plan = induction_planning_summary(ex["mean_s"]) if ex.get("mean_s") else {"available": False}
+        g = {"group": name, "coating": name.split(" · ")[0], "subcooling_bin_k": [b, b + binw] if b is not None else None,
+             "n": len(rs), "events": len(ev), "censored": len(cens), "run_ids": [r["run_id"] for r in rs],
+             "km": {"steps": [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in st.items()} for st in km["steps"]],
+                    "censored_times": km["censored_times"], "median_s": km["median"], "median_ci_s": km["median_ci"],
+                    "median_range_s": [km_early, km_late]},
+             "exponential": ex, "weibull": wb, **j,
+             "n_without_length": len(rs) - len(geo), "subcooling_range_k": [min(dts), max(dts)] if dts else None,
+             "lower_bound_runs": sum(1 for r in rs if r.get("induction_note")),
+             "planning": {"runs_needed_for_20pct": plan.get("runs_needed"), "events_needed": plan.get("events_needed")} if plan.get("available") else None}
+        if len(ev) < 3:
+            guards.append(f"{name}: {len(ev)} event(s); rates and shapes from fewer than 3 events are very uncertain")
+        if g["lower_bound_runs"]:
+            guards.append(f"{name}: {g['lower_bound_runs']} run(s) were already in the stability zone when the temperature record starts "
+                          "(their induction times are lower bounds)")
+        if g["n_without_length"] and ex["lambda"] is not None:
+            guards.append(f"{name}: {g['n_without_length']} run(s) have no water-filled length or inner diameter, so no rate per volume or area")
+        out_groups.append(g)
+        if ex["lambda"] is not None and dts:
+            t_eq = float(np.median([r["t_eq_c"] for r in rs if r.get("t_eq_c") is not None] or [float("nan")])) + 273.15
+            cnt_pts.setdefault(name, []).append({"rate": ex["lambda"], "dt": float(np.median(dts)), "t_eq_k": t_eq if math.isfinite(t_eq) else None})
+    # log-rank: groups compared at the same driving force (within one subcooling bin)
+    tests = []
+    for b in sorted({g["subcooling_bin_k"][0] if g["subcooling_bin_k"] else None for g in out_groups}, key=lambda x: (x is None, x or 0)):
+        same = [g for g in out_groups if (g["subcooling_bin_k"][0] if g["subcooling_bin_k"] else None) == b and g["n"] > 0]
+        if len(same) < 2:
+            continue
+
+        def data(gr):
+            rs = [r for r in use if r["run_id"] in gr["run_ids"]]
+            ev = [(sum(r["induction_bracket_s"]) / 2, True) for r in rs if r["found"] and r.get("induction_bracket_s")]
+            ce = [(r["observed_without_onset_s"], False) for r in rs if not r["found"] and r.get("observed_without_onset_s") is not None]
+            return [t for t, _ in ev + ce], [e for _, e in ev + ce]
+
+        overall = sv.log_rank({gr["group"]: data(gr) for gr in same})
+        pairs = []
+        if len(same) > 2:
+            for i in range(len(same)):
+                for k in range(i + 1, len(same)):
+                    pr = sv.log_rank({same[i]["group"]: data(same[i]), same[k]["group"]: data(same[k])})
+                    pairs.append({"groups": [same[i]["group"], same[k]["group"]], "chi2": pr["chi2"], "p": pr["p"]})
+        tests.append({"subcooling_bin_k": [b, b + binw] if b is not None else None, **overall, "pairwise": pairs})
+    gases = {gas_key(r.get("gas")) for r in use}
+    if len(gases) > 1:
+        guards.append("runs with different gases are mixed; choose one gas")
+    if binw is None and len({g["subcooling_range_k"] and round(g["subcooling_range_k"][0]) for g in out_groups}) > 1:
+        guards.append("no subcooling binning: groups held at different subcooling are compared directly")
+    return {"gas": want, "group_by": group_by, "subcooling_bin_k": binw, "include": include, "method": METHOD,
+            "groups": out_groups, "log_rank": tests, "guards": guards, "excluded": excluded,
+            "cnt_trend": {n: t for n, pts in cnt_pts.items() if (t := _cnt_trend(pts, want))},
+            "notes": ["Onsets are interval-censored between the last spectrum without hydrate and the first with it; the Kaplan-Meier "
+                      "curve places each at the middle of its bracket, and median_range_s gives the medians with every onset at the "
+                      "start and at the end of its bracket.",
+                      "A run whose onset the operator rejected counts as censored (no hydrate seen), not as dropped.",
+                      "Rates assume independent runs: reusing a capillary without full dissociation carries a memory effect "
+                      "(group by coating and cycle to see it)."]}
+
+
+@router.get("/statistics")
+async def onset_statistics(gas: str = "CO2", group_by: str = "coating", subcooling_bin_k: float = 1.0, include: str = "auto"):
+    """Induction-time survival statistics by coating: Kaplan-Meier, log-rank, exponential and Weibull fits, rates per volume and
+    per wall area, and how many more runs are needed."""
+    if group_by not in ("coating", "coating_cycle") or include not in ("auto", "reviewed"):
+        return pa._err("invalid_query", "group_by is coating or coating_cycle; include is auto or reviewed.", 422)
+    return induction_statistics(_compare_rows(), gas, group_by, subcooling_bin_k, include)
