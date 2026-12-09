@@ -404,6 +404,8 @@ class LiveRaman(RamanAdapter):
             "validated only against synthetic .txt files in the matching unit test. .spc exports are "
             "not supported.")})
 
+    CLOCK_SKEW_S = 2.0
+
     def _latest_file(self) -> Path | None:
         if not self._connected or self.watch_dir is None:
             return None
@@ -439,7 +441,9 @@ class LiveRaman(RamanAdapter):
             return None
         try:
             mtime = p.stat().st_mtime
-            if not 0 <= time.time() - mtime <= self.max_file_age_s:
+            # A file written this instant can carry a time a few ms after time.time() (Windows file times and the
+            # system clock are read differently), so allow a little skew before calling it "from the future".
+            if not -self.CLOCK_SKEW_S <= time.time() - mtime <= self.max_file_age_s:
                 return None
             x, y = self._parse_txt(p)
         except (OSError, ValueError):

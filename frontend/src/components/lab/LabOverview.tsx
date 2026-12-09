@@ -22,7 +22,9 @@ export function LabOverview() {
   const flow = readout(history, 'bronkhorst_water_mass_flow', offline);
   const meterT = readout(history, 'bronkhorst_temperature_c', offline);
   const motor = state.value === null ? null : PUMP_STATES[state.value] ?? null;
-  const connected = (['temperature', 'pump', 'flow'] as const).filter((k) => instruments?.[k]?.connected).length;
+  const live = (['temperature', 'pump', 'flow'] as const).filter((k) => instruments?.[k]?.connected);
+  const connected = live.length;
+  const simulated = live.filter((k) => instruments?.[k]?.simulated).length;
 
   const times = history?.points.map((p) => p.t) ?? [];
   const to = history?.now ?? 0;
@@ -32,7 +34,7 @@ export function LabOverview() {
       <Group justify="space-between" mb="xs">
         <Title order={5}>Lab Controller · live</Title>
         <Text size="xs" c="dimmed" data-testid="lab-overview-connected">
-          {offline ? 'Web app not reachable' : `${connected} of 3 instruments connected`} · updates every second
+          {offline ? 'Web app not reachable' : `${connected} of 3 instruments connected${simulated ? ` (${simulated} simulated)` : ''}`} · updates every second
         </Text>
       </Group>
       <SimpleGrid cols={{ base: 2, md: 4 }} mb="sm">

@@ -100,6 +100,21 @@ async def test_picks_the_most_recently_modified_txt_file(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_a_file_stamped_a_moment_ahead_of_the_clock_is_still_read(tmp_path):
+    """Windows can stamp a just-written file a few ms after time.time(); that file is the newest spectrum, not a
+    file "from the future". (This made two tests above fail at random.)"""
+    import os
+    import time
+    p = _write_txt(tmp_path, "now.txt", [(2900.0, 1.0), (2901.0, 1.1)])
+    ahead = time.time() + 0.05
+    os.utime(p, (ahead, ahead))
+    r = LiveRaman(watch_dir=tmp_path)
+    await r.connect()
+    spec = await r.spectrum(0.0)
+    assert spec is not None and spec.x_cm1 == [2900.0, 2901.0]
+
+
+@pytest.mark.asyncio
 async def test_spc_files_are_ignored_by_the_default_pattern(tmp_path):
     """The .spc (Thermo Galactic binary) export path is explicitly unimplemented -- a .spc file sitting in
     the watch folder alongside no .txt file must not be mistaken for parseable data."""

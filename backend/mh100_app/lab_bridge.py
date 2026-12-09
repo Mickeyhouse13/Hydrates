@@ -19,14 +19,41 @@ def bridge_folder(env: Mapping[str, str] | None = None) -> str:
     return ((os.environ if env is None else env).get(ENV) or "").strip()
 
 
-def instrument_descriptions(folder: str | Path) -> dict:
-    """What the controller says about each instrument (<name>.json beside its feed). Absent or unreadable = {}."""
+STALE_S = 15.0     # the controller writes a reading about every second; silence this long means it is not running
+
+
+def _last_write(folder: Path, name: str) -> float | None:
+    times = []
+    for suffix in (".csv", ".json"):
+        try:
+            times.append((folder / f"{name}{suffix}").stat().st_mtime)
+        except OSError:
+            pass
+    return max(times) if times else None
+
+
+def instrument_descriptions(folder: str | Path, now: float | None = None) -> dict:
+    """What the controller says about each instrument (<name>.json beside its feed). Absent or unreadable = {}.
+
+    The controller marks an instrument disconnected only when it closes cleanly, so a controller that was killed leaves
+    "connected": true behind. An instrument counts as connected only while its feed is still being written; `stale` says
+    when the description is old. `simulated` marks the controller's simulated instruments (port "SIM")."""
+    folder, now = Path(folder), time.time() if now is None else now
     out = {}
     for name in INSTRUMENTS:
         try:
-            out[name] = json.loads((Path(folder) / f"{name}.json").read_text(encoding="utf-8"))
+            info = json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             out[name] = {}
+            continue
+        last = _last_write(folder, name)
+        stale = last is None or now - last > STALE_S
+        info["simulated"] = str(info.get("port") or "").upper() == "SIM"
+        info["stale"] = stale
+        info["last_update_unix_s"] = last
+        if stale:
+            info["connected"] = False
+        out[name] = info
     return out
 
 
