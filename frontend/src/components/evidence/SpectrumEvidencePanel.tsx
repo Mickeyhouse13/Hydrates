@@ -8,7 +8,8 @@ import { useEvidenceRunChoice, useRunEvidence, useRunTimeBasis, useSpectrumFile 
 import { portalApi } from '../../utils/portalApi';
 import { fileToBase64, newRequestId } from '../../utils/evidenceMarks';
 import { buildTimeBody, EMPTY_TIME, type TimeFieldsValue } from '../../utils/evidenceTime';
-import type { EvidenceFormats, EvidenceObservation, PortalEvidence, ProcessingParams, ProcessingResult, RamanPreview } from '../../types/portal';
+import type { EvidenceFormats, EvidenceObservation, PortalEvidence, PortalRow, ProcessingParams, ProcessingResult, RamanPreview } from '../../types/portal';
+import { ImportTarget } from './ImportTarget';
 import { fmtTs } from '../portal/format';
 import { RunPicker } from './RunPicker';
 import { SpectrumView } from './SpectrumView';
@@ -29,7 +30,7 @@ function Formats() {
   );
 }
 
-function RamanImportModal({ runKey, onClose, onSaved }: { runKey: string; onClose: () => void; onSaved: (e: PortalEvidence) => void }) {
+function RamanImportModal({ runKey, run, onClose, onSaved }: { runKey: string; run: PortalRow | null; onClose: () => void; onSaved: (e: PortalEvidence) => void }) {
   const basis = useRunTimeBasis(runKey);
   const [file, setFile] = useState<{ name: string; b64: string } | null>(null);
   const [preview, setPreview] = useState<RamanPreview | null>(null);
@@ -63,6 +64,7 @@ function RamanImportModal({ runKey, onClose, onSaved }: { runKey: string; onClos
   return (
     <Modal opened onClose={onClose} title="Import LabSpec export" size="xl">
       <Stack gap="sm" data-testid="raman-import">
+        <ImportTarget runKey={runKey} run={run} what="spectrum" />
         <Formats />
         <input type="file" accept=".txt,.tsv,.csv,text/plain" data-testid="raman-file" onChange={(e) => void pick(e.currentTarget.files?.[0] ?? null)} />
         {err && <Alert color="red" variant="light" data-testid="raman-import-error">{err}</Alert>}
@@ -254,7 +256,7 @@ export function SpectrumEvidencePanel() {
           </Grid.Col>
         </Grid>
       )}
-      {runKey && importing && <RamanImportModal runKey={runKey} onClose={() => setImporting(false)} onSaved={(e) => { setImporting(false); setItem(e.id); reload(); setMsg({ ok: true, text: 'Spectrum saved to this run.' }); }} />}
+      {runKey && importing && <RamanImportModal runKey={runKey} run={rows?.find((r) => r.key === runKey) ?? null} onClose={() => setImporting(false)} onSaved={(e) => { setImporting(false); setItem(e.id); reload(); setMsg({ ok: true, text: 'Spectrum saved to this run.' }); }} />}
     </Stack>
   );
 }

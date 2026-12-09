@@ -72,7 +72,7 @@ function Viewer({ recKey, e }: { recKey: string; e: PortalEvidence }) {
       {e.kind === 'image' && e.pixel_scale_calibrated === false && !e.calibration && <Text size="xs" c="orange">Pixel scale is not calibrated for this image.</Text>}
       <Group gap="sm">
         {e.chart_link && <Anchor component={Link} to={e.chart_link} size="xs" data-testid="evidence-chart-link">Open chart interval</Anchor>}
-        <Anchor component={Link} to={`${e.kind === 'image' ? '/imaging' : '/raman'}?${new URLSearchParams({ run: recKey, item: e.id })}`} size="xs" data-testid="evidence-open-review">{e.kind === 'image' ? 'Review and mark in Live Imaging' : 'Review in Raman'}</Anchor>
+        <Anchor component={Link} to={`/raman-microscope?${new URLSearchParams({ section: e.kind === 'image' ? 'microscope' : 'raman', run: recKey, item: e.id })}`} size="xs" data-testid="evidence-open-review">{e.kind === 'image' ? 'Review and mark in Raman & Microscope' : 'Review in Raman & Microscope'}</Anchor>
         {e.original_file && <Anchor size="xs" href={portalApi.evidenceUrl(recKey, e.original_file)} download>Download original</Anchor>}
       </Group>
     </Stack>

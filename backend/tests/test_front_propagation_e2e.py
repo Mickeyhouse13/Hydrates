@@ -81,7 +81,7 @@ def test_a_known_rate_fit_save_reopen_restart_and_package(page, stack, tmp_path)
     # review the candidate onset and its frame, then pick it as time zero
     page.get_by_test_id("ra-onset-select").select_option(index=1)
     page.wait_for_function("() => document.querySelector('[data-testid=ra-time-zero]')?.innerText.includes('candidate onset')")
-    assert page.get_by_test_id("ra-onset-review").get_attribute("href").startswith("/imaging?run=")
+    assert page.get_by_test_id("ra-onset-review").get_attribute("href").startswith("/raman-microscope?section=microscope&run=")
 
     # without the shared-reference declaration: pixels only, with the reason
     assert page.get_by_test_id("ra-rate-card").get_attribute("data-physical") == "no"
