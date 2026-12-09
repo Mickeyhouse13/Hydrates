@@ -38,6 +38,13 @@ function Settings({ status, onSaved }: { status: LabSpecStatus | null; onSaved: 
   const [enabled, setEnabled] = useState(!status || status.state === 'not_configured' ? true : status.enabled);   // first setup: on
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [detected, setDetected] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    get<{ detected: { folder: string } | null }>('/api/labspec/detect')
+      .then((d) => { if (alive) setDetected(d?.detected?.folder ?? null); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
   const save = async () => {
     setBusy(true); setErr(null);
     try {
@@ -56,6 +63,14 @@ function Settings({ status, onSaved }: { status: LabSpecStatus | null; onSaved: 
       </Text>
       <TextInput label="LabSpec auto-save folder" placeholder="e.g. C:\Users\LabRAM\Documents\LabSpec Data" value={folder}
         onChange={(e) => setFolder(e.currentTarget.value)} data-testid="labspec-folder" />
+      {detected && detected !== folder && (
+        <Group gap="xs" wrap="nowrap" data-testid="labspec-detected">
+          <Text size="xs" c="dimmed">
+            LabSpec's last saved Auto save folder: {detected}. LabSpec is shared, so check it is yours.
+          </Text>
+          <Button size="compact-xs" variant="light" onClick={() => setFolder(detected)} data-testid="labspec-use-detected">Use this</Button>
+        </Group>
+      )}
       <Checkbox label="This folder holds LabSpec Raman exports, with Raman shift in cm⁻¹ (LabSpec's text export does not state units)"
         checked={units} onChange={(e) => setUnits(e.currentTarget.checked)} data-testid="labspec-units" />
       <Switch label="Watch this folder" checked={enabled} onChange={(e) => setEnabled(e.currentTarget.checked)} data-testid="labspec-enabled" />

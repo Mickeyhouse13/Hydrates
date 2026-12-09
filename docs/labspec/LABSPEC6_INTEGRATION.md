@@ -10,11 +10,11 @@ function is called: the app only reads files LabSpec writes.
 1. In LabSpec 6: Acquisition › **Tags & Auto Save**. Tick *Auto save data* and set **Data format** to **TXT**.
    LS6 (`.l6s`) is HORIBA's own binary format, which the app cannot read: while LabSpec saves LS6 the card shows
    an orange notice saying which setting to change.
-2. Nothing to enter in the app: it reads LabSpec's Auto save folder from LabSpec's own settings file
-   (`C:\Horiba\LabSpec_6_*\Parameters\COMMON\OLLabSpec.bin`, read-only), starts watching it, and checks again
-   every 30 s. LabSpec rewrites that file when it closes, so after choosing a new Auto save folder either close
-   and reopen LabSpec, or enter the folder in the card (**Change folder**). A folder entered by hand is never
-   replaced by the detected one.
+2. In the app, **Raman & Microscope › LabSpec 6 integration**: enter your own Auto save folder (the same one
+   set in LabSpec), confirm cm⁻¹, Save. The card also shows LabSpec's last saved Auto save folder, read from
+   `C:\Horiba\LabSpec_6_*\Parameters\COMMON\OLLabSpec.bin`, with a **Use this** button. It is only a
+   suggestion: LabSpec is shared by several users and that file holds whoever saved last (and is only rewritten
+   when LabSpec closes), so the app never starts watching it on its own.
    The badge turns green: *Connected: watching the auto-save folder*.
 3. Start a run. Every acquisition LabSpec saves from then on is shown as the *Latest LabSpec spectrum* and
    saved to that run. With no run recording, spectra are shown but not saved.

@@ -42,6 +42,9 @@ AUTO_UNITS_BASIS = ("LabSpec watch folder, set up from LabSpec 6's own settings:
 # LabSpec 6 keeps its Tags & Auto Save settings, the Auto save folder first, in this file. It is rewritten when LabSpec closes.
 LABSPEC_SETTINGS_GLOB = r"C:\Horiba\LabSpec_6*\Parameters\COMMON\OLLabSpec.bin"
 REDETECT_S = 30.0
+# Off: LabSpec is shared by several users and its settings hold whoever saved last, so taking that folder on our own could
+# put another person's spectra in this run. The detected folder is offered as a suggestion; the operator chooses.
+AUTO_CONFIGURE = False
 _PATH_RE = re.compile(r"[A-Za-z]:\\[^\x00-\x1f\"*?<>|]{1,259}")
 
 _data_dir: pathlib.Path | None = None
@@ -311,7 +314,7 @@ async def _loop() -> None:
     last_detect = 0.0
     while True:
         try:
-            if time.monotonic() - last_detect >= REDETECT_S:
+            if AUTO_CONFIGURE and time.monotonic() - last_detect >= REDETECT_S:
                 last_detect = time.monotonic()
                 await asyncio.to_thread(auto_configure)
             await asyncio.to_thread(scan_once, _recording_run())

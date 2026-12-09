@@ -190,6 +190,7 @@ def fake_settings(tmp_path, folder) -> str:
     return str(p)
 
 
+@pytest.mark.skipif(os.name != "nt", reason="LabSpec 6 settings hold Windows paths")
 @pytest.mark.asyncio
 async def test_detects_labspecs_auto_save_folder_and_sets_itself_up(client, watch, tmp_path, monkeypatch):
     monkeypatch.setenv("MH100_LABSPEC_SETTINGS", fake_settings(tmp_path, watch))
@@ -200,6 +201,11 @@ async def test_detects_labspecs_auto_save_folder_and_sets_itself_up(client, watc
     assert lw.auto_configure() is False                     # nothing changed
 
 
+def test_the_watch_never_takes_labspecs_folder_on_its_own():
+    assert lw.AUTO_CONFIGURE is False       # LabSpec is shared: its last-saved folder may be another user's
+
+
+@pytest.mark.skipif(os.name != "nt", reason="LabSpec 6 settings hold Windows paths")
 @pytest.mark.asyncio
 async def test_an_operator_chosen_folder_is_never_overridden(client, watch, tmp_path, monkeypatch):
     other = tmp_path / "Elsewhere"
