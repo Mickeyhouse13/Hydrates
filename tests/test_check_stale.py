@@ -45,13 +45,14 @@ class TestSourceHash:
     def test_changes_with_content(self, clean_tree):
         h0 = S.source_hash()
         target = ROOT / "src/mh100/cad/base.py"
-        original = target.read_text()
+        # Bytes, not text: a text round-trip on Windows would restore base.py with CRLF/cp1252.
+        original = target.read_bytes()
         try:
-            target.write_text(original + "\n# transient test edit\n")
+            target.write_bytes(original + b"\n# transient test edit\n")
             h1 = S.source_hash()
             assert h1 != h0
         finally:
-            target.write_text(original)
+            target.write_bytes(original)
 
     def test_is_hex_sha256(self):
         h = S.source_hash()
@@ -82,13 +83,13 @@ class TestDirtyDetection:
 
     def test_edited_file_is_reported_dirty(self, clean_tree):
         target = ROOT / "src/mh100/cad/base.py"
-        original = target.read_text()
+        original = target.read_bytes()
         try:
-            target.write_text(original + "\n# transient test edit\n")
+            target.write_bytes(original + b"\n# transient test edit\n")
             dirty = S.dirty_geometry_files()
             assert "src/mh100/cad/base.py" in dirty
         finally:
-            target.write_text(original)
+            target.write_bytes(original)
 
 
 class TestCheck:
@@ -103,14 +104,14 @@ class TestCheck:
 
     def test_dirty_file_makes_check_stale(self, clean_tree):
         target = ROOT / "src/mh100/cad/base.py"
-        original = target.read_text()
+        original = target.read_bytes()
         try:
-            target.write_text(original + "\n# transient test edit\n")
+            target.write_bytes(original + b"\n# transient test edit\n")
             r = S.check()
             assert r["stale"] is True
             assert any("base.py" in reason or "hash differs" in reason for reason in r["reasons"])
         finally:
-            target.write_text(original)
+            target.write_bytes(original)
 
     def test_missing_manifest_is_stale(self, tmp_path, monkeypatch):
         monkeypatch.setattr(S, "MANIFEST", tmp_path / "does_not_exist.json")

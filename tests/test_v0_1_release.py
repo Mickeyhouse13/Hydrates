@@ -56,7 +56,7 @@ def test_package_readme_is_written_and_names_every_excluded_part(report):
     import pathlib
     readme = pathlib.Path(report["outputs"]["category_tree"]) / "README.md"
     assert readme.exists()
-    text = readme.read_text()
+    text = readme.read_text(encoding="utf-8")
     assert "approved printable parts" in text
     for name in report["excluded_mesh_fail_parts"]:
         assert name in text

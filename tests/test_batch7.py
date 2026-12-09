@@ -116,7 +116,7 @@ def test_viewer_build_embeds_valid_json_and_references_the_glb(tmp_path):
     glb_stub = tmp_path / "stub.glb"
     glb_stub.write_bytes(b"glTF-stub")
     out = V.build(glb_path=glb_stub, out=tmp_path / "viewer.html")
-    html = out.read_text()
+    html = out.read_text(encoding="utf-8")
     assert "stub.glb" in html
     for name in ("SUBSYSTEM_COLOR", "STATUS_COLOR", "PROVENANCE_COLOR", "EXPLODE_MM"):
         m = re.search(name + r" = (\{.*?\});", html, re.S)
@@ -126,7 +126,7 @@ def test_viewer_build_embeds_valid_json_and_references_the_glb(tmp_path):
 
 @pytest.mark.skipif(not (ROOT / "outputs" / "renderings" / "MH100_RevA_viewer.html").exists(), reason="renderings not generated")
 def test_committed_viewer_references_committed_glb():
-    html = (ROOT / "outputs" / "renderings" / "MH100_RevA_viewer.html").read_text()
+    html = (ROOT / "outputs" / "renderings" / "MH100_RevA_viewer.html").read_text(encoding="utf-8")
     m = re.search(r'GLB_PATH = "(.*?)"', html)
     assert m and (ROOT / "outputs" / "renderings" / m.group(1)).exists()
 
@@ -139,7 +139,7 @@ def test_viewer_is_self_contained_no_cdn(tmp_path):
     glb_stub = tmp_path / "stub.glb"
     glb_stub.write_bytes(b"glTF-stub")
     out = V.build(glb_path=glb_stub, out=tmp_path / "viewer.html")
-    html = out.read_text()
+    html = out.read_text(encoding="utf-8")
     for banned in ("unpkg.com", "cdn.", "jsdelivr", "http://", "https://"):
         assert banned not in html, f"found a remote reference ({banned!r}) in a viewer meant to be self-contained"
     m = re.search(r'"imports":\s*\{\s*"three":\s*"(.*?)".*?"three/addons/":\s*"(.*?)"', html, re.S)
@@ -153,7 +153,7 @@ def test_viewer_is_self_contained_no_cdn(tmp_path):
 
 def test_vendored_three_matches_the_importmap_version():
     from mh100.viz import viewer as V
-    version = (V.VENDOR_THREE / "VERSION").read_text().strip()
+    version = (V.VENDOR_THREE / "VERSION").read_text(encoding="utf-8").strip()
     assert version in V.TEMPLATE  # the importmap comment/version string, kept in sync by hand -- this test notices drift
 
 

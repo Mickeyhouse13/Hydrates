@@ -5,7 +5,7 @@ from pathlib import Path
 from scripts.qualification_evidence_gate import evaluate, GATES
 
 def template():
-    return json.loads(Path("docs/qualification/EVIDENCE_REGISTER.json").read_text())
+    return json.loads(Path("docs/qualification/EVIDENCE_REGISTER.json").read_text(encoding="utf-8"))
 
 def test_unmeasured_project_is_fail_closed():
     result,errors=evaluate(template())

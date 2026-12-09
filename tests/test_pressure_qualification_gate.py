@@ -14,7 +14,7 @@ def test_enclosure_classification_states_dry_gas_housing_not_pressure_vessel():
 
 
 def test_all_eight_pb_blockers_quoted_verbatim_from_source_doc():
-    text = SOURCE_DOC.read_text()
+    text = SOURCE_DOC.read_text(encoding="utf-8")
     blockers = G.pressure_boundary_blockers()
     assert len(blockers) == 8
     for pb in blockers:
