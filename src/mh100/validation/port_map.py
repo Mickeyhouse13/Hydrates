@@ -192,6 +192,13 @@ def _table(head, rows):
     return "\n".join(out)
 
 
+def _mm(v):
+    """Whole-mm coordinate text. A centroid on a symmetry plane comes out of OCP as +/-1e-15 depending on the
+    platform, which ":.0f" renders as "0" or "-0" -- normalise so the generated doc is identical on Linux CI and Windows."""
+    s = f"{v:.0f}"
+    return "0" if s == "-0" else s
+
+
 def _port_map_md(parts):
     problems = verify(parts)
     power_y, sensor_y, sep, ok = emi_separation(parts)
@@ -199,7 +206,7 @@ def _port_map_md(parts):
     for port in REGISTRY:
         c = parts[port.parts[0]].wp.val().Center()
         rows.append([port.pid, port.function, ", ".join(port.parts), port.axis,
-                     f"({c.x:.0f},{c.y:.0f},{c.z:.0f})", port.line_id, port.domain,
+                     f"({_mm(c.x)},{_mm(c.y)},{_mm(c.z)})", port.line_id, port.domain,
                      "wetted" if port.wetted else "dry", port.status])
     body = []
     body.append("# MH-100 Rev A — Interface-Control Port Map (PRELIMINARY)")
@@ -396,8 +403,9 @@ def write():
     problems = verify(parts)
     if problems:
         raise SystemExit(f"port map does not match CAD geometry: {problems}")
-    (DOCS / "interface_control_port_map.md").write_text(_port_map_md(parts), encoding="utf-8")
-    (DOCS / "tec_electrical_topology.md").write_text(_electrical_md(parts), encoding="utf-8")
+    # newline="\n": the tests compare these byte-for-byte; without it Windows writes CRLF.
+    (DOCS / "interface_control_port_map.md").write_text(_port_map_md(parts), encoding="utf-8", newline="\n")
+    (DOCS / "tec_electrical_topology.md").write_text(_electrical_md(parts), encoding="utf-8", newline="\n")
     print("wrote docs/interface_control_port_map.md and docs/tec_electrical_topology.md")
     _, _, sep, ok = emi_separation(parts)
     print(f"EMI separation: {sep:.0f} mm, ok={ok}; {len(REGISTRY)} ports verified against geometry")

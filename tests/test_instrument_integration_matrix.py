@@ -79,7 +79,7 @@ def test_integration_architecture_doc_reflects_two_controller_candidates_not_one
     """REVISED 2026-11-17 (same day as the initial TC-720 identification): the doc must not overclaim a
     single resolved controller model -- it must name both real candidates (TC-720 and the TC-24-25 family)
     and the address-99 evidence that keeps this from settling on the TC-720 alone."""
-    text = (M.ROOT / "docs" / "integration_architecture.md").read_text()
+    text = (M.ROOT / "docs" / "integration_architecture.md").read_text(encoding="utf-8")
     assert "TC-720" in text
     assert "TC-24-25" in text
     assert "IDENTIFIED" in text and "2026-11-16" in text

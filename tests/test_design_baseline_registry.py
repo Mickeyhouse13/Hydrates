@@ -4,8 +4,8 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 def test_active_v0_print_package_has_one_unambiguous_config():
-    doc=json.loads((ROOT/"docs/design_baselines.json").read_text())
-    actual=json.loads((ROOT/"outputs/prototype_v0_2/BAMBU_HANDOFF/MANIFEST_V0.2.json").read_text())
+    doc=json.loads((ROOT/"docs/design_baselines.json").read_text(encoding="utf-8"))
+    actual=json.loads((ROOT/"outputs/prototype_v0_2/BAMBU_HANDOFF/MANIFEST_V0.2.json").read_text(encoding="utf-8"))
     assert doc["v0_2_nonfunctional_print_mockup"]["config"]==actual["config"]
     assert actual["n_universal_stl_files"]==doc["v0_2_nonfunctional_print_mockup"]["universal_stl_parts"]
     assert doc["v0_2_nonfunctional_print_mockup"]["physical_print_released"] is False

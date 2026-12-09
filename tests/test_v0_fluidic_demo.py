@@ -57,4 +57,4 @@ def test_markdown_renders_all_sections_and_the_no_pump_rationale():
 def test_write_fluidic_demo(tmp_path):
     out = D.write_fluidic_demo(out=tmp_path / "demo.md")
     assert out.exists()
-    assert "fluidic + imaging demonstration" in out.read_text()
+    assert "fluidic + imaging demonstration" in out.read_text(encoding="utf-8")

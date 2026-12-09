@@ -284,7 +284,7 @@ class TestDocMatchesGenerator:
         from mh100.calculations.reactor_hydro import _md, _DOC
         expected = _md()
         assert _DOC.exists(), f"Doc not found at {_DOC}"
-        actual = _DOC.read_text()
+        actual = _DOC.read_text(encoding="utf-8")
         assert actual == expected, (
             "docs/reactor_hydrodynamics.md is stale — regenerate with:\n"
             "  python -m mh100.calculations.reactor_hydro"

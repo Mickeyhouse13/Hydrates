@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_revb_export_manifest_fingerprint_matches_current_source():
     path = ROOT / "outputs/revb/stage/STAGE_MANIFEST.json"
-    manifest = json.loads(path.read_text())
+    manifest = json.loads(path.read_text(encoding="utf-8"))
     digest = hashlib.sha256()
     for rel in manifest["sources"]:
         digest.update(rel.encode("utf-8"))
@@ -20,7 +20,7 @@ def test_revb_export_manifest_fingerprint_matches_current_source():
 
 def test_revb_export_manifest_material_and_parts():
     root = ROOT / "outputs/revb/stage"
-    man = json.loads((root / "STAGE_MANIFEST.json").read_text())
+    man = json.loads((root / "STAGE_MANIFEST.json").read_text(encoding="utf-8"))
     assert man["n_parts"] == 22
     glass = next(p for p in man["parts"] if p["name"] == "glass_capillary")
     assert glass["material"] == "borosilicate"
