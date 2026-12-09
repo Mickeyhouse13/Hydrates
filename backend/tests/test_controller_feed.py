@@ -5,6 +5,7 @@ import asyncio
 import io
 import pathlib
 import sys
+import time
 import zipfile
 
 import pytest
@@ -94,6 +95,17 @@ def test_instrument_description_follows_the_connection(tmp_path):
     assert info["connected"] and info["port"] == "COM4" and info["details"]["Setpoint source"] == "Analog"
     f.close()
     assert instrument_descriptions(tmp_path)["flow"]["connected"] is False
+
+
+def test_a_controller_that_stopped_without_closing_is_not_connected(tmp_path):
+    """A killed controller leaves "connected": true behind; once its feed goes quiet the instrument is not connected."""
+    f = feed.Feed(tmp_path / "pump.csv", feed.pump_row)
+    f.describe(identity="PHD ULTRA SIM", port="SIM")
+    f.write(PUMP)
+    fresh = instrument_descriptions(tmp_path)["pump"]
+    assert fresh["connected"] and fresh["simulated"] and not fresh["stale"]
+    later = instrument_descriptions(tmp_path, now=time.time() + 60)["pump"]
+    assert later["connected"] is False and later["stale"] and later["simulated"]
 
 
 @pytest.mark.asyncio

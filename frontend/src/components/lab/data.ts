@@ -11,7 +11,10 @@ export interface LabHistory {
   latest: Record<string, Reading | undefined>;
   last_valid: Record<string, { value: number; collected_unix_s: number | null } | undefined>;
 }
-export interface Instrument { connected?: boolean; identity?: string; port?: string; details?: Record<string, string> }
+/** connected is false once the controller's feed has gone quiet (stale); simulated = the controller's simulated instrument. */
+export interface Instrument {
+  connected?: boolean; identity?: string; port?: string; details?: Record<string, string>; simulated?: boolean; stale?: boolean;
+}
 export type Instruments = Record<'temperature' | 'pump' | 'flow', Instrument | undefined>;
 
 const WINDOW_KEY = 'mh100.labWindow';

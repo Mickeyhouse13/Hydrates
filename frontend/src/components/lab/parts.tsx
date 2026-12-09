@@ -42,9 +42,12 @@ export function DeviceCard({ title, instrument, stale, rows, linkText, page, chi
     <Card withBorder radius="md" p="md" h="100%">
       <Group justify="space-between" wrap="nowrap">
         <Title order={4}>{title}</Title>
-        <Badge color={connected ? 'green' : instrument?.connected ? 'orange' : 'gray'} variant="light">
-          {connected ? 'Connected' : instrument?.connected ? 'Stale' : 'Not connected'}
-        </Badge>
+        <Group gap={4} wrap="nowrap">
+          {instrument?.simulated && <Badge color="violet" variant="light" data-testid="device-simulated">Simulated</Badge>}
+          <Badge color={connected ? 'green' : instrument?.connected ? 'orange' : 'gray'} variant="light">
+            {connected ? 'Connected' : instrument?.connected ? 'Stale' : 'Not connected'}
+          </Badge>
+        </Group>
       </Group>
       <Text size="sm" c="dimmed" mb="sm">{[instrument?.identity, instrument?.port].filter(Boolean).join(' · ') || 'No identity reported'}</Text>
       {children}

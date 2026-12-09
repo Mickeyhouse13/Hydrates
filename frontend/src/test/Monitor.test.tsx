@@ -109,7 +109,7 @@ describe('Overview with no live source', () => {
       latest: { te_control_temp_c: ok(4.5), te_setpoint_c: ok(4), pump_rate_h2o_ul_min: ok(12.5), bronkhorst_water_mass_flow: ok(0.731) }, last_valid: {} };
     const calls = stub({ '/api/lab-runs/active': () => ({ body: { run: null } }), '/api/instruments': () => ({ body: { mode: 'LIVE', instruments: [] } }),
       '/api/lab/history': () => ({ body: history }),
-      '/api/lab/instruments': () => ({ body: { instruments: { temperature: { connected: true }, pump: { connected: true }, flow: { connected: false } } } }) });
+      '/api/lab/instruments': () => ({ body: { instruments: { temperature: { connected: true }, pump: { connected: true, simulated: true }, flow: { connected: false } } } }) });
     const lab: SourceData = {
       ...noSource, status: 'receiving', mode: 'LAB_CONTROLLER', revision: 1, lastArrivalMs: Date.now(),
       active: { revision: 1, created_utc: '', activated_utc: '', mode: 'LAB_CONTROLLER', n_samples: 0,
@@ -126,7 +126,7 @@ describe('Overview with no live source', () => {
     expect(cold).not.toHaveTextContent(/rail/i);
     expect(screen.getByTestId('lab-ov-rate')).toHaveTextContent('12.5');
     expect(screen.getByTestId('lab-ov-flow')).toHaveTextContent('0.731');
-    expect(screen.getByTestId('lab-overview-connected')).toHaveTextContent('2 of 3 instruments connected');
+    expect(screen.getByTestId('lab-overview-connected')).toHaveTextContent('2 of 3 instruments connected (1 simulated)');
     expect(calls.some((c) => c.includes('/api/lab/history?seconds=300'))).toBe(true);
   });
 

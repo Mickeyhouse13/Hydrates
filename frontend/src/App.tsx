@@ -29,6 +29,7 @@ import { StageFiles } from './pages/StageFiles';
 import { FormationKinetics } from './pages/FormationKinetics';
 import { ReactorMap } from './pages/ReactorMap';
 import { PTTrajectory } from './pages/PTTrajectory';
+import { NotFound } from './pages/NotFound';
 import { EmbeddedShell } from './components/lab/EmbeddedShell';
 import { LabHydrodynamics } from './components/lab/LabHydrodynamics';
 import { LabThermal } from './components/lab/LabThermal';
@@ -89,6 +90,7 @@ export default function App() {
             <Route path="/stage" element={<StageFiles />} />
             <Route path="/setup" element={<InstrumentSetup mode={mode} source={source} transport={transport} />} />
             <Route path="/status" element={<SystemStatus />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
       </BrowserRouter>
