@@ -263,3 +263,19 @@ async def test_a_simulated_run_is_labelled_and_never_mixed_into_a_lab_comparison
     out = {r["analysis_id"]: r for r in csv.DictReader(io.StringIO(text))}
     assert out[str(asim["id"])]["source_mode"] == "SIMULATION" and out[str(asim["id"])]["plotted"] == "yes"
     assert out[str(ai["id"])]["source_mode"] == "CSV_IMPORT" and out[str(ai["id"])]["plotted"] == "no" and "not the selected source" in out[str(ai["id"])]["exclusion_reason"]
+
+
+def test_subcooling_uses_the_runs_own_gas_and_never_another_gas_curve():
+    from mh100_app import front_conditions as fc
+    ps = [(26.5, 2.0), (26.5, 2.2)]                       # 370 psi gauge is about 26.5 bar absolute; rail at ~2 degC
+    co2 = fc.subcooling(ps, "absolute", "CO2")
+    ch4 = fc.subcooling(ps, "absolute", "CH4")
+    assert co2["available"] and co2["gas"] == "CO2" and "CO2 + water" in co2["equilibrium_reference"]
+    assert co2["t_eq_c_mean"] == pytest.approx(physics.t_eq_c(26.5, "CO2"))
+    assert 5.5 < co2["t_eq_c_mean"] < 7.0 and co2["rail"]["mean_k"] == pytest.approx(co2["t_eq_c_mean"] - 2.1)
+    # the methane curve starts at 28 bar, so a methane run at 26.5 bar gets no equilibrium reference at all
+    assert not ch4["available"] and "returns no temperature at 26.50 bar" in ch4["reasons"][0]
+    n2 = fc.subcooling(ps, "absolute", "N2")
+    assert not n2["available"] and "no hydrate equilibrium curve for N2" in n2["reasons"][0]
+    old = fc.subcooling([(50.0, 2.0)], "absolute", None)          # a run that recorded no gas keeps the methane default it always had
+    assert old["available"] and old["gas"] == "CH4" and old["t_eq_c_mean"] == pytest.approx(physics.t_eq_c(50.0))

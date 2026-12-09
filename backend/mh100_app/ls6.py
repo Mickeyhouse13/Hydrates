@@ -14,6 +14,13 @@ against LabSpec's own TXT export of the same acquisitions (identical axes and in
 * Scans: the positions are an N-value float32 array whose axis is named X, Y or Z.
 * Text: "Acquired\\0dd.mm.yyyy hh:mm:ss" (local time) is the acquisition start; "Full time(mm:ss)" is preceded by the
   scan's total duration "mm:ss".
+* Stage position: a `namm` record holding "X (µm)", "Y (µm)" or "Z (µm)" is followed by a `Ûal}` record whose value is
+  the stage coordinate as a float64 (µm), where the spectrum was taken. Checked against Z offsets named in file names.
+* Settings (LabSpec's Acquisition options and Instrument setup): `namm` (name) and `Ûal}` (value) records. Under
+  Acquisition options the value record comes first, then the name; under Instrument setup the name comes first, then
+  the value, then a `pos` record with its number. A value or name of up to 7 characters is held in the record itself;
+  a longer one is a reference (3 address bytes, 0, length + 1, 0 0 0) to a string stored in a later data block.
+  Checked against LabSpec's panels on this instrument and over 223 saved files.
 * Camera image (.l6v): X and Y axes (µm) of W and H values, and W × H pixels of 4 bytes, blue-green-red-unused.
 
 Anything that does not fit raises LS6Unreadable with the reason; nothing is ever returned half-decoded."""
@@ -147,11 +154,110 @@ def _spectral(f: _File) -> tuple[np.ndarray, str | None, int, np.ndarray]:
     return best
 
 
-def _metadata(b: bytes) -> dict:
+_STAGE_NAMES = {b"X (\xb5m)": "x", b"Y (\xb5m)": "y", b"Z (\xb5m)": "z"}
+
+
+def _stage_um(f: _File) -> dict | None:
+    """Where the stage was, {"x", "y", "z"} in µm (any it records), or None."""
+    out: dict[str, float] = {}
+    keys = [int(q) for q in f.keys]
+    for k, q in enumerate(keys):
+        if f.tag(q) != b"namm":
+            continue
+        axis = _STAGE_NAMES.get(f.b[q + 8:q + 16].split(b"\0", 1)[0])
+        if axis is None or axis in out:
+            continue
+        nxt = next((r for r in keys[k + 1:k + 4] if f.tag(r) == b"\xdbal}"), None)
+        if nxt is not None:
+            v = float(np.frombuffer(f.b, "<f8", 1, nxt + 8)[0])
+            if np.isfinite(v) and abs(v) < 1e6:
+                out[axis] = v
+    return out or None
+
+
+# LabSpec's setting name -> (key, how to read it). Only these are returned; anything else in the file is ignored.
+SETTINGS = {
+    "Objective": ("objective", str), "Grating": ("grating", str), "ND Filter": ("nd_filter", str), "Laser": ("laser", str),
+    "Hole": ("hole_um", float), "Range": ("spectrometer_range", str), "Detector": ("detector", str),
+    "Range (cm-\xb9)": ("range_cm1", str), "Windows": ("windows", int), "Acq. time (s)": ("acq_time_s", float),
+    "Accumulations": ("accumulations", int), "Spike filter": ("spike_filter", str), "Dark correction": ("dark_correction", str),
+    "ICS correction": ("ics_correction", str), "DeNoise": ("denoise", str), "Readout mode": ("readout_mode", str),
+    "Binning": ("binning", int), "Detector temperature (\xb0C)": ("detector_temperature_c", float),
+}
+
+
+def _ref_len(v: bytes) -> int | None:
+    """Length of the string a value refers to, if the value is a reference."""
+    if v[3] == 0 and v[5:8] == b"\0\0\0" and 2 <= v[4] <= 120 and v[:3] != b"\0\0\0":
+        return v[4] - 1
+    return None
+
+
+def _inline_text(v: bytes) -> str | None:
+    s = v.split(b"\0", 1)[0]
+    if s and all(32 <= c < 127 or c in (0xB0, 0xB5, 0xB9) for c in s) and not v[len(s):].strip(b"\0"):
+        return s.decode("latin-1")
+    return None
+
+
+def _inline_number(v: bytes) -> float | int | None:
+    d = float(np.frombuffer(v, "<f8")[0])
+    if np.isfinite(d) and 1e-200 < abs(d) < 1e12:
+        return d
+    i = int(np.frombuffer(v, "<i8")[0])
+    return i if 0 <= i < 10 ** 6 else None
+
+
+def _settings(f: _File) -> dict | None:
+    """LabSpec's acquisition and instrument settings saved in the file, as {key: value} for the names in SETTINGS."""
+    keys = [int(q) for q in f.keys]
+    tags = [f.tag(q) for q in keys]
+    resolved: list = [None] * len(keys)
+    pending: list[tuple[int, int]] = []                 # (record, length of the string it refers to)
+    for k, q in enumerate(keys):
+        v = f.b[q + 8:q + 16]
+        if tags[k] in (b"namm", b"\xdbal}"):
+            n = _ref_len(v)
+            if n is not None:
+                pending.append((k, n))
+            else:
+                resolved[k] = _inline_text(v)
+                if resolved[k] is None and tags[k] == b"\xdbal}":
+                    resolved[k] = _inline_number(v)
+        end = (keys[k + 1] if k + 1 < len(keys) else len(f.b)) - 8
+        data = f.b[q + 16:end]
+        if pending and 0 < len(data) < 400:            # strings pooled after a record fill the references waiting for them
+            for s in data.split(b"\0"):
+                j = next((j for j, (_, n) in enumerate(pending) if s and n == len(s)), None)
+                if j is not None:
+                    resolved[pending.pop(j)[0]] = s.decode("latin-1")
+    out: dict = {}
+    for k in range(len(keys)):
+        spec = SETTINGS.get(resolved[k]) if tags[k] == b"namm" and isinstance(resolved[k], str) else None
+        if spec is None or spec[0] in out:
+            continue
+        if k + 2 < len(keys) and tags[k + 1] == b"\xdbal}" and tags[k + 2] == b"pos\x08":
+            v = resolved[k + 1]                          # Instrument setup: name, value, number
+        elif k > 0 and tags[k - 1] == b"\xdbal}":
+            v = resolved[k - 1]                          # Acquisition options: value, name
+        else:
+            continue
+        key, kind = spec
+        try:
+            if v is None:
+                continue
+            out[key] = round(float(v), 3) if kind is float else int(v) if kind is int else str(v).strip()
+        except (TypeError, ValueError):
+            continue
+    return out or None
+
+
+def _metadata(b: bytes, f: _File | None = None) -> dict:
     acquired = _acquired(b)
     return {"acquired_local": acquired.isoformat() if acquired else None,
             "acquired_unix_s": acquired.timestamp() if acquired else None,
-            "full_time_s": _full_time_s(b)}
+            "full_time_s": _full_time_s(b), "stage_um": _stage_um(f) if f is not None else None,
+            "settings": _settings(f) if f is not None else None}
 
 
 def read_spectra(raw: bytes, file_mtime_unix_s: float | None = None) -> dict:
@@ -163,7 +269,7 @@ def read_spectra(raw: bytes, file_mtime_unix_s: float | None = None) -> dict:
     if x_unit is not None and _unit(x_unit) != "cm-1":
         raise LS6Unreadable(f"the spectral axis is in {x_unit}, not Raman shift in cm-1 (set LabSpec's x unit to cm-1)")
     n, m = Y.shape
-    meta = _metadata(raw)
+    meta = _metadata(raw, f)
     positions, axis, pos_unit = [None] * n, None, None
     if n > 1:
         for rec, start, length in f.blocks:

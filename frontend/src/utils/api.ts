@@ -1,3 +1,4 @@
+import type { GasInfo } from '../types';
 /** API client for the MH-100 backend. */
 
 const BASE = import.meta.env.VITE_API_URL || '';
@@ -17,6 +18,19 @@ export async function post<T>(path: string, body?: unknown): Promise<T> {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+}
+
+/** POST that, on failure, throws the server's own message ({"error": ...}) rather than the bare status. */
+export async function postChecked<T>(path: string, body?: unknown, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
+  const r = await fetch(`${BASE}${path}`, {
+    method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) {
+    let msg = `${r.status} ${r.statusText}`;
+    try { const j = await r.json(); if (j && typeof j.error === 'string') msg = j.error; } catch { /* not JSON */ }
+    throw new Error(msg);
+  }
   return r.json();
 }
 
@@ -43,7 +57,8 @@ export function csvExportUrl(eid: string): string {
 // ---------------------------------------------------------------------------
 
 export const protocolApi = {
-  listTemplates: () => get<{ templates: unknown[] }>('/api/protocols/templates'),
+  listTemplates: (gas?: string) => get<{ templates: unknown[] }>('/api/protocols/templates', gas ? { gas } : undefined),
+  gases: () => get<{ gases: GasInfo[] }>('/api/protocols/gases'),
   previewTemplate: (id: string, params: Record<string, string | number>) =>
     get<unknown>(`/api/protocols/templates/${id}`, params),
   chenPressures: () => get<{ pressures_bar: number[] }>('/api/protocols/pressures/chen2017'),

@@ -352,7 +352,34 @@ async def create_lab_run(body: dict = Body(...)):
     meta = {"gas": str(body.get("gas") or "").strip(), "liquid": str(body.get("liquid") or "").strip(),
             "capillary": body.get("capillary") if isinstance(body.get("capillary"), dict) else {},
             "operator": str(body.get("operator") or "").strip()}
-    params = {k: v for k, v in (body.get("params") or {}).items()}
+    wl = body.get("water_length_mm")
+    if wl not in (None, ""):
+        try:
+            wl = float(wl)
+        except (TypeError, ValueError):
+            wl = -1.0
+        if not 0 < wl <= 5000:
+            return _err("water_length_invalid", "The water-filled length must be a number of mm between 0 and 5000.", 422)
+        meta["water_length_mm"] = wl            # with the inner diameter, gives the water volume and wetted wall area
+    reg_id = str(meta["capillary"].get("registry_id") or "").strip()
+    if reg_id:                                   # a registered capillary: record its coating as it is today
+        from .capillaries import snapshot
+        snap = snapshot(reg_id)
+        if snap is None:
+            return _err("capillary_unknown", f"No registered capillary called {reg_id}. Register it first.", 422)
+        meta["capillary"] = snap
+    params = {k: v for k, v in (body.get("params") or {}).items() if k != "gas"}
+    # Guest gas: picks the equilibrium curve the template targets use. Unknown gases are refused; a run that names
+    # no gas keeps the old CH4 behaviour and says so.
+    from mh100.calculations.equilibrium import gas_key
+    if meta["gas"]:
+        gk = gas_key(meta["gas"])
+        if gk is None:
+            return _err("gas_unknown", f"No hydrate equilibrium curve for gas {meta['gas']!r}. Choose CO2 or CH4.", 422)
+    else:
+        gk = "CH4"
+        meta["gas_assumed"] = True
+    meta["gas_key"] = gk
     # Stage revision: the exact Rev B file set this run used, frozen into the run record at creation.
     want_stage = body.get("stage_revision") or None
     if meta["capillary"].get("kind") == "stage" and not want_stage:
@@ -374,14 +401,14 @@ async def create_lab_run(body: dict = Body(...)):
         if active["config"]["mode"] == "SIMULATION" and _b().mode != Mode.SIMULATION:
             return _err("source_invalid", "The active simulation source is not usable in this application mode.", 409)
         try:
-            template = defs.build(template_id, **params)
+            template = defs.build(template_id, gas=gk, **params)
         except (ValueError, TypeError) as e:
             return _err("template_invalid", str(e), 422)
 
         run_id = str(uuid.uuid4())[:8]
         run = rn.ProtocolRun(template, run_id=run_id)
         snap_state = run.to_dict()
-        template_snapshot = {"template": snap_state["template"], "params": params, "steps": snap_state["steps"]}
+        template_snapshot = {"template": snap_state["template"], "params": params, "gas": gk, "steps": snap_state["steps"]}
         cfg = active["config"]
         instruments = instrument_descriptions(bridge_folder()) if active["mode"] == "LAB_CONTROLLER" else None
         source_snapshot = {**({"instruments": instruments} if instruments is not None else {}),

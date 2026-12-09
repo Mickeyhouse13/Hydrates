@@ -257,6 +257,7 @@ def _save_to_run(ctx: dict, raw: bytes, parsed: dict, path: pathlib.Path, mtime:
             "sample_location": where,
             "labspec": {"format": parsed["format"], "layout": parsed["layout"], "file": str(path), "base_name": path.stem,
                         "file_written_utc": written_iso,
+                        "stage_um": (parsed.get("meta") or {}).get("stage_um") if n == 1 else None,
                         "scan": None if n == 1 else {"index": i, "count": n, "position": sp["position"], "position_unit": pos_unit,
                                                      "axis": parsed.get("position_axis"), "scan_id": sha[:16]}},
             "import": {"filename": ei.clean_name(path.name), "sha256": sha, "size_bytes": len(raw),

@@ -29,6 +29,11 @@ Equilibrium temperatures:
   kind of value (published vs model-derived vs interpolated) was used, so templates
   never blur the distinction the design basis requires.
 
+Guest gas: B, C and D take gas="CH4" | "CO2". CO2 uses the cached Klauda-Sandler CO2 + water curve
+(equilibrium.co2_curve, 15-44.5 bar abs, MODEL ONLY) and CO2-specific Raman checks (O-H bonded ratio with
+the CO2 Fermi dyad). Protocol A replicates Chen's CH4 table and stays CH4-only. A gas never silently falls
+back to another gas's curve.
+
 Dissociation / growth targets follow the published protocol exactly:
   dissociation target = T_eq + 1 K
   growth target        = T_eq - subcooling_k
@@ -51,6 +56,41 @@ TRANSFORMATION_K = 273.65          # Chen Sec. 2.2: ice -> hydrate transformatio
 DISSOCIATION_OFFSET_K = 1.0        # T_eq + 1 K
 CHEN_PRESSURE_POINTS_BAR = (30.0, 39.6, 49.5, 60.8, 71.5, 80.9)   # Table 1, exact
 DEFAULT_SUBCOOLING_K = 3.0
+DEFAULT_PRESSURE_BAR = {"CH4": {"A": 60.8, "B": 50.0, "C": 50.0, "D": 60.8},
+                        "CO2": {"B": 26.5, "C": 26.5, "D": 26.5}}       # 26.5 bar abs = 370 psig, the CO2 runs' pressure
+
+# What each gas changes in the step text. CH4 strings are the original wording, unchanged.
+GAS_TEXT = {
+    "CH4": {
+        "name": "CH4", "long": "methane",
+        "model": "Repository Klauda-Sandler model (mh100.calculations.equilibrium.primary_model)",
+        "raman_basis": "imaging.raman classification at the 2904 cm-1 large-cavity band",
+        "raman_classify": "imaging.raman.classify(): 2904 cm-1 large-cavity band discriminates hydrate from gas/liquid; 2915/2916 cm-1 bands are only 1 cm-1 apart and do not discriminate alone.",
+        "raman_obs": "Raman spectrum showing the 2904 cm-1 large-cavity band above the noise floor.",
+        "reference_table": "the Chen 2017 Table 1 point nearest this pressure",
+        "reference_short": "the Chen 2017 reference table",
+    },
+    "CO2": {
+        "name": "CO2", "long": "carbon dioxide",
+        "model": "Repository CO2 + water curve (mh100.calculations.equilibrium.co2_curve, Klauda-Sandler via P2F, MODEL ONLY)",
+        "raman_basis": ("the Raman onset method (raman-onset-v1): a persistent rise of the O-H bonded ratio (I~3150 / I~3400 cm-1), "
+                        "corroborated by the CO2 Fermi dyad (~1276 / ~1381 cm-1) moving from the gas to the aqueous/hydrate position; "
+                        "the dyad alone cannot tell dissolved CO2 from hydrate"),
+        "raman_classify": ("O-H bonded ratio (I~3150 / I~3400 cm-1) rising past the location's baseline, with the CO2 Fermi dyad "
+                           "(~1276 / ~1381 cm-1) in the aqueous/hydrate position; dissolved CO2 alone moves the dyad the same way, "
+                           "so the O-H change is required."),
+        "raman_obs": "O-H bonded ratio persistently above baseline, with the CO2 dyad in the aqueous/hydrate position.",
+        "reference_table": "the Boettger 2016 CO2 + water measurements nearest this pressure",
+        "reference_short": "the Boettger 2016 CO2 + water measurements",
+    },
+}
+
+
+def _gas(gas: str | None) -> str:
+    key = eq.gas_key(gas)
+    if key is None:
+        raise ValueError(f"unknown guest gas {gas!r}; choices: CH4, CO2")
+    return key
 
 REFERENCE = "Chen, Pinho & Hartman (2017), Lab Chip 17, 3051-3060, doi:10.1039/C7LC00645D"
 
@@ -102,13 +142,26 @@ class ProtocolTemplate:
     summary: str
     safety_note: str
     steps: tuple[ProtocolStep, ...]
+    gas: str = "CH4"
+    t_eq_source: str = ""
 
 
-def equilibrium_point(p_bar: float, *, published_only: bool) -> dict:
+def equilibrium_point(p_bar: float, *, published_only: bool, gas: str = "CH4") -> dict:
     """T_eq at p_bar [bar abs]. published_only=True uses ONLY Chen 2017 Table 1 (interpolated between
     the 6 published points, never extrapolated); published_only=False uses the repository's model
-    (Klauda-Sandler, primary_model()). Never an independently derived calculation."""
+    (Klauda-Sandler, primary_model()). Never an independently derived calculation.
+    gas="CO2" uses the cached CO2 + water curve (MODEL ONLY, 15-44.5 bar abs); there is no published-only CO2 path."""
     p_pa = round(p_bar * 1e5, 3)
+    if _gas(gas) == "CO2":
+        if published_only:
+            raise ValueError("No published CO2 table is used for templates; CO2 targets come from the CO2 model only")
+        lo, hi = eq.CO2_P_RANGE_BAR
+        if not lo <= p_bar <= hi:
+            raise ValueError(f"The CO2 hydrate curve covers {lo:g}-{hi:g} bar abs; {p_bar:g} bar is outside it "
+                             f"(above ~{hi:g} bar CO2 condenses to liquid at these temperatures, the Q2 point)")
+        t_k = eq.co2_curve().t_eq(p_pa)
+        return {"t_eq_k": t_k, "t_eq_c": t_k - WATER_FREEZE_K, "p_bar": p_bar,
+                "source": "CO2 model (Klauda-Sandler, unvalidated)", "kind": "estimated"}
     if published_only:
         table = eq.chen2017_measured()
         t_k = table.t_eq(p_pa)
@@ -136,7 +189,9 @@ def _target(t_c: float | None, p_bar: float | None, label: str, eqp: dict | None
 # Protocol A - Chen et al. (2017) reference method (HISTORICAL)
 # ---------------------------------------------------------------------------
 
-def protocol_a(pressure_bar: float = 60.8, subcooling_k: float = DEFAULT_SUBCOOLING_K) -> ProtocolTemplate:
+def protocol_a(pressure_bar: float = 60.8, subcooling_k: float = DEFAULT_SUBCOOLING_K, gas: str = "CH4") -> ProtocolTemplate:
+    if _gas(gas) != "CH4":
+        raise ValueError("Protocol A replicates the Chen 2017 CH4 points; use B, C or D for CO2")
     if pressure_bar not in CHEN_PRESSURE_POINTS_BAR:
         raise ValueError(f"Protocol A replicates only the published Table 1 pressures: {CHEN_PRESSURE_POINTS_BAR}")
     eqp = equilibrium_point(pressure_bar, published_only=True)
@@ -215,7 +270,7 @@ def protocol_a(pressure_bar: float = 60.8, subcooling_k: float = DEFAULT_SUBCOOL
     )
     return ProtocolTemplate(
         id="A", name="Chen et al. (2017) Reference Method", version="1.0", reference=REFERENCE,
-        historical_reference=True, validated_for_mh100=False,
+        historical_reference=True, validated_for_mh100=False, gas="CH4", t_eq_source=eqp["source"],
         summary=("Historical replication of the published temperature-stepping procedure on the ORIGINAL "
                  "silicon-Pyrex apparatus. Useful as a documented benchmark; its temperature sequence and "
                  "timings are not an approved MH-100 operating procedure."),
@@ -230,13 +285,16 @@ def protocol_a(pressure_bar: float = 60.8, subcooling_k: float = DEFAULT_SUBCOOL
 # Protocol B - MH-100 continuous-flow hydrate formation (ADAPTED)
 # ---------------------------------------------------------------------------
 
-def protocol_b(pressure_bar: float = 50.0, subcooling_k: float = DEFAULT_SUBCOOLING_K,
-               id_um: float = 100.0, l_cool_mm: float = 50.0) -> ProtocolTemplate:
-    eqp = equilibrium_point(pressure_bar, published_only=False)
+def protocol_b(pressure_bar: float | None = None, subcooling_k: float = DEFAULT_SUBCOOLING_K,
+               id_um: float = 100.0, l_cool_mm: float = 50.0, gas: str = "CH4") -> ProtocolTemplate:
+    g = _gas(gas)
+    gt = GAS_TEXT[g]
+    pressure_bar = DEFAULT_PRESSURE_BAR[g]["B"] if pressure_bar is None else pressure_bar
+    eqp = equilibrium_point(pressure_bar, published_only=False, gas=g)
     t_eq_c = eqp["t_eq_c"]
     growth_c = t_eq_c - subcooling_k
     apparatus = ("MH-100 microsystem: 100 um-ID fused-silica capillary, PEEK-supported cooling cartridge, "
-                 "custom inlet transition combining independently-supplied CH4 and H2O streams. Everything "
+                 f"custom inlet transition combining independently-supplied {gt['name']} and H2O streams. Everything "
                  "outside the microsystem (both ISCO 65DM pumps, BPR, WIKA A-10 transducers, cDAQ/LabVIEW) "
                  "is existing laboratory apparatus, used as-is.")
     steps = (
@@ -251,8 +309,8 @@ def protocol_b(pressure_bar: float = 50.0, subcooling_k: float = DEFAULT_SUBCOOL
             apparatus_note=apparatus,
         ),
         ProtocolStep(
-            id="b2_flow", title="Establish independent CH4/H2O flow and characterize regime",
-            purpose="Set CH4 and H2O flow rates and characterize the resulting two-phase flow regime in the capillary (do not assume the original chip's annular flow applies).",
+            id="b2_flow", title=f"Establish independent {gt['name']}/H2O flow and characterize regime",
+            purpose=f"Set {gt['name']} and H2O flow rates and characterize the resulting two-phase flow regime in the capillary (do not assume the original chip's annular flow applies).",
             scientific_basis="design/study.py Taylor-flow model (Ca, Re, Bretherton film); NOT the Chen annular-flow hydrodynamics -- the capillary has no integrated mixer.",
             target=None,
             measurement_requirements=("q_ch4_sccm", "q_h2o_ul_min", "p_up_bar", "t_rail_c"),
@@ -274,7 +332,7 @@ def protocol_b(pressure_bar: float = 50.0, subcooling_k: float = DEFAULT_SUBCOOL
         ProtocolStep(
             id="b4_nucleation", title="Monitor for hydrate nucleation",
             purpose="Detect the onset of hydrate formation in the capillary by optical change, confirmed by Raman.",
-            scientific_basis="imaging.analysis.detect_nucleation() baseline-deviation statistic; imaging.raman classification at the 2904 cm-1 large-cavity band.",
+            scientific_basis=f"imaging.analysis.detect_nucleation() baseline-deviation statistic; {gt['raman_basis']}.",
             target=None,
             measurement_requirements=("hydrate_status",),
             expected_observations="A detectable optical change at the gas-liquid interface, later corroborated (or not) by Raman.",
@@ -307,11 +365,11 @@ def protocol_b(pressure_bar: float = 50.0, subcooling_k: float = DEFAULT_SUBCOOL
     )
     return ProtocolTemplate(
         id="B", name="MH-100 Continuous-Flow Hydrate Formation", version="1.0", reference=REFERENCE,
-        historical_reference=False, validated_for_mh100=False,
+        historical_reference=False, validated_for_mh100=False, gas=g, t_eq_source=eqp["source"],
         summary=("The published method adapted to the 100 um-ID fused-silica capillary with independently "
-                  "supplied CH4/H2O streams. Hydrodynamics, residence time, and growth kinetics are treated "
+                  f"supplied {gt['name']}/H2O streams. Hydrodynamics, residence time, and growth kinetics are treated "
                   "as unknown for this geometry until characterized here, not assumed from Chen et al."),
-        safety_note=("Guided monitoring and data recording only. This protocol does not command CH4 injection, "
+        safety_note=(f"Guided monitoring and data recording only. This protocol does not command {gt['name']} injection, "
                      "pump start/stop, TEC cycling, or BPR actuation. All setpoint changes are made manually "
                      "by an operator under existing lab safety procedures."),
         steps=steps,
@@ -322,10 +380,13 @@ def protocol_b(pressure_bar: float = 50.0, subcooling_k: float = DEFAULT_SUBCOOL
 # Protocol C - Hydrate phase-equilibrium measurement
 # ---------------------------------------------------------------------------
 
-def protocol_c(pressure_bar: float = 50.0, n_replicates: int = 3) -> ProtocolTemplate:
+def protocol_c(pressure_bar: float | None = None, n_replicates: int = 3, gas: str = "CH4") -> ProtocolTemplate:
     if n_replicates < 3:
         raise ValueError("Chen et al. repeated each pressure point at least 3 times; use n_replicates >= 3")
-    eqp = equilibrium_model_hint = equilibrium_point(pressure_bar, published_only=False)
+    g = _gas(gas)
+    gt = GAS_TEXT[g]
+    pressure_bar = DEFAULT_PRESSURE_BAR[g]["C"] if pressure_bar is None else pressure_bar
+    eqp = equilibrium_model_hint = equilibrium_point(pressure_bar, published_only=False, gas=g)
     steps = [
         ProtocolStep(
             id="c1_pressure", title="Set and stabilize pressure",
@@ -339,7 +400,7 @@ def protocol_c(pressure_bar: float = 50.0, n_replicates: int = 3) -> ProtocolTem
         ProtocolStep(
             id="c2_approach", title="Approach the expected equilibrium temperature",
             purpose="Bring the fluid temperature near the model-predicted T_eq before fine adjustment.",
-            scientific_basis="Repository Klauda-Sandler model (mh100.calculations.equilibrium.primary_model) gives the starting estimate; it is a prediction, not the measurement being made.",
+            scientific_basis=f"{gt['model']} gives the starting estimate; it is a prediction, not the measurement being made.",
             target=_target(equilibrium_model_hint["t_eq_c"], pressure_bar, "model T_eq (starting point)", eqp),
             measurement_requirements=("t_rail_c", "t_fluid_est_c"),
             expected_observations="Hydrate neither clearly growing nor clearly dissociating.",
@@ -359,7 +420,7 @@ def protocol_c(pressure_bar: float = 50.0, n_replicates: int = 3) -> ProtocolTem
     steps.append(ProtocolStep(
         id="c4_analyze", title="Compute equilibrium temperature and uncertainty",
         purpose="Combine the replicate determinations into a mean T_eq(P) with an uncertainty estimate.",
-        scientific_basis="Standard deviation (or range) across replicates; compare against the Chen 2017 Table 1 point nearest this pressure and the repository's model prediction.",
+        scientific_basis=f"Standard deviation (or range) across replicates; compare against {gt['reference_table']} and the repository's model prediction.",
         target=None,
         measurement_requirements=(),
         expected_observations="A measured T_eq with uncertainty, alongside the model prediction and (where available) the nearest Chen 2017 table point, kept as three clearly labeled values.",
@@ -368,10 +429,10 @@ def protocol_c(pressure_bar: float = 50.0, n_replicates: int = 3) -> ProtocolTem
     ))
     return ProtocolTemplate(
         id="C", name="Hydrate Phase-Equilibrium Measurement", version="1.0", reference=REFERENCE,
-        historical_reference=False, validated_for_mh100=False,
+        historical_reference=False, validated_for_mh100=False, gas=g, t_eq_source=eqp["source"],
         summary=("Repeated-measurement determination of the hydrate phase-equilibrium temperature at a "
                   "chosen pressure, with uncertainty, compared against the repository's thermodynamic model "
-                  "and the Chen 2017 reference table. A CSMGem comparison step is included but deferred."),
+                  f"and {gt['reference_short']}. A CSMGem comparison step is included but deferred."),
         safety_note="Guided monitoring and data recording only. Pressure and temperature setpoints are set manually by an operator.",
         steps=tuple(steps),
     )
@@ -381,14 +442,17 @@ def protocol_c(pressure_bar: float = 50.0, n_replicates: int = 3) -> ProtocolTem
 # Protocol D - Hydrate growth and propagation measurement
 # ---------------------------------------------------------------------------
 
-def protocol_d(pressure_bar: float = 60.8, subcooling_k: float = DEFAULT_SUBCOOLING_K) -> ProtocolTemplate:
-    eqp = equilibrium_point(pressure_bar, published_only=False)
+def protocol_d(pressure_bar: float | None = None, subcooling_k: float = DEFAULT_SUBCOOLING_K, gas: str = "CH4") -> ProtocolTemplate:
+    g = _gas(gas)
+    gt = GAS_TEXT[g]
+    pressure_bar = DEFAULT_PRESSURE_BAR[g]["D"] if pressure_bar is None else pressure_bar
+    eqp = equilibrium_point(pressure_bar, published_only=False, gas=g)
     growth_c = eqp["t_eq_c"] - subcooling_k
     steps = (
         ProtocolStep(
             id="d1_conditions", title="Establish pressure and subcooling",
             purpose="Set the fixed pressure and subcooling at which growth/propagation will be measured.",
-            scientific_basis="Chen Fig. 8: propagation rate depends on subcooling and pressure, not CH4 flow rate.",
+            scientific_basis=f"Chen Fig. 8 (CH4): propagation rate depends on subcooling and pressure, not gas flow rate{'' if g == 'CH4' else '; assumed, not shown, for CO2'}.",
             target=_target(growth_c, pressure_bar, f"growth (T_eq - {subcooling_k:g} K)", eqp),
             measurement_requirements=("p_up_bar", "t_rail_c", "t_fluid_est_c"),
             expected_observations="Pressure and temperature both stable at target.",
@@ -397,10 +461,10 @@ def protocol_d(pressure_bar: float = 60.8, subcooling_k: float = DEFAULT_SUBCOOL
         ProtocolStep(
             id="d2_nucleate", title="Nucleate and confirm by Raman",
             purpose="Obtain a nucleation event and confirm hydrate (not just an optical artifact) via Raman before starting growth timing.",
-            scientific_basis="imaging.raman.classify(): 2904 cm-1 large-cavity band discriminates hydrate from gas/liquid; 2915/2916 cm-1 bands are only 1 cm-1 apart and do not discriminate alone.",
+            scientific_basis=gt["raman_classify"],
             target=None,
             measurement_requirements=("hydrate_status",),
-            expected_observations="Raman spectrum showing the 2904 cm-1 large-cavity band above the noise floor.",
+            expected_observations=gt["raman_obs"],
             required_evidence=(Evidence.RAMAN_CONFIRMATION, Evidence.MICROSCOPE_OBSERVATION, Evidence.OPERATOR_CONFIRMATION),
         ),
         ProtocolStep(
@@ -424,7 +488,7 @@ def protocol_d(pressure_bar: float = 60.8, subcooling_k: float = DEFAULT_SUBCOOL
         ProtocolStep(
             id="d5_correlate", title="Correlate velocity with pressure, subcooling, and flow",
             purpose="Record the run's conditions alongside the measured velocity for later cross-run comparison.",
-            scientific_basis="Chen Fig. 8 reports propagation vs subcooling and pressure as the primary correlation; CH4 flow rate is reported as not a primary driver in the original apparatus.",
+            scientific_basis="Chen Fig. 8 reports propagation vs subcooling and pressure as the primary correlation; the gas flow rate is reported as not a primary driver in the original (CH4) apparatus.",
             target=None,
             measurement_requirements=("p_up_bar", "t_fluid_est_c", "q_ch4_sccm", "q_h2o_ul_min"),
             expected_observations="A recorded (P, subcooling, velocity, flow) tuple for this run.",
@@ -442,7 +506,7 @@ def protocol_d(pressure_bar: float = 60.8, subcooling_k: float = DEFAULT_SUBCOOL
     )
     return ProtocolTemplate(
         id="D", name="Hydrate Growth and Propagation Measurement", version="1.0", reference=REFERENCE,
-        historical_reference=False, validated_for_mh100=False,
+        historical_reference=False, validated_for_mh100=False, gas=g, t_eq_source=eqp["source"],
         summary=("Time-resolved measurement of hydrate growth-front position, velocity, and morphology in "
                   "the MH-100 capillary, with Raman confirmation and correlation against pressure, "
                   "subcooling, and flow conditions."),
@@ -462,14 +526,35 @@ def build(template_id: str, **kwargs) -> ProtocolTemplate:
     return builder(**kwargs)
 
 
-def list_templates() -> list[dict]:
-    """Lightweight metadata for all four templates at default conditions (for a selector UI)."""
+def list_templates(gas: str = "CH4") -> list[dict]:
+    """Lightweight metadata for all four templates at the gas's default conditions (for a selector UI). A template
+    that does not apply to the gas is listed with available=False and the reason."""
+    g = _gas(gas)
     out = []
     for tid, builder in TEMPLATE_BUILDERS.items():
-        t = builder()
+        try:
+            t = builder(gas=g)
+        except ValueError as e:
+            out.append({"id": tid, "available": False, "reason": str(e), "gas": g})
+            continue
         out.append({
             "id": t.id, "name": t.name, "version": t.version, "reference": t.reference,
             "historical_reference": t.historical_reference, "validated_for_mh100": t.validated_for_mh100,
-            "summary": t.summary, "n_steps": len(t.steps),
+            "summary": t.summary, "n_steps": len(t.steps), "available": True, "gas": t.gas,
+            "default_pressure_bar": DEFAULT_PRESSURE_BAR[g].get(tid),
         })
     return out
+
+
+def gases() -> list[dict]:
+    """What each guest gas supports: pressure range, curve status, defaults, templates."""
+    ch4 = eq.primary_model()
+    return [
+        {"gas": "CH4", "name": "methane", "p_range_bar": [round(ch4.p_min / 1e5, 2), round(ch4.p_max / 1e5, 2)],
+         "curve": ch4.name, "validation": "Klauda-Sandler; Protocol A uses the Chen 2017 table",
+         "default_pressure_bar": DEFAULT_PRESSURE_BAR["CH4"]["B"], "templates": ["A", "B", "C", "D"],
+         "chen2017_pressures_bar": list(CHEN_PRESSURE_POINTS_BAR)},
+        {"gas": "CO2", "name": "carbon dioxide", "p_range_bar": list(eq.CO2_P_RANGE_BAR),
+         "curve": "Klauda-Sandler CO2 + water (cached)", "validation": eq.CO2_VALIDATION_STATUS,
+         "default_pressure_bar": DEFAULT_PRESSURE_BAR["CO2"]["B"], "templates": ["B", "C", "D"]},
+    ]
