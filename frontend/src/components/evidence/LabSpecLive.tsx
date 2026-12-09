@@ -20,6 +20,7 @@ export interface LabSpecStatus {
   state: 'not_configured' | 'off' | 'folder_missing' | 'watching'; folder: string | null; enabled: boolean; units_cm1_confirmed: boolean;
   watching_since_utc: string | null; last_scan_utc: string | null; scan_error: string | null; latest: LatestSummary | null;
   events: WatchEvent[]; saving_to: { run_id: string; name: string | null; status: string } | null;
+  source?: 'labspec_settings' | 'operator' | null; ls6_files?: { count: number; latest_name: string } | null;
 }
 interface Latest extends LatestSummary { x: number[]; y: number[] }
 
@@ -114,8 +115,15 @@ export function LabSpecLive({ onNewSaved }: { onNewSaved?: () => void }) {
       {unreachable && <Text size="xs" c="dimmed" mt={4}>The LabSpec watch status could not be read from the app server.</Text>}
       {status?.folder && (
         <Text size="xs" c="dimmed" mt={4} data-testid="labspec-folder-shown">
-          Folder: {status.folder}{status.watching_since_utc ? ` · new files since ${fmtTs(status.watching_since_utc)}` : ''}
+          Folder: {status.folder}{status.source === 'labspec_settings' ? " (LabSpec's Auto save folder, read from LabSpec's settings)" : ''}
+          {status.watching_since_utc ? ` · new files since ${fmtTs(status.watching_since_utc)}` : ''}
         </Text>
+      )}
+      {status?.ls6_files && (
+        <Alert color="orange" variant="light" mt={6} data-testid="labspec-ls6">
+          LabSpec is saving in LS6 format ({status.ls6_files.latest_name}), which this app cannot read. In LabSpec, open
+          Acquisition › Tags &amp; Auto Save and set <b>Data format</b> to <b>TXT</b>; the next acquisition then appears here.
+        </Alert>
       )}
       {status?.state === 'watching' && (
         <Text size="sm" mt={4} data-testid="labspec-target">

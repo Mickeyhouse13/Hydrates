@@ -13,10 +13,12 @@ Raman exports with Raman shift in cm-1; every record says so (units_assumed, uni
 from __future__ import annotations
 
 import asyncio
+import glob
 import json
 import logging
 import os
 import pathlib
+import re
 import time
 from datetime import datetime, timezone
 
@@ -35,10 +37,16 @@ MAX_DEPTH = 5                 # Data folder \ Project \ Sample \ Site \ file, pl
 MAX_EVENTS = 30
 UNITS_BASIS = "LabSpec watch folder: the operator confirmed it holds Raman exports with Raman shift in cm-1"
 RECORDING_STATES = ("running", "paused")
+AUTO_UNITS_BASIS = ("LabSpec watch folder, set up from LabSpec 6's own settings: LabSpec Raman exports, Raman shift taken as cm-1 "
+                    "(LabSpec's spectrometer unit on this instrument)")
+# LabSpec 6 keeps its Tags & Auto Save settings, the Auto save folder first, in this file. It is rewritten when LabSpec closes.
+LABSPEC_SETTINGS_GLOB = r"C:\Horiba\LabSpec_6*\Parameters\COMMON\OLLabSpec.bin"
+REDETECT_S = 30.0
+_PATH_RE = re.compile(r"[A-Za-z]:\\[^\x00-\x1f\"*?<>|]{1,259}")
 
 _data_dir: pathlib.Path | None = None
 _task: asyncio.Task | None = None
-_state: dict = {"last_scan_utc": None, "latest": None, "events": [], "scan_error": None}
+_state: dict = {"last_scan_utc": None, "latest": None, "events": [], "scan_error": None, "ls6": None}
 _pending: dict[str, tuple[float, int]] = {}      # path -> (mtime, size) seen on the previous scan, not yet read
 _counter = 0
 
@@ -63,7 +71,54 @@ def load_config() -> dict:
     except (OSError, ValueError):
         cfg = {}
     return {"folder": cfg.get("folder"), "enabled": bool(cfg.get("enabled")), "units_cm1_confirmed": bool(cfg.get("units_cm1_confirmed")),
-            "since_unix": cfg.get("since_unix"), "set_utc": cfg.get("set_utc")}
+            "since_unix": cfg.get("since_unix"), "set_utc": cfg.get("set_utc"), "source": cfg.get("source") or "operator",
+            "units_basis": cfg.get("units_basis") or UNITS_BASIS}
+
+
+def settings_file() -> pathlib.Path | None:
+    """LabSpec 6's settings file on this PC (newest install), or None. MH100_LABSPEC_SETTINGS overrides the location."""
+    override = os.environ.get("MH100_LABSPEC_SETTINGS")
+    if override:
+        return pathlib.Path(override) if pathlib.Path(override).is_file() else None
+    found = sorted(glob.glob(LABSPEC_SETTINGS_GLOB), key=lambda p: os.path.getmtime(p), reverse=True)
+    return pathlib.Path(found[0]) if found else None
+
+
+def detect_autosave_folder() -> dict | None:
+    """The Auto save folder LabSpec 6 last saved in its settings: the first folder path stored in OLLabSpec.bin (UTF-16)
+    that exists on this PC. Read-only. None if LabSpec or the folder is not found."""
+    f = settings_file()
+    if f is None:
+        return None
+    try:
+        with open(f, "rb") as fh:
+            head = fh.read(65536)
+        saved = os.path.getmtime(f)
+    except OSError:
+        return None
+    for m in _PATH_RE.finditer(head.decode("utf-16-le", errors="replace")):
+        cand = m.group(0).rstrip(" .\\")
+        if pathlib.Path(cand).is_dir():
+            return {"folder": cand, "settings_file": str(f), "settings_saved_utc": datetime.fromtimestamp(saved, timezone.utc).isoformat()}
+    return None
+
+
+def auto_configure() -> bool:
+    """Set the watch folder from LabSpec's own settings when the operator has not set one, and keep following LabSpec's
+    folder while the setting came from there. Returns True if the configuration changed."""
+    cfg = load_config()
+    if cfg["folder"] and cfg["source"] != "labspec_settings":
+        return False                                  # the operator chose a folder: never override it
+    if cfg["folder"] and not cfg["enabled"]:
+        return False
+    found = detect_autosave_folder()
+    if found is None or found["folder"] == cfg["folder"]:
+        return False
+    _save_config({"folder": found["folder"], "enabled": True, "units_cm1_confirmed": True, "units_basis": AUTO_UNITS_BASIS,
+                  "since_unix": time.time(), "set_utc": _now_iso(), "source": "labspec_settings", "settings_file": found["settings_file"]})
+    _pending.clear()
+    _event("config", f"Watching {found['folder']}, LabSpec's Auto save folder (read from LabSpec's settings).")
+    return True
 
 
 def _save_config(cfg: dict) -> None:
@@ -108,14 +163,16 @@ def _recording_run() -> dict | None:
     return None
 
 
-def _candidates(folder: pathlib.Path, since: float) -> list[tuple[pathlib.Path, float, int]]:
-    out = []
+def _candidates(folder: pathlib.Path, since: float) -> tuple[list[tuple[pathlib.Path, float, int]], list[pathlib.Path]]:
+    """New .txt exports, and new LabSpec .l6s files (LabSpec's own format, which this app cannot read)."""
+    out, ls6 = [], []
     base_depth = len(folder.parts)
     for root, dirs, files in os.walk(folder):
         if len(pathlib.Path(root).parts) - base_depth >= MAX_DEPTH:
             dirs[:] = []
         for name in files:
-            if not name.lower().endswith(".txt") or name.startswith((".", "~")):
+            low = name.lower()
+            if not low.endswith((".txt", ".l6s")) or name.startswith((".", "~")):
                 continue
             p = pathlib.Path(root) / name
             try:
@@ -123,11 +180,14 @@ def _candidates(folder: pathlib.Path, since: float) -> list[tuple[pathlib.Path, 
             except OSError:
                 continue
             if st.st_mtime >= since:
-                out.append((p, st.st_mtime, st.st_size))
-    return sorted(out, key=lambda t: t[1])
+                if low.endswith(".l6s"):
+                    ls6.append(p)
+                else:
+                    out.append((p, st.st_mtime, st.st_size))
+    return sorted(out, key=lambda t: t[1]), ls6
 
 
-def _save_to_run(ctx: dict, raw: bytes, parsed: dict, path: pathlib.Path, mtime: float, sha: str) -> list[str]:
+def _save_to_run(ctx: dict, raw: bytes, parsed: dict, path: pathlib.Path, mtime: float, sha: str, units_basis: str = UNITS_BASIS) -> list[str]:
     """One Raman evidence record per spectrum, the original file stored once beside them, unchanged."""
     eid = ctx["experiment_id"]
     root = pa._st()._exp_dir(eid) / "raman"
@@ -148,7 +208,7 @@ def _save_to_run(ctx: dict, raw: bytes, parsed: dict, path: pathlib.Path, mtime:
             "imported_unix_s": now.timestamp(), "capture_wall_unix_s": now.timestamp(), "imported_by": "labspec watch folder",
             "clock_basis": "labspec_file_written", "time_basis": "unaligned", "alignment": None,
             "n_points": parsed["n_points"], "x_unit": "cm-1", "y_unit": None, "delimiter": "tab",
-            "order": parsed["order"], "units_stated": False, "units_assumed": True, "units_basis": UNITS_BASIS,
+            "order": parsed["order"], "units_stated": False, "units_assumed": True, "units_basis": units_basis,
             "column_names": None, "instrument_metadata": None, "header_acquired_text": None,
             # shown in the review panel; the file does not state the position's unit
             "sample_location": None if n == 1 else f"LabSpec scan: spectrum {i} of {n}, position {sp['position']:g} (unit not stated in the file)",
@@ -186,7 +246,7 @@ def _handle(path: pathlib.Path, mtime: float, size: int, cfg: dict, ctx: dict | 
     elif not cfg["units_cm1_confirmed"]:
         _event("shown", f"{path.name}: shown live, not saved (confirm the folder's units first).", file=str(path))
     else:
-        ids = _save_to_run(ctx, raw, parsed, path, mtime, sha)
+        ids = _save_to_run(ctx, raw, parsed, path, mtime, sha, cfg["units_basis"])
         saved = {"run_id": ctx["run_id"], "run_name": ctx.get("name"), "evidence_ids": ids}
         what = f"{len(ids)} spectra" if len(ids) > 1 else "spectrum"
         _event("saved", f"{path.name}: {what} saved to run {ctx.get('name') or ctx['run_id']}.", file=str(path), run_id=ctx["run_id"])
@@ -212,11 +272,19 @@ def scan_once(run: dict | None | object = _LOOKUP) -> None:
     seen = _load_seen()
     changed = False
     try:
-        found = _candidates(pathlib.Path(cfg["folder"]), float(cfg["since_unix"] or time.time()))
+        found, ls6 = _candidates(pathlib.Path(cfg["folder"]), float(cfg["since_unix"] or time.time()))
         _state["scan_error"] = None
     except OSError as e:
         _state["scan_error"] = str(e)
         return
+    if ls6:
+        newest = max(ls6, key=lambda p: p.stat().st_mtime if p.exists() else 0)
+        if _state["ls6"] is None:
+            _event("format", f"{newest.name}: LabSpec is saving in LS6 format, which this app cannot read. In LabSpec, set "
+                   "Acquisition > Tags & Auto Save > Data format to TXT.", file=str(newest), code="ls6_format")
+        _state["ls6"] = {"count": len(ls6), "latest_name": newest.name}
+    else:
+        _state["ls6"] = None
     for path, mtime, size in found:
         key = str(path)
         if seen.get(key) == [mtime, size]:
@@ -240,8 +308,12 @@ def scan_once(run: dict | None | object = _LOOKUP) -> None:
 
 
 async def _loop() -> None:
+    last_detect = 0.0
     while True:
         try:
+            if time.monotonic() - last_detect >= REDETECT_S:
+                last_detect = time.monotonic()
+                await asyncio.to_thread(auto_configure)
             await asyncio.to_thread(scan_once, _recording_run())
         except Exception:
             logger.exception("LabSpec watch scan failed")
@@ -283,7 +355,14 @@ async def status():
     return {"state": _folder_state(cfg), "folder": cfg["folder"], "enabled": cfg["enabled"], "units_cm1_confirmed": cfg["units_cm1_confirmed"],
             "watching_since_utc": datetime.fromtimestamp(cfg["since_unix"], timezone.utc).isoformat() if cfg["since_unix"] else None,
             "last_scan_utc": _state["last_scan_utc"], "scan_error": _state["scan_error"], "latest": _latest_summary(), "events": _state["events"],
-            "saving_to": {"run_id": ctx["run_id"], "name": ctx.get("name"), "status": ctx.get("status")} if ctx else None}
+            "saving_to": {"run_id": ctx["run_id"], "name": ctx.get("name"), "status": ctx.get("status")} if ctx else None,
+            "source": cfg["source"] if cfg["folder"] else None, "ls6_files": _state["ls6"]}
+
+
+@router.get("/detect")
+async def detect():
+    """What LabSpec 6's own settings say its Auto save folder is (read-only)."""
+    return {"detected": await asyncio.to_thread(detect_autosave_folder)}
 
 
 @router.get("/latest")
@@ -305,8 +384,11 @@ async def set_config(body: dict = Body(...)):
                             status_code=422)
     old = load_config()
     restart = enabled and (not old["enabled"] or old["folder"] != str(p))
+    found = detect_autosave_folder()
+    from_labspec = found is not None and found["folder"] == str(p)     # still following LabSpec's own setting
     cfg = {"folder": str(p), "enabled": enabled, "units_cm1_confirmed": True,
-           "since_unix": time.time() if restart else old["since_unix"] or time.time(), "set_utc": _now_iso()}
+           "since_unix": time.time() if restart else old["since_unix"] or time.time(), "set_utc": _now_iso(),
+           "source": "labspec_settings" if from_labspec else "operator"}
     _save_config(cfg)
     _pending.clear()
     _event("config", f"Watching {p}" if enabled else "Watching turned off.")

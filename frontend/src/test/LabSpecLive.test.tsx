@@ -63,6 +63,15 @@ describe('LabSpec 6 live panel', () => {
     expect(screen.getByTestId('labspec-waiting')).toBeInTheDocument();
   });
 
+  it("says the folder came from LabSpec's settings and asks for TXT while LabSpec saves LS6", async () => {
+    stub({ ...base, state: 'watching', folder: 'C:\\Data\\Ice', enabled: true, units_cm1_confirmed: true, source: 'labspec_settings',
+      ls6_files: { count: 2, latest_name: 'water_01.l6s' } });
+    renderWithMantine(<LabSpecLive />);
+    await waitFor(() => expect(screen.getByTestId('labspec-ls6')).toHaveTextContent('water_01.l6s'));
+    expect(screen.getByTestId('labspec-ls6')).toHaveTextContent('Data format to TXT');
+    expect(screen.getByTestId('labspec-folder-shown')).toHaveTextContent("read from LabSpec's settings");
+  });
+
   it('flags a folder that has gone missing', async () => {
     stub({ ...base, state: 'folder_missing', folder: 'E:\\LabSpec', enabled: true, units_cm1_confirmed: true });
     renderWithMantine(<LabSpecLive />);
