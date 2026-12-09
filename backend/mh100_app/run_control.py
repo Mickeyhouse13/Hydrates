@@ -64,6 +64,8 @@ def configure(bus: "TelemetryBus", storage: "Storage"):
     """Bind the router. Runs left open by a previous process become ``interrupted`` (read-only), once."""
     global _bus, _storage
     _bus, _storage = bus, storage
+    bus.frame_hook = watch_alarms
+    _alarm_state.clear()
     for ctx in storage.list_run_contexts():
         if ctx["status"] in OPEN_STATES:
             storage.update_run_context(ctx["run_id"], status=INTERRUPTED, ended_utc=_now())
@@ -75,6 +77,32 @@ def configure(bus: "TelemetryBus", storage: "Storage"):
                 exp = storage.get_experiment(ctx["experiment_id"])
                 if exp is not None and exp.status in ("running", "recording"):
                     storage.update_experiment(ctx["experiment_id"], status="stopped")
+
+
+_alarm_state: dict[str, float] = {}
+
+
+def watch_alarms(eid: str, frame: dict) -> None:
+    """While a run records, a change in the TE controller's alarm count becomes a persisted run event ("alarm" when alarms
+    appear or grow, "alarm_cleared" when they clear), with the controller's own alarm text when the bridge reports it."""
+    s = (frame.get("values") or {}).get("te_alarm_count") or {}
+    if s.get("quality") != "ok" or s.get("value") is None:
+        return
+    n = float(s["value"])
+    before = _alarm_state.get(eid)
+    _alarm_state[eid] = n
+    if before == n or (before is None and n == 0):
+        return
+    ctx = next((c for c in _st().list_run_contexts() if c.get("experiment_id") == eid), None)
+    if ctx is None:
+        return
+    folder = bridge_folder()
+    text = ((instrument_descriptions(folder).get("temperature") or {}).get("details") or {}).get("Alarms") if folder else None
+    kind = "alarm_cleared" if n == 0 else "alarm"
+    _st().add_run_event(_event(ctx["run_id"], kind, {
+        "count": int(n), "previous_count": int(before) if before is not None else None,
+        "alarms": text if text and text != "none" else None, "source": "TE controller",
+        "sample_unix_s": frame.get("sampled_wall_unix_s")}))
 
 
 def _st() -> "Storage":

@@ -116,25 +116,22 @@ describe('Overview with no live source', () => {
         config: { mode: 'LAB_CONTROLLER', source: { filename: null }, pressure_basis: 'unknown', calibration: {} } } as unknown as SourceData['active'],
     };
     renderWithMantine(<MemoryRouter><Overview frames={[]} mode="LIVE" run={null} source={lab} transport="connected" /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByTestId('monitor-state')).toHaveAttribute('data-state', 'no-eligible'));
-    expect(screen.getByTestId('monitor-state')).toHaveTextContent(/Lab Controller supplies no rail temperature or upstream pressure/);
-    expect(screen.getByTestId('monitor-state')).not.toHaveTextContent(/No samples have arrived/);
-    expect(screen.getByTestId('status-latest')).toHaveTextContent('No rail temperature or pressure from this source');
-    const cold = await screen.findByTestId('lab-ov-cold');
-    await waitFor(() => expect(cold).toHaveTextContent('4.50'));
-    expect(cold).toHaveTextContent('Copper cold-block temperature (TE MP-2444)');
+    const cold = await screen.findByTestId('ov-card-temp');
+    await waitFor(() => expect(screen.getByTestId('ov-card-temp-value')).toHaveTextContent('4.50'));
     expect(cold).not.toHaveTextContent(/rail/i);
-    expect(screen.getByTestId('lab-ov-rate')).toHaveTextContent('12.5');
-    expect(screen.getByTestId('lab-ov-flow')).toHaveTextContent('0.731');
-    expect(screen.getByTestId('lab-overview-connected')).toHaveTextContent('2 of 3 instruments connected (1 simulated)');
-    expect(calls.some((c) => c.includes('/api/lab/history?seconds=300'))).toBe(true);
+    expect(screen.queryByTestId('monitor-state')).toBeNull();                    // no empty rail-temperature / pressure charts
+    expect(screen.getByTestId('ov-card-pump-value')).toHaveTextContent('12.5');
+    expect(screen.getByTestId('ov-card-flow-value')).toHaveTextContent('0.731');
+    expect(screen.getByTestId('attention-disconnected')).toHaveTextContent('Bronkhorst not connected');
+    expect(screen.getByTestId('ov-sources')).toHaveTextContent('Sources TE · Harvard');
+    expect(calls.some((c) => c.includes('/api/lab/history?seconds=900'))).toBe(true);   // the shared 15-min window
   });
 
   it('shows no Lab Controller card for another source', async () => {
     stub({ '/api/lab-runs/active': () => ({ body: { run: null } }), '/api/instruments': () => ({ body: { mode: 'SIMULATION', instruments: [] } }) });
     renderWithMantine(<MemoryRouter><Overview frames={[]} mode="SIMULATION" run={null} source={noSource} transport="connected" /></MemoryRouter>);
     await waitFor(() => expect(screen.getByTestId('monitor-state')).toBeInTheDocument());
-    expect(screen.queryByTestId('lab-overview')).toBeNull();
+    expect(screen.queryByTestId('bench-overview')).toBeNull();
   });
 });
 
