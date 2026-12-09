@@ -14,6 +14,8 @@ against LabSpec's own TXT export of the same acquisitions (identical axes and in
 * Scans: the positions are an N-value float32 array whose axis is named X, Y or Z.
 * Text: "Acquired\\0dd.mm.yyyy hh:mm:ss" (local time) is the acquisition start; "Full time(mm:ss)" is preceded by the
   scan's total duration "mm:ss".
+* Stage position: a `namm` record holding "X (µm)", "Y (µm)" or "Z (µm)" is followed by a `Ûal}` record whose value is
+  the stage coordinate as a float64 (µm), where the spectrum was taken. Checked against Z offsets named in file names.
 * Camera image (.l6v): X and Y axes (µm) of W and H values, and W × H pixels of 4 bytes, blue-green-red-unused.
 
 Anything that does not fit raises LS6Unreadable with the reason; nothing is ever returned half-decoded."""
@@ -147,11 +149,32 @@ def _spectral(f: _File) -> tuple[np.ndarray, str | None, int, np.ndarray]:
     return best
 
 
-def _metadata(b: bytes) -> dict:
+_STAGE_NAMES = {b"X (\xb5m)": "x", b"Y (\xb5m)": "y", b"Z (\xb5m)": "z"}
+
+
+def _stage_um(f: _File) -> dict | None:
+    """Where the stage was, {"x", "y", "z"} in µm (any it records), or None."""
+    out: dict[str, float] = {}
+    keys = [int(q) for q in f.keys]
+    for k, q in enumerate(keys):
+        if f.tag(q) != b"namm":
+            continue
+        axis = _STAGE_NAMES.get(f.b[q + 8:q + 16].split(b"\0", 1)[0])
+        if axis is None or axis in out:
+            continue
+        nxt = next((r for r in keys[k + 1:k + 4] if f.tag(r) == b"\xdbal}"), None)
+        if nxt is not None:
+            v = float(np.frombuffer(f.b, "<f8", 1, nxt + 8)[0])
+            if np.isfinite(v) and abs(v) < 1e6:
+                out[axis] = v
+    return out or None
+
+
+def _metadata(b: bytes, f: _File | None = None) -> dict:
     acquired = _acquired(b)
     return {"acquired_local": acquired.isoformat() if acquired else None,
             "acquired_unix_s": acquired.timestamp() if acquired else None,
-            "full_time_s": _full_time_s(b)}
+            "full_time_s": _full_time_s(b), "stage_um": _stage_um(f) if f is not None else None}
 
 
 def read_spectra(raw: bytes, file_mtime_unix_s: float | None = None) -> dict:
@@ -163,7 +186,7 @@ def read_spectra(raw: bytes, file_mtime_unix_s: float | None = None) -> dict:
     if x_unit is not None and _unit(x_unit) != "cm-1":
         raise LS6Unreadable(f"the spectral axis is in {x_unit}, not Raman shift in cm-1 (set LabSpec's x unit to cm-1)")
     n, m = Y.shape
-    meta = _metadata(raw)
+    meta = _metadata(raw, f)
     positions, axis, pos_unit = [None] * n, None, None
     if n > 1:
         for rec, start, length in f.blocks:

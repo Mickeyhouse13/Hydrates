@@ -259,6 +259,16 @@ def _scan_of(meta: dict) -> dict | None:
             "scan_id": scan.get("scan_id") or meta.get("original_file")}
 
 
+def _site_of(meta: dict) -> str | None:
+    """Where LabSpec says a spectrum was taken: the Site folder auto-save wrote it to (Data folder \\ Project \\ Sample \\
+    Site), i.e. the folder holding the file. None for spectra not imported from LabSpec's folder."""
+    f = (meta.get("labspec") or {}).get("file")
+    if not f:
+        return None
+    parent = pathlib.PureWindowsPath(f).parent if "\\" in f else pathlib.PurePosixPath(f).parent
+    return parent.name or None
+
+
 def _images_by_spectrum(root: pathlib.Path) -> dict[str, str]:
     """Spectrum evidence id -> the camera image saved with it."""
     out: dict[str, str] = {}
@@ -271,7 +281,7 @@ def _images_by_spectrum(root: pathlib.Path) -> dict[str, str]:
     return out
 
 
-def run_tracking(key: str) -> dict | None:
+def run_tracking(key: str, include_series: bool = False) -> dict | None:
     exp, ctx = pa._resolve(key)
     if exp is None:
         return None
@@ -289,17 +299,20 @@ def run_tracking(key: str) -> dict | None:
         acquired_ms = pa._parse_ms(item.get("acquired_utc"))
         when = acquired_ms / 1000 if acquired_ms else None
         temp, dt = _nearest(temps, when)
+        meta = _sidecar(path.with_suffix(".json"))
         rows.append({"evidence_id": item["id"], "acquired_utc": item.get("acquired_utc"), "acquired_unix_s": when,
                      "acquisition_timestamp_source": item.get("acquisition_timestamp_source"),
                      # a scan's points share one time only when the file did not say when each was taken (TXT exports)
                      "time_per_point": item.get("acquisition_timestamp_source") not in (None, "labspec_file_written", "operator_entered"),
                      "t_run_s": _r(when - start_ms / 1000, 1) if when is not None and start_ms is not None else None,
-                     "scan": _scan_of(_sidecar(path.with_suffix(".json"))), "image": images.get(item["id"]),
+                     "scan": _scan_of(meta), "site": _site_of(meta), "stage_um": (meta.get("labspec") or {}).get("stage_um"),
+                     "image": images.get(item["id"]),
                      "temperature_c": _r(temp, 3), "temperature_dt_s": _r(dt, 1),
                      "peaks": _measure_file(path)})
     rows.sort(key=lambda r: (r["acquired_unix_s"] is None, r["acquired_unix_s"] or 0, (r["scan"] or {}).get("index") or 0))
     return {"run_id": (ctx or {}).get("run_id"), "experiment_id": exp.id, "started_utc": (ctx or {}).get("started_utc"),
             "temperature": {"label": t_label, "available": bool(temps), "reason": t_reason, "match_window_s": TEMPERATURE_MATCH_S},
+            **({"temperature_series": temps} if include_series else {}),
             "rows": rows, "references": REFERENCES, "snr_found": SNR_FOUND,
             "generated_utc": datetime.now(timezone.utc).isoformat()}
 

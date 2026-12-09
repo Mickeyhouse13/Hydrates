@@ -5,6 +5,7 @@ import { Alert, Grid, Group, Stack, Text, Title } from '@mantine/core';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { RunList } from '../components/portal/RunList';
 import { RunDetail } from '../components/portal/RunDetail';
+import { OnsetComparison } from '../components/portal/OnsetComparison';
 import type { PortalRow } from '../types/portal';
 
 export function Experiments() {
@@ -44,6 +45,7 @@ export function Experiments() {
           </Grid.Col>
         )}
       </Grid>
+      {!key && <OnsetComparison />}
     </Stack>
   );
 }

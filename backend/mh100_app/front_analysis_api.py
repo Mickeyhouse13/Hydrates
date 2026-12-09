@@ -72,7 +72,7 @@ def _inputs(body: dict) -> dict:
 def _conditions(a: dict, exp, ctx, key: str, evidence: list[dict] | None = None, tele: dict | None = None) -> dict:
     ev = {e["id"]: e for e in (evidence if evidence is not None else pa._evidence(exp.id))}
     win = fc.window(a["payload"]["result"], ev, key)
-    return fc.conditions(win, tele if tele is not None else pa._telemetry(exp, ctx), pa._x_of)
+    return fc.conditions(win, tele if tele is not None else pa._telemetry(exp, ctx), pa._x_of, fc.run_gas(exp, ctx))
 
 
 def view(a: dict, key: str, cond: dict | None = None) -> dict:

@@ -35,7 +35,7 @@ def axis(n: int = 400, start: float = 1000.0, step: float = 2.0) -> np.ndarray:
 
 def spectra_file(x, Y, positions=None, axis_name: str = "Z", x_unit: bytes = b"1/cm",
                  acquired: str | None = "05.08.2026 14:28:06", full_time: str | None = "05:30", full_time_fmt: str = "mm:ss",
-                 positions_on_unit: bool = False) -> bytes:
+                 positions_on_unit: bool = False, stage_um: dict | None = None) -> bytes:
     """An .l6s (one row in Y) or .l6m (one row per position). positions_on_unit: lay the positions out as older files do,
     straight after the uni| record with no record of their own."""
     Y = np.atleast_2d(np.asarray(Y, float))
@@ -46,6 +46,9 @@ def spectra_file(x, Y, positions=None, axis_name: str = "Z", x_unit: bytes = b"1
         parts += [_rec(b"typm", axis_name.encode()), _rec(b"uni|", b"\xb5m", _f32(positions))]
     elif positions is not None:
         parts += [_rec(b"typm", axis_name.encode()), _rec(b"uni|", b"\xb5m"), _rec(b"\xe3tam", b"", _f32(positions))]
+    for ax, v in (stage_um or {}).items():           # as LabSpec lays it out: pos, unit, name, then the value
+        parts += [_rec(b"pos\x08"), _rec(b"uni|", b"\xb5m"), _rec(b"namm", f"{ax.upper()} (".encode() + b"\xb5m)"),
+                  _rec(b"\xdbal}", struct.pack("<d", v))]
     parts.append(_text(acquired, full_time, full_time_fmt))
     return b"".join(parts)
 

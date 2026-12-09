@@ -4,11 +4,12 @@
  *  run records they are saved to it (backend/mh100_app/labspec_watch.py).
  *  The Lab Controller workstation (embedded) has no standalone camera, so its view leaves out the camera preview and the
  *  live LabSpec spectrum; both stay in the browser dashboard, which can run against the simulator. */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, Card, SegmentedControl, Stack, Title } from '@mantine/core';
 import { LabSpecLive } from '../components/evidence/LabSpecLive';
 import { RamanPeakTracking } from '../components/evidence/RamanPeakTracking';
 import { DepthScanHeatmap } from '../components/evidence/DepthScanHeatmap';
+import { OnsetCard } from '../components/evidence/OnsetCard';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { FrameEvidencePanel } from '../components/evidence/FrameEvidencePanel';
 import { SpectrumEvidencePanel } from '../components/evidence/SpectrumEvidencePanel';
@@ -34,6 +35,8 @@ export function LegacyRedirect({ section }: { section: Section }) {
 export function RamanMicroscope({ mode }: { mode: string }) {
   const [params, setParams] = useSearchParams();
   const [savedTick, setSavedTick] = useState(0);
+  const [onsetId, setOnsetId] = useState<string | null>(null);
+  const onOnset = useCallback((id: string | null) => setOnsetId(id), []);
   const section = sectionOf(params.get('section'));
   const choose = (next: string) => {
     const p = new URLSearchParams(params);
@@ -51,7 +54,8 @@ export function RamanMicroscope({ mode }: { mode: string }) {
           <LabSpecLive onNewSaved={() => setSavedTick((t) => t + 1)} />
           {!embedded && <Raman embeddedInWorkspace />}
           <Card withBorder p="md" data-testid="run-evidence-view"><SpectrumEvidencePanel refreshKey={savedTick} /></Card>
-          <DepthScanHeatmap refreshKey={savedTick} />
+          <OnsetCard refreshKey={savedTick} onOnset={onOnset} />
+          <DepthScanHeatmap refreshKey={savedTick} onsetEvidenceId={onsetId} />
           <RamanPeakTracking refreshKey={savedTick} />
         </>
       ) : (

@@ -6,6 +6,7 @@
  * and any recording are separate (see the status strip).
  */
 import { useAuth } from '../hooks/auth';
+import { CapillaryPicker } from '../components/CapillaryPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -239,6 +240,7 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
   const [liquid, setLiquid] = useState('');
   const [capKind, setCapKind] = useState<string>('capillary');
   const [capLabel, setCapLabel] = useState('');
+  const [capId, setCapId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const keyRef = useRef<string>(newId());
@@ -263,7 +265,7 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
     const params: Record<string, number> = { pressure_bar: pressure };
     if (templateId !== 'C') params.subcooling_k = subcooling;
     const r: RunResult = await runApi.create({
-      template_id: templateId, params, name: name.trim(), gas, liquid, capillary: { kind: capKind, label: capLabel }, idempotency_key: keyRef.current,
+      template_id: templateId, params, name: name.trim(), gas, liquid, capillary: capKind === 'capillary' && capId ? { kind: capKind, registry_id: capId } : { kind: capKind, label: capLabel }, idempotency_key: keyRef.current,
       ...(capKind === 'stage' && stageRev ? { stage_revision: stageRev.id } : {}),
     });
     setBusy(false);
@@ -296,8 +298,9 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
         <Group grow align="flex-end">
           <Select label="Configuration" data={[{ value: 'capillary', label: 'Capillary' }, { value: 'stage', label: 'Stage' }]}
             value={capKind} onChange={(v) => v && setCapKind(v)} allowDeselect={false} />
-          <TextInput label="Capillary / stage ID" value={capLabel} onChange={(e) => setCapLabel(e.currentTarget.value)} placeholder="e.g. cap-100um-A" />
+          {capKind === 'stage' && <TextInput label="Stage ID" value={capLabel} onChange={(e) => setCapLabel(e.currentTarget.value)} placeholder="e.g. stage-A" />}
         </Group>
+        {capKind === 'capillary' && <CapillaryPicker value={capId} onChange={setCapId} label={capLabel} onLabel={setCapLabel} />}
         {capKind === 'stage' && stageRev && (
           <Text size="xs" data-testid="stage-revision-note">Stage revision recorded with this run: <b>{stageRev.id}</b> — {stageRev.label}, {stageRev.n_files} files (planning only; identifies the file set, does not certify the physical stage).</Text>
         )}

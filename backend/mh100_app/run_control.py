@@ -324,6 +324,13 @@ async def create_lab_run(body: dict = Body(...)):
     meta = {"gas": str(body.get("gas") or "").strip(), "liquid": str(body.get("liquid") or "").strip(),
             "capillary": body.get("capillary") if isinstance(body.get("capillary"), dict) else {},
             "operator": str(body.get("operator") or "").strip()}
+    reg_id = str(meta["capillary"].get("registry_id") or "").strip()
+    if reg_id:                                   # a registered capillary: record its coating as it is today
+        from .capillaries import snapshot
+        snap = snapshot(reg_id)
+        if snap is None:
+            return _err("capillary_unknown", f"No registered capillary called {reg_id}. Register it first.", 422)
+        meta["capillary"] = snap
     params = {k: v for k, v in (body.get("params") or {}).items()}
     # Stage revision: the exact Rev B file set this run used, frozen into the run record at creation.
     want_stage = body.get("stage_revision") or None

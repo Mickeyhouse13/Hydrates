@@ -23,7 +23,7 @@ const BANDS: Record<string, { label: string; lo?: number; hi?: number }> = {
 };
 const unitText = (u: string | null) => (u === 'um' ? 'µm' : u ?? 'unit not stated');
 
-function Heatmap({ scan, log, normalise, onPick }: { scan: Scan; log: boolean; normalise: boolean; onPick: (row: number) => void }) {
+function Heatmap({ scan, log, normalise, onPick, markRow = null }: { scan: Scan; log: boolean; normalise: boolean; onPick: (row: number) => void; markRow?: number | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<{ row: number; col: number } | null>(null);
   const rows = scan.z.length, cols = scan.x.length;
@@ -74,6 +74,12 @@ function Heatmap({ scan, log, normalise, onPick }: { scan: Scan; log: boolean; n
             aria-label={`Heatmap of ${rows} spectra: ${scan.axis ?? 'position'} against Raman shift`} role="img"
             style={{ width: '100%', height: Math.max(160, Math.min(420, rows * 14)), imageRendering: 'pixelated', cursor: 'crosshair', display: 'block' }}
             onMouseMove={(e) => setHover(at(e))} onMouseLeave={() => setHover(null)} onClick={(e) => onPick(at(e).row)} />
+          {markRow !== null && (
+            <div data-testid="scan-onset-marker" data-row={markRow} title="The run's hydrate onset is placed at this spectrum"
+              style={{ position: 'absolute', left: 0, right: 0, top: `${((markRow + 0.5) / rows) * 100}%`, borderTop: '2px dashed #f59e0b', pointerEvents: 'none' }}>
+              <span style={{ position: 'absolute', right: 4, top: -16, fontSize: 11, background: '#fffbeb', color: '#92400e', padding: '0 4px', borderRadius: 3 }}>hydrate onset</span>
+            </div>
+          )}
         </div>
       </Group>
       <Group justify="space-between" ml={76}>
@@ -103,7 +109,8 @@ function Heatmap({ scan, log, normalise, onPick }: { scan: Scan; log: boolean; n
   );
 }
 
-export function DepthScanHeatmap({ refreshKey = 0 }: { refreshKey?: number }) {
+/** onsetEvidenceId: the spectrum the run's onset is placed at; its row is marked when it belongs to the scan shown. */
+export function DepthScanHeatmap({ refreshKey = 0, onsetEvidenceId = null }: { refreshKey?: number; onsetEvidenceId?: string | null }) {
   const [sp, setSp] = useSearchParams();
   const runKey = sp.get('run');
   const [band, setBand] = useState('all');
@@ -156,7 +163,8 @@ export function DepthScanHeatmap({ refreshKey = 0 }: { refreshKey?: number }) {
             <Switch size="xs" label="Scale each spectrum" checked={normalise} onChange={(e) => setNormalise(e.currentTarget.checked)} />
           </Group>
           <Group align="flex-start" wrap="nowrap" gap="md">
-            <div style={{ flex: 1, minWidth: 0 }}><Heatmap scan={scan} log={log} normalise={normalise} onPick={open} /></div>
+            <div style={{ flex: 1, minWidth: 0 }}><Heatmap scan={scan} log={log} normalise={normalise} onPick={open}
+              markRow={onsetEvidenceId && scan.evidence_ids.includes(onsetEvidenceId) ? scan.evidence_ids.indexOf(onsetEvidenceId) : null} /></div>
             {scan.image && (
               <Stack gap={2} w={220} data-testid="scan-image">
                 <img src={portalApi.evidenceUrl(runKey, scan.image)} alt="Camera image saved by LabSpec with this scan" style={{ width: '100%', borderRadius: 4 }} />

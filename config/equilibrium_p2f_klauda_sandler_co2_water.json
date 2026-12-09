@@ -1,0 +1,28 @@
+{
+  "source": "p2f-HydrateCalcLib Klauda-Sandler, pure CO2 vapour + pure liquid water (L-H-V, structure I)",
+  "generated_utc": "2026-12-09T21:46:49+00:00",
+  "p2f_version": "0.1.0.9",
+  "thermo": "0.5.0",
+  "numpy": "1.26.4",
+  "scipy": "1.17.1",
+  "python": "3.12.10",
+  "call": "model.KlaudaSandler2003([7],[1.0],'P',temperature=guess,pressure=P_Pa)  # component ID 7 = CO2",
+  "assumptions": [
+    "pure CO2 vapour (y_CO2=1)",
+    "lower bound 15 bar: at 14.0 bar the solver gave an off-branch root",
+    "pure water, no salts/inhibitors",
+    "absolute pressure in Pa",
+    "3 independent initial guesses must agree within 2 mK",
+    "structure I, L-H-V only",
+    "upper bound below the Q2 quadruple point (~283 K, ~45 bar): above it CO2 is liquid and L-H-V does not apply",
+    "bulk water: no confinement (pore) correction"
+  ],
+  "p_range_bar": [
+    15.0,
+    44.5
+  ],
+  "step_bar": 0.5,
+  "n_points": 60,
+  "licence_note": "p2f-HydrateCalcLib is CC-BY-SA-4.0; this table is tagged as derived output, cite Kunneman & Sum 2025",
+  "validation_status": "MODEL ONLY: Klauda-Sandler via P2F for pure CO2 vapour + pure water; not yet checked against CO2 hydrate experimental data in this repository"
+}

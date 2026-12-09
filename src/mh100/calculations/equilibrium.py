@@ -27,8 +27,16 @@ _CFG = pathlib.Path(__file__).resolve().parents[3] / "config"
 WATER_FREEZE_K = 273.15
 PINNED_P2F_VERSION = "0.1.0.9"
 METHANE_ID = 1  # row ID of CH4 in p2f componentData.csv (ID 0 = H2O)
+CO2_ID = 7      # row ID of CO2 in the same table
 CACHE_CSV = _CFG / "equilibrium_p2f_klauda_sandler_ch4_water.csv"
 CACHE_JSON = _CFG / "equilibrium_p2f_klauda_sandler_ch4_water.json"
+CO2_CACHE_CSV = _CFG / "equilibrium_p2f_klauda_sandler_co2_water.csv"
+CO2_CACHE_JSON = _CFG / "equilibrium_p2f_klauda_sandler_co2_water.json"
+# CO2 + water L-H-V is bounded by the ice point at the low end and by the upper quadruple point Q2 (L-H-V meets
+# L-H-L(CO2), where CO2 liquefies) at about 283 K / 45 bar; above it the vapour-phase model no longer applies.
+CO2_P_RANGE_BAR = (15.0, 44.5)   # below ~15 bar the solver returned an off-branch root at 14.0 bar (274.48 K > 274.35 K at 14.5)
+CO2_VALIDATION_STATUS = ("MODEL ONLY: Klauda-Sandler via P2F for pure CO2 vapour + pure water; not yet checked against "
+                         "CO2 hydrate experimental data in this repository")
 
 # Updated by validation; consumers must propagate it into any table they publish.
 VALIDATION_STATUS = ("CHECKED vs experiment: Boettger 2016 (13 pts) + Chen 2017 (6 pts), errors quantified in "
@@ -80,7 +88,7 @@ class P2FKlaudaSandler(EquilibriumModel):
     source = "Kunneman & Sum, SoftwareX 2025, doi:10.1016/j.softx.2025.102422; Klauda & Sandler, doi:10.1021/ie000322b"
     p_min, p_max = 10e5, 120e5
 
-    def __init__(self, guesses=(280.0, 276.0, 284.0, 272.0, 288.0), tol_K=2e-3, require_pinned=True):
+    def __init__(self, guesses=(280.0, 276.0, 284.0, 272.0, 288.0), tol_K=2e-3, require_pinned=True, component_id=METHANE_ID):
         try:
             from p2f_HydrateCalcLib import model as _m  # noqa: PLC0415
         except Exception as e:  # ImportError or dependency/ABI errors
@@ -90,6 +98,7 @@ class P2FKlaudaSandler(EquilibriumModel):
         if require_pinned and self.version != PINNED_P2F_VERSION:
             raise EquilibriumError(f"p2f-HydrateCalcLib {self.version} != pinned {PINNED_P2F_VERSION}")
         self.guesses, self.tol_K = tuple(guesses), tol_K
+        self.component_id = component_id
         self._cache: dict[float, float] = {}
 
     @staticmethod
@@ -98,7 +107,7 @@ class P2FKlaudaSandler(EquilibriumModel):
         return version("p2f-HydrateCalcLib")
 
     def _solve(self, P, guess):
-        m = self._model.KlaudaSandler2003([METHANE_ID], [1.0], "P", temperature=guess, pressure=P)
+        m = self._model.KlaudaSandler2003([self.component_id], [1.0], "P", temperature=guess, pressure=P)
         T = float(m.temperature)
         if not (150.0 < T < 400.0) or not math.isfinite(T):
             raise EquilibriumError(f"solver failure (T={T}) at P={P:.4g} Pa, guess={guess}")
@@ -159,13 +168,42 @@ HydrateEquilibrium = TableEquilibrium  # backwards-compatible name
 class CachedCurve(TableEquilibrium):
     """P2F Klauda-Sandler curve precomputed in the pinned environment; carries its provenance."""
 
-    def __init__(self, csv=CACHE_CSV, meta=CACHE_JSON):
+    def __init__(self, csv=CACHE_CSV, meta=CACHE_JSON, name="P2F Klauda-Sandler (cached)"):
         d = np.genfromtxt(csv, delimiter=",", names=True)
         self.provenance = json.loads(pathlib.Path(meta).read_text(encoding="utf-8"))
-        super().__init__(d["T_K"], d["P_Pa"], source=self.provenance["source"], name="P2F Klauda-Sandler (cached)")
+        super().__init__(d["T_K"], d["P_Pa"], source=self.provenance["source"], name=name)
 
     def metadata(self):
-        return super().metadata() | {"provenance": self.provenance}
+        return super().metadata() | {"provenance": self.provenance,
+                                     "validation_status": self.provenance.get("validation_status", VALIDATION_STATUS)}
+
+
+def co2_curve() -> CachedCurve:
+    """CO2 + water L-H-V (structure I), Klauda-Sandler via P2F, cached with its provenance; 13-44.5 bar."""
+    return CachedCurve(CO2_CACHE_CSV, CO2_CACHE_JSON, name="P2F Klauda-Sandler CO2 + water (cached)")
+
+
+GASES = {"CH4": "methane", "CO2": "carbon dioxide"}
+
+
+def gas_key(gas: str | None) -> str | None:
+    """'CH4' or 'CO2' from what a run records ('CO2', 'co2', 'Carbon dioxide', 'CH4', 'methane'), else None."""
+    g = (gas or "").strip().lower().replace(" ", "").replace("₂", "2").replace("₄", "4")
+    if g in ("co2", "carbondioxide"):
+        return "CO2"
+    if g in ("ch4", "methane"):
+        return "CH4"
+    return None
+
+
+def model_for_gas(gas: str | None, prefer_live=True) -> EquilibriumModel:
+    """The equilibrium curve for a run's guest gas. Unknown gases raise: never fall back to another gas's curve."""
+    key = gas_key(gas)
+    if key == "CO2":
+        return co2_curve()
+    if key == "CH4":
+        return primary_model(prefer_live)
+    raise EquilibriumError(f"no hydrate equilibrium curve for gas {gas!r} (available: CH4, CO2)")
 
 
 def primary_model(prefer_live=True) -> EquilibriumModel:
