@@ -1,5 +1,7 @@
 """python -m unittest -v   (no hardware is touched)"""
+import contextlib
 import csv
+import queue
 import tempfile
 import time
 import unittest
@@ -86,6 +88,65 @@ class Drivers(unittest.TestCase):
             device.set_setpoint(50)
 
 
+class _FakeDevice:
+    def __init__(self, read_fails=0, resync_fails=False, read_delay=0.0):
+        self.read_fails, self.resync_fails, self.read_delay = read_fails, resync_fails, read_delay
+        self.identified, self.stopped = 0, False
+
+    def identify(self):
+        self.identified += 1
+        if self.identified > 1 and self.resync_fails:
+            raise DeviceError("timeout waiting for reply")
+        return "fake"
+
+    def read(self):
+        time.sleep(self.read_delay)
+        if self.read_fails:
+            self.read_fails -= 1
+            raise DeviceError("timeout waiting for reply")
+        return {}
+
+    def stop(self):
+        self.stopped = True
+
+    def close(self):
+        pass
+
+
+class WorkerThread(unittest.TestCase):
+    def run_worker(self, device, until):
+        events = queue.Queue()
+        worker = app.Worker(lambda: device, events)
+        worker.start()
+        kinds, deadline = [], time.monotonic() + 5
+        while until not in kinds and time.monotonic() < deadline:
+            with contextlib.suppress(queue.Empty):
+                kinds.append(events.get(timeout=0.1)[0])
+        return worker, kinds
+
+    def test_stop_then_disconnect_still_sends_the_stop(self):
+        device = _FakeDevice(read_delay=0.3)
+        events = queue.Queue()
+        worker = app.Worker(lambda: device, events)
+        worker.start()
+        time.sleep(0.1)  # inside the first read
+        worker.submit("start", lambda d: self.fail("a queued change ran after Disconnect"))
+        worker.submit("stop", lambda d: d.stop(), urgent=True)
+        worker.shutdown()
+        worker.join(5)
+        self.assertTrue(device.stopped)
+
+    def test_one_failed_read_and_resync_does_not_disconnect(self):
+        worker, kinds = self.run_worker(_FakeDevice(read_fails=1, resync_fails=True), until="data")
+        worker.shutdown()
+        self.assertNotIn("disconnected", kinds)
+        self.assertIn("data", kinds)
+
+    def test_three_failed_reads_disconnect(self):
+        worker, kinds = self.run_worker(_FakeDevice(read_fails=99), until="disconnected")
+        self.assertIn("disconnected", kinds)
+
+
 class Monitor(unittest.TestCase):
     def test_web_app_gets_the_feeds_and_no_serial_port(self):
         with mock.patch.dict(monitor.os.environ, {"MH100_LIVE_PHD_PORT": "COM3"}):
@@ -132,6 +193,16 @@ class Gui(unittest.TestCase):
                 temp.setpoint.set("30")
                 temp.set_setpoint()  # cancelled: nothing may be sent
             self.assertFalse(temp.worker.actions)
+            for text in ("nan", "inf", "abc"):  # float() accepts the first two
+                pump.rates["infuse"][0].set(text)
+                pump.set_rate("infuse")
+            self.assertFalse(pump.worker.actions)
+            outcome = window.master_tab.outcomes[pump]
+            outcome.set("stop: sent, waiting for the instrument")
+            window.master_tab.device_log(pump, "Syringe pump: ERROR infuse rate 9 ml/min: Argument error")
+            self.assertTrue(outcome.get().endswith("waiting for the instrument"))  # not the stop's error
+            window.master_tab.device_log(pump, "Syringe pump: OK: stop")
+            self.assertIn("confirmed", outcome.get())
             with mock.patch.object(app.messagebox, "askokcancel", return_value=True):
                 temp.enable_output()
                 pump.run_pump("infuse")

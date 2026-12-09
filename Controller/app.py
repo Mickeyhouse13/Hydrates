@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import ctypes
+import math
 import queue
 import sys
 import threading
@@ -38,9 +39,9 @@ class Worker(threading.Thread):
     def submit(self, label: str, action, urgent: bool = False) -> None:
         if urgent:
             self.actions.clear()  # a stop must not be followed by an older queued start
-            self.actions.appendleft((label, action))
+            self.actions.appendleft((label, action, True))
         else:
-            self.actions.append((label, action))
+            self.actions.append((label, action, False))
         self.wake.set()
 
     def shutdown(self) -> None:
@@ -53,15 +54,19 @@ class Worker(threading.Thread):
             device = self.opener()
             self.events.put(("connected", device.identify()))
             failures = 0
-            while not self.quit.is_set():
+            while True:
                 self.wake.clear()
-                while self.actions and not self.quit.is_set():
-                    label, action = self.actions.popleft()
+                while self.actions:
+                    label, action, urgent = self.actions.popleft()
+                    if self.quit.is_set() and not urgent:
+                        continue  # disconnecting drops queued changes, but never a stop
                     try:
                         action(device)
                         self.events.put(("log", f"OK: {label}"))
                     except Exception as error:
                         self.events.put(("error", f"{label}: {error}"))
+                if self.quit.is_set():
+                    break
                 try:
                     self.events.put(("data", device.read()))
                     failures = 0
@@ -70,7 +75,10 @@ class Worker(threading.Thread):
                     self.events.put(("log", f"read failed: {error}"))
                     if failures >= 3:
                         raise
-                    device.identify()
+                    try:
+                        device.identify()  # re-sync; a failure here counts toward the same three
+                    except Exception as retry_error:
+                        self.events.put(("log", f"re-sync failed: {retry_error}"))
                 self.wake.wait(POLL_SECONDS)
         except Exception as error:
             self.events.put(("error", str(error)))
@@ -184,10 +192,13 @@ class DeviceTab(ttk.Frame):
 
     def number(self, var: tk.StringVar, name: str) -> float | None:
         try:
-            return float(var.get())
+            value = float(var.get())
         except ValueError:
+            value = math.nan
+        if not math.isfinite(value):  # float() also accepts "nan" and "inf"
             self.write_log(f"{name}: enter a number")
             return None
+        return value
 
     def toggle_connection(self) -> None:
         if self.worker:
@@ -238,6 +249,7 @@ class DeviceTab(ttk.Frame):
                 self._close_log()
                 if self.feed:
                     self.feed.close()
+                self.write_log("Disconnected")
             else:
                 self.write_log(payload if kind == "log" else f"ERROR {payload}")
         self.after(100, self._drain)
@@ -601,8 +613,10 @@ class MasterTab(ttk.Frame):
             now = f"{datetime.now():%H:%M:%S}"
             if text == f"OK: {tab.stop_label}":
                 self.outcomes[tab].set(f"{tab.stop_label}: confirmed {now}")
-            elif text.startswith("ERROR"):
+            elif text.startswith(f"ERROR {tab.stop_label}:"):  # not an earlier action's error
                 self.outcomes[tab].set(f"FAILED {now}: {text.removeprefix('ERROR ')}")
+            elif text == "Disconnected":
+                self.outcomes[tab].set(f"NOT confirmed {now}: the connection closed first")
         self.write_log(message)
 
     def write_log(self, message: str) -> None:
