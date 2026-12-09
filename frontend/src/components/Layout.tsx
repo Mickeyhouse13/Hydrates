@@ -14,7 +14,6 @@ import {
 } from '@mantine/core';
 import {
   IconActivity,
-  IconCamera,
   IconChartLine,
   IconDroplet,
   IconFlask,
@@ -45,8 +44,7 @@ const NAV_GROUPS = [
       { to: '/', label: 'Overview', icon: IconActivity },
       { to: '/pt-trajectory', label: 'P-T Trajectory', icon: IconChartHistogram },
       { to: '/thermal', label: 'Thermal & Pressure', icon: IconTemperature },
-      { to: '/imaging', label: 'Live Imaging', icon: IconCamera },
-      { to: '/raman', label: 'Raman', icon: IconWaveSine },
+      { to: '/raman-microscope', label: 'Raman & Microscope', icon: IconWaveSine },
       { to: '/hydrodynamics', label: 'Hydrodynamics', icon: IconDroplet },
     ],
   },

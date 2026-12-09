@@ -14,8 +14,7 @@ import { get } from './utils/api';
 import type { Mode } from './types';
 
 import { Overview } from './pages/Overview';
-import { LiveImaging } from './pages/LiveImaging';
-import { Raman } from './pages/Raman';
+import { LegacyRedirect, RamanMicroscope, RAMAN_MICROSCOPE_PATH } from './pages/RamanMicroscope';
 import { Hydrodynamics } from './pages/Hydrodynamics';
 import { HydrateGrowth } from './pages/HydrateGrowth';
 import { ThermalPressure } from './pages/ThermalPressure';
@@ -70,8 +69,10 @@ export default function App() {
           <Route element={embedded ? <EmbeddedShell run={runCtx.run} source={source} />
             : <Layout mode={mode} connected={connected} transport={transport} source={source} />}>
             <Route index element={<Overview frames={legacyFrames} mode={mode} run={runCtx.run} source={source} transport={transport} />} />
-            <Route path="/imaging" element={<LiveImaging mode={mode} />} />
-            <Route path="/raman" element={<Raman />} />
+            <Route path={RAMAN_MICROSCOPE_PATH} element={<RamanMicroscope mode={mode} />} />
+            {/* old links (saved bookmarks, portal and analysis links) open the matching section */}
+            <Route path="/imaging" element={<LegacyRedirect section="microscope" />} />
+            <Route path="/raman" element={<LegacyRedirect section="raman" />} />
             <Route path="/hydrodynamics" element={<Hydrodynamics frames={legacyFrames} runKey={runCtx.run?.run_id ?? null}
               lab={source.mode === 'LAB_CONTROLLER' ? <LabHydrodynamics run={runCtx.run} /> : null} />} />
             <Route path="/hydrate" element={<HydrateGrowth frames={legacyFrames} />} />

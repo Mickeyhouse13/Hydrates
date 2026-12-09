@@ -7,6 +7,8 @@ import { FrameEvidencePanel } from '../components/evidence/FrameEvidencePanel';
 
 interface Props {
   mode: string;
+  /** Shown inside Raman & Microscope: only the camera preview and frame analysis (the workspace shows the saved frames). */
+  embeddedInWorkspace?: boolean;
 }
 
 interface AnalysisResult {
@@ -20,18 +22,7 @@ interface AnalysisResult {
   inference?: { hydrate_present: string; kind: string };
 }
 
-interface Props {
-  mode: string;
-}
-
-interface AnalysisResult {
-  bubble_count?: number;
-  slug_lengths_um?: number[];
-  kind: string;
-  limitations?: string[];
-}
-
-export function LiveImaging({ mode }: Props) {
+export function LiveImaging({ mode, embeddedInWorkspace = false }: Props) {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
 
@@ -48,7 +39,7 @@ export function LiveImaging({ mode }: Props) {
 
   return (
     <Stack gap="md">
-      <Title order={3}>Live Imaging</Title>
+      {embeddedInWorkspace ? <Title order={5}>Camera preview</Title> : <Title order={3}>Live Imaging</Title>}
 
       <Grid>
         <Grid.Col span={{ base: 12, md: 8 }}>
@@ -107,9 +98,11 @@ export function LiveImaging({ mode }: Props) {
         </Grid.Col>
       </Grid>
 
-      <Card withBorder p="md" data-testid="run-evidence-view">
-        <FrameEvidencePanel />
-      </Card>
+      {!embeddedInWorkspace && (
+        <Card withBorder p="md" data-testid="run-evidence-view">
+          <FrameEvidencePanel />
+        </Card>
+      )}
     </Stack>
   );
 }

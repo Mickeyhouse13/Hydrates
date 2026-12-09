@@ -6,7 +6,9 @@ import { get, post } from '../utils/api';
 import type { RamanSpectrum, RamanClassification } from '../types';
 import { SpectrumEvidencePanel } from '../components/evidence/SpectrumEvidencePanel';
 
-export function Raman() {
+/** embeddedInWorkspace: shown inside Raman & Microscope, so only the latest spectrum and classification (no page title,
+ *  no saved-spectra panel; the workspace shows that). */
+export function Raman({ embeddedInWorkspace = false }: { embeddedInWorkspace?: boolean } = {}) {
   const [spectrum, setSpectrum] = useState<RamanSpectrum | null>(null);
   const [result, setResult] = useState<RamanClassification | null>(null);
   const [classifying, setClassifying] = useState(false);
@@ -78,7 +80,7 @@ export function Raman() {
 
   return (
     <Stack gap="md">
-      <Title order={3}>Raman Spectroscopy</Title>
+      {embeddedInWorkspace ? <Title order={5}>Latest spectrum</Title> : <Title order={3}>Raman Spectroscopy</Title>}
 
       <Grid>
         <Grid.Col span={{ base: 12, md: 8 }}>
@@ -138,9 +140,11 @@ export function Raman() {
         </Grid.Col>
       </Grid>
 
-      <Card withBorder p="md" data-testid="run-evidence-view">
-        <SpectrumEvidencePanel />
-      </Card>
+      {!embeddedInWorkspace && (
+        <Card withBorder p="md" data-testid="run-evidence-view">
+          <SpectrumEvidencePanel />
+        </Card>
+      )}
     </Stack>
   );
 }

@@ -9,7 +9,8 @@ import { portalApi } from '../../utils/portalApi';
 import { fileToBase64, newRequestId, separation, verifiedScale } from '../../utils/evidenceMarks';
 import { buildTimeBody, EMPTY_TIME, type TimeFieldsValue } from '../../utils/evidenceTime';
 import { videoFrameUrl } from '../../utils/api';
-import type { PortalEvidence } from '../../types/portal';
+import type { PortalEvidence, PortalRow } from '../../types/portal';
+import { ImportTarget } from './ImportTarget';
 import { fmtTs } from '../portal/format';
 import { FrameViewer, type PendingMark } from './FrameViewer';
 import { RunPicker } from './RunPicker';
@@ -17,7 +18,7 @@ import { TimeFields } from './TimeFields';
 
 const KIND_LABEL = { candidate_onset: 'Candidate onset', front_position: 'Front position' } as const;
 
-function FrameImportModal({ runKey, opened, onClose, onSaved }: { runKey: string; opened: boolean; onClose: () => void; onSaved: (e: PortalEvidence) => void }) {
+function FrameImportModal({ runKey, run, opened, onClose, onSaved }: { runKey: string; run: PortalRow | null; opened: boolean; onClose: () => void; onSaved: (e: PortalEvidence) => void }) {
   const basis = useRunTimeBasis(runKey);
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState('');
@@ -47,6 +48,7 @@ function FrameImportModal({ runKey, opened, onClose, onSaved }: { runKey: string
   return (
     <Modal opened={opened} onClose={onClose} title="Import a saved frame" size="lg">
       <Stack gap="sm" data-testid="frame-import">
+        <ImportTarget runKey={runKey} run={run} what="frame" />
         <Text size="xs" c="dimmed">Accepted: PNG or JPEG, up to 20 MB and 40 megapixels. The original file is stored unchanged.</Text>
         <input type="file" accept="image/png,image/jpeg" data-testid="frame-file" onChange={(e) => setFile(e.currentTarget.files?.[0] ?? null)} />
         <TextInput label="Frame source (optional)" placeholder="e.g. bench microscope, camera 2" value={note} onChange={(e) => setNote(e.currentTarget.value)} />
@@ -65,7 +67,9 @@ function FrameImportModal({ runKey, opened, onClose, onSaved }: { runKey: string
   );
 }
 
-export function FrameEvidencePanel() {
+/** allowPreviewCapture: offer "Save current preview frame" (a standalone camera's live preview). The Lab Controller
+ *  workstation has no such camera, so its view leaves the button out. */
+export function FrameEvidencePanel({ allowPreviewCapture = true }: { allowPreviewCapture?: boolean } = {}) {
   const { canWrite, readOnlyHint } = useAuth();
   const { runKey, rows, setRun, item, setItem } = useEvidenceRunChoice();
   const { items, error, loading, reload } = useRunEvidence(runKey);
@@ -112,7 +116,7 @@ export function FrameEvidencePanel() {
             data={frames.length ? frames.map((f, i) => ({ value: f.id, label: `Frame ${i + 1} — ${f.acquired_utc ? fmtTs(f.acquired_utc) : f.imported_utc ? `imported ${fmtTs(f.imported_utc)}` : f.file}` })) : [{ value: '', label: 'No saved frames' }]} />
         )}
         {runKey && <Button variant="light" onClick={() => setImporting(true)} disabled={!canWrite} title={canWrite ? undefined : readOnlyHint} data-testid="frame-import-open">Import frame</Button>}
-        {runKey && <Button variant="subtle" onClick={() => void savePreview()} disabled={!canWrite} title={canWrite ? undefined : readOnlyHint} data-testid="frame-save-preview">Save current preview frame</Button>}
+        {runKey && allowPreviewCapture && <Button variant="subtle" onClick={() => void savePreview()} disabled={!canWrite} title={canWrite ? undefined : readOnlyHint} data-testid="frame-save-preview">Save current preview frame</Button>}
       </Group>
       {msg && <Alert color={msg.ok ? 'green' : 'orange'} variant="light" data-testid="frame-message">{msg.text}</Alert>}
       {error && <Alert color="red" variant="light">{error}</Alert>}
@@ -164,7 +168,7 @@ export function FrameEvidencePanel() {
           </Grid.Col>
         </Grid>
       )}
-      {runKey && importing && <FrameImportModal runKey={runKey} opened onClose={() => setImporting(false)} onSaved={(e) => { setImporting(false); setItem(e.id); reload(); setMsg({ ok: true, text: 'Frame saved to this run.' }); }} />}
+      {runKey && importing && <FrameImportModal runKey={runKey} run={rows?.find((r) => r.key === runKey) ?? null} opened onClose={() => setImporting(false)} onSaved={(e) => { setImporting(false); setItem(e.id); reload(); setMsg({ ok: true, text: 'Frame saved to this run.' }); }} />}
     </Stack>
   );
 }

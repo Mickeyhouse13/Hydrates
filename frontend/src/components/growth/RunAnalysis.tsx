@@ -108,10 +108,10 @@ export function RunAnalysis() {
     <Stack gap="md" data-testid="run-analysis">
       <Text size="sm" c="dimmed">Measure how fast a hydrate front moved from the front marks saved on a run's images. Positions are measured along the capillary axis; a physical rate needs a verified pixel scale and acquisition times.</Text>
       <Group align="flex-end"><RunPicker rows={rows} value={runKey} onChange={setRun} />
-        {runKey && <Anchor component={Link} to={`/imaging?run=${encodeURIComponent(runKey)}`} size="sm" data-testid="ra-open-imaging">Mark more frames in Live Imaging</Anchor>}</Group>
+        {runKey && <Anchor component={Link} to={`/raman-microscope?section=microscope&run=${encodeURIComponent(runKey)}`} size="sm" data-testid="ra-open-imaging">Mark more frames in Raman & Microscope</Anchor>}</Group>
       {error && <Alert color="red" variant="light">{error}</Alert>}
       {!runKey && <Text size="sm" c="dimmed" data-testid="ra-pick-run">Choose a saved run to analyse its front marks.</Text>}
-      {runKey && items && fronts.length === 0 && <Alert color="gray" variant="light" data-testid="ra-none">This run has no front-position marks yet. Mark the front on at least three saved frames in Live Imaging.</Alert>}
+      {runKey && items && fronts.length === 0 && <Alert color="gray" variant="light" data-testid="ra-none">This run has no front-position marks yet. Mark the front on at least three saved frames in Raman & Microscope.</Alert>}
       {runKey && fronts.length > 0 && (
         <Grid>
           <Grid.Col span={{ base: 12, md: 7 }}>
@@ -144,7 +144,7 @@ export function RunAnalysis() {
                       <Table.Td><Checkbox size="xs" checked={!excluded.has(o.id)} onChange={() => toggle(o.id)} aria-label={`Include ${label(f)}`} data-testid="ra-include" /></Table.Td>
                       <Table.Td>{label(f)}<br /><Text span size="xs" c="dimmed">x {o.data.x_px} px, y {o.data.y_px} px · {f.calibration ? `${f.calibration.um_per_px} µm/px` : 'no verified scale'}</Text></Table.Td>
                       <Table.Td>{pt?.exclusion_reason ? <Badge size="xs" color="gray" variant="light" data-testid="ra-excl">{pt.exclusion_reason}</Badge> : null}
-                        <Anchor component={Link} to={`/imaging?run=${encodeURIComponent(runKey)}&item=${encodeURIComponent(f.id)}`} size="xs">frame</Anchor></Table.Td>
+                        <Anchor component={Link} to={`/raman-microscope?section=microscope&run=${encodeURIComponent(runKey)}&item=${encodeURIComponent(f.id)}`} size="xs">frame</Anchor></Table.Td>
                     </Table.Tr>
                   );
                 })}
@@ -155,7 +155,7 @@ export function RunAnalysis() {
               <NativeSelect size="xs" value={onsetId === null ? '' : String(onsetId)} onChange={(e) => setOnsetId(e.currentTarget.value ? Number(e.currentTarget.value) : null)} data-testid="ra-onset-select"
                 data={[{ value: '', label: 'None — time zero is the first included frame' }, ...onsets.map(({ o, f }) => ({ value: String(o.id), label: `${label(f)} (x ${o.data.x_px}, y ${o.data.y_px} px)` }))]} />
               {result && <Text size="xs" c="dimmed" mt={4} data-testid="ra-time-zero">Time zero: {result.time_zero.source === 'candidate_onset' ? 'candidate onset frame' : result.time_zero.source === 'first_included_frame' ? 'first included frame' : result.time_zero.reason}{result.time_zero.acquired_utc ? ` (${fmtTs(result.time_zero.acquired_utc)})` : ''}</Text>}
-              {onsetId !== null && (() => { const x = onsets.find((q) => q.o.id === onsetId); return x ? <Anchor component={Link} to={`/imaging?run=${encodeURIComponent(runKey)}&item=${encodeURIComponent(x.f.id)}`} size="xs" data-testid="ra-onset-review">Review this onset on its frame</Anchor> : null; })()}
+              {onsetId !== null && (() => { const x = onsets.find((q) => q.o.id === onsetId); return x ? <Anchor component={Link} to={`/raman-microscope?section=microscope&run=${encodeURIComponent(runKey)}&item=${encodeURIComponent(x.f.id)}`} size="xs" data-testid="ra-onset-review">Review this onset on its frame</Anchor> : null; })()}
             </Card>
             <Card withBorder p="sm" mt="sm" data-testid="ra-settings">
               <Title order={6} mb={6}>Axis, reference and interval</Title>
