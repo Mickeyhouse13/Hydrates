@@ -370,7 +370,11 @@ async def detect():
 
 @router.get("/latest")
 async def latest():
-    return {"latest": _state["latest"]}
+    lt = _state["latest"]
+    if lt is not None and "peaks" not in lt:
+        from .raman_peaks import measure
+        lt["peaks"] = await asyncio.to_thread(measure, lt["x"], lt["y"])     # once per spectrum, kept with it
+    return {"latest": lt}
 
 
 @router.post("/config")
