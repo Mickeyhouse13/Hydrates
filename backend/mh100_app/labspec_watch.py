@@ -213,7 +213,8 @@ def _read_spectra(path: pathlib.Path, raw: bytes, mtime: float) -> dict:
             "spectra": [{**sp, "acquired_unix_s": None} for sp in parsed["spectra"]]}
 
 
-_TIMING_TEXT = {"labspec_acquired": "LabSpec's recorded acquisition time",
+_TIMING_TEXT = {"labspec_acquired": "LabSpec's recorded acquisition time (the end of the exposure)",
+                "labspec_end_minus_half_full_time": "the middle of the exposure: LabSpec's recorded acquisition time (its end) minus half its recorded full time",
                 "labspec_start_to_file_written": "LabSpec's recorded scan start, plus an even share of the time until it saved the scan",
                 "labspec_start_plus_full_time": "LabSpec's recorded scan start, plus an even share of its recorded scan duration"}
 

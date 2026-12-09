@@ -112,7 +112,7 @@ async def test_unknown_run_is_404(client):
 
 
 @pytest.mark.asyncio
-async def test_a_depth_scan_is_one_matrix_with_a_time_per_point_and_its_image(client, watch):
+async def test_a_depth_scan_is_one_matrix_with_a_time_per_point_and_its_image(client, watch, monkeypatch):
     await save_source(client, SIM)
     rid = await ready_run(client, "rp2")
     assert (await client.post(f"/api/lab-runs/{rid}/start")).status_code == 200
@@ -136,6 +136,15 @@ async def test_a_depth_scan_is_one_matrix_with_a_time_per_point_and_its_image(cl
     assert len(s["z"]) == 4 and len(s["x"]) == len(s["z"][0]) <= rp.MAX_GRID
     band = (await client.get(f"/api/raman-peaks/runs/{rid}/scans", params={"lo": 3000, "hi": 3500})).json()["scans"][0]
     assert band["x"][0] >= 3000 and band["x"][-1] <= 3500
+    assert (s["binned"] is None) == (len(X) <= rp.MAX_GRID)
+    # more points than columns: each column is the mean of the points in it, so a narrow band cannot fall between samples
+    monkeypatch.setattr(rp, "MAX_GRID", 40)
+    small = (await client.get(f"/api/raman-peaks/runs/{rid}/scans")).json()["scans"][0]
+    assert small["binned"] == {"native_points": len(X), "columns": 40} and len(small["x"]) == 40
+    edges = np.linspace(X.min(), X.max(), 41)
+    for col in (0, 17, 39):
+        inside = (X >= edges[col]) & ((X < edges[col + 1]) if col < 39 else (X <= edges[-1]))
+        assert small["z"][2][col] == pytest.approx(Y[2][inside].mean(), abs=0.01)
     # peak tracking: each point of the scan has its own time, so the ratio rises along the scan's own timeline
     rows = (await client.get(f"/api/raman-peaks/runs/{rid}")).json()["rows"]
     assert len({r["acquired_utc"] for r in rows}) == 4 and all(r["time_per_point"] for r in rows)

@@ -31,7 +31,9 @@ How it behaves (`backend/mh100_app/labspec_watch.py`):
 - A file is read once its size and time have stopped changing, so a half-written export is never parsed.
 - A single spectrum becomes one record; a scan becomes one record per point, with its position, axis (X/Y/Z) and,
   from LS6, its unit (µm); the original file is kept once, unchanged.
-- Acquisition time, LS6: LabSpec's recorded start ("Acquired"); for a scan, point *i* of *N* gets
+- Acquisition time, LS6, single spectrum: the middle of the exposure, "Acquired" (which LabSpec stamps as the exposure
+  ends) minus half its "Full time" (`labspec_end_minus_half_full_time`). For a scan, "Acquired" is the scan's start, and
+  point *i* of *N* gets
   start + (i + ½) × duration / N, where the duration is start-to-file-written when that agrees with LabSpec's
   "Full time", else "Full time" (`labspec_start_to_file_written` / `labspec_start_plus_full_time`). TXT: the time
   LabSpec wrote the file, for every point (`labspec_file_written`). None of these is a hardware trigger time.
@@ -115,14 +117,19 @@ HORIBA does not document the layout. Worked out from the files on this PC:
   just before it.
 - Spectra: one strictly increasing spectral axis of M values and one intensity block of N × M values, row by row.
 - Scans: an N-value position array named X, Y or Z, unit µm.
-- Text: `Acquired\0dd.mm.yyyy hh:mm:ss` (local time) and the duration `mm:ss` just before `Full time(mm:ss)`.
+- Text: `Acquired\0dd.mm.yyyy hh:mm:ss` (local time) and "Full time", whose label names its format: `Full time(mm:ss)`
+  and, for scans over an hour, `Full time(hh:mm)` follow text such as `1:19`; `Full time(s)` follows a float64 of seconds
+  in the record just before it. On this PC a single spectrum's file is written ~1 s after "Acquired" (so it marks the
+  end), a scan's about one "Full time" after it (so it marks the start).
+- Older files put a scan's positions straight after its `uni|` record, with no record of their own.
 - Camera image `.l6v`: X and Y axes (µm, W and H values) and W × H pixels of 4 bytes (blue, green, red, unused);
   784 × 688 px on this camera.
 
 Checked: all 356 `.l6s`/`.l6m`/`.l6v` files under `Data_Erfan` read in 2.8 s. Every scan that also has a TXT export
 (`water co2 at 300 psi_01`, `1200 micron away…`, `AAO 10 nm…`, `100X_01`, `AAO_10 nm_03`) gives the same axis,
 positions and intensities as that export, to its rounding. The decoded camera image shows the 532 nm spot on the
-capillary. Two 2-D XY maps (`A20_CsMAFA…_02/_03`) are refused with a reason: only 1-D (line or depth) scans are read.
+capillary. All 34 line/depth scans give positions in µm and a time per point, and all 221 spectra files their
+"Full time". Two 2-D XY maps (`A20_CsMAFA…_02/_03`) are refused with a reason: only 1-D (line or depth) scans are read.
 Anything that does not fit is refused with the reason in *Activity*, never imported half-read.
 
 ## Depth-scan view
@@ -130,7 +137,8 @@ Anything that does not fit is refused with the reason in *Activity*, never impor
 Raman & Microscope › Raman spectra › **Depth scan** shows a scan as one heatmap: position (rows, with axis and
 unit) against Raman shift (columns), counts as colour (one hue, light to dark). Band windows (O–H, CO₂, CH₄), a log
 scale and per-spectrum scaling are available; the colour range is the 0.5–99.5 % of values so a cosmic-ray spike
-cannot wash the scan out. Hovering gives position, shift, counts and time; clicking a row opens that spectrum. The
+cannot wash the scan out. A spectrum with more than 1 500 points in view is shown as 1 500 columns, each the mean of
+its points (so a narrow band is never skipped), and the panel says so; a band window shows every point. Hovering gives position, shift, counts and time; clicking a row opens that spectrum. The
 camera image LabSpec saved with the scan is shown beside it. Data: `GET /api/raman-peaks/runs/{run}/scans?lo=&hi=`.
 
 ## Next steps

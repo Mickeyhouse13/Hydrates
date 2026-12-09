@@ -317,7 +317,8 @@ MAX_GRID = 1500             # Raman-shift columns sent for a heatmap
 
 def run_scans(key: str, lo: float | None = None, hi: float | None = None) -> dict | None:
     """Every scan of a run (LabSpec depth or line scans) as one matrix: position (rows) against Raman shift (columns).
-    Each spectrum is put on a common shift grid by linear interpolation, at most MAX_GRID columns over [lo, hi]."""
+    Each spectrum is put on a common shift grid over [lo, hi]: by linear interpolation when it has at most MAX_GRID
+    points there, else by averaging the points that fall in each of MAX_GRID equal columns, so no narrow band is skipped."""
     exp, ctx = pa._resolve(key)
     if exp is None:
         return None
@@ -342,11 +343,24 @@ def run_scans(key: str, lo: float | None = None, hi: float | None = None) -> dic
         if not b > a:
             continue
         n_native = max(sum(1 for v in s[0] if a <= v <= b) for s in spectra)
-        grid = np.linspace(a, b, max(2, min(MAX_GRID, n_native)))
+        binned = n_native > MAX_GRID
+        if binned:
+            edges = np.linspace(a, b, MAX_GRID + 1)
+            grid = (edges[:-1] + edges[1:]) / 2
+        else:
+            grid = np.linspace(a, b, max(2, n_native))
         z = []
         for xs, ys in spectra:
             order = np.argsort(xs)
-            z.append(np.interp(grid, np.asarray(xs)[order], np.asarray(ys)[order]))
+            xs_, ys_ = np.asarray(xs, float)[order], np.asarray(ys, float)[order]
+            row = np.interp(grid, xs_, ys_)
+            if binned:
+                inside = (xs_ >= a) & (xs_ <= b)
+                col = np.minimum(np.searchsorted(edges, xs_[inside], side="right") - 1, MAX_GRID - 1)
+                cnt = np.bincount(col, minlength=MAX_GRID)
+                tot = np.bincount(col, weights=ys_[inside], minlength=MAX_GRID)
+                row = np.where(cnt > 0, tot / np.maximum(cnt, 1), row)       # a column with no point keeps the interpolation
+            z.append(row)
         z = np.asarray(z)
         first = members[0][2]
         lab = first["meta"].get("labspec") or {}
@@ -361,6 +375,7 @@ def run_scans(key: str, lo: float | None = None, hi: float | None = None) -> dic
             "started_unix_s": min(t for t in times if t) / 1000 if any(times) else None,
             "image": next((images[it["id"]] for it, _, _ in members if it["id"] in images), None),
             "x": [_r(v, 2) for v in grid], "z": [[_r(v, 2) for v in row] for row in z],
+            "binned": {"native_points": n_native, "columns": MAX_GRID} if binned else None,
             "z_min": _r(float(z.min()), 2), "z_max": _r(float(z.max()), 2),
         })
     scans.sort(key=lambda s: (s["started_unix_s"] is None, s["started_unix_s"] or 0))

@@ -52,7 +52,7 @@ class _File:
         for k, p in enumerate(self.keys):
             nxt = int(self.keys[k + 1]) if k + 1 < len(self.keys) else len(b)
             start, end = int(p) + 16, nxt - 8
-            if end - start >= 16:
+            if end - start >= 8:                             # two float32s: a 2-point scan's positions
                 self.blocks.append((int(p), start, end - start))
 
     def tag(self, p: int) -> bytes:
@@ -68,10 +68,11 @@ class _File:
         return a if np.all(np.isfinite(a)) else None
 
     def labels(self, record_pos: int, back: int = 4) -> tuple[str | None, str | None]:
-        """The axis name (typm) and unit (uni|) recorded just before the array at this record."""
+        """The axis name (typm) and unit (uni|) recorded just before the array at this record. Older files hang the
+        array straight off the uni| record, so the record itself counts too."""
         i = int(np.searchsorted(self.keys, record_pos))
         name = unit = None
-        for q in self.keys[max(0, i - back):i][::-1]:
+        for q in self.keys[max(0, i - back):i + 1][::-1]:
             t = self.tag(int(q))
             if t == b"typm" and name is None:
                 name = self.text_value(int(q))
@@ -98,14 +99,26 @@ def _acquired(b: bytes) -> datetime | None:
 
 
 def _full_time_s(b: bytes) -> float | None:
-    i = b.find(b"Full time(mm:ss)")
-    if i < 0:
+    """LabSpec's "Full time" of the acquisition, in seconds. Its label names the format: (mm:ss) and, for scans over an
+    hour, (hh:mm) hold text such as "1:19"; (s) holds a little-endian float64 in the record just before the label."""
+    m = re.search(rb"Full time\(([a-z:]{1,8})\)\x00", b)
+    if not m:
         return None
-    found = re.findall(rb"(\d{1,4}):(\d{2})\x00", b[max(0, i - 80):i])
+    fmt, win = m.group(1), b[max(0, m.start() - 80):m.start()]
+    if fmt == b"s":
+        v = re.findall(rb"al\}[\xf5-\xf8]\x7f\x00\x00(.{8})", win, re.S)
+        if not v:
+            return None
+        sec = float(np.frombuffer(v[-1], "<f8")[0])
+        return sec if np.isfinite(sec) and 0 < sec < 30 * 86400 else None
+    parts = fmt.split(b":")
+    scale = {b"hh": 3600, b"mm": 60, b"ss": 1}
+    if not all(q in scale for q in parts):
+        return None
+    found = re.findall(rb"(\d{1,4}(?::\d{2}){%d})\x00" % (len(parts) - 1), win)
     if not found:
         return None
-    mm, ss = found[-1]
-    return int(mm) * 60 + int(ss)
+    return float(sum(int(v) * scale[q] for v, q in zip(found[-1].split(b":"), parts)))
 
 
 def _spectral(f: _File) -> tuple[np.ndarray, str | None, int, np.ndarray]:
@@ -170,7 +183,10 @@ def read_spectra(raw: bytes, file_mtime_unix_s: float | None = None) -> dict:
     timing = None
     if start is not None:
         if n == 1:
-            times, timing = [start], "labspec_acquired"
+            # a single spectrum is stamped "Acquired" as it ends (auto save writes it ~1 s later on the lab PC), so its
+            # middle is half its full time earlier, like the mid-point time each scan point gets below
+            full = meta["full_time_s"]
+            times, timing = ([start - full / 2], "labspec_end_minus_half_full_time") if full else ([start], "labspec_acquired")
         else:
             full = meta["full_time_s"]
             dur = None

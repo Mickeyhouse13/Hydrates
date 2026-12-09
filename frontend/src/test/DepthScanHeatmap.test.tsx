@@ -32,7 +32,13 @@ describe('Depth-scan heatmap', () => {
     expect(urls[0]).toContain('/api/raman-peaks/runs/r1/scans');
     expect(screen.getByTestId('depth-scan')).toHaveTextContent('Z (µm)');
     expect(screen.getByTestId('scan-timing')).toHaveTextContent('Each point has its own time');
-    expect(screen.getByTestId('scan-image').querySelector('img')?.getAttribute('src')).toContain(encodeURIComponent('images/cam.png'));
+    expect(screen.getByTestId('scan-image').querySelector('img')?.getAttribute('src')).toContain(encodeURIComponent('images/cam.png'));    expect(screen.queryByTestId('scan-binned')).toBeNull();
+  });
+
+  it('says when columns average several points of a long spectrum', async () => {
+    stub([scan({ binned: { native_points: 10912, columns: 1500 } })]);
+    at('/raman-microscope?run=r1');
+    expect(await screen.findByTestId('scan-binned')).toHaveTextContent('Each column averages about 7 of the spectrum’s 10912 points');
   });
 
   it('asks the server for a band window', async () => {
