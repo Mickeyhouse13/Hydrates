@@ -3,6 +3,7 @@ censoring, operator reviews, and the coated / uncoated comparison."""
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 import time
 
@@ -170,8 +171,7 @@ def watch(tmp_path, monkeypatch):
 
 
 async def co2_run(client, key, capillary):
-    # the protocol templates only know the CH4 curve, so the run is declared at 50 bar; the measured pressure is stood in below
-    r = await create(client, key, gas="CO2", capillary=capillary)
+    r = await create(client, key, gas="CO2", capillary=capillary, params={"pressure_bar": 26.5, "subcooling_k": 3})
     assert r.status_code == 200, r.text
     rid = r.json()["run"]["run_id"]
     await confirm_all(client, rid)
@@ -198,6 +198,7 @@ async def save_all():
 
 @pytest.mark.asyncio
 async def test_onset_per_site_review_censoring_and_the_coating_comparison(client, watch, monkeypatch):
+    # the simulator's own pressure (~50 bar) is above the CO2 curve, so the measured pressure is stood in for the lab's 26.5 bar
     monkeypatch.setattr(on, "_pressure", lambda exp, ctx: {"bar_abs": 26.5, "source": "measured upstream pressure (median over the run)", "n": 10})
     await save_source(client, SIM)
     await client.post("/api/capillaries", json={"id": "SBA15-01", "coating": "SBA-15", "pore_size_nm": 7.8})
@@ -241,6 +242,44 @@ async def test_onset_per_site_review_censoring_and_the_coating_comparison(client
     by = {g["coating"]: g for g in cmp["by_coating"]}
     assert by["SBA-15"]["with_onset"] == 1 and by["bare glass"]["censored"] == 1
     assert {r["run_id"] for r in cmp["runs"]} == {rid, rid2} and "survival" in cmp["note"]
+
+
+def _row(rid, coating, found, lo=None, hi=None, observed=None, dt=3.0, **kw):
+    return {"run_id": rid, "coating": coating, "gas": "CO2", "found": found, "cycle": kw.get("cycle", 1),
+            "induction_bracket_s": [lo, hi] if found else None, "observed_without_onset_s": observed,
+            "hold_subcooling_k": dt, "t_eq_c": 6.2, "induction_note": kw.get("note"), "review": kw.get("review"),
+            "inner_diameter_um": kw.get("id_um"), "water_length_mm": kw.get("length")}
+
+
+def test_induction_statistics_by_coating_with_censoring_and_rates():
+    rows = [_row("b1", "bare glass", True, 540, 600, id_um=100, length=20), _row("b2", "bare glass", True, 1140, 1200, id_um=100, length=20),
+            _row("b3", "bare glass", True, 1740, 1800, id_um=100, length=20), _row("b4", "bare glass", False, observed=3600, id_um=100, length=20),
+            _row("s1", "SBA-15", True, 60, 120, id_um=100, length=20), _row("s2", "SBA-15", True, 120, 180, note="lower bound"),
+            _row("s3", "SBA-15", False, observed=3600), _row("x1", "SBA-15", False),
+            {**_row("m1", "SBA-15", True, 10, 20), "gas": "CH4"}]
+    st = on.induction_statistics(rows, gas="CO2", subcooling_bin_k=1.0)
+    g = {x["group"]: x for x in st["groups"]}
+    assert [x["group"] for x in st["groups"]] == ["bare glass", "SBA-15"]          # fixed order, same subcooling bin
+    assert {e["run_id"] for e in st["excluded"]} == {"x1", "m1"}
+    b = g["bare glass"]
+    assert (b["n"], b["events"], b["censored"]) == (4, 3, 1) and b["km"]["median_s"] == 1170
+    assert b["km"]["median_range_s"] == [1140, 1200]
+    lam = b["exponential"]["lambda"]
+    assert b["exponential"]["lambda_ci"][0] < lam < b["exponential"]["lambda_ci"][1]
+    vol, area = math.pi * (50e-6) ** 2 * 0.02, 2 * math.pi * 50e-6 * 0.02
+    assert b["j_v_m3_s"] == pytest.approx(lam / vol) and b["j_a_m2_s"] == pytest.approx(lam / area)
+    s = g["SBA-15"]
+    assert "j_v_m3_s" not in s and s["n_without_length"] == 2 and s["lower_bound_runs"] == 1
+    assert any("SBA-15: 2 event(s)" in m for m in st["guards"]) and any("lower bounds" in m for m in st["guards"])
+    lr = st["log_rank"][0]
+    assert lr["df"] == 1 and 0 < lr["p"] < 1 and lr["subcooling_bin_k"] == [3.0, 4.0]
+    # a different subcooling bin is not tested against the others
+    st2 = on.induction_statistics(rows + [_row("b9", "bare glass", True, 30, 60, dt=5.2)], gas="CO2")
+    assert len([x for x in st2["groups"] if x["group"] == "bare glass"]) == 2 and len(st2["log_rank"]) == 1
+    # reviewed only, and grouping by reuse
+    assert on.induction_statistics(rows, include="reviewed")["groups"] == []
+    cyc = on.induction_statistics([*rows[:4], {**rows[0], "run_id": "b5", "cycle": 2}], group_by="coating_cycle")
+    assert {x["group"] for x in cyc["groups"]} == {"bare glass · first use", "bare glass · reused"}
 
 
 def test_pressure_is_the_measured_upstream_median_else_the_declared_one(monkeypatch):

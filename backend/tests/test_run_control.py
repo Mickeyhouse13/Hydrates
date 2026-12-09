@@ -70,6 +70,25 @@ async def test_create_binds_revision_and_links_one_experiment(client):
 
 
 @pytest.mark.asyncio
+async def test_a_co2_run_gets_co2_targets_and_an_unknown_gas_is_refused(client):
+    await save_source(client, SIM)
+    r = await create(client, "co2", gas="CO2", params={"pressure_bar": 26.5, "subcooling_k": 3})
+    assert r.status_code == 200, r.text
+    run = r.json()["run"]
+    ctx = run_control._st().get_run_context(run["run_id"])
+    assert ctx["template_snapshot"]["gas"] == "CO2" and ctx["template_snapshot"]["template"]["gas"] == "CO2"
+    tgt = [s["target"]["t_c"] for s in ctx["template_snapshot"]["steps"] if s["target"] and s["target"]["t_c"] is not None]
+    assert len(tgt) == 1 and 2.5 < tgt[0] < 4.0  # ~6.2 - 3 degC
+    bad = await create(client, "argon", gas="argon")
+    assert bad.status_code == 422 and bad.json()["code"] == "gas_unknown"
+    high = await create(client, "co2-high", gas="CO2", params={"pressure_bar": 50})
+    assert high.status_code == 422 and "15-44.5 bar" in high.json()["error"]
+    none = await create(client, "nogas", gas="")
+    assert none.status_code == 200
+    assert run_control._st().get_run_context(none.json()["run"]["run_id"])["meta"]["gas_assumed"] is True
+
+
+@pytest.mark.asyncio
 async def test_duplicate_create_returns_the_same_run(client):
     await save_source(client, SIM)
     a = (await create(client, "same")).json()

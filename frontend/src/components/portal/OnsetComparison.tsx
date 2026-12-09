@@ -8,6 +8,7 @@ import { get } from '../../utils/api';
 import { fmtDuration, fmtTs } from './format';
 import { fmt } from '../evidence/peakMetrics';
 import type { Compare, CompareRow } from '../../types/onset';
+import { InductionStatistics } from './InductionStatistics';
 
 const ORDER = ['bare glass', 'SBA-15', 'SBA-16'];
 const groupRank = (g: string) => (ORDER.includes(g) ? ORDER.indexOf(g) : g === 'coating not recorded' ? 99 : 50);
@@ -108,6 +109,8 @@ export function OnsetComparison() {
               </Table.Tbody>
             </Table>
           </details>
+          <Title order={6} mt="sm">Induction-time statistics</Title>
+          <InductionStatistics />
         </Stack>
       )}
     </Card>

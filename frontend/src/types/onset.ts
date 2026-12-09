@@ -69,3 +69,25 @@ export interface Compare {
   runs: CompareRow[]; method: string; note: string;
   by_coating: { coating: string; runs: number; with_onset: number; censored: number; median_induction_s: number | null }[];
 }
+
+/** GET /api/onset/statistics: induction-time survival statistics by group. */
+export interface KmStep { t: number; n_risk: number; events: number; s: number; lo: number; hi: number; se: number | null }
+export interface StatsGroup {
+  group: string; coating: string; subcooling_bin_k: [number, number] | null; n: number; events: number; censored: number; run_ids: string[];
+  km: { steps: KmStep[]; censored_times: number[]; median_s: number | null; median_ci_s: (number | null)[]; median_range_s: (number | null)[] };
+  exponential: { events: number; lambda: number | null; lambda_ci: (number | null)[]; mean_s: number | null; mean_ci: (number | null)[]; method: string };
+  weibull: { events: number; k: number | null; k_ci: (number | null)[]; scale_s?: number | null; note: string };
+  j_v_m3_s?: number; j_v_ci?: number[]; j_a_m2_s?: number; j_a_ci?: number[];
+  n_without_length: number; subcooling_range_k: [number, number] | null; lower_bound_runs: number;
+  planning: { runs_needed_for_20pct: number | null; events_needed: number | null } | null;
+}
+export interface LogRankTest {
+  subcooling_bin_k: [number, number] | null; chi2: number | null; df: number; p: number | null;
+  groups: { group: string; observed: number; expected: number }[]; pairwise: { groups: string[]; chi2: number | null; p: number | null }[];
+}
+export interface StatsResult {
+  gas: string | null; group_by: string; subcooling_bin_k: number | null; include: string; method: string;
+  groups: StatsGroup[]; log_rank: LogRankTest[]; guards: string[]; excluded: { run_id: string; reason: string }[];
+  cnt_trend: Record<string, { n_bins: number; slope_k: number; intercept: number; r2: number; note: string; sigma_eff_j_m2?: number }>;
+  notes: string[];
+}

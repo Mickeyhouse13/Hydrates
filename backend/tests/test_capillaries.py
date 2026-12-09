@@ -32,13 +32,13 @@ async def test_a_run_keeps_its_capillary_as_it_was_and_counts_cycles(client):
     await save_source(client, SIM)
     await client.post("/api/capillaries", json={"id": "SBA16-02", "coating": "SBA-16", "pore_size_nm": 5.4})
     assert (await create(client, "k-unknown", capillary={"registry_id": "nope"})).json()["code"] == "capillary_unknown"
-    r1 = await create(client, "k1", gas="CO2", capillary={"registry_id": "SBA16-02"})
+    r1 = await create(client, "k1", gas="CO2", params={"pressure_bar": 26.5, "subcooling_k": 3}, capillary={"registry_id": "SBA16-02"})
     assert r1.status_code == 200, r1.text
     cap = r1.json()["run"]["meta"]["capillary"]
     assert cap["coating"] == "SBA-16" and cap["pore_size_nm"] == 5.4 and cap["cycle"] == 1 and cap["label"] == "SBA16-02"
     # editing the registry changes later runs, never the one already made
     assert (await client.put("/api/capillaries/SBA16-02", json={"pore_size_nm": 6.1})).status_code == 200
-    r2 = await create(client, "k2", gas="CO2", capillary={"registry_id": "SBA16-02"})
+    r2 = await create(client, "k2", gas="CO2", params={"pressure_bar": 26.5, "subcooling_k": 3}, capillary={"registry_id": "SBA16-02"})
     assert r2.json()["run"]["meta"]["capillary"]["cycle"] == 2 and r2.json()["run"]["meta"]["capillary"]["pore_size_nm"] == 6.1
     run1 = (await client.get(f"/api/lab-runs/{r1.json()['run']['run_id']}")).json()["run"]
     assert run1["meta"]["capillary"]["pore_size_nm"] == 5.4

@@ -13,6 +13,46 @@ from mh100.protocols import runner as rn
 # definitions.py
 # ---------------------------------------------------------------------------
 
+def _text(t):
+    return " ".join(x for s in t.steps for x in (s.title, s.purpose, s.scientific_basis, s.expected_observations, s.apparatus_note)) \
+        + " " + t.summary + " " + t.safety_note
+
+
+def test_co2_templates_target_the_co2_curve():
+    from mh100.calculations import equilibrium as eq
+    t_eq_c = eq.co2_curve().t_eq(26.5e5) - 273.15
+    b = defs.build("B", gas="CO2", pressure_bar=26.5, subcooling_k=3)
+    c = defs.build("C", gas="co2", pressure_bar=26.5)
+    d = defs.build("D", gas="Carbon dioxide", pressure_bar=26.5, subcooling_k=2)
+    assert b.gas == c.gas == d.gas == "CO2" and "CO2 model" in b.t_eq_source
+    assert [s.target.t_c for s in b.steps if s.target and s.target.t_c is not None] == pytest.approx([t_eq_c - 3])
+    assert [s.target.t_c for s in c.steps if s.target and s.target.t_c is not None] == pytest.approx([t_eq_c])
+    assert [s.target.t_c for s in d.steps if s.target and s.target.t_c is not None] == pytest.approx([t_eq_c - 2])
+    assert 5.5 < t_eq_c < 7.0                      # ~6.2 degC at 370 psig
+    for t in (b, c, d):                            # no CH4-only wording left (Chen's CH4 apparatus may still be named)
+        txt = _text(t).replace("original (CH4)", "").replace("Chen Fig. 8 (CH4)", "")
+        assert "CH4" not in txt and "methane" not in txt and "2904" not in txt
+        assert "dyad" in _text(t) or t.id == "C"
+
+
+def test_co2_templates_refuse_what_they_cannot_do():
+    with pytest.raises(ValueError, match="Chen 2017 CH4"):
+        defs.build("A", gas="CO2")
+    with pytest.raises(ValueError, match="15-44.5 bar"):
+        defs.build("B", gas="CO2", pressure_bar=50)
+    with pytest.raises(ValueError, match="unknown guest gas"):
+        defs.build("D", gas="argon")
+    listed = {t["id"]: t for t in defs.list_templates("CO2")}
+    assert not listed["A"]["available"] and listed["B"]["available"] and listed["B"]["default_pressure_bar"] == 26.5
+
+
+def test_ch4_templates_are_unchanged_by_the_gas_argument():
+    for tid, kw in (("B", {"pressure_bar": 50}), ("C", {"pressure_bar": 50}), ("D", {"pressure_bar": 60.8})):
+        a, b = defs.build(tid, **kw), defs.build(tid, gas="CH4", **kw)
+        assert a == b and a.gas == "CH4"
+        assert defs.build(tid) == a                # the old defaults stay
+
+
 def test_four_templates_exist():
     ids = set(defs.TEMPLATE_BUILDERS)
     assert ids == {"A", "B", "C", "D"}

@@ -71,14 +71,24 @@ def _error(e: Exception, code: int = 400):
 # ---------------------------------------------------------------------------
 
 @router.get("/templates")
-async def list_templates():
-    return {"templates": defs.list_templates()}
+async def list_templates(gas: str = Query("CH4")):
+    try:
+        return {"templates": defs.list_templates(gas)}
+    except ValueError as e:
+        return _error(e, 422)
+
+
+@router.get("/gases")
+async def gases():
+    """Per guest gas: pressure range, curve and its validation status, default pressure, templates that apply."""
+    return {"gases": defs.gases()}
 
 
 @router.get("/templates/{template_id}")
 async def preview_template(
     template_id: str,
-    pressure_bar: float = Query(60.8),
+    pressure_bar: float | None = Query(None),
+    gas: str = Query("CH4"),
     subcooling_k: float = Query(defs.DEFAULT_SUBCOOLING_K),
     id_um: float = Query(100.0),
     l_cool_mm: float = Query(50.0),
@@ -88,6 +98,8 @@ async def preview_template(
     try:
         kwargs: dict = {}
         tid = template_id.upper()
+        if pressure_bar is None:
+            pressure_bar = defs.DEFAULT_PRESSURE_BAR.get(defs._gas(gas), {}).get(tid, 60.8)
         if tid == "A":
             kwargs = {"pressure_bar": pressure_bar, "subcooling_k": subcooling_k}
         elif tid == "B":
@@ -96,6 +108,7 @@ async def preview_template(
             kwargs = {"pressure_bar": pressure_bar, "n_replicates": n_replicates}
         elif tid == "D":
             kwargs = {"pressure_bar": pressure_bar, "subcooling_k": subcooling_k}
+        kwargs["gas"] = gas
         t = defs.build(tid, **kwargs)
     except ValueError as e:
         return _error(e)
@@ -103,7 +116,7 @@ async def preview_template(
     return {
         "id": t.id, "name": t.name, "version": t.version, "reference": t.reference,
         "historical_reference": t.historical_reference, "validated_for_mh100": t.validated_for_mh100,
-        "summary": t.summary, "safety_note": t.safety_note,
+        "summary": t.summary, "safety_note": t.safety_note, "gas": t.gas, "t_eq_source": t.t_eq_source,
         "steps": [rn.StepRecord(step=s).to_dict(now) for s in t.steps],
         "params": kwargs,
     }

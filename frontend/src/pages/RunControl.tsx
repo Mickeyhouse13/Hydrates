@@ -21,7 +21,7 @@ import { runApi, type RunResult } from '../utils/runControlApi';
 import type { RunContext } from '../hooks/useRunContext';
 import type { SourceData } from '../hooks/useSourceData';
 import type { LabRun, RunEvent } from '../types/runControl';
-import type { EvidenceKey, Mode, ProtocolTemplateMeta, StepRecordDTO, TelemetryFrame } from '../types';
+import type { EvidenceKey, GasInfo, Mode, ProtocolTemplateMeta, StepRecordDTO, TelemetryFrame } from '../types';
 import { ProtocolExplorer } from './ProtocolExplorer';
 
 interface Props {
@@ -233,10 +233,13 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
   const { canWrite } = useAuth();
   const [templates, setTemplates] = useState<ProtocolTemplateMeta[]>([]);
   const [templateId, setTemplateId] = useState<string>('B');
-  const [pressure, setPressure] = useState<number>(50);
+  const [gas, setGas] = useState<'CO2' | 'CH4'>('CO2');
+  const [gasInfo, setGasInfo] = useState<GasInfo[]>([]);
+  const [pressure, setPressure] = useState<number>(26.5);
+  const [preview, setPreview] = useState<{ text: string; ok: boolean } | null>(null);
+  const [waterLength, setWaterLength] = useState<number | ''>('');
   const [subcooling, setSubcooling] = useState<number>(3);
   const [name, setName] = useState('');
-  const [gas, setGas] = useState('');
   const [liquid, setLiquid] = useState('');
   const [capKind, setCapKind] = useState<string>('capillary');
   const [capLabel, setCapLabel] = useState('');
@@ -252,20 +255,52 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
     return () => { alive = false; };
   }, [capKind]);
 
-  useEffect(() => { protocolApi.listTemplates().then((r) => setTemplates(r.templates as ProtocolTemplateMeta[])).catch(() => setErr('Could not load the protocol templates')); }, []);
+  useEffect(() => {
+    let alive = true;
+    protocolApi.listTemplates(gas).then((r) => { if (alive) setTemplates(r.templates as ProtocolTemplateMeta[]); }).catch(() => { if (alive) setErr('Could not load the protocol templates'); });
+    return () => { alive = false; };
+  }, [gas]);
+  useEffect(() => { protocolApi.gases().then((r) => setGasInfo(r.gases ?? [])).catch(() => setGasInfo([])); }, []);
   const tpl = templates.find((t) => t.id === templateId);
+  const gi = gasInfo.find((g) => g.gas === gas);
+  const [pMin, pMax] = gi?.p_range_bar ?? (gas === 'CO2' ? [15, 44.5] : [1, 150]);
+  const pressureOk = pressure >= pMin && pressure <= pMax;
+  const gasLabel = gas === 'CO2' ? 'CO₂' : 'CH₄';
+  // the template's own target at this gas and pressure, so the operator sees the T_eq the run will use
+  useEffect(() => {
+    if (!pressureOk || (tpl && tpl.available === false)) return;
+    let alive = true;
+    const q: Record<string, string | number> = { gas, pressure_bar: pressure };
+    if (templateId !== 'C') q.subcooling_k = subcooling;
+    protocolApi.previewTemplate(templateId, q).then((r) => {
+      if (!alive) return;
+      const steps = (r as { steps?: { target?: { t_c: number | null; label: string; t_eq_source: string } | null }[] }).steps ?? [];
+      const t = steps.map((s) => s.target).find((x) => x && x.t_c !== null && x.t_eq_source);
+      setPreview(t ? { ok: true, text: `${t.label}: ${t.t_c!.toFixed(2)} °C at ${pressure} bar abs · T_eq from ${t.t_eq_source}` } : null);
+    }).catch(() => { if (alive) setPreview({ ok: false, text: 'Could not compute the template targets at this pressure' }); });
+    return () => { alive = false; };
+  }, [gas, pressure, subcooling, templateId, pressureOk, tpl]);
+  const chooseGas = (g: 'CO2' | 'CH4') => {
+    setGas(g);
+    setPreview(null);
+    const info = gasInfo.find((x) => x.gas === g);
+    setPressure(info?.default_pressure_bar ?? (g === 'CO2' ? 26.5 : 50));
+    if (g === 'CO2' && templateId === 'A') setTemplateId('B');
+  };
 
   const missing: string[] = [];
   if (!source.active) missing.push('a saved source');
   if (!name.trim()) missing.push('a run name');
   if (!runActionsAllowed(mode, source)) missing.push('SIMULATION mode, or the Lab Controller as the saved source in LIVE mode');
   if (capKind === 'stage' && !stageRev) missing.push('the stage revision (could not be read)');
+  if (!pressureOk) missing.push(`a pressure within ${pMin}–${pMax} bar abs for ${gasLabel}`);
+  if (tpl && tpl.available === false) missing.push(`a template that applies to ${gasLabel}`);
   const create = async () => {
     setBusy(true); setErr(null);
     const params: Record<string, number> = { pressure_bar: pressure };
     if (templateId !== 'C') params.subcooling_k = subcooling;
     const r: RunResult = await runApi.create({
-      template_id: templateId, params, name: name.trim(), gas, liquid, capillary: capKind === 'capillary' && capId ? { kind: capKind, registry_id: capId } : { kind: capKind, label: capLabel }, idempotency_key: keyRef.current,
+      template_id: templateId, params, name: name.trim(), gas, liquid, ...(waterLength !== '' ? { water_length_mm: waterLength } : {}), capillary: capKind === 'capillary' && capId ? { kind: capKind, registry_id: capId } : { kind: capKind, label: capLabel }, idempotency_key: keyRef.current,
       ...(capKind === 'stage' && stageRev ? { stage_revision: stageRev.id } : {}),
     });
     setBusy(false);
@@ -278,21 +313,32 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
     <Card withBorder aria-labelledby="h-setup">
       <Title order={4} id="h-setup" mb="xs">New run</Title>
       <Stack gap="sm">
-        <Select label="Protocol template" data={templates.map((t) => ({ value: t.id, label: `${t.id} — ${t.name}` }))}
+        <Select label="Guest gas" data={[{ value: 'CO2', label: 'CO₂ (carbon dioxide)' }, { value: 'CH4', label: 'CH₄ (methane)' }]}
+          value={gas} onChange={(v) => v && chooseGas(v as 'CO2' | 'CH4')} allowDeselect={false} data-testid="gas-select" />
+        <Select label="Protocol template" data={templates.map((t) => ({
+          value: t.id, label: t.available === false ? `${t.id} — not for ${gasLabel}` : `${t.id} — ${t.name}`, disabled: t.available === false,
+        }))}
           value={templateId} onChange={(v) => v && setTemplateId(v)} allowDeselect={false} />
-        {tpl && (
+        {tpl && tpl.available === false && <Alert color="yellow" variant="light" p="xs"><Text size="xs">{tpl.reason}</Text></Alert>}
+        {tpl && tpl.available !== false && (
           <Alert color={tpl.historical_reference ? 'yellow' : 'blue'} variant="light" p="xs">
             <Text size="xs">{tpl.summary}</Text>
             {tpl.historical_reference && <Text size="xs" fw={600}>Historical reference only: not an approved MH-100 operating procedure.</Text>}
           </Alert>
         )}
         <Group grow align="flex-start">
-          <NumberInput label="Pressure (bar abs)" value={pressure} onChange={(v) => setPressure(Number(v) || 0)} min={1} max={150} step={0.5} />
+          <NumberInput label="Pressure (bar abs)" value={pressure} onChange={(v) => setPressure(Number(v) || 0)} min={pMin} max={pMax} step={0.5}
+            error={pressureOk ? undefined : `${gasLabel}: ${pMin}–${pMax} bar abs`} data-testid="pressure-input"
+            description={gas === 'CO2' ? '370 psig = 26.5 bar abs' : undefined} />
           {templateId !== 'C' && <NumberInput label="Target subcooling (K)" value={subcooling} onChange={(v) => setSubcooling(Number(v) || 0)} min={1} max={6} step={1} />}
         </Group>
+        {pressureOk && preview && (
+          <Text size="xs" c={preview.ok ? undefined : 'red'} data-testid="teq-preview">
+            {preview.text}{gas === 'CO2' && preview.ok ? ' (model only, not yet checked against CO₂ measurements)' : ''}
+          </Text>
+        )}
         <TextInput label="Run name" required value={name} onChange={(e) => setName(e.currentTarget.value)} placeholder="e.g. CH4 hydrate formation, capillary 1" />
         <Group grow>
-          <TextInput label="Gas" value={gas} onChange={(e) => setGas(e.currentTarget.value)} placeholder="CH4" />
           <TextInput label="Liquid" value={liquid} onChange={(e) => setLiquid(e.currentTarget.value)} placeholder="deionized water" />
         </Group>
         <Group grow align="flex-end">
@@ -301,6 +347,11 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
           {capKind === 'stage' && <TextInput label="Stage ID" value={capLabel} onChange={(e) => setCapLabel(e.currentTarget.value)} placeholder="e.g. stage-A" />}
         </Group>
         {capKind === 'capillary' && <CapillaryPicker value={capId} onChange={setCapId} label={capLabel} onLabel={setCapLabel} />}
+        {capKind === 'capillary' && (
+          <NumberInput label="Water-filled length (mm, optional)" value={waterLength} min={0.1} max={5000} step={1} data-testid="water-length"
+            onChange={(v) => setWaterLength(v === '' ? '' : Number(v))}
+            description="With the capillary's inner diameter this gives the water volume and wetted wall area, so nucleation rates can be compared per volume and per area." />
+        )}
         {capKind === 'stage' && stageRev && (
           <Text size="xs" data-testid="stage-revision-note">Stage revision recorded with this run: <b>{stageRev.id}</b> — {stageRev.label}, {stageRev.n_files} files (planning only; identifies the file set, does not certify the physical stage).</Text>
         )}

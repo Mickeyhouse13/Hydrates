@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { RunControl } from '../pages/RunControl';
 import { RunContextBadge } from '../components/RunContextBadge';
@@ -111,6 +111,27 @@ describe('Protocols & Run Control states', () => {
     const links = screen.getByTestId('run-links');
     expect(links).toHaveTextContent('Overview');
     expect(screen.getByTestId('open-portal')).toHaveAttribute('href', '/experiments/abc12345');
+  });
+  it('the gas sets the pressure range and the templates; CO2 at 370 psig shows the CO2 target', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = String(url);
+      const body = u.includes('/gases') ? { gases: [
+        { gas: 'CH4', name: 'methane', p_range_bar: [10, 120], default_pressure_bar: 50, templates: ['A', 'B', 'C', 'D'] },
+        { gas: 'CO2', name: 'carbon dioxide', p_range_bar: [15, 44.5], default_pressure_bar: 26.5, templates: ['B', 'C', 'D'] }] }
+        : u.includes('/templates/B') ? { steps: [{ target: { t_c: 3.22, label: 'growth (T_eq - 3 K)', t_eq_source: 'CO2 model (Klauda-Sandler, unvalidated)' } }] }
+        : u.includes('/templates') ? { templates: u.includes('gas=CO2')
+          ? [{ id: 'A', available: false, reason: 'Protocol A replicates the Chen 2017 CH4 points' }, { id: 'B', name: 'Continuous flow', summary: 's', available: true, n_steps: 1 }]
+          : [{ id: 'A', name: 'Chen', summary: 's', available: true, n_steps: 6 }, { id: 'B', name: 'Continuous flow', summary: 's', available: true, n_steps: 1 }] }
+        : {};
+      return { ok: true, status: 200, json: async () => body } as Response;
+    }));
+    page(ctx(null), source(active()));
+    await waitFor(() => expect(screen.getByTestId('teq-preview')).toHaveTextContent('3.22 °C at 26.5 bar abs'));
+    expect(screen.getByTestId('teq-preview')).toHaveTextContent('model only');
+    const p = screen.getByTestId('pressure-input');
+    fireEvent.change(p, { target: { value: '50' } });
+    await waitFor(() => expect(screen.getByText(/CO₂: 15–44.5 bar abs/)).toBeInTheDocument());
+    expect(screen.getByText(/a pressure within 15–44.5 bar abs for CO₂/)).toBeInTheDocument();
   });
   it('the shared badge shows the same run id and revision', () => {
     renderWithMantine(<MemoryRouter><RunContextBadge run={run({ status: 'running' })} /></MemoryRouter>);
