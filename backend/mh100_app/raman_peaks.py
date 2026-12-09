@@ -306,6 +306,7 @@ def run_tracking(key: str, include_series: bool = False) -> dict | None:
                      "time_per_point": item.get("acquisition_timestamp_source") not in (None, "labspec_file_written", "operator_entered"),
                      "t_run_s": _r(when - start_ms / 1000, 1) if when is not None and start_ms is not None else None,
                      "scan": _scan_of(meta), "site": _site_of(meta), "stage_um": (meta.get("labspec") or {}).get("stage_um"),
+                     "settings": (meta.get("instrument_metadata") or {}).get("settings"),
                      "image": images.get(item["id"]),
                      "temperature_c": _r(temp, 3), "temperature_dt_s": _r(dt, 1),
                      "peaks": _measure_file(path)})

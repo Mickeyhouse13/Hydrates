@@ -51,6 +51,28 @@ followed by a `Ûal}` record with the coordinate as float64. Checked against Z o
 names place hundreds of µm apart. The stage was most likely re-zeroed at each spot. Spots that differ only in X/Y then
 look like one location. Either don't re-zero during a run, or save each spot to its own LabSpec Site.
 
+## LabSpec settings
+
+The LS6 reader also reads LabSpec's *Acquisition options* and *Instrument setup* from every file: objective, grating,
+ND filter, laser, hole, spectrometer range, detector, spectral range and windows, acquisition time, accumulations,
+spike filter, dark / ICS / denoise corrections, readout mode, binning, detector temperature. They are `namm` (name) and
+`Ûal}` (value) records. Under Acquisition options the value comes first, then the name. Under Instrument setup the name
+comes first, then the value, then a `pos` record with its number. Strings longer than 7 characters are references
+(address, length + 1) to text pooled in a later data block. Checked against LabSpec's panels and over all 223 files in
+Data_Erfan (221 of them carry every core setting).
+
+Objective, grating, laser, hole, spectral range and the dark / ICS / denoise corrections change the O–H ratio by
+themselves: they change the sampled volume, the band shape or the background. A location's O–H spectra are therefore
+split wherever one of these changes, and each part is analysed against its own baseline. An onset is never placed
+across a settings change. ND filter, acquisition time, accumulations and the spike filter are reported but do not split
+the series. The CO₂ and O–H windows alternating at one spot is not counted as a change. The existing data has such
+changes at the same stage position: 09.22 (objective x10 → x4) and 06.08 (x10 → x100 and back).
+
+Recommended LabSpec practice for onset runs:
+- XY coordinates **Absolute**, not Relative, so a spot keeps its position in the files.
+- Keep the objective, hole, grating and range fixed for the whole run.
+- Turn the spike filter on, or take 2 accumulations: one cosmic ray can push a single spectrum past the threshold.
+
 ## The rule
 
 - Baseline: the spectra of the location taken before the run entered the stability zone (at least 3); if there are

@@ -85,6 +85,27 @@ describe('Hydrate onset', () => {
     expect(screen.getByTestId('onset-history')).toHaveTextContent('erfan: reject (“ice”)');
   });
 
+  it('lists LabSpec settings changes and marks them on the plot, with a threshold per settings segment', async () => {
+    const segTrack = {
+      ...track, onset: undefined,
+      indicators: { ...track.indicators, oh_ratio: { ...track.indicators.oh_ratio, status: 'settings changed 1× at this location; no part shows a change past threshold',
+        segments: [
+          { index: 0, n: 5, from_t: T0, to_t: T0 + 240, status: 'no change past threshold', settings: { hole_um: 150 }, changed: [], baseline_n: 3, baseline_median: 0.6, noise_scale: 0.09 },
+          { index: 1, n: 3, from_t: T0 + 300, to_t: T0 + 420, status: 'too few O-H spectra at this location (3; 6 needed)', settings: { hole_um: 500 },
+            changed: [{ setting: 'hole_um', from: 150, to: 500 }] },
+        ] } },
+    };
+    stub({ '/api/onset/runs/r1': result({ tracks: [segTrack], auto: { method: 'raman-onset-v1', found: false },
+      final: { source: 'automatic', found: false, censored: true, observed_without_onset_s: 600 },
+      settings_changes: [{ location: 'LabSpec site A', window: 'oh', t: T0 + 300, utc: new Date((T0 + 300) * 1000).toISOString(), evidence_id: 'raman/s5.csv',
+        changes: [{ setting: 'hole_um', from: 150, to: 500 }, { setting: 'nd_filter', from: '3.2%', to: '10%' }], splits_oh: true }] }) });
+    at('/raman-microscope?run=r1', <OnsetCard />);
+    await waitFor(() => expect(screen.getByTestId('onset-settings-changes')).toHaveTextContent('hole (µm) 150 → 500, ND filter 3.2% → 10%'));
+    expect(screen.getByTestId('onset-settings-changes')).toHaveTextContent('analysed separately');
+    expect(screen.getAllByTestId('onset-settings-marker')).toHaveLength(1);
+    expect(screen.getAllByTestId('onset-threshold')).toHaveLength(1);          // only the segment with a baseline has one
+  });
+
   it('marks the onset row on the depth scan that holds that spectrum', async () => {
     const scan = { scan_id: 's', name: 'scan', format: 'LS6', axis: 'Z', position_unit: 'um', count: 3, complete: true, positions: [0, 10, 20],
       evidence_ids: ['raman/a.csv', 'raman/b.csv', 'raman/c.csv'], acquired_utc: [null, null, null], time_per_point: true, image: null,

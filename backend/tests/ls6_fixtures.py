@@ -35,7 +35,7 @@ def axis(n: int = 400, start: float = 1000.0, step: float = 2.0) -> np.ndarray:
 
 def spectra_file(x, Y, positions=None, axis_name: str = "Z", x_unit: bytes = b"1/cm",
                  acquired: str | None = "05.08.2026 14:28:06", full_time: str | None = "05:30", full_time_fmt: str = "mm:ss",
-                 positions_on_unit: bool = False, stage_um: dict | None = None) -> bytes:
+                 positions_on_unit: bool = False, stage_um: dict | None = None, settings: dict | None = None) -> bytes:
     """An .l6s (one row in Y) or .l6m (one row per position). positions_on_unit: lay the positions out as older files do,
     straight after the uni| record with no record of their own."""
     Y = np.atleast_2d(np.asarray(Y, float))
@@ -49,8 +49,41 @@ def spectra_file(x, Y, positions=None, axis_name: str = "Z", x_unit: bytes = b"1
     for ax, v in (stage_um or {}).items():           # as LabSpec lays it out: pos, unit, name, then the value
         parts += [_rec(b"pos\x08"), _rec(b"uni|", b"\xb5m"), _rec(b"namm", f"{ax.upper()} (".encode() + b"\xb5m)"),
                   _rec(b"\xdbal}", struct.pack("<d", v))]
+    if settings:
+        parts.append(_settings(settings))
     parts.append(_text(acquired, full_time, full_time_fmt))
     return b"".join(parts)
+
+
+def _ref(s: str) -> bytes:
+    """A reference to a pooled string, as LabSpec writes one: 3 address bytes, 0, length + 1, 0 0 0."""
+    return b"\x9a,=\x00" + bytes([len(s) + 1]) + b"\0\0\0"
+
+
+def _val(v) -> tuple[bytes, bytes]:
+    """(the 8 bytes of a value record, the string to pool after it, if any)."""
+    if isinstance(v, str):
+        return (v.encode("latin-1"), b"") if len(v) <= 7 else (_ref(v), v.encode("latin-1") + b"\0")
+    if isinstance(v, int):
+        return struct.pack("<q", v), b""
+    return struct.pack("<d", v), b""
+
+
+def _settings(settings: dict) -> bytes:
+    """The settings in LabSpec's two layouts. Acquisition options: value, then name. Instrument setup (keys starting
+    "inst:"): name, value, then a pos record. Strings longer than 7 characters are pooled in a later data block."""
+    out = b""
+    for name, v in settings.items():
+        inst = name.startswith("inst:")
+        name = name[5:] if inst else name
+        val, pooled_v = _val(v)
+        nm, pooled_n = (name.encode("latin-1"), b"") if len(name) <= 7 else (_ref(name), name.encode("latin-1") + b"\0")
+        if inst:
+            out += (_rec(b"namm", nm) + _rec(b"\xdbal}", val) + _rec(b"pos\x08", struct.pack("<d", 0.0))
+                    + _rec(b"uni|", b"", pooled_n + pooled_v))
+        else:
+            out += _rec(b"\xdbal}", val) + _rec(b"namm", nm, pooled_v + pooled_n)
+    return out
 
 
 def image_file(w: int = 40, h: int = 30, um_half: float = 20.0, acquired: str | None = "05.08.2026 14:28:06") -> tuple[bytes, np.ndarray]:

@@ -9,7 +9,14 @@ import { get, postChecked } from '../../utils/api';
 import { useAuth } from '../../hooks/auth';
 import { fmtDuration, fmtTs } from '../portal/format';
 import { fmt } from './peakMetrics';
-import type { OnsetResult, Track } from '../../types/onset';
+import type { OnsetResult, SettingChange, Track } from '../../types/onset';
+
+const SETTING_LABEL: Record<string, string> = {
+  objective: 'objective', grating: 'grating', laser: 'laser', hole_um: 'hole (µm)', range_cm1: 'range (cm⁻¹)', dark_correction: 'dark correction',
+  ics_correction: 'ICS correction', denoise: 'denoise', nd_filter: 'ND filter', acq_time_s: 'acq. time (s)', accumulations: 'accumulations',
+  spike_filter: 'spike filter',
+};
+const changeText = (cs: SettingChange[]) => cs.map((c) => `${SETTING_LABEL[c.setting] ?? c.setting} ${c.from ?? '—'} → ${c.to ?? '—'}`).join(', ');
 
 const W = 900, H = 230, L = 60, R = 16, T = 14, B = 34;
 const SERIES = '#2563eb', BASE = '#94a3b8', BRACKET = 'rgba(245, 158, 11, 0.18)', ZONE = '#0f766e', GRID = '#e2e8f0', INK = '#64748b';
@@ -20,9 +27,13 @@ function OhPlot({ track, t0, zOn, zoneT, bracket }: { track: Track; t0: number; 
   const oh = track.indicators.oh_ratio;
   const pts = oh.series.filter((p) => p.t !== null && p.ratio !== null) as { t: number; ratio: number; z: number | null; baseline: boolean; evidence_id: string; peak: boolean | null }[];
   if (pts.length === 0) return null;
-  const thr = oh.baseline_median != null && oh.noise_scale != null ? oh.baseline_median + zOn * oh.noise_scale : null;
+  // one threshold per run of spectra with the same settings (each has its own baseline); a single run spans the plot
+  const segs = oh.segments?.length ? oh.segments : [{ index: 0, from_t: null, to_t: null, baseline_median: oh.baseline_median, noise_scale: oh.noise_scale, changed: [] as SettingChange[] }];
+  const thrs = segs.flatMap((s) => (s.baseline_median != null && s.noise_scale != null
+    ? [{ v: s.baseline_median + zOn * s.noise_scale, from: segs.length > 1 ? s.from_t : null, to: segs.length > 1 ? s.to_t : null, key: s.index }] : []));
+  const changes = segs.filter((s) => s.changed.length > 0 && s.from_t !== null) as { from_t: number; changed: SettingChange[]; index: number }[];
   const xs = pts.map((p) => (p.t - t0) / 60).concat(zoneT !== null ? [(zoneT - t0) / 60] : []);
-  const ys = pts.map((p) => p.ratio).concat(thr !== null ? [thr] : []);
+  const ys = pts.map((p) => p.ratio).concat(thrs.map((t) => t.v));
   let [x0, x1] = [Math.min(...xs), Math.max(...xs)], [y0, y1] = [Math.min(...ys), Math.max(...ys)];
   if (x1 === x0) { x0 -= 1; x1 += 1; }
   if (y1 === y0) { y0 -= 0.1; y1 += 0.1; }
@@ -51,12 +62,22 @@ function OhPlot({ track, t0, zOn, zoneT, bracket }: { track: Track; t0: number; 
           <text x={sx(m(zoneT)) + 4} y={T + 10} fontSize={11} fill={ZONE}>T ≤ T_eq</text>
         </g>
       )}
-      {thr !== null && (
-        <g data-testid="onset-threshold">
-          <line x1={L} x2={W - R} y1={sy(thr)} y2={sy(thr)} stroke={INK} strokeDasharray="6 4" />
-          <text x={W - R - 4} y={sy(thr) - 4} textAnchor="end" fontSize={11} fill={INK}>change threshold (z = {zOn})</text>
+      {thrs.map((t, i) => {
+        const x1 = t.from === null ? L : sx(m(t.from)), x2 = t.to === null ? W - R : sx(m(t.to));
+        return (
+          <g key={t.key} data-testid="onset-threshold">
+            <line x1={x1} x2={Math.max(x2, x1 + 8)} y1={sy(t.v)} y2={sy(t.v)} stroke={INK} strokeDasharray="6 4" />
+            {i === thrs.length - 1 && <text x={W - R - 4} y={sy(t.v) - 4} textAnchor="end" fontSize={11} fill={INK}>change threshold (z = {zOn})</text>}
+          </g>
+        );
+      })}
+      {changes.map((c) => (
+        <g key={c.index} data-testid="onset-settings-marker">
+          <line x1={sx(m(c.from_t)) - 3} x2={sx(m(c.from_t)) - 3} y1={T} y2={H - B} stroke="#7c3aed" strokeWidth={1.5} />
+          <text x={sx(m(c.from_t)) - 6} y={H - B - 4} textAnchor="end" fontSize={11} fill="#7c3aed">settings changed</text>
+          <title>{changeText(c.changed)}: spectra before and after are not compared</title>
         </g>
-      )}
+      ))}
       <path d={pts.map((p, i) => `${i ? 'L' : 'M'}${sx(m(p.t)).toFixed(1)},${sy(p.ratio).toFixed(1)}`).join(' ')} fill="none" stroke={BASE} strokeWidth={1} />
       {pts.map((p) => {
         const isOnset = track.onset?.evidence_id === p.evidence_id;
@@ -170,6 +191,19 @@ export function OnsetCard({ refreshKey = 0, onOnset }: { refreshKey?: number; on
             <Alert key={fl} color="yellow" variant="light" p="xs" data-testid="onset-flag"><Text size="xs">{fl}</Text></Alert>
           ))}
           {f.stale && <Alert color="yellow" variant="light" p="xs"><Text size="xs">{f.stale}.</Text></Alert>}
+          {(data.settings_changes ?? []).length > 0 && (
+            <Alert color="violet" variant="light" p="xs" data-testid="onset-settings-changes">
+              <Text size="xs" fw={600}>LabSpec settings changed during this run</Text>
+              {(data.settings_changes ?? []).slice(0, 8).map((c) => (
+                <Text size="xs" key={`${c.evidence_id}-${c.window}`}>
+                  {fmtTs(c.utc)} · {c.location} ({c.window === 'oh' ? 'O–H window' : c.window === 'co2' ? 'CO₂ window' : 'other window'}): {changeText(c.changes)}
+                  {c.splits_oh ? ' — O–H spectra before and after are analysed separately' : ''}
+                </Text>
+              ))}
+              {(data.settings_changes ?? []).length > 8 && <Text size="xs">…and {(data.settings_changes ?? []).length - 8} more.</Text>}
+              <Text size="xs" c="dimmed">Objective, grating, laser, hole, spectral range and the dark/ICS/denoise corrections change the O–H ratio by themselves, so spectra that differ in them are never compared. ND filter and acquisition time are reported only.</Text>
+            </Alert>
+          )}
           {!data.auto.found && data.auto.candidate && (
             <Text size="xs" c="dimmed" data-testid="onset-candidate">Candidate at {data.auto.candidate.track}, {fmtTs(data.auto.candidate.utc)}: {data.auto.candidate.note}.</Text>
           )}

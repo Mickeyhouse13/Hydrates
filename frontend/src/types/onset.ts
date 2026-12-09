@@ -11,7 +11,16 @@ export interface CapillaryList {
   numbers: { key: string; label: string; unit: string; min: number; max: number }[];
 }
 
-export interface OhPoint { t: number | null; evidence_id: string; ratio: number | null; z: number | null; peak: boolean | null; baseline: boolean }
+export interface OhPoint { t: number | null; evidence_id: string; ratio: number | null; z: number | null; peak: boolean | null; baseline: boolean; segment?: number }
+export interface SettingChange { setting: string; from: string | number | null; to: string | number | null }
+/** O-H spectra of one location taken with the same ratio-changing settings, analysed on their own. */
+export interface OhSegment {
+  index: number; n: number; from_t: number | null; to_t: number | null; status: string; settings: Record<string, string | number | null>;
+  changed: SettingChange[]; baseline_n?: number | null; baseline?: string | null; baseline_median?: number | null; noise_scale?: number | null;
+}
+export interface SettingsChangeEvent {
+  location: string; window: 'oh' | 'co2' | 'other'; t: number; utc: string | null; evidence_id: string; changes: SettingChange[]; splits_oh: boolean;
+}
 export interface Co2Point { t: number | null; evidence_id: string; state: 'gas' | 'aqueous_or_hydrate' | 'between' }
 export interface TrackOnset {
   t: number | null; evidence_id: string; bracket_from_t: number | null; indicator: 'oh_ratio' | 'co2';
@@ -20,7 +29,7 @@ export interface TrackOnset {
 export interface Track {
   key: string; label: string; n_spectra: number;
   indicators: {
-    oh_ratio: { n: number; status: string; series: OhPoint[]; baseline_n?: number; baseline?: string; baseline_median?: number | null; noise_scale?: number | null };
+    oh_ratio: { n: number; status: string; series: OhPoint[]; segments?: OhSegment[]; baseline_n?: number; baseline?: string; baseline_median?: number | null; noise_scale?: number | null };
     co2: { n: number; status: string; series: Co2Point[] };
   };
   onset?: TrackOnset;
@@ -46,7 +55,7 @@ export interface OnsetResult {
     confidence?: string; corroborated_by?: string[]; temperature_c?: number | null; flags?: string[]; locations_with_onset?: number;
     candidate?: { utc: string | null; evidence_id: string; track: string; note: string };
   };
-  review: Review | null; reviews: Review[]; final: FinalOnset; tracks: Track[];
+  review: Review | null; reviews: Review[]; final: FinalOnset; tracks: Track[]; settings_changes?: SettingsChangeEvent[];
   thresholds: { z_on: number; persist: number; min_baseline: number; oh_floor_rel: number; oh_peak_snr: number; co2_split_cm1: [number, number] };
   last_spectrum_utc: string | null;
 }

@@ -102,6 +102,52 @@ def test_tracks_keep_locations_apart():
     assert a[0] != b[0] and a[0] == c[0] and a[1] == "LabSpec site S · stage X 0, Y 0, Z 500 µm"
 
 
+def test_the_reader_finds_labspecs_acquisition_and_instrument_settings():
+    from mh100_app import ls6
+    x = ls6f.axis()
+    s = {"Acq. time (s)": 60.0, "Accumulations": 2, "Spike filter": "Off", "Dark correction": "Off", "Range (cm-\xb9)": "3000...3800",
+         "inst:Objective": "x50_Nir", "inst:Grating": "1800 (500nm)", "inst:ND Filter": "3.2%", "inst:Laser": "532nm_Edge",
+         "inst:Hole": 150.00125, "inst:Range": "Visible", "Unknown thing": "ignored"}
+    got = ls6.read_spectra(ls6f.spectra_file(x, np.ones(x.size), settings=s))["meta"]["settings"]
+    assert got == {"acq_time_s": 60.0, "accumulations": 2, "spike_filter": "Off", "dark_correction": "Off", "range_cm1": "3000...3800",
+                   "objective": "x50_Nir", "grating": "1800 (500nm)", "nd_filter": "3.2%", "laser": "532nm_Edge",
+                   "hole_um": 150.001, "spectrometer_range": "Visible"}
+    assert ls6.read_spectra(ls6f.spectra_file(x, np.ones(x.size)))["meta"]["settings"] is None
+
+
+def _with(rows, settings_of):
+    return [{**r, "settings": settings_of(i)} for i, r in enumerate(rows)]
+
+
+BASE = {"objective": "x50_Nir", "grating": "1800 (500nm)", "laser": "532nm_Edge", "hole_um": 150.0, "range_cm1": "3000...3800", "nd_filter": "3.2%"}
+
+
+def test_a_settings_change_is_never_taken_for_hydrate():
+    # the operator opens the hole at spectrum 6 and the ratio jumps: not an onset
+    ice = [0, 0, 0, 0, 0, 0, 2500, 2600, 2700, 2800]
+    r = _with(rows([(X_OH, oh_spectrum(a, seed=k)) for k, a in enumerate(ice)]), lambda i: {**BASE, "hole_um": 500.0 if i >= 6 else 150.0})
+    t = on.analyse_track(r, None)
+    oh = t["indicators"]["oh_ratio"]
+    assert "onset" not in t and len(oh["segments"]) == 2
+    assert oh["segments"][1]["changed"] == [{"setting": "hole_um", "from": 150, "to": 500}]
+    assert "settings changed 1" in oh["status"]
+    # a real change later, within the new settings, is still found
+    ice2 = [0] * 8 + [2500, 2700, 2900]
+    r2 = _with(rows([(X_OH, oh_spectrum(a, seed=k)) for k, a in enumerate(ice2)]), lambda i: {**BASE, "objective": "x10_VIS" if i >= 4 else "x50_Nir"})
+    t2 = on.analyse_track(r2, None)
+    assert t2["onset"]["evidence_id"] == "raman/s-008.csv" and t2["indicators"]["oh_ratio"]["onset"]["segment"] == 1
+
+
+def test_settings_changes_are_reported_without_counting_the_alternating_windows():
+    mixed = rows([(X_OH, oh_spectrum(0, seed=0)), (X_CO2, co2_spectrum("gas")), (X_OH, oh_spectrum(0, seed=1)), (X_CO2, co2_spectrum("gas", seed=2))])
+    mixed = _with(mixed, lambda i: {**BASE, "range_cm1": "3000...3800" if i % 2 == 0 else "1100...1500", "nd_filter": "10%" if i >= 2 else "3.2%"})
+    ch = on.settings_changes(mixed)
+    assert [c["window"] for c in ch] == ["oh", "co2"]
+    assert all(c["changes"] == [{"setting": "nd_filter", "from": "3.2%", "to": "10%"}] and not c["splits_oh"] for c in ch)
+    # the ND filter does not split the O-H series
+    assert len(on.analyse_track(mixed, None)["indicators"]["oh_ratio"]["segments"]) == 1
+
+
 def test_the_reader_finds_the_stage_position_of_a_single_spectrum():
     from mh100_app import ls6
     x = ls6f.axis()

@@ -137,33 +137,100 @@ def _baseline_split(points: list[dict], t_enter: float | None) -> tuple[int, str
     return MIN_BASELINE, "the first spectra of this location (none were taken before the stability zone, so these may already be in it)"
 
 
+# Settings that change the O-H ratio by themselves: spectra that differ in any of them are never compared.
+OH_SPLIT_SETTINGS = ("objective", "grating", "laser", "hole_um", "range_cm1", "dark_correction", "ics_correction", "denoise")
+REPORTED_SETTINGS = OH_SPLIT_SETTINGS + ("nd_filter", "acq_time_s", "accumulations", "spike_filter")
+
+
+def oh_config(row: dict) -> tuple:
+    s = row.get("settings") or {}
+    return tuple((k, round(s[k]) if k == "hole_um" and isinstance(s.get(k), (int, float)) else s.get(k)) for k in OH_SPLIT_SETTINGS)
+
+
+def _cfg_diff(a: tuple | dict, b: tuple | dict) -> list[dict]:
+    a, b = dict(a), dict(b)
+    return [{"setting": k, "from": a.get(k), "to": b.get(k)} for k in b if a.get(k) != b.get(k)]
+
+
+def _oh_segment(pts: list[dict], t_enter: float | None) -> dict:
+    """The O-H analysis of spectra taken with the same settings at one location."""
+    if len(pts) < MIN_BASELINE + PERSIST + 1:
+        return {"status": f"too few O-H spectra at this location ({len(pts)}; {MIN_BASELINE + PERSIST + 1} needed)",
+                "series": [{"t": p["t"], "evidence_id": p["id"], "ratio": _r(p["v"]), "z": None, "peak": p["peak"], "baseline": False} for p in pts]}
+    nb, why = _baseline_split(pts, t_enter)
+    med, scale = _robust([p["v"] for p in pts[:nb]])
+    z = [(p["v"] - med) / scale for p in pts]
+    out: dict = {"baseline_n": nb, "baseline": why, "baseline_median": _r(med), "noise_scale": _r(scale),
+                 "status": "no change past threshold",
+                 "series": [{"t": p["t"], "evidence_id": p["id"], "ratio": _r(p["v"]), "z": _r(zz, 2), "peak": p["peak"],
+                             "baseline": j < nb} for j, (p, zz) in enumerate(zip(pts, z))]}
+    k = _first_persistent([zz >= Z_ON for zz in z[nb:]])
+    if k is not None:
+        i = nb + k
+        later_peak = any(p["peak"] for p in pts[i:])
+        base_peak = any(p["peak"] for p in pts[:nb])
+        out["onset"] = {"index": i, "evidence_id": pts[i]["id"], "t": pts[i]["t"], "z": _r(z[i], 2), "ratio": _r(pts[i]["v"]),
+                        "bracket_from_t": pts[i - 1]["t"], "bracket_from_id": pts[i - 1]["id"],
+                        "peak_corroborates": bool(later_peak and not base_peak)}
+        out["status"] = "onset"
+    return out
+
+
+def settings_changes(rows: list[dict]) -> list[dict]:
+    """Each change of a reported setting between consecutive spectra at one location (the O-H and CO2 windows alternating
+    is not a change: the spectral range is compared only between spectra of the same window)."""
+    out = []
+    last: dict[tuple, dict] = {}
+    for r in sorted(rows, key=lambda r: r.get("acquired_unix_s") or 0):
+        s = r.get("settings")
+        if not s:
+            continue
+        window = "oh" if oh_ratio(r["peaks"]) is not None else "co2" if (r["peaks"].get("co2") or {}).get("measured") else "other"
+        key = (track_of(r)[0], window)
+        cur = {k: (round(s[k]) if k == "hole_um" and isinstance(s.get(k), (int, float)) else s.get(k)) for k in REPORTED_SETTINGS}
+        if key in last:
+            diff = _cfg_diff(last[key], cur)
+            if diff:
+                out.append({"location": track_of(r)[1], "window": window, "t": r["acquired_unix_s"], "utc": _iso(r["acquired_unix_s"]),
+                            "evidence_id": r["evidence_id"], "changes": diff,
+                            "splits_oh": window == "oh" and any(d["setting"] in OH_SPLIT_SETTINGS for d in diff)})
+        last[key] = cur
+    return out
+
+
 def analyse_track(rows: list[dict], t_enter: float | None) -> dict:
     """The indicators of one location over time, and its onset if any."""
     out: dict = {"n_spectra": len(rows), "indicators": {}}
-    # O-H ratio
-    pts = [{"t": r["acquired_unix_s"], "v": v, "id": r["evidence_id"], "peak": oh_peak(r["peaks"])}
+    # O-H ratio: a run of spectra with the same ratio-changing settings is analysed on its own (a "segment")
+    pts = [{"t": r["acquired_unix_s"], "v": v, "id": r["evidence_id"], "peak": oh_peak(r["peaks"]), "cfg": oh_config(r)}
            for r in rows if (v := oh_ratio(r["peaks"])) is not None]
-    oh = {"n": len(pts), "series": []}
-    if len(pts) < MIN_BASELINE + PERSIST + 1:
-        oh["status"] = f"too few O-H spectra at this location ({len(pts)}; {MIN_BASELINE + PERSIST + 1} needed)"
+    segs: list[list[dict]] = []
+    for p in pts:
+        if not segs or segs[-1][-1]["cfg"] != p["cfg"]:
+            segs.append([])
+        segs[-1].append(p)
+    oh: dict = {"n": len(pts), "series": [], "segments": []}
+    results = [_oh_segment(seg, t_enter) for seg in segs]
+    for si, (seg, res) in enumerate(zip(segs, results)):
+        oh["segments"].append({"index": si, "n": len(seg), "from_t": seg[0]["t"], "to_t": seg[-1]["t"], "status": res["status"],
+                               "settings": dict(seg[0]["cfg"]),
+                               "changed": [] if si == 0 else _cfg_diff(segs[si - 1][0]["cfg"], seg[0]["cfg"]),
+                               **{k: res.get(k) for k in ("baseline_n", "baseline", "baseline_median", "noise_scale")}})
+        oh["series"] += [{**pt, "segment": si} for pt in res["series"]]
+    hit = next(((si, r) for si, r in enumerate(results) if "onset" in r), None)
+    main = hit[1] if hit else max(results, key=lambda r: r.get("baseline_n") or 0, default={})
+    oh.update({k: main.get(k) for k in ("baseline_n", "baseline", "baseline_median", "noise_scale") if main.get(k) is not None})
+    if hit:
+        oh["onset"] = {**hit[1]["onset"], "segment": hit[0]}
+        oh["status"] = "onset"
+    elif not pts:
+        oh["status"] = "too few O-H spectra at this location (0)"
+    elif len(segs) == 1:
+        oh["status"] = results[0]["status"]
     else:
-        nb, why = _baseline_split(pts, t_enter)
-        med, scale = _robust([p["v"] for p in pts[:nb]])
-        z = [(p["v"] - med) / scale for p in pts]
-        oh.update({"baseline_n": nb, "baseline": why, "baseline_median": _r(med), "noise_scale": _r(scale)})
-        k = _first_persistent([zz >= Z_ON for zz in z[nb:]])
-        if k is not None:
-            i = nb + k
-            later_peak = any(p["peak"] for p in pts[i:])
-            base_peak = any(p["peak"] for p in pts[:nb])
-            oh["onset"] = {"index": i, "evidence_id": pts[i]["id"], "t": pts[i]["t"], "z": _r(z[i], 2), "ratio": _r(pts[i]["v"]),
-                           "bracket_from_t": pts[i - 1]["t"], "bracket_from_id": pts[i - 1]["id"],
-                           "peak_corroborates": bool(later_peak and not base_peak)}
-            oh["status"] = "onset"
-        else:
-            oh["status"] = "no change past threshold"
-        oh["series"] = [{"t": p["t"], "evidence_id": p["id"], "ratio": _r(p["v"]), "z": _r(zz, 2), "peak": p["peak"],
-                         "baseline": j < nb} for j, (p, zz) in enumerate(zip(pts, z))]
+        oh["status"] = (f"settings changed {len(segs) - 1}× at this location; no part shows a change past threshold"
+                        if any(r["status"] == "no change past threshold" for r in results)
+                        else f"settings changed {len(segs) - 1}× at this location, leaving too few O-H spectra with the same settings")
     out["indicators"]["oh_ratio"] = oh
     # CO2 dyad state
     cp = [{"t": r["acquired_unix_s"], "s": s, "id": r["evidence_id"]} for r in rows if (s := co2_state(r["peaks"])) is not None]
@@ -317,6 +384,10 @@ def run_onset(key: str) -> dict | None:
         auto["candidate"] = {"utc": _iso(candidates[0]["onset"]["t"]), "evidence_id": candidates[0]["onset"]["evidence_id"],
                              "track": candidates[0]["label"], "note": "CO₂ dyad moved to the aqueous/hydrate position with no O-H change: "
                              "dissolved CO₂ looks the same, so this is not counted as hydrate"}
+    changes = settings_changes([r for r in tr["rows"] if r.get("acquired_unix_s") is not None and "error" not in r["peaks"]])
+    if hits and any(c["splits_oh"] and c["location"] == hits[0]["label"] for c in changes):
+        auto["flags"].append("this location's settings changed during the run; the onset was found within one set of settings "
+                             "and compared only with spectra taken with the same settings")
     reviews = _reviews(exp)
     review = reviews[-1] if reviews and reviews[-1].get("action") != "clear" else None
     final = _final(auto, review, tr["rows"])
@@ -326,6 +397,7 @@ def run_onset(key: str) -> dict | None:
                           "coating_label": coating_label(cap)},
             "conditions": {**cond, "t_enter_utc": _iso(cond.get("t_enter")), "temperature_label": tr["temperature"]["label"]},
             "confinement": confinement, "auto": auto, "review": review, "reviews": reviews, "final": final, "tracks": tracks,
+            "settings_changes": changes,
             "thresholds": {"z_on": Z_ON, "persist": PERSIST, "min_baseline": MIN_BASELINE, "oh_floor_rel": OH_FLOOR_REL,
                            "oh_peak_snr": OH_PEAK_SNR, "co2_split_cm1": [CO2_SPLIT_LOWER, CO2_SPLIT_UPPER]},
             "last_spectrum_utc": _iso(last_t), "generated_utc": datetime.now(timezone.utc).isoformat()}
