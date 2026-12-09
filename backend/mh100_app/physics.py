@@ -30,11 +30,34 @@ def _model():
     return eq.primary_model()
 
 
-def t_eq_c(p_bar_abs: float) -> float | None:
+@functools.lru_cache(maxsize=4)
+def _gas_model(key: str):
+    return eq.model_for_gas(key)
+
+
+def equilibrium_key(gas: str | None) -> str | None:
+    """Which curve a run's gas uses: 'CH4' or 'CO2'; a run that records no gas keeps the methane default it always had;
+    any other gas has no curve (None), so it is never given another gas's equilibrium."""
+    return "CH4" if not (gas or "").strip() else eq.gas_key(gas)
+
+
+def t_eq_c(p_bar_abs: float, gas: str | None = None) -> float | None:
+    key = equilibrium_key(gas)
+    if key is None:
+        return None
     try:
-        return float(_model().t_eq(p_bar_abs * 1e5) - 273.15)
+        m = _model() if key == "CH4" else _gas_model(key)
+        return float(m.t_eq(p_bar_abs * 1e5) - 273.15)
     except Exception:
         return None
+
+
+def equilibrium_reference(gas: str | None) -> str:
+    key = equilibrium_key(gas)
+    if key == "CO2":
+        return ("hydrate equilibrium temperature at the mean measured pressure: CO2 + water L-H-V, Klauda-Sandler via P2F "
+                "(cached, 15-44.5 bar; model only, not yet checked against CO2 experiments)")
+    return "hydrate equilibrium temperature at the mean measured pressure: repository primary model (Klauda-Sandler via P2F, else its cached curve)"
 
 
 def fluid_estimate_c(t_rail_c: float) -> tuple[float, float]:

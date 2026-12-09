@@ -80,7 +80,13 @@ def _coverage(xs: list[float], lo: float, hi: float) -> dict:
             "max_gap_s": max(gaps) if gaps else None, "start_gap_s": xs[0] - lo, "end_gap_s": hi - xs[-1]}
 
 
-def conditions(win: dict, tele: dict, x_of) -> dict:
+def run_gas(exp, ctx: dict | None = None) -> str | None:
+    """The guest gas a run recorded (run meta first, else the experiment's sample)."""
+    g = ((ctx or {}).get("meta") or {}).get("gas")
+    return g or (getattr(exp, "sample", None) or {}).get("gas")
+
+
+def conditions(win: dict, tele: dict, x_of, gas: str | None = None) -> dict:
     """tele = the run's telemetry record (portal_api._telemetry); x_of(sample, kind) gives a sample's place on the run axis."""
     if not win["available"]:
         return {"available": False, "reasons": win["reasons"], "window": win}
@@ -109,19 +115,21 @@ def conditions(win: dict, tele: dict, x_of) -> dict:
         if v:
             fl[name] = {**_stats(v), "unit": unit}
     out["flow"] = ({"available": True, **fl} if fl else {"available": False, "reason": "No flow read-backs were recorded with this run's samples."})
-    out["subcooling"] = subcooling(ps, tele["pressure_basis"])
+    out["subcooling"] = subcooling(ps, tele["pressure_basis"], gas)
     return out
 
 
-def subcooling(ps: list[tuple[float, float]], pressure_basis: str) -> dict:
+def subcooling(ps: list[tuple[float, float]], pressure_basis: str, gas: str | None = None) -> dict:
     gate = equilibrium_gate(pressure_basis)
     if not gate["usable"]:
         return {"available": False, "reasons": [gate["reason"]]}
+    if physics.equilibrium_key(gas) is None:
+        return {"available": False, "reasons": [f"There is no hydrate equilibrium curve for {gas} (available: CH4, CO2), so no subcooling is calculated."]}
     if not ps:
         return {"available": False, "reasons": ["No paired pressure and temperature samples in the interval."]}
     per = []
     for p, t in ps:
-        teq = physics.t_eq_c(p)
+        teq = physics.t_eq_c(p, gas)
         if teq is None or not math.isfinite(teq):
             return {"available": False, "reasons": [f"The equilibrium model returns no temperature at {p:.2f} bar, so no equilibrium reference is established."]}
         per.append((teq, t))
@@ -129,7 +137,7 @@ def subcooling(ps: list[tuple[float, float]], pressure_basis: str) -> dict:
     fluid = [teq - (t + physics.FLUID_OFFSET_K) for teq, t in per]
     sd_f = statistics.stdev(fluid) if len(fluid) > 1 else 0.0
     sd_r = statistics.stdev(rail) if len(rail) > 1 else 0.0
-    return {"available": True, "reasons": [], "equilibrium_reference": EQ_REFERENCE, "t_eq_c_mean": statistics.fmean(t for t, _ in per),
+    return {"available": True, "reasons": [], "equilibrium_reference": physics.equilibrium_reference(gas), "gas": physics.equilibrium_key(gas), "t_eq_c_mean": statistics.fmean(t for t, _ in per),
             "note": SUBCOOLING_NOTE,
             "rail": {"basis": "rail", "label": RAIL_LABEL, "mean_k": statistics.fmean(rail), "spread_k": sd_r, "n": len(rail)},
             "fluid_estimate": {"basis": "fluid_estimate", "label": FLUID_LABEL, "mean_k": statistics.fmean(fluid),

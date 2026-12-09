@@ -1119,7 +1119,7 @@ def package_extras(eid: str) -> dict[str, bytes]:
     from . import front_conditions as _fc
     ev_by_id = {e["id"]: e for e in ev}
     run_key = ctx["run_id"] if ctx else exp.id
-    conds = {a["id"]: _fc.conditions(_fc.window(a["payload"]["result"], ev_by_id, run_key), tele, _x_of) for a in analyses}
+    conds = {a["id"]: _fc.conditions(_fc.window(a["payload"]["result"], ev_by_id, run_key), tele, _x_of, _fc.run_gas(exp, ctx)) for a in analyses}
     for a in analyses:
         add(f"run/front_propagation/analysis_{a['id']}.json", "front_propagation_analysis", json.dumps(_fa.summary(a) | {"points": a["payload"]["result"]["points"],
             "inputs": a["payload"]["inputs"], "conditions": conds[a["id"]]}, indent=2, default=str).encode())
