@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Alert, Card, SegmentedControl, Stack, Title } from '@mantine/core';
 import { LabSpecLive } from '../components/evidence/LabSpecLive';
 import { RamanPeakTracking } from '../components/evidence/RamanPeakTracking';
+import { DepthScanHeatmap } from '../components/evidence/DepthScanHeatmap';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { FrameEvidencePanel } from '../components/evidence/FrameEvidencePanel';
 import { SpectrumEvidencePanel } from '../components/evidence/SpectrumEvidencePanel';
@@ -50,6 +51,7 @@ export function RamanMicroscope({ mode }: { mode: string }) {
           <LabSpecLive onNewSaved={() => setSavedTick((t) => t + 1)} />
           {!embedded && <Raman embeddedInWorkspace />}
           <Card withBorder p="md" data-testid="run-evidence-view"><SpectrumEvidencePanel refreshKey={savedTick} /></Card>
+          <DepthScanHeatmap refreshKey={savedTick} />
           <RamanPeakTracking refreshKey={savedTick} />
         </>
       ) : (

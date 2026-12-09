@@ -6,11 +6,13 @@ import json
 import os
 import time
 
+import numpy as np
 import pytest
 
 from mh100_app import evidence_import as ei
 from mh100_app import labspec_watch as lw
 
+from . import ls6_fixtures as ls6f
 from .test_portal_api import SIM, ready_run, save_source
 
 AXIS = [100.0 + i * 2.5 for i in range(400)]
@@ -44,7 +46,7 @@ def scan_twice():
 def watch(tmp_path, monkeypatch):
     monkeypatch.setenv("MH100_LABSPEC_SETTINGS", str(tmp_path / "no-labspec-here.bin"))   # never this PC's real LabSpec
     lw.configure(tmp_path / "data")
-    lw._state.update({"latest": None, "events": [], "scan_error": None, "ls6": None})
+    lw._state.update({"latest": None, "latest_image": None, "events": [], "scan_error": None, "format_seen": None})
     lw._pending.clear()
     folder = tmp_path / "LabSpec Data"
     folder.mkdir()
@@ -222,14 +224,77 @@ async def test_no_labspec_means_nothing_is_set(client, watch):
     assert (await client.get("/api/labspec/status")).json()["state"] == "not_configured"
 
 
+# -- LabSpec's own LS6 format, and camera images ----------------------------------------------------------------
+
 @pytest.mark.asyncio
-async def test_ls6_files_get_a_clear_notice_to_switch_to_txt(client, watch):
+async def test_an_unreadable_ls6_file_is_skipped_with_the_reason(client, watch):
     await configure_folder(client, watch)
     lw._save_config({**lw.load_config(), "since_unix": time.time() - 60})
     write(watch, "Forming Ice/water_01.l6s", b"LabSpec6\x00\x00binary")
     scan_twice()
     s = (await client.get("/api/labspec/status")).json()
-    assert s["ls6_files"] == {"count": 1, "latest_name": "water_01.l6s"}
-    notices = [e for e in s["events"] if e.get("code") == "ls6_format"]
-    assert len(notices) == 1 and "Data format to TXT" in notices[0]["text"]
-    assert s["latest"] is None
+    skipped = [e for e in s["events"] if e.get("code") == "ls6_unreadable"]
+    assert len(skipped) == 1 and "no spectral axis" in skipped[0]["text"]
+    assert s["latest"] is None and s["format_seen"] is None
+
+
+@pytest.mark.asyncio
+async def test_an_ls6_depth_scan_is_saved_with_its_unit_axis_and_a_time_per_point(client, storage, watch):
+    rid, eid = await running_run(client)
+    await configure_folder(client, watch)
+    lw._save_config({**lw.load_config(), "since_unix": time.time() - 600})
+    x = ls6f.axis()
+    Y = np.vstack([100 + 50 * k + 900 * np.exp(-((x - 1285) / 3) ** 2) for k in range(4)])
+    write(watch, "Proj/Sample/Site/Z scan_01.l6m", ls6f.spectra_file(x, Y, [-30, -20, -10, 0], full_time="02:00"), age_s=30)
+    for _ in range(2):
+        await asyncio.to_thread(lw.scan_once, lw._recording_run())
+    s = (await client.get("/api/labspec/status")).json()
+    assert s["format_seen"]["format"] == "LS6" and s["format_seen"]["name"] == "Z scan_01.l6m"
+    assert s["latest"]["position_unit"] == "um" and s["latest"]["position_axis"] == "Z" and len(s["latest"]["saved"]["evidence_ids"]) == 4
+    ev = [e for e in (await client.get(f"/api/portal/runs/{rid}/evidence")).json()["evidence"] if e["kind"] == "raman"]
+    assert len(ev) == 4 and "Z -20 µm" in ev[1]["sample_location"]
+    assert {e["acquisition_timestamp_source"] for e in ev} == {"labspec_start_plus_full_time"}
+    metas = sorted((json.loads(p.read_text()) for p in (storage._exp_dir(eid) / "raman").glob("*.json")), key=lambda m: m["labspec"]["scan"]["index"])
+    assert [m["acquired_unix_s"] - metas[0]["acquired_unix_s"] for m in metas] == [0.0, 30.0, 60.0, 90.0]
+    assert metas[0]["units_stated"] is True and metas[0]["labspec"]["format"] == "LS6" and metas[0]["labspec"]["scan"]["position_unit"] == "um"
+    assert len({m["labspec"]["scan"]["scan_id"] for m in metas}) == 1
+    assert any(p.name.endswith(".original.l6m") for p in (storage._exp_dir(eid) / "raman").iterdir())
+
+
+@pytest.mark.asyncio
+async def test_a_camera_image_is_saved_with_its_spectrum_and_shown_live(client, storage, watch):
+    rid, eid = await running_run(client)
+    await configure_folder(client, watch)
+    lw._save_config({**lw.load_config(), "since_unix": time.time() - 600})
+    x = ls6f.axis()
+    write(watch, "Site/spot_01.l6s", ls6f.spectra_file(x, 100 + np.sin(x)), age_s=20)
+    raw, rgb = ls6f.image_file(40, 30)
+    write(watch, "Site/spot_01.l6v", raw, age_s=20)
+    for _ in range(2):
+        await asyncio.to_thread(lw.scan_once, lw._recording_run())
+    s = (await client.get("/api/labspec/status")).json()
+    assert s["latest_image"]["name"] == "spot_01.l6v" and s["latest_image"]["width_px"] == 40 and "png" not in s["latest_image"]
+    r = await client.get("/api/labspec/latest-image")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content.startswith(b"\x89PNG")
+    images = [e for e in (await client.get(f"/api/portal/runs/{rid}/evidence")).json()["evidence"] if e["kind"] == "image"]
+    assert len(images) == 1
+    meta = json.loads((storage._exp_dir(eid) / images[0]["file"]).with_suffix(".json").read_text())
+    spectrum = s["latest"]["saved"]["evidence_ids"][0]
+    assert meta["linked_spectrum"] == spectrum and meta["frame_metadata"]["um_per_px"] > 0 and meta["labspec"]["format"] == "LS6"
+
+
+@pytest.mark.asyncio
+async def test_files_already_in_the_folder_can_be_imported_into_a_run_once(client, storage, watch):
+    rid, eid = await running_run(client)
+    await configure_folder(client, watch)            # watching starts now: these files are older and are not read on their own
+    x = ls6f.axis()
+    write(watch, "old_01.l6s", ls6f.spectra_file(x, 100 + np.cos(x)), age_s=3600)
+    write(watch, "old_02.txt", single_txt(), age_s=3600)
+    scan_twice()
+    assert lw._state["latest"] is None
+    r = (await client.post("/api/labspec/import-existing", json={"run": rid})).json()
+    assert r["files"] == 2 and r["saved"] == 2 and r["run_id"] == rid
+    again = (await client.post("/api/labspec/import-existing", json={})).json()       # the recording run; nothing duplicated
+    assert again["run_id"] == rid
+    assert len([e for e in (await client.get(f"/api/portal/runs/{rid}/evidence")).json()["evidence"] if e["kind"] == "raman"]) == 2
+    assert (await client.post("/api/labspec/import-existing", json={"run": "nope"})).status_code == 404

@@ -11,6 +11,7 @@ import pytest
 from mh100_app import labspec_watch as lw
 from mh100_app import raman_peaks as rp
 
+from . import ls6_fixtures as ls6f
 from .test_portal_api import SIM, ready_run, save_source
 
 X = np.arange(1000.0, 3900.0, 0.5)
@@ -69,7 +70,7 @@ def test_background_uses_the_lower_side_when_fluorescence_lifts_the_other():
 def watch(tmp_path, monkeypatch):
     monkeypatch.setenv("MH100_LABSPEC_SETTINGS", str(tmp_path / "none.bin"))
     lw.configure(tmp_path / "data")
-    lw._state.update({"latest": None, "events": [], "scan_error": None, "ls6": None})
+    lw._state.update({"latest": None, "latest_image": None, "events": [], "scan_error": None, "format_seen": None})
     lw._pending.clear()
     folder = tmp_path / "LabSpec"
     folder.mkdir()
@@ -107,6 +108,41 @@ async def test_a_runs_spectra_are_tracked_against_its_temperature(client, watch)
 @pytest.mark.asyncio
 async def test_unknown_run_is_404(client):
     assert (await client.get("/api/raman-peaks/runs/nope")).status_code == 404
+    assert (await client.get("/api/raman-peaks/runs/nope/scans")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_a_depth_scan_is_one_matrix_with_a_time_per_point_and_its_image(client, watch):
+    await save_source(client, SIM)
+    rid = await ready_run(client, "rp2")
+    assert (await client.post(f"/api/lab-runs/{rid}/start")).status_code == 200
+    await asyncio.sleep(0.3)
+    await client.post("/api/labspec/config", json={"folder": str(watch), "units_cm1_confirmed": True})
+    lw._save_config({**lw.load_config(), "since_unix": time.time() - 600})
+    ice = [0, 0, 1500, 3000]                                         # deeper points are icier
+    Y = np.vstack([water(ice=a, co2=400, seed=k) for k, a in enumerate(ice)])
+    for name, raw in (("Z scan_01.l6m", ls6f.spectra_file(X, Y, [-30, -20, -10, 0], full_time="04:00")), ("Z scan_01.l6v", ls6f.image_file()[0])):
+        p = watch / name
+        p.write_bytes(raw)
+        t = time.time() - 20
+        os.utime(p, (t, t))
+    for _ in range(2):
+        await asyncio.to_thread(lw.scan_once, lw._recording_run())
+    out = (await client.get(f"/api/raman-peaks/runs/{rid}/scans")).json()
+    assert len(out["scans"]) == 1
+    s = out["scans"][0]
+    assert s["format"] == "LS6" and s["axis"] == "Z" and s["position_unit"] == "um" and s["positions"] == [-30, -20, -10, 0]
+    assert s["count"] == 4 and s["complete"] and s["time_per_point"] and s["image"].startswith("images/")
+    assert len(s["z"]) == 4 and len(s["x"]) == len(s["z"][0]) <= rp.MAX_GRID
+    band = (await client.get(f"/api/raman-peaks/runs/{rid}/scans", params={"lo": 3000, "hi": 3500})).json()["scans"][0]
+    assert band["x"][0] >= 3000 and band["x"][-1] <= 3500
+    # peak tracking: each point of the scan has its own time, so the ratio rises along the scan's own timeline
+    rows = (await client.get(f"/api/raman-peaks/runs/{rid}")).json()["rows"]
+    assert len({r["acquired_utc"] for r in rows}) == 4 and all(r["time_per_point"] for r in rows)
+    assert all(r["scan"]["position_unit"] == "um" and r["scan"]["axis"] == "Z" for r in rows)
+    assert sum(r["image"] == s["image"] for r in rows) == 1           # the image goes with one spectrum of the scan
+    ratios = [r["peaks"]["oh"]["bonded_ratio"] for r in rows]
+    assert ratios[-1] > 2 * ratios[0]
 
 
 @pytest.mark.asyncio

@@ -1,8 +1,12 @@
-"""LabSpec 6 watch folder: live Raman spectra from LabSpec's Auto save, read-only.
+"""LabSpec 6 watch folder: live Raman spectra and camera images from LabSpec's Auto save, read-only.
 
 LabSpec 6 (Acquisition > Tags & Auto Save) writes each acquisition to `Data folder\\Project\\Sample\\Site` as soon as it
-is created. With TXT chosen, this module picks up each new file, parses it (single spectrum or a scan with one spectrum
-per row), keeps the newest spectrum for the live view and, while a run is recording, saves it to that run as Raman evidence.
+is created. This module picks up each new file, in LabSpec's own LS6 format (.l6s spectrum, .l6m scan, .l6v camera image;
+read by ls6.py) or as a TXT export (single spectrum or a scan with one spectrum per row) and JPG/PNG/TIFF images. It keeps
+the newest spectrum and image for the live view and, while a run is recording, saves them to that run as evidence.
+
+LS6 records what TXT leaves out: the spectral and position units, when the acquisition started and how long a scan took
+(so each point of a scan gets its own time), and the camera image's field of view in µm.
 
 It never writes to the watched folder and never talks to LabSpec: it only lists and reads files. Files that already exist
 when watching starts are ignored, so turning it on cannot flood a run with old data. A file is read only once its size
@@ -26,6 +30,7 @@ from fastapi import APIRouter, Body
 from fastapi.responses import JSONResponse
 
 from . import evidence_import as ei
+from . import ls6
 from . import portal_api as pa
 from .evidence_import import ImportError_
 
@@ -47,9 +52,13 @@ REDETECT_S = 30.0
 AUTO_CONFIGURE = False
 _PATH_RE = re.compile(r"[A-Za-z]:\\[^\x00-\x1f\"*?<>|]{1,259}")
 
+SPECTRUM_EXT = (".l6s", ".l6m", ".txt")
+IMAGE_EXT = (".l6v", ".jpg", ".jpeg", ".png", ".tif", ".tiff")
+IMAGE_LINK_S = 60.0           # an image without a same-named spectrum goes with the spectrum taken within this time
+
 _data_dir: pathlib.Path | None = None
 _task: asyncio.Task | None = None
-_state: dict = {"last_scan_utc": None, "latest": None, "events": [], "scan_error": None, "ls6": None}
+_state: dict = {"last_scan_utc": None, "latest": None, "latest_image": None, "events": [], "scan_error": None, "format_seen": None}
 _pending: dict[str, tuple[float, int]] = {}      # path -> (mtime, size) seen on the previous scan, not yet read
 _counter = 0
 
@@ -166,28 +175,47 @@ def _recording_run() -> dict | None:
     return None
 
 
-def _candidates(folder: pathlib.Path, since: float) -> tuple[list[tuple[pathlib.Path, float, int]], list[pathlib.Path]]:
-    """New .txt exports, and new LabSpec .l6s files (LabSpec's own format, which this app cannot read)."""
-    out, ls6 = [], []
+def _candidates(folder: pathlib.Path, since: float | None) -> list[tuple[pathlib.Path, float, int]]:
+    """Spectra (.l6s, .l6m, .txt) and camera images (.l6v, .jpg, .png, .tif) written at or after `since` (None: all),
+    oldest first, spectra before images of the same moment so an image finds its spectrum already saved."""
+    out = []
     base_depth = len(folder.parts)
     for root, dirs, files in os.walk(folder):
         if len(pathlib.Path(root).parts) - base_depth >= MAX_DEPTH:
             dirs[:] = []
         for name in files:
             low = name.lower()
-            if not low.endswith((".txt", ".l6s")) or name.startswith((".", "~")):
+            if not low.endswith(SPECTRUM_EXT + IMAGE_EXT) or name.startswith((".", "~")):
                 continue
             p = pathlib.Path(root) / name
             try:
                 st = p.stat()
             except OSError:
                 continue
-            if st.st_mtime >= since:
-                if low.endswith(".l6s"):
-                    ls6.append(p)
-                else:
-                    out.append((p, st.st_mtime, st.st_size))
-    return sorted(out, key=lambda t: t[1]), ls6
+            if since is None or st.st_mtime >= since:
+                out.append((p, st.st_mtime, st.st_size))
+    return sorted(out, key=lambda t: (t[1], t[0].suffix.lower() in IMAGE_EXT))
+
+
+def _is_image(path: pathlib.Path) -> bool:
+    return path.suffix.lower() in IMAGE_EXT
+
+
+def _read_spectra(path: pathlib.Path, raw: bytes, mtime: float) -> dict:
+    """LS6 or TXT, in one shape. Raises ImportError_ with a reason."""
+    if path.suffix.lower() in (".l6s", ".l6m"):
+        try:
+            return ls6.read_spectra(raw, mtime)
+        except ls6.LS6Unreadable as e:
+            raise ImportError_("ls6_unreadable", f"LabSpec 6 file that could not be read: {e}.") from None
+    parsed = ei.parse_labspec_export(raw)
+    return {**parsed, "format": "TXT", "x_unit_stated": False, "position_axis": None, "position_unit": None, "timing": None, "meta": None,
+            "spectra": [{**sp, "acquired_unix_s": None} for sp in parsed["spectra"]]}
+
+
+_TIMING_TEXT = {"labspec_acquired": "LabSpec's recorded acquisition time",
+                "labspec_start_to_file_written": "LabSpec's recorded scan start, plus an even share of the time until it saved the scan",
+                "labspec_start_plus_full_time": "LabSpec's recorded scan start, plus an even share of its recorded scan duration"}
 
 
 def _save_to_run(ctx: dict, raw: bytes, parsed: dict, path: pathlib.Path, mtime: float, sha: str, units_basis: str = UNITS_BASIS) -> list[str]:
@@ -196,29 +224,43 @@ def _save_to_run(ctx: dict, raw: bytes, parsed: dict, path: pathlib.Path, mtime:
     root = pa._st()._exp_dir(eid) / "raman"
     base = ei.stem_for(f"labspec-{sha[:16]}", eid, "labspec")
     now = ei.utc_now()
-    acquired_iso = datetime.fromtimestamp(mtime, timezone.utc).isoformat()
+    written_iso = datetime.fromtimestamp(mtime, timezone.utc).isoformat()
     n = parsed["n_spectra"]
-    files: list[tuple[pathlib.Path, bytes]] = [(root / (base + ".original.txt"), raw)]
+    is_ls6 = parsed["format"] == "LS6"
+    pos_unit = parsed.get("position_unit")
+    original = f"{base}.original{path.suffix.lower()}"
+    files: list[tuple[pathlib.Path, bytes]] = [(root / original, raw)]
     ids = []
     for i, sp in enumerate(parsed["spectra"], start=1):
         stem = base if n == 1 else f"{base}-{i:03d}"
+        acquired = sp.get("acquired_unix_s")
+        # TXT carries no acquisition time: the file's write time is the closest record, and is labelled as such
+        source = parsed["timing"] if acquired is not None else "labspec_file_written"
+        where = None
+        if n > 1:
+            unit = {"um": "µm"}.get(pos_unit or "", pos_unit)
+            where = (f"LabSpec scan: spectrum {i} of {n}, {parsed.get('position_axis') or 'position'} {sp['position']:g} "
+                     + (unit if unit else "(unit not stated in the file)"))
         meta = {
             "schema": "mh100.imported_spectrum.v1", "origin": "import", "import_route": "labspec_watch_folder", "evidence_id": f"raman/{stem}.csv",
             "run_id": ctx["run_id"], "experiment_id": eid,
             "source": "labspec_auto_save", "kind": "measured", "requested_by": "labspec_watch_folder", "hardware_synchronized": False,
-            # LabSpec's text export carries no acquisition time; the file's write time is the closest record, and is labelled as such
-            "acquired_unix_s": mtime, "acquisition_timestamp_source": "labspec_file_written",
+            "acquired_unix_s": acquired if acquired is not None else mtime, "acquisition_timestamp_source": source,
+            "acquisition_timestamp_note": _TIMING_TEXT.get(source),
             "imported_unix_s": now.timestamp(), "capture_wall_unix_s": now.timestamp(), "imported_by": "labspec watch folder",
-            "clock_basis": "labspec_file_written", "time_basis": "unaligned", "alignment": None,
-            "n_points": parsed["n_points"], "x_unit": "cm-1", "y_unit": None, "delimiter": "tab",
-            "order": parsed["order"], "units_stated": False, "units_assumed": True, "units_basis": units_basis,
-            "column_names": None, "instrument_metadata": None, "header_acquired_text": None,
-            # shown in the review panel; the file does not state the position's unit
-            "sample_location": None if n == 1 else f"LabSpec scan: spectrum {i} of {n}, position {sp['position']:g} (unit not stated in the file)",
-            "labspec": {"layout": parsed["layout"], "file": str(path), "file_written_utc": acquired_iso,
-                        "scan": None if n == 1 else {"index": i, "count": n, "position": sp["position"], "position_unit": None}},
-            "import": {"filename": ei.clean_name(path.name), "sha256": sha, "size_bytes": len(raw), "media": "text/plain", "request_id": None},
-            "original_file": f"raman/{base}.original.txt", "data_file": f"raman/{stem}.csv",
+            "clock_basis": source, "time_basis": "unaligned", "alignment": None,
+            "n_points": parsed["n_points"], "x_unit": "cm-1", "y_unit": "counts" if is_ls6 else None, "delimiter": None if is_ls6 else "tab",
+            "order": parsed["order"], "units_stated": bool(parsed.get("x_unit_stated")), "units_assumed": not parsed.get("x_unit_stated"),
+            "units_basis": "stated in the LabSpec 6 file (1/cm)" if parsed.get("x_unit_stated") else units_basis,
+            "column_names": None, "instrument_metadata": parsed.get("meta"), "header_acquired_text": None,
+            "sample_location": where,
+            "labspec": {"format": parsed["format"], "layout": parsed["layout"], "file": str(path), "base_name": path.stem,
+                        "file_written_utc": written_iso,
+                        "scan": None if n == 1 else {"index": i, "count": n, "position": sp["position"], "position_unit": pos_unit,
+                                                     "axis": parsed.get("position_axis"), "scan_id": sha[:16]}},
+            "import": {"filename": ei.clean_name(path.name), "sha256": sha, "size_bytes": len(raw),
+                       "media": "application/octet-stream" if is_ls6 else "text/plain", "request_id": None},
+            "original_file": f"raman/{original}", "data_file": f"raman/{stem}.csv",
         }
         files.append((root / (stem + ".json"), (json.dumps(meta, indent=2, sort_keys=True) + "\n").encode()))
         files.append((root / (stem + ".csv"), ei.csv_bytes(["wavenumber_cm1", "intensity"], [parsed["x"], sp["y"]])))
@@ -230,19 +272,133 @@ def _save_to_run(ctx: dict, raw: bytes, parsed: dict, path: pathlib.Path, mtime:
     return ids
 
 
-def _handle(path: pathlib.Path, mtime: float, size: int, cfg: dict, ctx: dict | None) -> None:
+def _image_png(path: pathlib.Path, raw: bytes) -> tuple[bytes | None, dict]:
+    """(PNG for the browser if the original is not one the browser shows, facts about the image). Raises ImportError_."""
+    low = path.suffix.lower()
+    if low == ".l6v":
+        try:
+            img = ls6.read_image(raw)
+        except ls6.LS6Unreadable as e:
+            raise ImportError_("ls6_unreadable", f"LabSpec 6 camera image that could not be read: {e}.") from None
+        return ls6.png_bytes(img["rgb"]), {"width_px": img["width_px"], "height_px": img["height_px"], "um_per_px": img["um_per_px"],
+                                          "field_um": {"x": img["x_um"], "y": img["y_um"]}, "acquired_unix_s": img["meta"]["acquired_unix_s"]}
+    info = ei.inspect_image(raw) if low in (".jpg", ".jpeg", ".png") else None
+    if info is not None:
+        return None, {"width_px": info["width_px"], "height_px": info["height_px"], "um_per_px": None, "field_um": None, "acquired_unix_s": None}
+    try:                                                    # TIFF: keep it, show a PNG copy
+        import io
+
+        import numpy as np
+        from PIL import Image
+        with Image.open(io.BytesIO(raw)) as im:
+            rgb = np.asarray(im.convert("RGB"))
+    except Exception as e:                                 # noqa: BLE001 - any unreadable image is skipped with its reason
+        raise ImportError_("unreadable_image", f"image that could not be read ({e}).") from None
+    return ls6.png_bytes(rgb), {"width_px": rgb.shape[1], "height_px": rgb.shape[0], "um_per_px": None, "field_um": None, "acquired_unix_s": None}
+
+
+def _linked_spectrum(eid: str, path: pathlib.Path, when: float) -> str | None:
+    """The run's spectrum this image belongs to: the one saved from the same-named LabSpec file, else the one taken
+    closest in time, within IMAGE_LINK_S."""
+    root = pa._st()._exp_dir(eid) / "raman"
+    best, best_dt = None, IMAGE_LINK_S
+    if not root.is_dir():
+        return None
+    for side in root.glob("*.json"):
+        try:
+            meta = json.loads(side.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        lab = meta.get("labspec") or {}
+        if lab.get("base_name") == path.stem and pathlib.Path(lab.get("file") or "").parent == path.parent:
+            return meta.get("evidence_id")
+        t = meta.get("acquired_unix_s")
+        if isinstance(t, (int, float)) and abs(t - when) <= best_dt:
+            best, best_dt = meta.get("evidence_id"), abs(t - when)
+    return best
+
+
+def _save_image(ctx: dict, raw: bytes, png: bytes | None, facts: dict, path: pathlib.Path, mtime: float, sha: str) -> str:
+    eid = ctx["experiment_id"]
+    root = pa._st()._exp_dir(eid) / "images"
+    stem = ei.stem_for(f"labspec-{sha[:16]}", eid, "labspecimg")
+    low = path.suffix.lower()
+    shown = stem + (".png" if png is not None or low == ".png" else ".jpg")
+    acquired = facts["acquired_unix_s"]
+    source = "labspec_acquired" if acquired is not None else "labspec_file_written"
+    when = acquired if acquired is not None else mtime
+    now = ei.utc_now()
+    files = []
+    original = None
+    if png is not None:
+        original = f"{stem}.original{low}"
+        files += [(root / original, raw), (root / shown, png)]
+    else:
+        files.append((root / shown, raw))
+    meta = {
+        "schema": "mh100.imported_frame.v1", "origin": "import", "import_route": "labspec_watch_folder", "evidence_id": f"images/{shown}",
+        "run_id": ctx["run_id"], "experiment_id": eid, "source": "labspec_auto_save", "kind": "camera_image",
+        "requested_by": "labspec_watch_folder", "hardware_synchronized": False,
+        "acquired_unix_s": when, "acquisition_timestamp_source": source,
+        "imported_unix_s": now.timestamp(), "capture_wall_unix_s": now.timestamp(), "imported_by": "labspec watch folder",
+        "clock_basis": source, "time_basis": "unaligned", "alignment": None,
+        "dimensions": {"width_px": facts["width_px"], "height_px": facts["height_px"], "format": "PNG" if shown.endswith(".png") else "JPEG"},
+        "calibration": None, "pixel_scale_calibrated": False,
+        "frame_metadata": {"source": "labspec_auto_save", "um_per_px": facts["um_per_px"], "um_per_px_sigma": None,
+                           "um_per_px_source": "LabSpec image axes" if facts["um_per_px"] else None, "field_um": facts["field_um"]},
+        "labspec": {"format": "LS6" if low == ".l6v" else low.lstrip(".").upper(), "file": str(path), "base_name": path.stem,
+                    "file_written_utc": datetime.fromtimestamp(mtime, timezone.utc).isoformat()},
+        "linked_spectrum": _linked_spectrum(eid, path, when),
+        "import": {"filename": ei.clean_name(path.name), "sha256": sha, "size_bytes": len(raw), "media": None, "request_id": None},
+        "original_file": f"images/{original or shown}", "image_file": f"images/{shown}",
+    }
+    files.insert(0, (root / (stem + ".json"), (json.dumps(meta, indent=2, sort_keys=True) + "\n").encode()))
+    with ei.WRITE_LOCK:
+        if (root / shown).is_file():
+            return f"images/{shown}"          # the same image was already saved to this run
+        ei.write_record(files)
+    return f"images/{shown}"
+
+
+def _handle_image(path: pathlib.Path, mtime: float, raw: bytes, sha: str, ctx: dict | None) -> str:
+    global _counter
+    try:
+        png, facts = _image_png(path, raw)
+    except ImportError_ as e:
+        _event("skipped", f"{path.name}: {e.message}", file=str(path), code=e.code)
+        return "skipped"
+    saved = None
+    if ctx is not None:
+        eid_ = _save_image(ctx, raw, png, facts, path, mtime, sha)
+        saved = {"run_id": ctx["run_id"], "run_name": ctx.get("name"), "evidence_id": eid_}
+        _event("saved", f"{path.name}: camera image saved to run {ctx.get('name') or ctx['run_id']}.", file=str(path), run_id=ctx["run_id"])
+    else:
+        _event("shown", f"{path.name}: camera image shown live, not saved (no run is recording).", file=str(path))
+    _counter += 1
+    _state["latest_image"] = {"id": _counter, "name": path.name, "file": str(path), "base_name": path.stem,
+                              "file_written_utc": datetime.fromtimestamp(mtime, timezone.utc).isoformat(), "saved": saved,
+                              "width_px": facts["width_px"], "height_px": facts["height_px"], "um_per_px": facts["um_per_px"],
+                              "png": png if png is not None else raw, "media": "image/png" if png is not None or path.suffix.lower() == ".png" else "image/jpeg"}
+    return "saved" if saved else "shown"
+
+
+def _handle(path: pathlib.Path, mtime: float, size: int, cfg: dict, ctx: dict | None) -> str:
+    """Read one file; returns 'saved', 'shown' or 'skipped'."""
     global _counter
     raw = path.read_bytes()
     sha = ei.sha256(raw)
+    if _is_image(path):
+        return _handle_image(path, mtime, raw, sha, ctx)
     try:
-        parsed = ei.parse_labspec_export(raw)
+        parsed = _read_spectra(path, raw, mtime)
     except ImportError_ as e:
         _event("skipped", f"{path.name}: {e.message}", file=str(path), code=e.code)
-        return
+        return "skipped"
+    _state["format_seen"] = {"format": parsed["format"], "name": path.name, "utc": _now_iso()}
     if parsed["n_points"] < ei.MIN_WATCH_POINTS:
         _event("skipped", f"{path.name}: only {parsed['n_points']} points, so not a Raman spectrum (map profiles and similar exports are skipped).",
                file=str(path), code="not_a_spectrum")
-        return
+        return "skipped"
     saved = None
     if ctx is None:
         _event("shown", f"{path.name}: shown live, not saved (no run is recording).", file=str(path))
@@ -257,7 +413,11 @@ def _handle(path: pathlib.Path, mtime: float, size: int, cfg: dict, ctx: dict | 
     last = parsed["spectra"][-1]
     _state["latest"] = {"id": _counter, "file": str(path), "name": path.name, "file_written_utc": datetime.fromtimestamp(mtime, timezone.utc).isoformat(),
                         "detected_utc": _now_iso(), "layout": parsed["layout"], "n_spectra": parsed["n_spectra"], "n_points": parsed["n_points"],
-                        "position": last["position"], "x": parsed["x"], "y": last["y"], "saved": saved, "sha256": sha}
+                        "position": last["position"], "position_unit": parsed.get("position_unit"), "position_axis": parsed.get("position_axis"),
+                        "format": parsed["format"], "base_name": path.stem,
+                        "acquired_utc": datetime.fromtimestamp(last["acquired_unix_s"], timezone.utc).isoformat() if last.get("acquired_unix_s") else None,
+                        "x": parsed["x"], "y": last["y"], "saved": saved, "sha256": sha}
+    return "saved" if saved else "shown"
 
 
 _LOOKUP = object()
@@ -275,19 +435,11 @@ def scan_once(run: dict | None | object = _LOOKUP) -> None:
     seen = _load_seen()
     changed = False
     try:
-        found, ls6 = _candidates(pathlib.Path(cfg["folder"]), float(cfg["since_unix"] or time.time()))
+        found = _candidates(pathlib.Path(cfg["folder"]), float(cfg["since_unix"] or time.time()))
         _state["scan_error"] = None
     except OSError as e:
         _state["scan_error"] = str(e)
         return
-    if ls6:
-        newest = max(ls6, key=lambda p: p.stat().st_mtime if p.exists() else 0)
-        if _state["ls6"] is None:
-            _event("format", f"{newest.name}: LabSpec is saving in LS6 format, which this app cannot read. In LabSpec, set "
-                   "Acquisition > Tags & Auto Save > Data format to TXT.", file=str(newest), code="ls6_format")
-        _state["ls6"] = {"count": len(ls6), "latest_name": newest.name}
-    else:
-        _state["ls6"] = None
     for path, mtime, size in found:
         key = str(path)
         if seen.get(key) == [mtime, size]:
@@ -348,7 +500,12 @@ async def stop() -> None:
 
 def _latest_summary() -> dict | None:
     lt = _state["latest"]
-    return None if lt is None else {k: v for k, v in lt.items() if k not in ("x", "y")}
+    return None if lt is None else {k: v for k, v in lt.items() if k not in ("x", "y", "peaks")}
+
+
+def _latest_image_summary() -> dict | None:
+    li = _state["latest_image"]
+    return None if li is None else {k: v for k, v in li.items() if k != "png"}
 
 
 @router.get("/status")
@@ -359,7 +516,58 @@ async def status():
             "watching_since_utc": datetime.fromtimestamp(cfg["since_unix"], timezone.utc).isoformat() if cfg["since_unix"] else None,
             "last_scan_utc": _state["last_scan_utc"], "scan_error": _state["scan_error"], "latest": _latest_summary(), "events": _state["events"],
             "saving_to": {"run_id": ctx["run_id"], "name": ctx.get("name"), "status": ctx.get("status")} if ctx else None,
-            "source": cfg["source"] if cfg["folder"] else None, "ls6_files": _state["ls6"]}
+            "source": cfg["source"] if cfg["folder"] else None,
+            # the format LabSpec is actually saving in, from the newest file read (the settings file is only written when LabSpec closes)
+            "format_seen": _state["format_seen"], "latest_image": _latest_image_summary()}
+
+
+@router.get("/latest-image")
+async def latest_image():
+    """The newest camera image LabSpec saved, as the browser shows it (PNG or JPEG)."""
+    from fastapi.responses import Response
+    li = _state["latest_image"]
+    if li is None:
+        return JSONResponse({"error": "No camera image has been saved by LabSpec since watching started.", "code": "no_image"}, status_code=404)
+    return Response(li["png"], media_type=li["media"], headers={"Cache-Control": "no-store"})
+
+
+def import_existing(folder: pathlib.Path, ctx: dict, cfg: dict) -> dict:
+    """Every spectrum and image already in the folder, saved to the run. Files already saved there are not duplicated."""
+    seen = _load_seen()
+    found = _candidates(folder, None)
+    counts = {"saved": 0, "shown": 0, "skipped": 0}
+    for path, mtime, size in found:
+        try:
+            counts[_handle(path, mtime, size, cfg, ctx)] += 1
+        except OSError as e:
+            _event("error", f"{path.name}: could not be read ({e}).", file=str(path))
+            counts["skipped"] += 1
+            continue
+        seen[str(path)] = [mtime, size]
+    _save_seen(seen)
+    return {"files": len(found), "saved": counts["saved"], "skipped": counts["skipped"]}
+
+
+@router.post("/import-existing")
+async def import_existing_route(body: dict = Body(default={})):
+    """Save what is already in the watched folder to a run: the run given ("run": id), else the recording one."""
+    cfg = load_config()
+    if not cfg["folder"] or not pathlib.Path(cfg["folder"]).is_dir():
+        return JSONResponse({"error": "Set the folder LabSpec auto-saves to first.", "code": "folder_required"}, status_code=422)
+    if not cfg["units_cm1_confirmed"]:
+        return JSONResponse({"error": "Confirm the folder's units first.", "code": "units_not_confirmed"}, status_code=422)
+    key = str(body.get("run") or "").strip()
+    if key:
+        exp, ctx = pa._resolve(key)
+        if exp is None or not ctx:
+            return pa._not_found(key)
+        ctx = {**ctx, "experiment_id": ctx.get("experiment_id") or exp.id}
+    else:
+        ctx = _recording_run()
+        if ctx is None:
+            return JSONResponse({"error": "No run is recording. Choose the run to import into.", "code": "no_run"}, status_code=409)
+    out = await asyncio.to_thread(import_existing, pathlib.Path(cfg["folder"]), ctx, cfg)
+    return {**out, "run_id": ctx["run_id"], "folder": cfg["folder"]}
 
 
 @router.get("/detect")

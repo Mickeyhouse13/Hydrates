@@ -1,32 +1,42 @@
 # LabSpec 6 integration: findings and plan
 
-Status: **live Raman through LabSpec's Auto save folder** (route 1 below). The microscope (route for images)
-and any control of LabSpec are not built yet. Spectra can also still be imported by hand
+Status: **live Raman and camera images through LabSpec's Auto save folder** (route 1 below), read in LabSpec's
+own LS6 format (decoded by this app, see *Reading LS6* below) or as TXT. Any control of LabSpec is not built. Spectra can also still be imported by hand
 (Raman & Microscope › Raman spectra › Import LabSpec export). Nothing in LabSpec is changed and no LabSpec
 function is called: the app only reads files LabSpec writes.
 
 ## Setting up live Raman
 
-1. In LabSpec 6: Acquisition › **Tags & Auto Save**. Tick *Auto save data* and set **Data format** to **TXT**.
-   LS6 (`.l6s`) is HORIBA's own binary format, which the app cannot read: while LabSpec saves LS6 the card shows
-   an orange notice saying which setting to change.
+1. In LabSpec 6: Acquisition › **Tags & Auto Save**. Tick *Auto save* **Data** and **Video**, and keep **Data format**
+   at **LS6** (recommended) or choose TXT. Pick the main data folder with the **folder button** beside the box (the
+   box itself does not take typing). LS6 records the position unit, the scan's start time and duration (so each point
+   of a depth scan gets its own time) and the camera image with its field of view in µm; TXT records none of these.
+   The card says which format LabSpec is actually saving in once the first file arrives (*Format confirmed: LS6*):
+   LabSpec writes its settings file only when it closes, so the files are the only reliable sign.
 2. In the app, **Raman & Microscope › LabSpec 6 integration**: enter your own Auto save folder (the same one
    set in LabSpec), confirm cm⁻¹, Save. The card also shows LabSpec's last saved Auto save folder, read from
    `C:\Horiba\LabSpec_6_*\Parameters\COMMON\OLLabSpec.bin`, with a **Use this** button. It is only a
    suggestion: LabSpec is shared by several users and that file holds whoever saved last (and is only rewritten
    when LabSpec closes), so the app never starts watching it on its own.
    The badge turns green: *Connected: watching the auto-save folder*.
-3. Start a run. Every acquisition LabSpec saves from then on is shown as the *Latest LabSpec spectrum* and
-   saved to that run. With no run recording, spectra are shown but not saved.
+3. Start a run. Every acquisition LabSpec saves from then on is shown as the *Latest LabSpec spectrum* (and the
+   *Latest camera image*) and saved to that run. With no run recording, they are shown but not saved.
+   **Import files already in this folder** saves what was there before watching started into the selected run
+   (or the recording one); nothing already saved to that run is saved twice.
 
 How it behaves (`backend/mh100_app/labspec_watch.py`):
-- Reads `.txt` files under the folder, up to five levels deep (Project \ Sample \ Site), every 2 s.
+- Reads `.l6s`, `.l6m`, `.txt` (spectra) and `.l6v`, `.jpg`, `.png`, `.tif` (camera images) under the folder,
+  up to five levels deep (Project \ Sample \ Site), every 2 s.
 - Only files written after watching starts are read, so old data never floods a run.
 - A file is read once its size and time have stopped changing, so a half-written export is never parsed.
-- A single spectrum becomes one record; a scan (one spectrum per row) becomes one record per row, with its
-  position in the record (unit not stated by LabSpec), and the original file is kept once, unchanged.
-- Acquisition time is the time LabSpec wrote the file, labelled `labspec_file_written`; it is not a hardware
-  trigger time.
+- A single spectrum becomes one record; a scan becomes one record per point, with its position, axis (X/Y/Z) and,
+  from LS6, its unit (µm); the original file is kept once, unchanged.
+- Acquisition time, LS6: LabSpec's recorded start ("Acquired"); for a scan, point *i* of *N* gets
+  start + (i + ½) × duration / N, where the duration is start-to-file-written when that agrees with LabSpec's
+  "Full time", else "Full time" (`labspec_start_to_file_written` / `labspec_start_plus_full_time`). TXT: the time
+  LabSpec wrote the file, for every point (`labspec_file_written`). None of these is a hardware trigger time.
+- A camera image is saved beside the run's spectra, linked to the spectrum from the same-named LabSpec file (else the
+  one taken within 60 s). `.l6v` and TIFF are kept as they are and shown as PNG.
 - Map colour profiles and other exports under 100 points are skipped, with the reason in *Activity*.
 - The same file content is never saved to a run twice.
 
@@ -95,18 +105,37 @@ LabSpec shows it in the data's axis information (`.l6s`), so the importer must a
 profiles. The watch folder skips them (under 100 points). The manual importer still accepts them as spectra
 once the operator ticks "column one is Raman shift".
 
-### `.l6s` / `.l6m` (LabSpec native, binary)
-Starts with the ASCII magic `LabSpec6` then tagged blocks. Visible tags in a spectrum file include `typm`,
-`itl`, `film`, `axi`, `uni` and the strings `Spectrum`, `Intens`, `Cnt`, and the title in UTF-16
-(e.g. "after 5min CO2 next to water layer before cooling"). The layout is not documented; reading it
-directly is possible but fragile. Prefer TXT from Auto save or Batch export, or `.spc` (a published format).
+### `.l6s` / `.l6m` / `.l6v` (LabSpec native, binary): read by `backend/mh100_app/ls6.py`
+
+HORIBA does not document the layout. Worked out from the files on this PC:
+- Magic `LabSpec6`, then records: an 8-byte key whose bytes 4-7 are `?? 7f 00 00` (the first four are a tag such as
+  `typm`, `uni|`, `temx`, `namm`), an 8-byte value, then 8 bytes (type code, id) before the next key.
+- Arrays (little-endian float32) sit inline between a record and the next record's type/id.
+- An axis is labelled by the `typm` (name: `Spectr`, `X`, `Y`, `Z`) and `uni|` (unit: `1/cm`, `µm`, `Cnt`) records
+  just before it.
+- Spectra: one strictly increasing spectral axis of M values and one intensity block of N × M values, row by row.
+- Scans: an N-value position array named X, Y or Z, unit µm.
+- Text: `Acquired\0dd.mm.yyyy hh:mm:ss` (local time) and the duration `mm:ss` just before `Full time(mm:ss)`.
+- Camera image `.l6v`: X and Y axes (µm, W and H values) and W × H pixels of 4 bytes (blue, green, red, unused);
+  784 × 688 px on this camera.
+
+Checked: all 356 `.l6s`/`.l6m`/`.l6v` files under `Data_Erfan` read in 2.8 s. Every scan that also has a TXT export
+(`water co2 at 300 psi_01`, `1200 micron away…`, `AAO 10 nm…`, `100X_01`, `AAO_10 nm_03`) gives the same axis,
+positions and intensities as that export, to its rounding. The decoded camera image shows the 532 nm spot on the
+capillary. Two 2-D XY maps (`A20_CsMAFA…_02/_03`) are refused with a reason: only 1-D (line or depth) scans are read.
+Anything that does not fit is refused with the reason in *Activity*, never imported half-read.
+
+## Depth-scan view
+
+Raman & Microscope › Raman spectra › **Depth scan** shows a scan as one heatmap: position (rows, with axis and
+unit) against Raman shift (columns), counts as colour (one hue, light to dark). Band windows (O–H, CO₂, CH₄), a log
+scale and per-spectrum scaling are available; the colour range is the 0.5–99.5 % of values so a cosmic-ray spike
+cannot wash the scan out. Hovering gives position, shift, counts and time; clicking a row opens that spectrum. The
+camera image LabSpec saved with the scan is shown beside it. Data: `GET /api/raman-peaks/runs/{run}/scans?lo=&hi=`.
 
 ## Next steps
 
-1. Set LabSpec's Auto save to TXT and point the app at its folder (above), then take one single-spectrum
-   acquisition and one scan during a run. This confirms LabSpec's own auto-saved files, which may differ
-   slightly from the File › Save As exports checked so far.
-2. Microscope images: LabSpec's video auto-save (same Tags & Auto Save page) saves an image with each
-   acquisition; read those the same way and attach each to its spectrum.
-3. Ask for the position unit of a scan once per file (µm for depth and line scans is likely, but not stated).
-4. ActiveX, only for controlled acquisitions with explicit operator confirmation.
+1. Take one single-spectrum acquisition and one depth scan during a run with LabSpec auto-saving LS6 and Video to your
+   folder. This confirms LabSpec's own auto-saved files, which may differ slightly from the saved files checked so far.
+2. 2-D XY maps (two position axes).
+3. ActiveX, only for controlled acquisitions with explicit operator confirmation.
