@@ -629,15 +629,17 @@ class MasterTab(ttk.Frame):
 
 CONTROL_KEYS = ("master", "temperature", "pump", "flow")
 # Sidebar: (group, ((key, label), ...)). Keys starting with "/" are dashboard pages.
+# The web app's Rev B Stage Files page is left out on purpose: it is design documentation
+# (docs/revb/STAGE_FILES.md), not something the bench operator needs.
 NAVIGATION = (
-    ("Control", tuple(zip(CONTROL_KEYS, ("Master Control", "Temperature Controller", "Syringe Pump", "Flow Meter")))),
     ("Monitor", (("/", "Overview"), ("/pt-trajectory", "P–T Trajectory"), ("/thermal", "Thermal & Pressure"),
                  ("/hydrodynamics", "Hydrodynamics"), ("/imaging", "Live Imaging"), ("/raman", "Raman"))),
     ("Experiment", (("/protocols", "Protocols & Run Control"), ("/experiments", "Experimental Portal"))),
+    ("Control", tuple(zip(CONTROL_KEYS, ("Master Control", "Temperature Controller", "Syringe Pump", "Flow Meter")))),
     ("Analysis", (("/hydrate", "Hydrate Growth"), ("/formation", "Formation Kinetics"),
                   ("/reactor-map", "Reactor Map"), ("/kinetics", "Kinetics & Figure Studio"),
                   ("/comparison", "Method Comparison"))),
-    ("System", (("/setup", "Instrument Setup"), ("/stage", "Rev B Stage Files"), ("/status", "System Status"))),
+    ("System", (("/setup", "Instrument Setup"), ("/status", "System Status"))),
 )
 
 
