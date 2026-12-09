@@ -344,7 +344,7 @@ class TemperatureTab(DeviceTab):
     usb_key = temp_controller.USB_KEY
     device_class = temp_controller.TemperatureController
     readings = (
-        ("temperature", "Temperature", lambda v: f"{v:.2f} °C"),
+        ("temperature", "Cold block (MP-2444)", lambda v: f"{v:.2f} °C"),  # copper cold block, not the rail
         ("setpoint", "Setpoint", lambda v: f"{v:.2f} °C"),
         ("power_pct", "Output power", lambda v: f"{v:+.0f} %"),
         ("output_on", "Output enabled", lambda v: "ON" if v else "off"),
@@ -717,8 +717,9 @@ class App(tk.Tk):
                                                    ("pump", feed.pump_row), ("flow", feed.flow_row))):
             tab.feed = feed.Feed(feed_dir / f"{name}.csv", to_row)
         data_dir = LOG_DIR / "monitor-data-sim" if simulate else monitor.REPO / "mh100_data"
-        self.monitor_tab = monitor.MonitorTab(self.content, feed_dir, data_dir, LOG_DIR / "monitor",
-                                              self._web_request)
+        # Own folder per mode: a shared Edge profile would make the second Edge hand its window to the first.
+        work_dir = LOG_DIR / ("monitor-sim" if simulate else "monitor")
+        self.monitor_tab = monitor.MonitorTab(self.content, feed_dir, data_dir, work_dir, self._web_request)
         self.control_pages = dict(zip(CONTROL_KEYS, (self.master_tab, *self.tabs)))
         self.nav: dict = {}
         self.current = None
@@ -818,6 +819,9 @@ def main() -> None:
     app.state("zoomed")
     for tab in app.tabs:
         tab.connect()  # connecting only reads; a missing instrument is retried until it appears
+    # The dashboard takes several seconds to start (web app imports, then Edge). Start it now, out of sight,
+    # so Overview and the other monitor pages are ready by the time they are opened.
+    app.after(300, app.monitor_tab.open)
     app.mainloop()
 
 

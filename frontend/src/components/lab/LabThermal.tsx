@@ -1,7 +1,8 @@
-/** Thermal & Pressure fed by Lab Controller. Control-sensor temperature, setpoint, output and alarms stay separate;
- * the control sensor is not called rail temperature, and reactor pressure is unavailable until a DAQ is verified. */
+/** Thermal & Pressure fed by Lab Controller. Cold-block temperature (MP-2444), setpoint, output and alarms stay separate;
+ * the cold block is not called rail temperature, and reactor pressure is unavailable until a verified source is connected. */
 import { Alert, Anchor, Card, Grid, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useNavigate } from 'react-router-dom';
+import { COLD_BLOCK_LABEL, COLD_BLOCK_SHORT } from '../../constants/channels';
 import type { LabRun } from '../../types/runControl';
 import { clock, readout, series, useLabData, useLabWindow } from './data';
 import { LabChart } from './LabChart';
@@ -30,7 +31,7 @@ export function LabThermal({ run }: { run: LabRun | null }) {
       <PageHead title="Thermal & Pressure" subtitle="Temperature, setpoint, alarms and reactor pressure on the run time axis." action="Temperature Controller" page="temperature"
         seconds={seconds} onSeconds={setSeconds} savedId={savedId} offline={offline} finishedId={finishedId} showView={showView} />
       <SimpleGrid cols={{ base: 2, md: 4 }}>
-        <Stat id="lab-control-temp" label="TE control sensor" value={temp(control.value)} unit="°C" note={control.note ?? ['TC-36-25', te?.port].filter(Boolean).join(' · ')} />
+        <Stat id="lab-control-temp" label={COLD_BLOCK_LABEL} value={temp(control.value)} unit="°C" note={control.note ?? ['TC-36-25', te?.port].filter(Boolean).join(' · ')} />
         <Stat id="lab-setpoint" label="Controller setpoint" value={temp(setpoint.value)} unit="°C" note={setpoint.note ?? 'TE setpoint readback'} />
         <Stat id="lab-output" label="TEC output" value={power.value === null ? '—' : String(Math.round(power.value))} unit="%" note={power.note ?? `Controller reports output ${outputText.toLowerCase()}`} />
         <Stat id="lab-reactor-pressure" label="Reactor pressure" value="—" note="DAQ source unverified" />
@@ -40,7 +41,7 @@ export function LabThermal({ run }: { run: LabRun | null }) {
           <Card withBorder radius="md" p="md" h="100%">
             <Title order={4} mb="xs">Temperature and controller setpoint · °C</Title>
             <LabChart testId="lab-chart-temperature" times={times} from={from} to={to} series={[
-              { label: 'Control sensor', color: '#1c7ed6', values: series(history, 'te_control_temp_c') },
+              { label: COLD_BLOCK_SHORT, color: '#1c7ed6', values: series(history, 'te_control_temp_c') },
               { label: 'Controller setpoint', color: '#7048a8', dashed: true, values: series(history, 'te_setpoint_c') },
             ]} />
           </Card>
@@ -50,7 +51,7 @@ export function LabThermal({ run }: { run: LabRun | null }) {
             rows={[['Output state', outputText], ['Setpoint source', te?.details?.['Setpoint source'] ?? '—'], ['Control type', te?.details?.['Control type'] ?? '—'], ['Last valid sample', clock(control.collected)]]}>
             {alarms && (
               <Alert color="yellow" variant="light" mb="sm" title={alarms.charAt(0).toUpperCase() + alarms.slice(1)} data-testid="lab-alarm">
-                {alarms.includes('open sensor 1') ? 'Control-sensor reading withheld while this alarm is active.'
+                {alarms.includes('open sensor 1') ? 'Cold-block (MP-2444) reading withheld while this alarm is active.'
                   : alarms.includes('open sensor 2') ? 'Sensor 2 reading withheld while this alarm is active.' : 'The controller reports this alarm.'}
               </Alert>
             )}

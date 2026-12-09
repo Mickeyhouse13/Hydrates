@@ -643,8 +643,8 @@ async def run_temperature_log(key: str):
     rows = [e for e in events if e["event"] == "row"]
     gaps = [e for e in events if e["event"] == "gap"]
     return {"run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id, "n_rows": len(rows), "rows": rows, "gaps": gaps,
-            "traces": {"control_temperature_c": "Control-sensor temperature", "setpoint_c": "Temperature setpoint"},
-            "note": "Control-sensor location is unconfirmed; not rail temperature."}
+            "traces": {"control_temperature_c": "Copper cold-block temperature (TE MP-2444)", "setpoint_c": "Temperature setpoint"},
+            "note": "MP-2444 thermistor in the copper cold block; not rail temperature."}
 
 
 @router.get("/runs/{key}/telemetry")

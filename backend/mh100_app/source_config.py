@@ -94,6 +94,11 @@ def _issue(level: str, code: str, message: str, *, row: int | None = None, line:
             "value": None if value is None else str(value)[:80]}
 
 
+NO_PRESSURE_SOURCE = ("No verified reactor-pressure source is connected, so equilibrium, subcooling and pressure "
+                      "comparisons are unavailable. The Lab Controller's cold-block temperature (MP-2444) is shown on "
+                      "Overview and Thermal & Pressure; it is not used as rail temperature.")
+
+
 def equilibrium_gate(pressure_basis: str) -> dict:
     """Phase-equilibrium maths is only allowed on an absolute pressure basis; nothing is assumed."""
     if pressure_basis == "absolute":
@@ -454,7 +459,7 @@ def lab_controller_config(draft: SourceDraft) -> dict:
         "normalized_units": {},
         "timestamp_basis": {"kind": "timestamp", "basis": "Lab Controller read time; the instruments report no clock"},
         "pressure_basis": "unknown",
-        "equilibrium_gate": equilibrium_gate("unknown"),
+        "equilibrium_gate": {**equilibrium_gate("unknown"), "reason": NO_PRESSURE_SOURCE},
         "calibration": calibration_record(draft.calibration),
     }
 

@@ -34,3 +34,9 @@ export const CHANNEL_UNITS: Record<string, string> = {
   enclosure_dewpoint_c: '°C',
   hydrate_status: 'inferred',
 };
+
+/** te_control_temp_c: the TC-36-25's MP-2444 thermistor in the copper cold block. Never shown as rail temperature
+ * (t_rail_c is reserved for a verified rail measurement). Matches the label in backend/mh100_app/channels.py. */
+export const COLD_BLOCK_LABEL = 'Copper cold-block temperature (TE MP-2444)';
+export const COLD_BLOCK_SHORT = 'Cold block (MP-2444)';
+export const COLD_BLOCK_NOTE = 'The MP-2444 thermistor sits in the copper cold block; it is not the rail temperature.';

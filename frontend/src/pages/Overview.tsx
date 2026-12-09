@@ -2,6 +2,7 @@
 import { Grid, Card, Title, Text, Group, Stack, Badge, Anchor } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { SampleDisplay } from '../components/SampleDisplay';
+import { LabOverview } from '../components/lab/LabOverview';
 import { TimeChart } from '../components/TimeChart';
 import type { Series } from '../components/TimeChart';
 import type { TelemetryFrame, InstrumentStatus } from '../types';
@@ -90,7 +91,7 @@ export function Overview({ frames: allFrames, run: ctxRun, source, transport }: 
             {data.review ? 'Saved record' : 'Imported data'}: {data.state === 'ready' ? `${data.points.length} samples available` : data.state === 'unavailable' ? 'unavailable' : data.state === 'loading' ? 'loading' : 'no eligible samples'}</Badge>}
           <Text size="xs" c="dimmed" data-testid="status-latest">
             {lastPoint ? `Latest sample observed ${formatX(lastPoint.x, data.basis)}${lastPoint.recvMs !== null ? `, received ${new Date(lastPoint.recvMs).toISOString().slice(11, 19)}Z` : ''}`
-              : data.sourceMode === 'LAB_CONTROLLER' ? 'No rail temperature or pressure from this source' : 'No sample yet'}
+              : data.sourceMode === 'LAB_CONTROLLER' ? 'No rail temperature or pressure from this source; its readings are in the Lab Controller card below' : 'No sample yet'}
             {gaps.length ? ` · ${gaps.length} data gap${gaps.length > 1 ? 's' : ''}` : ''}
           </Text>
         </Group>
@@ -149,6 +150,8 @@ export function Overview({ frames: allFrames, run: ctxRun, source, transport }: 
             ? (frames.length === 0 ? `No samples of run ${run.run_id}'s source revision in its window yet.` : `Showing ${frames.length} samples of run ${run.run_id}'s window`)
             : `Showing ${frames.length} samples (all data)`}
         </Text>
+
+        {source.mode === 'LAB_CONTROLLER' && <LabOverview />}
 
         {/* Key values */}
         <Grid>
