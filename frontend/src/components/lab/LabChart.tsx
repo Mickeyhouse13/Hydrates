@@ -4,8 +4,11 @@ import { bounds, gapSpans, linePath, timeBreaks, type LabSeries } from './chartM
 
 const W = 1000, H = 190, LEFT = 56, RIGHT = 16, TOP = 8, BOTTOM = 22;
 
-/** axis "ago": ticks count back from now (live); "elapsed": ticks count up from the start of a saved run. */
-export function LabChart({ times, from, to, series, testId, axis = 'ago' }: { times: number[]; from: number; to: number; series: LabSeries[]; testId: string; axis?: 'ago' | 'elapsed' }) {
+/** axis "ago": ticks count back from now (live); "elapsed": ticks count up from the start of a saved run.
+ * marker (unix s): one moment a link pointed at, drawn as a vertical line when it falls inside the chart. */
+export function LabChart({ times, from, to, series, testId, axis = 'ago', marker = null }: {
+  times: number[]; from: number; to: number; series: LabSeries[]; testId: string; axis?: 'ago' | 'elapsed'; marker?: number | null;
+}) {
   const [lo, hi] = bounds(series);
   const x = (i: number) => LEFT + ((times[i] - from) / Math.max(to - from, 1)) * (W - LEFT - RIGHT);
   const y = (v: number) => TOP + ((hi - v) / (hi - lo)) * (H - TOP - BOTTOM);
@@ -45,6 +48,10 @@ export function LabChart({ times, from, to, series, testId, axis = 'ago' }: { ti
           const xa = LEFT + ((a - from) / Math.max(to - from, 1)) * (W - LEFT - RIGHT), xb = LEFT + ((b - from) / Math.max(to - from, 1)) * (W - LEFT - RIGHT);
           return <rect key={a} data-testid={`${testId}-gap`} x={xa} y={TOP} width={Math.max(xb - xa, 2)} height={H - TOP - BOTTOM} fill="#94a3b8" opacity={0.18}><title>No valid sample</title></rect>;
         })}
+        {marker !== null && marker >= from && marker <= to && (() => {
+          const xm = LEFT + ((marker - from) / Math.max(to - from, 1)) * (W - LEFT - RIGHT);
+          return <line data-testid={`${testId}-marker`} x1={xm} x2={xm} y1={TOP} y2={H - BOTTOM} stroke="#334155" strokeWidth={1.5} strokeDasharray="3 3"><title>Linked moment</title></line>;
+        })()}
         {series.map((s) => <path key={s.label} d={linePath(s.values, x, y, breaks)} fill="none" stroke={s.color} strokeWidth={2} strokeDasharray={s.dashed ? '8 6' : undefined} />)}
       </svg>
     </div>

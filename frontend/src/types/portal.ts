@@ -273,3 +273,17 @@ export interface FrontCompareRow {
 }
 export interface FrontCompare { subcooling_basis: 'rail' | 'fluid_estimate'; source_filter: string | null; rows: FrontCompareRow[]; n_plotted: number; n_total: number; note: string }
 export interface FrontCompareQuery { basis: 'rail' | 'fluid_estimate'; source: '' | 'SIMULATION' | 'CSV_IMPORT'; waterMin: string; waterMax: string; methaneMin: string; methaneMax: string }
+
+/** Per-channel coverage of a saved run (GET /api/portal/runs/{key}/coverage). Times are run time (s) and UTC. */
+export interface CoverageGap { from_s: number; to_s: number; duration_s: number; from_utc: string | null; to_utc: string | null; reason: string }
+export interface ChannelCoverage {
+  channel: string; unit: string; n_samples: number; n_valid: number; n_stale: number; n_missing: number; n_other: number; coverage_pct: number;
+  first_valid: { t_run_s: number; collected_utc: string | null } | null;
+  last_valid: { t_run_s: number; collected_utc: string | null; value: number } | null;
+  gaps: CoverageGap[];
+}
+export interface RunCoverage {
+  run_id: string | null; source_mode: string | null; window: { from_utc: string | null; to_utc: string | null } | null; available: boolean; reason?: string | null;
+  started_unix?: number | null; duration_s?: number; n_samples?: number; median_interval_s?: number | null; gap_threshold_s?: number;
+  frame_gaps: CoverageGap[]; channels: ChannelCoverage[];
+}

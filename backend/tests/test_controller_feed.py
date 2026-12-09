@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import csv
 import io
+import json
 import pathlib
 import sys
 import time
@@ -142,6 +144,7 @@ async def test_a_lab_controller_run_is_recorded_reopened_and_exported(tmp_path, 
             assert (await client.post(f"/api/lab-runs/{rid}/finish", json={})).status_code == 200
             saved = (await client.get(f"/api/portal/runs/{rid}/telemetry")).json()
             package = await client.get(f"/api/portal/runs/{rid}/package")
+            coverage = (await client.get(f"/api/portal/runs/{rid}/coverage")).json()
             history = (await client.get(f"/api/lab/history?run={rid}")).json()
             live = (await client.get("/api/lab/history?seconds=60")).json()
             route = await client.post("/api/lab/ui", json={"page": "pump"})
@@ -156,5 +159,19 @@ async def test_a_lab_controller_run_is_recorded_reopened_and_exported(tmp_path, 
     assert history["last_valid"]["bronkhorst_water_mass_flow"]["value"] == -0.064
     assert history["latest"]["pump_rate_h2o_ul_min"]["collected_unix_s"] and live["points"] and route.json()["ok"]
     assert package.status_code == 200
-    names = zipfile.ZipFile(io.BytesIO(package.content)).namelist()
+    z = zipfile.ZipFile(io.BytesIO(package.content))
+    names = z.namelist()
     assert any(n.endswith("telemetry_samples.jsonl") for n in names), names
+    # every reading exported with its run time, frame time, unit, quality and the time Lab Controller read it
+    rows = list(csv.DictReader(io.StringIO(z.read("run/lab_channels.csv").decode("utf-8"))))
+    last_flow = [r for r in rows if r["channel"] == "bronkhorst_water_mass_flow"][-1]
+    assert last_flow["unit"] == "g/h" and float(last_flow["value"]) == -0.064 and last_flow["quality"] == "ok"
+    assert last_flow["collected_utc"] == flow["collected_utc"] and float(last_flow["t_run_s"]) == saved["samples"][-1]["t_run_s"]
+    assert last_flow["sampled_utc"].startswith("20")
+    assert len({r["t_run_s"] for r in rows}) == saved["n_samples"]
+    # coverage: every channel valid in every sample of this short clean run, in the package too
+    cov = {c["channel"]: c for c in coverage["channels"]}
+    assert coverage["available"] and coverage["n_samples"] == saved["n_samples"]
+    assert cov["bronkhorst_water_mass_flow"]["unit"] == "g/h" and cov["bronkhorst_water_mass_flow"]["n_valid"] == saved["n_samples"]
+    assert cov["bronkhorst_water_mass_flow"]["last_valid"]["value"] == -0.064
+    assert json.loads(z.read("run/coverage.json"))["channels"] == coverage["channels"]

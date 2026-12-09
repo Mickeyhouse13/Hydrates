@@ -11,7 +11,8 @@ export interface Card {
   source: string; details: string[]; sample: string; link: { to: string; label: string };
 }
 
-export interface Attention { id: string; level: 'error' | 'warning' | 'info'; title: string; detail: string; to: string; label: string }
+/** at (unix s): the moment the item is about, so its link opens the chart there. */
+export interface Attention { id: string; level: 'error' | 'warning' | 'info'; title: string; detail: string; to: string; label: string; at?: number | null }
 
 const PUMP_STATES = ['Idle', 'Infusing', 'Withdrawing', 'Stalled'];
 const minus = (s: string) => s.replace('-', '−');
@@ -95,12 +96,13 @@ export function attention(history: LabHistory | null, instruments: Instruments |
   if (offline) items.push({ id: 'offline', level: 'error', title: 'Dashboard server not responding', detail: 'Readings below are the last ones received.', to: '/status', label: 'System Status' });
   const alarms = saved ? null : teAlarms(instruments);
   const count = history?.latest.te_alarm_count?.quality === 'ok' ? history.latest.te_alarm_count.value ?? 0 : 0;
+  const lastAlarm = run?.events.filter((e) => e.kind === 'alarm').map((e) => Date.parse(e.ts_utc) / 1000).sort((a, b) => b - a)[0] ?? null;
   if (alarms) {
     const s2 = /sensor 2/i.test(alarms), s1 = /sensor 1/i.test(alarms);
     items.push({ id: 'te-alarm', level: s1 ? 'error' : 'warning', title: `${alarms.charAt(0).toUpperCase()}${alarms.slice(1)}: TE controller alarm`,
-      detail: s1 ? 'Cold-block (MP-2444) reading withheld' : s2 ? 'Sensor 2 flagged invalid' : 'Reported by the controller', to: '/thermal', label: 'Thermal & Pressure' });
+      detail: s1 ? 'Cold-block (MP-2444) reading withheld' : s2 ? 'Sensor 2 flagged invalid' : 'Reported by the controller', to: '/thermal', label: 'Thermal & Pressure', at: lastAlarm });
   } else if (count > 0) {
-    items.push({ id: 'te-alarm', level: 'warning', title: `TE controller reports ${count} alarm${count > 1 ? 's' : ''}`, detail: 'Alarm text not available', to: '/thermal', label: 'Thermal & Pressure' });
+    items.push({ id: 'te-alarm', level: 'warning', title: `TE controller reports ${count} alarm${count > 1 ? 's' : ''}`, detail: 'Alarm text not available', to: '/thermal', label: 'Thermal & Pressure', at: lastAlarm });
   }
   if (run?.recording.fault) items.push({ id: 'recording-fault', level: 'error', title: 'Recording failed', detail: run.recording.fault, to: '/protocols', label: 'Run Control' });
   if (!history?.latest.p_up_bar || history.latest.p_up_bar.quality !== 'ok') {
@@ -125,7 +127,10 @@ export function attention(history: LabHistory | null, instruments: Instruments |
       ['flow', 'bronkhorst_water_mass_flow', 'Bronkhorst mass flow', '/hydrodynamics', 'Hydrodynamics']] as const;
     for (const [k, ch, name, to, label] of stale) {
       if (down.some(([d]) => d === k)) continue;
-      if (history?.latest[ch]?.quality === 'stale') items.push({ id: `stale-${ch}`, level: 'warning', title: `${name} is stale`, detail: `Last valid ${when(ch)}`, to, label });
+      if (history?.latest[ch]?.quality === 'stale') {
+        items.push({ id: `stale-${ch}`, level: 'warning', title: `${name} is stale`, detail: `Last valid ${when(ch)}`, to, label,
+          at: history.last_valid[ch]?.collected_unix_s ?? null });
+      }
     }
   }
   const order = { error: 0, warning: 1, info: 2 };

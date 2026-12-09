@@ -8,6 +8,9 @@ import type { SourceData } from '../hooks/useSourceData';
 import type { LabRun } from '../types/runControl';
 import { gapSpans, timeBreaks } from '../components/lab/chartMath';
 import { compact, fixed } from '../components/overview/overviewModel';
+import { LabThermal } from '../components/lab/LabThermal';
+import { CoverageCard } from '../components/portal/CoverageCard';
+import { labLink, windowFor } from '../components/lab/data';
 
 const lab: SourceData = {
   initialized: true, status: 'receiving', mode: 'LAB_CONTROLLER', revision: 1, filename: null, samples: [], latest: null,
@@ -155,7 +158,7 @@ describe('Bench Overview (Lab Controller)', () => {
     const alarm = await screen.findByTestId('attention-te-alarm');
     expect(alarm).toHaveTextContent('Open sensor 2: TE controller alarm');
     expect(alarm).toHaveTextContent('Sensor 2 flagged invalid');
-    expect(within(alarm).getByRole('link')).toHaveAttribute('href', '/thermal');
+    expect(within(alarm).getByRole('link')).toHaveAttribute('href', '/thermal?win=900');   // same live window; no alarm event to point at
     const p = screen.getByTestId('attention-pressure');
     expect(p).toHaveTextContent('Reactor pressure unavailable');
     expect(within(p).getByRole('link')).toHaveAttribute('href', '/status');
@@ -174,6 +177,77 @@ describe('Bench Overview (Lab Controller)', () => {
       { t: NOW - 9, v: { te_control_temp_c: 8.1, te_setpoint_c: -7 } }] }));
     show(null);
     await waitFor(() => expect(screen.getAllByTestId('ov-chart-temperature-gap')).toHaveLength(1));
+  });
+});
+
+describe('timestamp links', () => {
+  beforeEach(() => sessionStorage.clear());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('live links keep the window; event and alarm links open the run at their moment', async () => {
+    stub(history(all), { ...connected, temperature: { connected: true, details: { Alarms: 'open sensor 2' } } }, { '/api/portal/runs/DEMO-01/evidence': { evidence: [] } });
+    show(makeRun());
+    await waitFor(() => expect(screen.getByTestId('ov-card-temp-value')).toHaveTextContent('7.99'));
+    expect(screen.getByTestId('ov-card-temp-link')).toHaveAttribute('href', '/thermal?win=900');
+    expect(screen.getByTestId('ov-card-flow-link')).toHaveAttribute('href', '/hydrodynamics?win=900');
+    expect(screen.getByTestId('ov-trend-thermal')).toHaveAttribute('href', '/thermal?win=900');
+    const alarmAt = Date.parse(at(741)) / 1000;
+    // the alarm is far older than the longest live window, so its link opens the run's record at that moment
+    expect(within(screen.getAllByTestId('ov-event')[0]).getByTestId('ov-event-link')).toHaveAttribute('href', `/thermal?run=DEMO-01&at=${alarmAt}`);
+    expect(within(screen.getByTestId('attention-te-alarm')).getByRole('link')).toHaveAttribute('href', `/thermal?run=DEMO-01&at=${alarmAt}`);
+  });
+
+  it('a recent moment opens the live view with a window long enough to show it', async () => {
+    stub(history({ ...all, te_control_temp_c: { value: 9, quality: 'stale', collected_unix_s: NOW - 1 } },
+      { last_valid: { te_control_temp_c: { value: 7.5, collected_unix_s: NOW - 400 } } }));
+    show(null);
+    const item = await screen.findByTestId('attention-stale-te_control_temp_c');
+    expect(within(item).getByRole('link')).toHaveAttribute('href', `/thermal?win=900&at=${NOW - 400}`);
+  });
+
+  it('saved view links open the same saved run', async () => {
+    sessionStorage.setItem('mh100.labView', 'saved');
+    stub(history(all, { run: 'DEMO-01' }), connected, { '/api/portal/runs/DEMO-01/evidence': { evidence: [] } });
+    show(makeRun({ status: 'ended', recording: { active: false, fault: null, foreign_samples_skipped: 0 } }));
+    await waitFor(() => expect(screen.getByTestId('ov-card-temp')).toHaveAttribute('data-quality', 'recorded'));
+    expect(screen.getByTestId('ov-card-temp-link')).toHaveAttribute('href', '/thermal?run=DEMO-01');
+    expect(screen.getByTestId('ov-trend-hydro')).toHaveAttribute('href', '/hydrodynamics?run=DEMO-01');
+  });
+
+  it('Thermal & Pressure opened from a link shows that saved run and marks the moment', async () => {
+    const calls = stub(history(all, { run: 'r9' }));
+    renderWithMantine(<MemoryRouter initialEntries={[`/thermal?run=r9&at=${NOW - 1.5}`]}><LabThermal run={null} /></MemoryRouter>);
+    await waitFor(() => expect(calls.some((c) => c.includes('/api/lab/history?run=r9'))).toBe(true));
+    expect(calls.some((c) => c.includes('seconds='))).toBe(false);
+    expect(await screen.findByTestId('lab-linked-moment')).toHaveAttribute('data-inside', 'true');
+    expect(await screen.findByTestId('lab-chart-temperature-marker')).toBeInTheDocument();
+    expect(screen.getByTestId('lab-view')).toBeInTheDocument();                              // Live is one click away
+  });
+
+  it('builds links and picks the shortest window that shows a moment', () => {
+    expect(labLink('/thermal', { run: 'r1', win: 900, at: 12.3456 })).toBe('/thermal?run=r1&at=12.346');
+    expect(labLink('/thermal', { win: 300 })).toBe('/thermal?win=300');
+    expect(labLink('/status', {})).toBe('/status');
+    expect([windowFor(60), windowFor(400), windowFor(3000), windowFor(4000)]).toEqual([300, 900, 3600, null]);
+  });
+
+  it('coverage lists each channel with its unit, last valid reading and gaps linked to their moment', async () => {
+    stub({}, connected, { '/coverage': { run_id: 'r1', source_mode: 'LAB_CONTROLLER', available: true, window: null, started_unix: 1000, duration_s: 20,
+      n_samples: 12, median_interval_s: 1, gap_threshold_s: 3, frame_gaps: [{ from_s: 5, to_s: 15, duration_s: 10, from_utc: null, to_utc: null, reason: 'no sample' }],
+      channels: [
+        { channel: 'te_control_temp_c', unit: '°C', n_samples: 12, n_valid: 10, n_stale: 2, n_missing: 0, n_other: 0, coverage_pct: 83.3,
+          first_valid: { t_run_s: 0, collected_utc: null }, last_valid: { t_run_s: 20, collected_utc: null, value: 7 },
+          gaps: [{ from_s: 1, to_s: 4, duration_s: 3, from_utc: '2026-12-09T10:00:01.000+00:00', to_utc: null, reason: 'stale' }] },
+        { channel: 'bronkhorst_water_mass_flow', unit: 'g/h', n_samples: 12, n_valid: 12, n_stale: 0, n_missing: 0, n_other: 0, coverage_pct: 100,
+          first_valid: { t_run_s: 0, collected_utc: null }, last_valid: { t_run_s: 20, collected_utc: null, value: -0.064 }, gaps: [] },
+      ] } });
+    renderWithMantine(<MemoryRouter><CoverageCard recKey="r1" /></MemoryRouter>);
+    const temp = await screen.findByTestId('coverage-te_control_temp_c');
+    expect(temp).toHaveTextContent('10/12 · 83.3%');
+    expect(temp).toHaveTextContent('2 stale');
+    expect(within(temp).getByTestId('coverage-gap-link')).toHaveAttribute('href', '/thermal?run=r1&at=1001');
+    expect(screen.getByTestId('coverage-bronkhorst_water_mass_flow-last')).toHaveTextContent('−0.064 g/h at +0:20');
+    expect(screen.getByTestId('coverage-summary')).toHaveTextContent('1 of 2 channels have gaps · 1 span with no sample at all');
   });
 });
 

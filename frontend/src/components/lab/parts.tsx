@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Anchor, Badge, Button, Card, Divider, Group, SegmentedControl, Stack, Text, Title } from '@mantine/core';
 import { openControl, type ControlPage } from '../../utils/embedded';
-import { WINDOWS, type Instrument } from './data';
+import { WINDOWS, clock, type Instrument } from './data';
 
 export function PageHead({ title, subtitle, action, page, seconds, onSeconds, savedId, offline, finishedId, showView }: {
   title: string; subtitle: string; action: string; page: ControlPage; seconds: number; onSeconds: (s: number) => void; savedId: string | null; offline: boolean;
@@ -21,6 +21,17 @@ export function PageHead({ title, subtitle, action, page, seconds, onSeconds, sa
         <Button variant="default" onClick={() => openControl(page)}>{action} →</Button>
       </Group>
     </Group>
+  );
+}
+
+/** The moment a link pointed at (`?at=`), so it is clear what the dashed line on the charts marks. */
+export function LinkedMoment({ at, from, to }: { at: number | null; from: number; to: number }) {
+  if (at === null) return null;
+  const inside = at >= from && at <= to;
+  return (
+    <Text size="sm" c={inside ? undefined : 'orange'} data-testid="lab-linked-moment" data-inside={inside ? 'true' : 'false'}>
+      Linked moment {clock(at)} ({new Date(at * 1000).toISOString().slice(0, 19)}Z){inside ? ' · dashed line on the charts' : ' · outside the time shown; choose a longer window or open the saved run'}
+    </Text>
   );
 }
 

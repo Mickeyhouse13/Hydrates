@@ -4,6 +4,7 @@ import { portalApi } from '../../utils/portalApi';
 import type { PortalTelemetry } from '../../types/portal';
 import { PortalChart } from './PortalChart';
 import { LabTelemetry } from './LabTelemetry';
+import { CoverageCard } from './CoverageCard';
 import { fmtTs, SOURCE_COLOR } from './format';
 
 const PAGE = 500;
@@ -81,6 +82,7 @@ export function TelemetryTab({ recKey, live = false }: { recKey: string; live?: 
       ) : lab ? (
         <>
           <Text size="xs" c="dimmed" data-testid="telemetry-count">{t.n_samples} samples</Text>
+          {!live && <CoverageCard recKey={recKey} />}
           <LabTelemetry t={t} rows={live ? [...rows].reverse() : rows} />
           <Group gap="xs">
             {liveNote ?? <Text size="xs" c="dimmed">Showing {rows.length} of {t.n_samples}</Text>}
