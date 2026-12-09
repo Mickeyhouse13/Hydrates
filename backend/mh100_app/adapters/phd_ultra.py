@@ -6,7 +6,7 @@ are kept separate from `q_h2o_ul_min` (flow read-back / independent measurement 
 
 Serial only: this adapter opens MH100_LIVE_PHD_PORT at MH100_LIVE_PHD_BAUD (both required, no defaults); the web
 app is the only program that talks to the pump, so no other program may hold the port open.
-Reply layout is UNVERIFIED -- see phd_ultra_protocol.py.
+Reply layout: see phd_ultra_protocol.py.
 """
 from __future__ import annotations
 
@@ -153,7 +153,7 @@ class LivePhdUltraPump(SensorAdapter):
     def status(self, now_s, stale_after_s=5.0):
         st = super().status(now_s, stale_after_s)
         retry = "" if self._failures == 0 else f"; {self._failures} consecutive failures, retrying with backoff"
-        detail = ("read-only: only the fixed `status` query is ever sent; reply layout UNVERIFIED against the real pump "
+        detail = ("read-only: only the fixed `status` query is ever sent; running values not yet compared with the pump display "
                   "(see docs/commissioning/PHD_ULTRA_BENCH_CHECK.md)" + retry +
                   (f"; last error: {self.last_error}" if self.last_error else ""))
         return InstrumentStatus(**{**st.model_dump(), "detail": detail})

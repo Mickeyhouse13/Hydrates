@@ -1,14 +1,15 @@
-/** TE Technology log traces: "Control-sensor temperature" and "Temperature setpoint" as two labelled traces, with the
- * source and last update. Read-only. The control-sensor location is unconfirmed, so this is never labelled rail temperature.
+/** TE Technology log traces: the copper cold-block temperature (MP-2444, the controller's sensor) and the setpoint as two
+ * labelled traces, with the source and last update. Read-only. The cold block is not the rail, so this is never labelled rail temperature.
  * Live frames while a run is monitored; the run's recorded, de-duplicated log rows when a recorded run is reopened. */
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Badge, Card, Group, Text } from '@mantine/core';
 import { TimeChart, type Series } from './TimeChart';
 import type { TelemetryFrame } from '../types';
 import { portalApi, type TeLogGap, type TeLogRow } from '../utils/portalApi';
+import { COLD_BLOCK_LABEL, COLD_BLOCK_NOTE } from '../constants/channels';
 
 const SERIES: Series[] = [
-  { label: 'Control-sensor temperature', unit: '°C', color: '#e8590c', channel: 'te_control_temp_c' },
+  { label: COLD_BLOCK_LABEL, unit: '°C', color: '#e8590c', channel: 'te_control_temp_c' },
   { label: 'Temperature setpoint', unit: '°C', color: '#1c7ed6', channel: 'te_setpoint_c' },
 ];
 
@@ -55,7 +56,7 @@ export function TeLogPanel({ frames, runKey }: { frames: TelemetryFrame[]; runKe
       <TimeChart frames={shown} series={SERIES} height={220} window={recorded?.length ? 1e9 : 300} />
       <Text size="xs" c="dimmed" data-testid="te-log-info">
         Source: {c?.source ?? lastRow?.source ?? 'TE software log'} · last update: {last ? new Date(last * 1000).toLocaleTimeString() : '—'}
-        {' · '}Control-sensor temperature is the controller's sensor; its location is unconfirmed, so it is not shown as rail temperature.
+        {' · '}{COLD_BLOCK_NOTE}
       </Text>
     </Card>
   );

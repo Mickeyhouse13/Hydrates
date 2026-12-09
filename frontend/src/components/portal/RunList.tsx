@@ -75,7 +75,7 @@ export function RunList({ selectedKey, highlight, onRows, refreshToken }: Props)
         onChange={(e) => setQ(e.currentTarget.value)} data-testid="run-search" />
       <Group grow>
         <Select aria-label="Filter by source" placeholder="Any source" clearable value={source} onChange={setSource} data-testid="filter-source"
-          data={[{ value: 'SIMULATION', label: 'Simulation' }, { value: 'CSV_IMPORT', label: 'Imported data' }, { value: 'LEGACY', label: 'Legacy' }]} />
+          data={[{ value: 'SIMULATION', label: 'Simulation' }, { value: 'CSV_IMPORT', label: 'Imported data' }, { value: 'LAB_CONTROLLER', label: 'Lab Controller' }, { value: 'LEGACY', label: 'Legacy' }]} />
         <Select aria-label="Filter by status" placeholder="Any status" clearable value={status} onChange={setStatus} data-testid="filter-status"
           data={['not_started', 'running', 'paused', 'ended', 'interrupted', 'created', 'recording', 'stopped', 'failed'].map((v) => ({ value: v, label: v.replace('_', ' ') }))} />
       </Group>

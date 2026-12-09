@@ -12,6 +12,7 @@ import { LogNotesTab } from './LogNotesTab';
 import { SOURCE_COLOR, STATUS_COLOR } from './format';
 
 const TABS = ['summary', 'telemetry', 'evidence', 'log'] as const;
+const RECORD_REFRESH_MS = 5000;
 type Tab = typeof TABS[number];
 
 export function RunDetail({ recKey, onChanged }: { recKey: string; onChanged?: () => void }) {
@@ -21,6 +22,8 @@ export function RunDetail({ recKey, onChanged }: { recKey: string; onChanged?: (
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
   const [version, setVersion] = useState(0);
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'summary';
+
+  const recording = ['running', 'paused', 'recording'].includes(rec?.header.status ?? '');
 
   useEffect(() => {
     let alive = true;
@@ -34,6 +37,16 @@ export function RunDetail({ recKey, onChanged }: { recKey: string; onChanged?: (
     });
     return () => { alive = false; };
   }, [recKey, navigate]);
+
+  // While the run records, re-read its header so a pause, finish or interruption shows without a reload.
+  useEffect(() => {
+    if (!recording) return;
+    let alive = true;
+    const id = setInterval(() => {
+      void portalApi.record(recKey).then((r) => { if (alive && r.ok) setRec(r.data.record); });
+    }, RECORD_REFRESH_MS);
+    return () => { alive = false; clearInterval(id); };
+  }, [recKey, recording]);
 
   const changed = useCallback((r: PortalRecord) => { setRec(r); setVersion((v) => v + 1); onChanged?.(); }, [onChanged]);
 
@@ -87,7 +100,7 @@ export function RunDetail({ recKey, onChanged }: { recKey: string; onChanged?: (
           <Tabs.Tab value="log" data-testid="tab-log">Log &amp; Notes</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="summary" pt="md"><SummaryTab rec={rec} /></Tabs.Panel>
-        <Tabs.Panel value="telemetry" pt="md"><TelemetryTab key={`${rec.key}-${version}`} recKey={rec.key} /></Tabs.Panel>
+        <Tabs.Panel value="telemetry" pt="md"><TelemetryTab key={`${rec.key}-${version}`} recKey={rec.key} live={recording} /></Tabs.Panel>
         <Tabs.Panel value="evidence" pt="md"><EvidenceTab key={rec.key} recKey={rec.key} /></Tabs.Panel>
         <Tabs.Panel value="log" pt="md"><LogNotesTab recKey={rec.key} rec={rec} version={version} onChanged={changed} /></Tabs.Panel>
       </Tabs>

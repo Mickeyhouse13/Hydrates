@@ -9,10 +9,12 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Body, Query
 from fastapi.responses import JSONResponse
 
 from . import source_config as sc
+from .adapters.controller_feed import FEED_CHANNELS
+from .lab_bridge import bridge_folder, instrument_descriptions, read_route, request_desktop
 from .models import Mode
 from .telemetry import ActiveSource
 
@@ -37,6 +39,13 @@ def configure(bus: "TelemetryBus", storage: "Storage") -> None:
     except Exception:
         logger.exception("could not read the active source configuration")
         active = None
+    # Bridged to the desktop controller: it is the source unless the operator imported a file.
+    if bridge_folder() and bus.mode == Mode.LIVE and (not active or active["config"]["mode"] == "SIMULATION"):
+        try:
+            cfg = sc.lab_controller_config(sc.SourceDraft(mode="LAB_CONTROLLER"))
+            active = storage.save_source_config(cfg, sc.content_hash(cfg), None, None, None)
+        except Exception:
+            logger.exception("could not activate the Lab Controller source")
     if active:
         bus.source_config = _active_source(active)
 
@@ -84,6 +93,12 @@ async def _evaluate(draft: sc.SourceDraft) -> tuple[sc.ValidationResult, list[di
                    "first_elapsed_s": preview[0]["elapsed_s"] if preview else None,
                    "last_elapsed_s": preview[-1]["elapsed_s"] if preview else None, "streaming": True}
         return sc.ValidationResult(True, [], preview, summary, [], cfg), None
+    if draft.mode == "LAB_CONTROLLER":
+        if _bus is None or _bus.mode != Mode.LIVE or not bridge_folder():
+            return sc.ValidationResult(False, [sc._issue("error", "controller_unavailable",
+                                                         "The Lab Controller source needs the app started by Lab Controller.")],
+                                       [], {}, [], None), None
+        return sc.ValidationResult(True, [], [], {"streaming": True}, [], sc.lab_controller_config(draft)), None
     if draft.csv is None:
         return sc.ValidationResult(False, [sc._issue("error", "no_file", "No CSV file has been chosen.")], [], {}, [], None), None
     res = sc.validate_csv(draft)
@@ -132,6 +147,76 @@ async def save_config(draft: sc.SourceDraft):
                             status_code=500)
     _bus.source_config = _active_source(row)         # atomic replace: later frames carry the new revision
     return {"saved": True, "created": True, "revision": row["revision"], "active": _summary(row)}
+
+
+@router.get("/api/lab/instruments")
+async def lab_instruments():
+    """The desktop controller's own description of each instrument it holds (identity, port, state, text settings)."""
+    folder = bridge_folder()
+    return {"bridged": bool(folder), "instruments": instrument_descriptions(folder) if folder else {}}
+
+
+def _series(frames: list[tuple[float, dict]], channels: list[str], max_points: int) -> dict:
+    """Chart points for the monitor pages. A reading that is not OK is a gap, and a gap survives thinning."""
+    latest, last_valid = {}, {}
+    rows = []
+    for wall, values in frames:
+        row = {}
+        for ch in channels:
+            s = values.get(ch) or {}
+            ok = s.get("quality") == "ok" and s.get("value") is not None
+            row[ch] = s.get("value") if ok else None
+            collected = s.get("source_unix_s", s.get("collected_unix_s"))
+            latest[ch] = {"value": s.get("value"), "quality": s.get("quality", "missing"), "collected_unix_s": collected}
+            if ok:
+                last_valid[ch] = {"value": s.get("value"), "collected_unix_s": collected}
+        rows.append((wall, row))
+    size = max(1, -(-len(rows) // max_points))
+    points = []
+    for start in range(0, len(rows), size):
+        bucket = rows[start:start + size]
+        points.append({"t": bucket[-1][0], "v": {
+            ch: None if any(r[ch] is None for _, r in bucket) else bucket[-1][1][ch] for ch in channels}})
+    return {"points": points, "latest": latest, "last_valid": last_valid}
+
+
+@router.get("/api/lab/history")
+async def lab_history(seconds: float = Query(900, gt=0, le=18000), run: str | None = None,
+                      max_points: int = Query(600, ge=50, le=2000)):
+    """The Lab Controller channels over the last `seconds`, or over one saved run."""
+    assert _bus is not None
+    channels = [ch for ids in FEED_CHANNELS.values() for ch in ids]
+    now = time.time()
+    if run:
+        from . import portal_api
+        exp, ctx = portal_api._resolve(run)
+        saved = portal_api._telemetry(exp, ctx) if exp is not None else {"samples": []}
+        start = portal_api._parse_ms((ctx or {}).get("started_utc")) or 0
+        frames = [(start / 1000 + (s.get("t_run_s") or 0), {
+            ch: {**v, "collected_unix_s": (portal_api._parse_ms(v.get("collected_utc")) or 0) / 1000 or None}
+            for ch, v in s.get("channels", {}).items()}) for s in saved["samples"]]
+        now = frames[-1][0] if frames else now
+    else:
+        frames = [(f["sampled_wall_unix_s"], f["values"]) for f in _bus.ring.all()
+                  if f.get("sampled_wall_unix_s", 0) >= now - seconds]
+    return {"now": now, "run": run, **_series(frames, channels, max_points)}
+
+
+@router.get("/api/lab/ui")
+async def lab_route():
+    folder = bridge_folder()
+    return read_route(folder) if folder else {}
+
+
+@router.post("/api/lab/ui")
+async def lab_request(body: dict = Body(...)):
+    """Window navigation only (which page to show); nothing here reaches an instrument."""
+    folder = bridge_folder()
+    page, path = str(body.get("page") or ""), str(body.get("path") or "")
+    if not folder or page not in ("route", "master", "temperature", "pump", "flow"):
+        return JSONResponse({"error": "not available"}, status_code=404)
+    request_desktop(folder, page, path[:200])
+    return {"ok": True}
 
 
 @router.get("/api/setup/active")

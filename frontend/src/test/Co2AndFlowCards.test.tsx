@@ -21,6 +21,7 @@ describe('CO2 pump and Bronkhorst cards', () => {
     expect(screen.getByText(/not reactor pressure/)).toBeTruthy();
     expect(screen.getByTestId('co2-pressure').textContent).toContain('61.2');
     expect(screen.getByText(/independent measurement/)).toBeTruthy();
+    expect(screen.getByTestId('bronkhorst-flow').textContent).toContain('g/h');
     expect(screen.getByText(/separately from the Harvard pump-reported rate/)).toBeTruthy();
   });
   it('flag stale readings and render nothing outside LIVE mode', () => {

@@ -1,5 +1,5 @@
 /** Hydrodynamics page — Taylor flow, restriction indicator. */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Stack, Title, Grid, Card, Text, Badge, Group, Button, Code, NumberInput } from '@mantine/core';
 import { TimeChart } from '../components/TimeChart';
 import type { Series } from '../components/TimeChart';
@@ -40,6 +40,8 @@ interface RestrictionResponse {
 interface Props {
   frames: TelemetryFrame[];
   runKey?: string | null;
+  /** Lab Controller readouts; they replace the generic instrument cards and charts. */
+  lab?: ReactNode;
 }
 
 const INITIAL_QG = 1.84;
@@ -52,7 +54,7 @@ async function requestRestriction(): Promise<RestrictionResponse | null> {
   try { return await get<RestrictionResponse>('/api/analysis/restriction'); } catch { return null; }
 }
 
-export function Hydrodynamics({ frames, runKey = null }: Props) {
+export function Hydrodynamics({ frames, runKey = null, lab = null }: Props) {
   const [hydro, setHydro] = useState<HydroResult | null>(null);
   const [restriction, setRestriction] = useState<RestrictionResponse | null>(null);
   const [qg, setQg] = useState<number>(INITIAL_QG);
@@ -78,6 +80,7 @@ export function Hydrodynamics({ frames, runKey = null }: Props) {
 
   return (
     <Stack gap="md">
+      {lab ? <>{lab}<Title order={4}>Flow analysis and CO₂ readback</Title><Co2PumpCard frame={frames.length ? frames[frames.length - 1] : null} /></> : <>
       <Title order={3}>Hydrodynamics</Title>
       <PumpMonitorCard frame={frames.length ? frames[frames.length - 1] : null} />
       <Co2PumpCard frame={frames.length ? frames[frames.length - 1] : null} />
@@ -100,6 +103,7 @@ export function Hydrodynamics({ frames, runKey = null }: Props) {
       <Card withBorder p="sm">
         <TimeChart frames={frames} series={DP_SERIES} title="Estimated differential pressure (mbar) — absolute sensor subtraction, not a plugging detector" />
       </Card>
+      </>}
 
       {/* Taylor flow analysis */}
       <Grid>

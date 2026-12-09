@@ -14,9 +14,9 @@ const view = (f: TelemetryFrame[], key: string | null = null) => render(<Mantine
 describe('TeLogPanel', () => {
   it('plots two labelled traces with source and last update, and never calls it rail temperature', () => {
     view([frame()]);
-    expect(screen.getByTestId('chart').textContent).toBe('Control-sensor temperature|Temperature setpoint');
+    expect(screen.getByTestId('chart').textContent).toBe('Copper cold-block temperature (TE MP-2444)|Temperature setpoint');
     expect(screen.getByTestId('te-log-info').textContent).toContain('live-te-log:fixture.csv');
-    expect(screen.getByTestId('te-log-info').textContent).toContain('not shown as rail temperature');
+    expect(screen.getByTestId('te-log-info').textContent).toContain('not the rail temperature');
     expect(screen.getByText('live')).toBeTruthy();
   });
   it('flags stale data', () => {

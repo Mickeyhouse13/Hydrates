@@ -17,6 +17,11 @@ import { buildSearch, parseParams, pointsFromSamples, pointsFromTelemetry, type 
 
 export type MonitorState = 'loading' | 'ready' | 'no-source' | 'no-eligible' | 'unavailable';
 
+/** The Lab Controller's samples arrive, but none carries a rail temperature or upstream pressure (no verified source
+ *  supplies them yet), so the T/P charts are empty for a different reason than "no samples". */
+export const LAB_CONTROLLER_NO_TP = 'The Lab Controller supplies no rail temperature or upstream pressure, so these charts stay empty. '
+  + 'Its readings are on Thermal & Pressure and Hydrodynamics.';
+
 export interface MonitorData {
   run: LabRun | null;
   review: boolean;
@@ -102,7 +107,8 @@ export function useMonitorData(source: SourceData, ctxRun: LabRun | null, params
     if (!t.available) return { ...common, ...none, sourceMode: t.source_mode, state: 'unavailable', reason: t.reason };
     const { points, basis } = pointsFromTelemetry(t);
     return { ...common, points, basis, sourceMode: t.source_mode, pressureBasis: t.pressure_basis, reduced: t.reduced, telemetry: t,
-      state: points.length ? 'ready' : 'no-eligible', reason: points.length ? null : 'This run has no samples inside its recorded window.' };
+      state: points.length ? 'ready' : 'no-eligible',
+      reason: points.length ? null : t.source_mode === 'LAB_CONTROLLER' ? LAB_CONTROLLER_NO_TP : 'This run has no samples inside its recorded window.' };
   }
   if (external && !run) return { ...common, ...none, state: 'unavailable', reason: `No run or record "${wantId}" was found.` };
   if (!source.initialized) return { ...common, ...none, state: 'loading', reason: null };
@@ -110,5 +116,6 @@ export function useMonitorData(source: SourceData, ctxRun: LabRun | null, params
   const pb = run?.source.pressure_basis ?? source.active.config.pressure_basis;
   return { ...common, points: live.points, basis: live.basis, sourceMode: source.mode, pressureBasis: pb, reduced: false, telemetry: null,
     state: live.points.length ? 'ready' : 'no-eligible',
-    reason: live.points.length ? null : run?.started_utc && params.only ? `No sample of source revision ${run.source.bound_revision} falls inside run ${run.run_id}'s window.` : 'No samples have arrived yet.' };
+    reason: live.points.length ? null : source.mode === 'LAB_CONTROLLER' ? LAB_CONTROLLER_NO_TP
+      : run?.started_utc && params.only ? `No sample of source revision ${run.source.bound_revision} falls inside run ${run.run_id}'s window.` : 'No samples have arrived yet.' };
 }

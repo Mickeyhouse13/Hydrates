@@ -1,0 +1,829 @@
+"""Lab hardware control panel. `python app.py` for hardware, `python app.py --sim` for fakes."""
+from __future__ import annotations
+
+import csv
+import ctypes
+import math
+import queue
+import sys
+import threading
+import time
+import tkinter as tk
+from collections import deque
+from datetime import datetime
+from pathlib import Path
+from tkinter import messagebox, ttk
+
+import feed
+import flow_meter
+import monitor
+import syringe_pump
+import temp_controller
+from serialport import find_port, list_ports
+
+POLL_SECONDS = 1.0
+RECONNECT_FIRST_S, RECONNECT_MAX_S = 5, 60  # after a dropout, retry after 5 s, then 10, 20, 40, 60, 60...
+EXIT_ALREADY_RUNNING = 3  # keep_running.pyw stops on this code and on 0 (window closed)
+LOG_DIR = Path(__file__).with_name("logs")
+
+
+class Worker(threading.Thread):
+    """Owns one device: runs queued actions and polls it. All serial I/O happens here."""
+
+    def __init__(self, opener, events: queue.Queue):
+        super().__init__(daemon=True)
+        self.opener = opener
+        self.events = events
+        self.actions: deque = deque()
+        self.wake = threading.Event()
+        self.quit = threading.Event()
+
+    def submit(self, label: str, action, urgent: bool = False) -> None:
+        if urgent:
+            self.actions.clear()  # a stop must not be followed by an older queued start
+            self.actions.appendleft((label, action, True))
+        else:
+            self.actions.append((label, action, False))
+        self.wake.set()
+
+    def shutdown(self) -> None:
+        self.quit.set()
+        self.wake.set()
+
+    def run(self) -> None:
+        device = None
+        try:
+            device = self.opener()
+            self.events.put(("connected", device.identify()))
+            failures = 0
+            while True:
+                self.wake.clear()
+                while self.actions:
+                    label, action, urgent = self.actions.popleft()
+                    if self.quit.is_set() and not urgent:
+                        continue  # disconnecting drops queued changes, but never a stop
+                    try:
+                        action(device)
+                        self.events.put(("log", f"OK: {label}"))
+                    except Exception as error:
+                        self.events.put(("error", f"{label}: {error}"))
+                if self.quit.is_set():
+                    break
+                try:
+                    self.events.put(("data", device.read()))
+                    failures = 0
+                except Exception as error:
+                    failures += 1
+                    self.events.put(("log", f"read failed: {error}"))
+                    if failures >= 3:
+                        raise
+                    try:
+                        device.identify()  # re-sync; a failure here counts toward the same three
+                    except Exception as retry_error:
+                        self.events.put(("log", f"re-sync failed: {retry_error}"))
+                self.wake.wait(POLL_SECONDS)
+        except Exception as error:
+            self.events.put(("error", str(error)))
+        finally:
+            if device:
+                device.close()
+            self.events.put(("disconnected", None))
+
+
+def red_button(parent, text: str, command) -> tk.Button:
+    return tk.Button(parent, text=text, bg="#c62828", fg="white", font=("Segoe UI", 12, "bold"),
+                     command=command)
+
+
+class DeviceTab(ttk.Frame):
+    title = ""
+    usb_key = ""
+    device_class: type
+    readings: tuple = ()  # (key, label, formatter)
+    stop_text = ""
+    stop_label = ""
+    stop_action = None
+
+    def __init__(self, parent, simulator=None):
+        super().__init__(parent, padding=10)
+        self.simulator = simulator
+        self.worker: Worker | None = None
+        self.events: queue.Queue = queue.Queue()
+        self.control_widgets: list = []
+        self.last: dict = {}
+        self._log_file = None
+        self._log_writer = None
+        self.log_mirror = None  # set by the master tab
+        self.feed: feed.Feed | None = None  # set by the app; read by the web app
+        self.keep_connected = False  # True from Connect until Disconnect: a lost link is reopened
+        self._retry = None
+        self._retry_delay = RECONNECT_FIRST_S
+        self.columnconfigure(1, weight=1)
+
+        bar = ttk.Frame(self)
+        bar.grid(row=0, column=0, columnspan=2, sticky="ew")
+        ttk.Label(bar, text="Port").pack(side="left")
+        self.port = tk.StringVar(value="SIM" if simulator else find_port(self.usb_key) or "")
+        ttk.Combobox(bar, textvariable=self.port, width=8, values=list_ports()).pack(side="left", padx=5)
+        self.connect_button = ttk.Button(bar, text="Connect", command=self.toggle_connection)
+        self.connect_button.pack(side="left")
+        self.status = tk.StringVar(value="Disconnected")
+        ttk.Label(bar, textvariable=self.status).pack(side="left", padx=10)
+        self.logging = tk.BooleanVar()
+        ttk.Checkbutton(bar, text="Log to CSV", variable=self.logging).pack(side="right")
+
+        panel = ttk.LabelFrame(self, text="Readings", padding=8)
+        panel.grid(row=1, column=0, sticky="nsw", pady=8, padx=(0, 8))
+        self.values: dict = {}
+        for row, (key, label, _) in enumerate(self.readings):
+            ttk.Label(panel, text=label).grid(row=row, column=0, sticky="w", padx=(0, 12))
+            var = tk.StringVar(value="–")
+            ttk.Label(panel, textvariable=var, width=22, font=("Segoe UI", 10, "bold")).grid(
+                row=row, column=1, sticky="w")
+            self.values[key] = var
+
+        controls = ttk.Frame(self)
+        controls.grid(row=1, column=1, sticky="nsew", pady=8)
+        self.build_controls(controls)
+
+        self.log = tk.Text(self, height=6, state="disabled", wrap="word")
+        self.log.grid(row=2, column=0, columnspan=2, sticky="nsew")
+        self.rowconfigure(2, weight=1)
+        self._set_enabled(False)
+        self.after(100, self._drain)
+
+    # Widgets
+    def group(self, parent, title: str):
+        frame = ttk.LabelFrame(parent, text=title, padding=8)
+        frame.pack(fill="x", pady=(0, 6))
+        return frame
+
+    def entry(self, parent, row: int, column: int, default: str = "", width: int = 10):
+        var = tk.StringVar(value=default)
+        widget = ttk.Entry(parent, textvariable=var, width=width)
+        widget.grid(row=row, column=column, padx=3, pady=2)
+        self.control_widgets.append((widget, "normal"))
+        return var
+
+    def choice(self, parent, row: int, column: int, values, default: str, width: int = 8):
+        var = tk.StringVar(value=default)
+        widget = ttk.Combobox(parent, textvariable=var, values=list(values), width=width, state="readonly")
+        widget.grid(row=row, column=column, padx=3, pady=2)
+        self.control_widgets.append((widget, "readonly"))
+        return var
+
+    def button(self, parent, row: int, column: int, text: str, command):
+        widget = ttk.Button(parent, text=text, command=command)
+        widget.grid(row=row, column=column, padx=3, pady=2, sticky="ew")
+        self.control_widgets.append((widget, "normal"))
+        return widget
+
+    def stop_button(self, parent):
+        widget = red_button(parent, self.stop_text, self.stop)
+        widget.pack(fill="x", pady=(0, 6))
+        self.control_widgets.append((widget, "normal"))
+        return widget
+
+    # Actions
+    def stop(self) -> None:
+        self.send(self.stop_label, self.stop_action, urgent=True)
+
+    def send(self, label: str, action, confirm: str = "", urgent: bool = False) -> None:
+        if not self.worker:
+            return
+        if confirm and not messagebox.askokcancel(self.title, confirm, icon="warning", parent=self):
+            return
+        self.worker.submit(label, action, urgent)
+
+    def number(self, var: tk.StringVar, name: str) -> float | None:
+        try:
+            value = float(var.get())
+        except ValueError:
+            value = math.nan
+        if not math.isfinite(value):  # float() also accepts "nan" and "inf"
+            self.write_log(f"{name}: enter a number")
+            return None
+        return value
+
+    def toggle_connection(self) -> None:
+        if self.worker or self._retry:
+            self.disconnect()
+        else:
+            self.connect()
+
+    def connect(self) -> None:
+        """Connect, and keep reconnecting after any dropout until Disconnect. Connecting only reads."""
+        self.keep_connected = True
+        self._cancel_retry()
+        self._retry_delay = RECONNECT_FIRST_S
+        if not self.worker:
+            self._start_worker()
+
+    def disconnect(self) -> None:
+        self.keep_connected = False
+        self._cancel_retry()
+        if self.worker:
+            self.connect_button.configure(state="disabled")
+            self.worker.shutdown()
+        else:
+            self.status.set("Disconnected")
+            self.connect_button.configure(text="Connect", state="normal")
+
+    def _cancel_retry(self) -> None:
+        if self._retry:
+            self.after_cancel(self._retry)
+            self._retry = None
+
+    def _start_worker(self) -> None:
+        self._retry = None
+        if self.simulator:
+            opener = lambda: self.device_class(self.simulator())
+        else:
+            found = find_port(self.usb_key)  # Windows can give a re-plugged cable a new COM number
+            if found:
+                self.port.set(found)
+            port = self.port.get()
+            opener = lambda: self.device_class.open(port or None)
+        self.events = queue.Queue()
+        self.worker = Worker(opener, self.events)
+        self.status.set("Connecting…")
+        self.connect_button.configure(text="Disconnect")
+        self.worker.start()
+
+    def _set_enabled(self, enabled: bool) -> None:
+        for widget, state in self.control_widgets:
+            widget.configure(state=state if enabled else "disabled")
+
+    def write_log(self, message: str) -> None:
+        self.log.configure(state="normal")
+        self.log.insert("end", f"{datetime.now():%H:%M:%S}  {message}\n")
+        self.log.delete("1.0", "end-200l")
+        self.log.see("end")
+        self.log.configure(state="disabled")
+        if self.log_mirror:
+            self.log_mirror(f"{self.title}: {message}")
+
+    def _drain(self) -> None:
+        while not self.events.empty():
+            kind, payload = self.events.get()
+            if kind == "connected":
+                self.status.set(f"Connected: {payload}")
+                self._set_enabled(True)
+                if self._retry_delay != RECONNECT_FIRST_S:
+                    self.write_log(f"Reconnected on {self.port.get()}")
+                self._retry_delay = RECONNECT_FIRST_S
+                if self.feed:
+                    self.feed.describe(identity=str(payload), port=self.port.get())
+            elif kind == "data":
+                self._show(payload)
+            elif kind == "disconnected":
+                self.worker = None
+                self._set_enabled(False)
+                for var in self.values.values():
+                    var.set("–")  # never leave stale readings on screen
+                self._close_log()
+                if self.feed:
+                    self.feed.close()
+                if self.keep_connected:
+                    delay = self._retry_delay
+                    self._retry_delay = min(delay * 2, RECONNECT_MAX_S)
+                    self.status.set(f"Not connected: retrying in {delay} s")
+                    self.connect_button.configure(text="Disconnect", state="normal")  # stops the retries
+                    self.write_log(f"Disconnected; retrying in {delay} s")
+                    self._retry = self.after(delay * 1000, self._start_worker)
+                else:
+                    self.status.set("Disconnected")
+                    self.connect_button.configure(text="Connect", state="normal")
+                    self.write_log("Disconnected")
+            else:
+                self.write_log(payload if kind == "log" else f"ERROR {payload}")
+        self.after(100, self._drain)
+
+    def _show(self, data: dict) -> None:
+        self.last = data
+        for key, _, formatter in self.readings:
+            value = data.get(key)
+            self.values[key].set("n/a" if value is None else formatter(value))
+        if self.feed:
+            try:
+                self.feed.write(data)
+            except OSError as error:
+                self.write_log(f"ERROR web feed: {error}")
+        if not self.logging.get():
+            self._close_log()
+            return
+        try:
+            if not self._log_writer:
+                LOG_DIR.mkdir(exist_ok=True)
+                name = f"{self.device_class.__name__}_{datetime.now():%Y%m%d_%H%M%S}.csv"
+                self._log_file = open(LOG_DIR / name, "w", newline="", encoding="utf-8")
+                self._log_writer = csv.DictWriter(self._log_file, ["time", *data], extrasaction="ignore")
+                self._log_writer.writeheader()
+                self.write_log(f"logging to logs/{name}")
+            self._log_writer.writerow({"time": datetime.now().isoformat(timespec="milliseconds"), **data})
+            self._log_file.flush()
+        except OSError as error:
+            self.logging.set(False)
+            self.write_log(f"ERROR logging: {error}")
+
+    def _close_log(self) -> None:
+        if self._log_file:
+            self._log_file.close()
+        self._log_file = self._log_writer = None
+
+    def build_controls(self, parent) -> None:
+        raise NotImplementedError
+
+
+def yes_no(value) -> str:
+    return "YES" if value else "no"
+
+
+class TemperatureTab(DeviceTab):
+    title = "Temperature controller"
+    usb_key = temp_controller.USB_KEY
+    device_class = temp_controller.TemperatureController
+    readings = (
+        ("temperature", "Cold block (MP-2444)", lambda v: f"{v:.2f} °C"),  # copper cold block, not the rail
+        ("setpoint", "Setpoint", lambda v: f"{v:.2f} °C"),
+        ("power_pct", "Output power", lambda v: f"{v:+.0f} %"),
+        ("output_on", "Output enabled", lambda v: "ON" if v else "off"),
+        ("alarms", "Alarms", str),
+        ("input2", "Sensor 2", lambda v: f"{v:.2f} °C"),
+        ("set_type", "Setpoint source", str),
+        ("control_type", "Control type", str),
+        ("band", "Prop. band (±)", lambda v: f"{v:g} °C"),
+        ("integral", "Integral", lambda v: f"{v:g} /min"),
+        ("derivative", "Derivative", lambda v: f"{v:g} min"),
+    )
+    stop_text = "OUTPUT OFF"
+    stop_label = "output off"
+    stop_action = staticmethod(lambda d: d.set_output(False))
+
+    def build_controls(self, parent) -> None:
+        self.stop_button(parent)
+
+        box = self.group(parent, "Setpoint (°C)")
+        self.setpoint = self.entry(box, 0, 0)
+        self.button(box, 0, 1, "Set", self.set_setpoint)
+        self.button(box, 0, 2, "Enable output", self.enable_output)
+
+        box = self.group(parent, "PID tuning")
+        self.pid = []
+        for column, (label, default) in enumerate((("Band ± °C", "2.5"), ("I /min", "5"), ("D min", "0"))):
+            ttk.Label(box, text=label).grid(row=0, column=column)
+            self.pid.append(self.entry(box, 1, column, default))
+        self.button(box, 1, 3, "Apply", self.set_pid)
+
+        box = self.group(parent, "Mode and alarms")
+        self.button(box, 0, 0, "Computer setpoint", lambda: self.send(
+            "computer setpoint", lambda d: d.use_computer_setpoint(),
+            confirm="Take the setpoint from this computer?"))
+        self.button(box, 0, 1, "PID control", lambda: self.send(
+            "PID control", lambda d: d.use_pid_control(), confirm="Switch to PID control?"))
+        self.button(box, 0, 2, "Reset alarms", lambda: self.send("reset alarms", lambda d: d.reset_alarms()))
+
+    def set_setpoint(self) -> None:
+        value = self.number(self.setpoint, "setpoint")
+        if value is not None:
+            self.send(f"setpoint {value:g} °C", lambda d: d.set_temperature(value),
+                      confirm=f"Change the setpoint to {value:g} °C?")
+
+    def enable_output(self) -> None:
+        self.send("output on", lambda d: d.set_output(True),
+                  confirm="Enable the thermoelectric output?\nCheck that the heat sink cooling is running.")
+
+    def set_pid(self) -> None:
+        values = [self.number(var, "PID") for var in self.pid]
+        if None not in values:
+            self.send("PID {:g} / {:g} / {:g}".format(*values), lambda d: d.set_pid(*values),
+                      confirm="Overwrite the PID tuning?")
+
+
+class PumpTab(DeviceTab):
+    title = "Syringe pump"
+    usb_key = syringe_pump.USB_KEY
+    device_class = syringe_pump.SyringePump
+    readings = (
+        ("state", "State", str),
+        ("rate_ul_min", "Current rate", lambda v: f"{v:.4g} µl/min"),
+        ("volume_ul", "Volume delivered", lambda v: f"{v:.4g} µl"),
+        ("elapsed_s", "Elapsed", lambda v: f"{v:.1f} s"),
+        ("infuse_rate", "Infuse rate set", str),
+        ("withdraw_rate", "Withdraw rate set", str),
+        ("target_volume", "Target volume", str),
+        ("target_time", "Target time", str),
+        ("diameter", "Syringe diameter", str),
+        ("syringe_volume", "Syringe volume", str),
+        ("force", "Force", str),
+        ("stalled", "Stalled", yes_no),
+    )
+    stop_text = "STOP PUMP"
+    stop_label = "stop"
+    stop_action = staticmethod(lambda d: d.stop())
+
+    def build_controls(self, parent) -> None:
+        self.stop_button(parent)
+
+        box = self.group(parent, "Run")
+        self.button(box, 0, 0, "Infuse ▶", lambda: self.run_pump("infuse"))
+        self.button(box, 0, 1, "◀ Withdraw", lambda: self.run_pump("withdraw"))
+        self.button(box, 0, 2, "Clear volume/time", lambda: self.send("clear counters", lambda d: d.clear_counters()))
+
+        box = self.group(parent, "Flow rate")
+        self.rates = {}
+        for row, direction in enumerate(("infuse", "withdraw")):
+            ttk.Label(box, text=direction.title()).grid(row=row, column=0, sticky="w")
+            value = self.entry(box, row, 1)
+            unit = self.choice(box, row, 2, syringe_pump.RATE_UNITS, "ml/min")
+            self.rates[direction] = (value, unit)
+            self.button(box, row, 3, "Set", lambda d=direction: self.set_rate(d))
+
+        box = self.group(parent, "Target")
+        ttk.Label(box, text="Volume").grid(row=0, column=0, sticky="w")
+        self.target = self.entry(box, 0, 1)
+        self.target_unit = self.choice(box, 0, 2, syringe_pump.VOLUME_UNITS, "ml")
+        self.button(box, 0, 3, "Set", self.set_target_volume)
+        ttk.Label(box, text="Time (s)").grid(row=1, column=0, sticky="w")
+        self.target_time = self.entry(box, 1, 1)
+        self.button(box, 1, 3, "Set", self.set_target_time)
+        self.button(box, 1, 4, "Clear targets", lambda: self.send("clear targets", lambda d: d.clear_target()))
+
+        box = self.group(parent, "Syringe")
+        ttk.Label(box, text="Diameter mm").grid(row=0, column=0, sticky="w")
+        self.diameter = self.entry(box, 0, 1)
+        self.button(box, 0, 3, "Set", lambda: self.set_value(
+            self.diameter, "diameter", lambda d, v: d.set_diameter(v)))
+        ttk.Label(box, text="Volume").grid(row=1, column=0, sticky="w")
+        self.syringe = self.entry(box, 1, 1)
+        self.syringe_unit = self.choice(box, 1, 2, ("ul", "ml"), "ml")
+        self.button(box, 1, 3, "Set", self.set_syringe_volume)
+        ttk.Label(box, text="Force %").grid(row=2, column=0, sticky="w")
+        self.force = self.entry(box, 2, 1)
+        self.button(box, 2, 3, "Set", lambda: self.set_value(
+            self.force, "force", lambda d, v: d.set_force(v)))
+
+    def run_pump(self, direction: str) -> None:
+        rate = self.last.get(f"{direction}_rate") or "unknown"
+        self.send(direction, lambda d: getattr(d, direction)(),
+                  confirm=f"Start {direction} at {rate}?\nSyringe diameter: {self.last.get('diameter')}")
+
+    def set_value(self, var, name: str, action) -> None:
+        value = self.number(var, name)
+        if value is not None:
+            self.send(f"{name} {value:g}", lambda d: action(d, value))
+
+    def set_rate(self, direction: str) -> None:
+        var, unit_var = self.rates[direction]
+        value, unit = self.number(var, "rate"), unit_var.get()
+        if value is not None:
+            confirm = (f"The pump is running. Change the {direction} rate to {value:g} {unit}?"
+                       if self.last.get("running") else "")
+            self.send(f"{direction} rate {value:g} {unit}", lambda d: d.set_rate(direction, value, unit),
+                      confirm=confirm)
+
+    def set_target_volume(self) -> None:
+        unit = self.target_unit.get()
+        self.set_value(self.target, f"target volume ({unit})", lambda d, v: d.set_target_volume(v, unit))
+
+    def set_target_time(self) -> None:
+        self.set_value(self.target_time, "target time (s)", lambda d, v: d.set_target_time(v))
+
+    def set_syringe_volume(self) -> None:
+        unit = self.syringe_unit.get()
+        self.set_value(self.syringe, f"syringe volume ({unit})", lambda d, v: d.set_syringe_volume(v, unit))
+
+
+class FlowTab(DeviceTab):
+    title = "Flow meter"
+    usb_key = flow_meter.USB_KEY
+    device_class = flow_meter.FlowMeter
+    readings = (
+        ("flow", "Mass flow", lambda v: f"{v:.3f}"),
+        ("unit", "Flow unit", str),
+        ("temperature", "Temperature", lambda v: f"{v:.2f} °C"),
+        ("density", "Density", lambda v: f"{v:.1f} kg/m³"),
+        ("counter", "Totalizer", lambda v: f"{v:.5g}"),
+        ("counter_unit", "Totalizer unit", str),
+        ("counter_mode", "Totalizer running", yes_no),
+        ("setpoint", "Setpoint", lambda v: f"{v:.3f}"),
+        ("control_mode_name", "Control mode", str),
+        ("fluid", "Fluid", str),
+        ("capacity", "Full scale", lambda v: f"{v:g}"),
+    )
+    modes = {"RS232 setpoint": 18, "Bus / RS232": 0, "Setpoint 0 %": 12, "Valve closed": 3,
+             "Valve fully open": 8}
+    stop_text = "SETPOINT ZERO"
+    stop_label = "setpoint 0"
+    stop_action = staticmethod(lambda d: d.set_setpoint(0.0))
+
+    def build_controls(self, parent) -> None:
+        self.stop_button(parent)
+
+        box = self.group(parent, "Totalizer")
+        self.button(box, 0, 0, "Start", self.start_total)
+        self.button(box, 0, 1, "Stop", self.stop_total)
+        self.button(box, 0, 2, "Reset", self.reset_total)
+
+        box = self.group(parent, "Control (only if a valve or pump is wired to the meter)")
+        ttk.Label(box, text="Setpoint").grid(row=0, column=0, sticky="w")
+        self.setpoint = self.entry(box, 0, 1)
+        self.button(box, 0, 2, "Set", self.set_setpoint)
+        ttk.Label(box, text="Mode").grid(row=1, column=0, sticky="w")
+        self.mode = self.choice(box, 1, 1, self.modes, "RS232 setpoint", width=16)
+        self.button(box, 1, 2, "Apply", self.set_mode)
+
+    def start_total(self) -> None:
+        self.send("start totalizer", lambda d: d.start_counter())
+
+    def stop_total(self) -> None:
+        self.send("stop totalizer", lambda d: d.stop_counter())
+
+    def reset_total(self) -> None:
+        self.send("reset totalizer", lambda d: d.reset_counter(), confirm="Reset the totalizer to zero?")
+
+    def set_setpoint(self) -> None:
+        value = self.number(self.setpoint, "setpoint")
+        if value is not None:
+            self.send(f"setpoint {value:g}", lambda d: d.set_setpoint(value),
+                      confirm=f"Set the flow setpoint to {value:g} {self.last.get('unit', '')}?")
+
+    def set_mode(self) -> None:
+        name = self.mode.get()
+        self.send(f"control mode: {name}", lambda d: d.set_control_mode(self.modes[name]),
+                  confirm=f"Change the control mode to '{name}'?")
+
+
+class MasterTab(ttk.Frame):
+    """All three devices on one page. Uses the device tabs' connections, values and actions."""
+
+    def __init__(self, parent):
+        super().__init__(parent, padding=10)
+        self.devices: tuple = ()
+        top = ttk.Frame(self)
+        top.pack(fill="x")
+        ttk.Button(top, text="Connect all", command=lambda: self.connect_all(True)).pack(side="left")
+        ttk.Button(top, text="Disconnect all", command=lambda: self.connect_all(False)).pack(side="left", padx=5)
+        red_button(top, "STOP ALL", self.stop_all).pack(side="right", ipadx=30)
+        self.outcomes: dict = {}
+        self.outcome_box = ttk.LabelFrame(self, text="Last Stop All", padding=6)
+        self.outcome_box.pack(fill="x", pady=(8, 0))
+        self.columns = ttk.Frame(self)
+        self.columns.pack(fill="x", pady=8)
+        self.log = tk.Text(self, height=6, state="disabled", wrap="word")
+        self.log.pack(fill="both", expand=True)
+
+    def attach(self, temp: TemperatureTab, pump: PumpTab, flow: FlowTab) -> None:
+        self.devices = (temp, pump, flow)
+        box = self._column(0, temp, ("temperature", "setpoint", "power_pct", "output_on", "alarms"))
+        self._entry(box, temp, temp.setpoint, 0, 0)
+        self._button(box, temp, "Set °C", temp.set_setpoint, 0, 1)
+        self._button(box, temp, "Enable output", temp.enable_output, 1, 0, span=2)
+
+        box = self._column(1, pump, ("state", "rate_ul_min", "volume_ul", "infuse_rate", "target_time"))
+        value, unit = pump.rates["infuse"]
+        self._entry(box, pump, value, 0, 0)
+        combo = ttk.Combobox(box, textvariable=unit, values=list(syringe_pump.RATE_UNITS), width=8)
+        self._place(pump, combo, "readonly", 0, 1)
+        self._button(box, pump, "Set infuse rate", lambda: pump.set_rate("infuse"), 1, 0, span=2)
+        self._button(box, pump, "Infuse ▶", lambda: pump.run_pump("infuse"), 2, 0)
+        self._button(box, pump, "◀ Withdraw", lambda: pump.run_pump("withdraw"), 2, 1)
+
+        box = self._column(2, flow, ("flow", "unit", "temperature", "counter", "counter_unit"))
+        self._entry(box, flow, flow.setpoint, 0, 0)
+        self._button(box, flow, "Set flow", flow.set_setpoint, 0, 1)
+        self._button(box, flow, "Start total", flow.start_total, 1, 0)
+        self._button(box, flow, "Stop total", flow.stop_total, 1, 1)
+        self._button(box, flow, "Reset total", flow.reset_total, 2, 0, span=2)
+
+        for row, tab in enumerate(self.devices):
+            tab.log_mirror = lambda message, tab=tab: self.device_log(tab, message)
+            ttk.Label(self.outcome_box, text=tab.title, width=24).grid(row=row, column=0, sticky="w")
+            self.outcomes[tab] = tk.StringVar(value="not used yet")
+            ttk.Label(self.outcome_box, textvariable=self.outcomes[tab]).grid(row=row, column=1, sticky="w")
+
+    def _column(self, index: int, tab: DeviceTab, keys: tuple):
+        """One device panel; returns the frame for its controls."""
+        self.columns.columnconfigure(index, weight=1, uniform="device")
+        panel = ttk.LabelFrame(self.columns, text=tab.title, padding=8)
+        panel.grid(row=0, column=index, sticky="nsew", padx=3)
+        ttk.Label(panel, textvariable=tab.status, wraplength=230).pack(anchor="w")
+        grid = ttk.Frame(panel)
+        grid.pack(fill="x", pady=4)
+        labels = {key: label for key, label, _ in tab.readings}
+        for row, key in enumerate(keys):
+            ttk.Label(grid, text=labels[key]).grid(row=row, column=0, sticky="w", padx=(0, 8))
+            ttk.Label(grid, textvariable=tab.values[key], font=("Segoe UI", 10, "bold")).grid(
+                row=row, column=1, sticky="w")
+        stop = red_button(panel, tab.stop_text, tab.stop)
+        stop.pack(side="bottom", fill="x", pady=(6, 0))
+        self._register(tab, stop, "normal")
+        ttk.Checkbutton(panel, text="Log to CSV", variable=tab.logging).pack(side="bottom", anchor="w")
+        controls = ttk.Frame(panel)
+        controls.pack(fill="x", pady=4)
+        controls.columnconfigure((0, 1), weight=1)
+        return controls
+
+    def _register(self, tab: DeviceTab, widget, state: str) -> None:
+        tab.control_widgets.append((widget, state))  # enabled while that device is connected
+        widget.configure(state="disabled")
+
+    def _place(self, tab, widget, state, row, column, span=1) -> None:
+        widget.grid(row=row, column=column, columnspan=span, sticky="ew", padx=2, pady=2)
+        self._register(tab, widget, state)
+
+    def _entry(self, parent, tab, var, row, column) -> None:
+        self._place(tab, ttk.Entry(parent, textvariable=var, width=10), "normal", row, column)
+
+    def _button(self, parent, tab, text, command, row, column, span=1) -> None:
+        self._place(tab, ttk.Button(parent, text=text, command=command), "normal", row, column, span)
+
+    def connect_all(self, connect: bool) -> None:
+        for tab in self.devices:
+            tab.connect() if connect else tab.disconnect()
+
+    def stop_all(self) -> None:
+        for tab in self.devices:
+            if tab.worker:
+                self.outcomes[tab].set(f"{tab.stop_label}: sent, waiting for the instrument")
+                tab.stop()
+            else:
+                self.outcomes[tab].set("NOT stopped: not connected")
+                self.write_log(f"WARNING {tab.title} is not connected and was NOT stopped")
+
+    def device_log(self, tab, message: str) -> None:
+        text = message.removeprefix(f"{tab.title}: ")
+        if self.outcomes[tab].get().endswith("waiting for the instrument"):
+            now = f"{datetime.now():%H:%M:%S}"
+            if text == f"OK: {tab.stop_label}":
+                self.outcomes[tab].set(f"{tab.stop_label}: confirmed {now}")
+            elif text.startswith(f"ERROR {tab.stop_label}:"):  # not an earlier action's error
+                self.outcomes[tab].set(f"FAILED {now}: {text.removeprefix('ERROR ')}")
+            elif text.startswith("Disconnected"):
+                self.outcomes[tab].set(f"NOT confirmed {now}: the connection closed first")
+        self.write_log(message)
+
+    def write_log(self, message: str) -> None:
+        self.log.configure(state="normal")
+        self.log.insert("end", f"{datetime.now():%H:%M:%S}  {message}\n")
+        self.log.delete("1.0", "end-200l")
+        self.log.see("end")
+        self.log.configure(state="disabled")
+
+
+CONTROL_KEYS = ("master", "temperature", "pump", "flow")
+# Sidebar: (group, ((key, label), ...)). Keys starting with "/" are dashboard pages.
+# The web app's Rev B Stage Files page is left out on purpose: it is design documentation
+# (docs/revb/STAGE_FILES.md), not something the bench operator needs.
+NAVIGATION = (
+    ("Monitor", (("/", "Overview"), ("/pt-trajectory", "P–T Trajectory"), ("/thermal", "Thermal & Pressure"),
+                 ("/hydrodynamics", "Hydrodynamics"), ("/imaging", "Live Imaging"), ("/raman", "Raman"))),
+    ("Experiment", (("/protocols", "Protocols & Run Control"), ("/experiments", "Experimental Portal"))),
+    ("Control", tuple(zip(CONTROL_KEYS, ("Master Control", "Temperature Controller", "Syringe Pump", "Flow Meter")))),
+    ("Analysis", (("/hydrate", "Hydrate Growth"), ("/formation", "Formation Kinetics"),
+                  ("/reactor-map", "Reactor Map"), ("/kinetics", "Kinetics & Figure Studio"),
+                  ("/comparison", "Method Comparison"))),
+    ("System", (("/setup", "Instrument Setup"), ("/status", "System Status"))),
+)
+
+
+class App(tk.Tk):
+    def __init__(self, simulate: bool = False):
+        # Draw in real pixels on scaled displays; the embedded dashboard (Edge) does, and the two must agree.
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        super().__init__()
+        self.scale = self.winfo_fpixels("1i") / 96
+        self.title("Lab Controller" + (" (SIMULATION)" if simulate else ""))
+        self.minsize(self.px(1000), self.px(680))
+        sims = (None, None, None)
+        if simulate:
+            import simulators
+            sims = (simulators.SimTemperatureController, simulators.SimSyringePump, simulators.SimFlowMeter)
+        self.geometry(f"{min(self.px(1360), self.winfo_screenwidth())}x{min(self.px(820), self.winfo_screenheight())}")
+        self._header()
+        side = tk.Frame(self, background="white", width=self.px(215))
+        side.pack(side="left", fill="y")
+        side.pack_propagate(False)
+        tk.Frame(self, background="#e2e8f0", width=1).pack(side="left", fill="y")
+        self.content = ttk.Frame(self)
+        self.content.pack(side="left", fill="both", expand=True)
+
+        self.master_tab = MasterTab(self.content)
+        self.tabs = [tab_class(self.content, sim)
+                     for tab_class, sim in zip((TemperatureTab, PumpTab, FlowTab), sims)]
+        self.master_tab.attach(*self.tabs)
+        feed_dir = LOG_DIR / ("feed-sim" if simulate else "feed")  # simulated data never mixes with real
+        for tab, (name, to_row) in zip(self.tabs, (("temperature", feed.temperature_row),
+                                                   ("pump", feed.pump_row), ("flow", feed.flow_row))):
+            tab.feed = feed.Feed(feed_dir / f"{name}.csv", to_row)
+        data_dir = LOG_DIR / "monitor-data-sim" if simulate else monitor.REPO / "mh100_data"
+        # Own folder per mode: a shared Edge profile would make the second Edge hand its window to the first.
+        work_dir = LOG_DIR / ("monitor-sim" if simulate else "monitor")
+        self.monitor_tab = monitor.MonitorTab(self.content, feed_dir, data_dir, work_dir, self._web_request)
+        self.control_pages = dict(zip(CONTROL_KEYS, (self.master_tab, *self.tabs)))
+        self.nav: dict = {}
+        self.current = None
+        for group, items in NAVIGATION:
+            tk.Label(side, text=group.upper(), background="white", foreground="#64748b", anchor="w",
+                     font=("Segoe UI", 8, "bold")).pack(fill="x", padx=14, pady=(8, 1))
+            for key, label in items:
+                item = tk.Label(side, text=label, background="white", foreground="#1e293b", anchor="w",
+                                font=("Segoe UI", 10), padx=14, pady=2, cursor="hand2")
+                item.pack(fill="x")
+                item.bind("<Button-1>", lambda _, key=key: self.show(key))
+                self.nav[key] = item
+        self.show("master")
+        self.protocol("WM_DELETE_WINDOW", self.close)
+
+    def px(self, size: int) -> int:
+        """A length designed at 100 % display scaling, in this screen's pixels."""
+        return round(size * self.scale)
+
+    def _header(self) -> None:
+        bar = tk.Frame(self, background="white")
+        bar.pack(fill="x")
+        tk.Label(bar, text="MH", background="#1c7ed6", foreground="white", font=("Segoe UI", 10, "bold"),
+                 padx=6, pady=3).pack(side="left", padx=(14, 8), pady=6)
+        tk.Label(bar, text="Lab Controller", background="white", font=("Segoe UI", 14, "bold")).pack(side="left")
+        tk.Label(bar, text="MH-100", background="white", foreground="#475569",
+                 font=("Segoe UI", 11)).pack(side="left", padx=12)
+        tk.Label(bar, text="Local workstation", background="#e7f1fb", foreground="#1c5d99",
+                 font=("Segoe UI", 9), padx=8).pack(side="right", padx=14)
+        tk.Frame(self, background="#e2e8f0", height=1).pack(fill="x")
+
+    def _highlight(self, key: str) -> None:
+        for name, item in self.nav.items():
+            item.configure(background="#e7f1fb" if name == key else "white",
+                           foreground="#1c5d99" if name == key else "#1e293b")
+
+    def show(self, key: str) -> None:
+        """Switch pages. Device sessions live in the pages and are never reopened by this."""
+        page = self.control_pages.get(key, self.monitor_tab)
+        if page is not self.current:
+            if self.current:
+                self.current.pack_forget()
+            page.pack(fill="both", expand=True)
+            self.current = page
+        self._highlight(key)
+        if page is self.monitor_tab:
+            self.monitor_tab.navigate(key)
+
+    def _web_request(self, request: dict) -> None:
+        """A link inside the dashboard: open a control page, or follow the page's own navigation."""
+        if request.get("page") in self.control_pages:
+            self.show(request["page"])
+        elif request.get("path") in self.nav and self.current is self.monitor_tab:
+            self._highlight(request["path"])
+
+    def close(self) -> None:
+        running = [t for t in self.tabs if t.worker and (t.last.get("running") or t.last.get("output_on"))]
+        if running and not messagebox.askokcancel(
+                "Close", "Hardware is still active and will keep running:\n"
+                + "\n".join(t.title for t in running), icon="warning"):
+            return
+        for tab in self.tabs:
+            tab.keep_connected = False  # closing ends the reconnect attempts too
+            tab._cancel_retry()
+        workers = [t.worker for t in self.tabs if t.worker]
+        for worker in workers:
+            worker.shutdown()
+        deadline = time.monotonic() + 2
+        for worker in workers:
+            worker.join(max(0, deadline - time.monotonic()))
+        for tab in self.tabs:
+            tab.feed.close()
+        self.monitor_tab.close()
+        self.destroy()
+
+
+def single_instance(simulate: bool) -> bool:
+    """Only one controller may own the COM ports (and the feed files) at a time."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    name = "Local\\MH100LabController" + ("-sim" if simulate else "")
+    single_instance.handle = kernel32.CreateMutexW(None, False, name)  # held until the process ends
+    return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+
+
+def main() -> None:
+    simulate = "--sim" in sys.argv
+    if not single_instance(simulate):
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showinfo("Lab Controller", "The Lab Controller is already running.", parent=root)
+        sys.exit(EXIT_ALREADY_RUNNING)
+    # While the controller runs, Windows must not sleep: a sleeping PC drops the USB serial links.
+    # The display may still turn off. The setting ends with this process.
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    app = App(simulate=simulate)
+    app.state("zoomed")
+    for tab in app.tabs:
+        tab.connect()  # connecting only reads; a missing instrument is retried until it appears
+    # The dashboard takes several seconds to start (web app imports, then Edge). Start it now, out of sight,
+    # so Overview and the other monitor pages are ready by the time they are opened.
+    app.after(300, app.monitor_tab.open)
+    app.mainloop()
+
+
+if __name__ == "__main__":
+    main()

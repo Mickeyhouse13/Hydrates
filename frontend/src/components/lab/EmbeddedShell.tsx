@@ -1,0 +1,58 @@
+/** Page frame used inside the Lab Controller window: the shared run context on top, the page below. */
+import { useEffect, useRef } from 'react';
+import { Anchor, Box, Card, Divider, Group, Text } from '@mantine/core';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import type { LabRun } from '../../types/runControl';
+import type { SourceData } from '../../hooks/useSourceData';
+import { get } from '../../utils/api';
+import { MONITOR_ROUTES, reportRoute } from '../../utils/embedded';
+
+const SOURCE_NAME: Record<string, string> = { LAB_CONTROLLER: 'Lab Controller', SIMULATION: 'Simulation', CSV_IMPORT: 'Imported data' };
+
+/** Follow the desktop sidebar without reloading the app, so the run and time window stay as they are. */
+function useDesktopRoute() {
+  const nav = useNavigate();
+  const loc = useLocation();
+  const here = useRef(loc);
+  const seen = useRef<number | null>(null);
+  const kept = useRef('');
+
+  useEffect(() => {
+    here.current = loc;
+    if (MONITOR_ROUTES.includes(loc.pathname)) kept.current = loc.search;
+    reportRoute(loc.pathname);
+  }, [loc]);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      void get<{ seq?: number; path?: string }>('/api/lab/ui').then((r) => {
+        if (!r.seq || !r.path || r.seq === seen.current) return;
+        seen.current = r.seq;
+        if (r.path !== here.current.pathname) nav(r.path + (MONITOR_ROUTES.includes(r.path) ? kept.current : ''));
+      }).catch(() => {});
+    }, 400);
+    return () => clearInterval(id);
+  }, [nav]);
+}
+
+export function EmbeddedShell({ run, source }: { run: LabRun | null; source: SourceData }) {
+  useDesktopRoute();
+  const nav = useNavigate();
+  return (
+    <Box p="lg" bg="gray.0" mih="100vh">
+      <Card withBorder radius="md" py="xs" mb="md" data-testid="run-context-bar">
+        <Group justify="space-between">
+          <Group gap="md">
+            <Text size="sm" c="dimmed">Run context</Text>
+            <Text size="sm" fw={600}>{run ? `${run.name} · ${run.status.replace('_', ' ')}` : 'No run selected'}</Text>
+            <Divider orientation="vertical" />
+            <Text size="sm" c="dimmed">Source</Text>
+            <Text size="sm" fw={600}>{source.mode ? SOURCE_NAME[source.mode] : 'None'}</Text>
+          </Group>
+          <Anchor size="sm" fw={600} component="button" onClick={() => nav('/protocols')}>Run controls →</Anchor>
+        </Group>
+      </Card>
+      <Outlet />
+    </Box>
+  );
+}

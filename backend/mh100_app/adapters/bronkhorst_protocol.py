@@ -98,7 +98,8 @@ def decode_reply(raw: bytes, p: Param):
     if not rest:
         raise ProtocolError("empty string reply")
     n, s = rest[0], rest[1:]
-    if n != len(s):
+    # Length 0 means "null-terminated": the ML120 answers serial and model queries that way.
+    if (n == 0 and not s.endswith(b"\x00")) or (n and n != len(s)):
         raise ProtocolError("string length mismatch")
     return s.split(b"\x00")[0].decode("ascii", "replace").strip()
 

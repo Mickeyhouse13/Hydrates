@@ -102,6 +102,40 @@ describe('Overview with no live source', () => {
     expect(screen.getByTestId('status-run-id')).toHaveTextContent('none selected');
     expect(screen.getByTestId('alerts-none')).toBeInTheDocument();
   });
+
+  it('with the Lab Controller receiving, explains the empty T/P charts and shows its own readings live', async () => {
+    const ok = (value: number) => ({ value, quality: 'ok', collected_unix_s: 1000 });
+    const history = { now: 1000, run: null, points: [{ t: 999, v: { te_control_temp_c: 4.25 } }, { t: 1000, v: { te_control_temp_c: 4.5 } }],
+      latest: { te_control_temp_c: ok(4.5), te_setpoint_c: ok(4), pump_rate_h2o_ul_min: ok(12.5), bronkhorst_water_mass_flow: ok(0.731) }, last_valid: {} };
+    const calls = stub({ '/api/lab-runs/active': () => ({ body: { run: null } }), '/api/instruments': () => ({ body: { mode: 'LIVE', instruments: [] } }),
+      '/api/lab/history': () => ({ body: history }),
+      '/api/lab/instruments': () => ({ body: { instruments: { temperature: { connected: true }, pump: { connected: true }, flow: { connected: false } } } }) });
+    const lab: SourceData = {
+      ...noSource, status: 'receiving', mode: 'LAB_CONTROLLER', revision: 1, lastArrivalMs: Date.now(),
+      active: { revision: 1, created_utc: '', activated_utc: '', mode: 'LAB_CONTROLLER', n_samples: 0,
+        config: { mode: 'LAB_CONTROLLER', source: { filename: null }, pressure_basis: 'unknown', calibration: {} } } as unknown as SourceData['active'],
+    };
+    renderWithMantine(<MemoryRouter><Overview frames={[]} mode="LIVE" run={null} source={lab} transport="connected" /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId('monitor-state')).toHaveAttribute('data-state', 'no-eligible'));
+    expect(screen.getByTestId('monitor-state')).toHaveTextContent(/Lab Controller supplies no rail temperature or upstream pressure/);
+    expect(screen.getByTestId('monitor-state')).not.toHaveTextContent(/No samples have arrived/);
+    expect(screen.getByTestId('status-latest')).toHaveTextContent('No rail temperature or pressure from this source');
+    const cold = await screen.findByTestId('lab-ov-cold');
+    await waitFor(() => expect(cold).toHaveTextContent('4.50'));
+    expect(cold).toHaveTextContent('Copper cold-block temperature (TE MP-2444)');
+    expect(cold).not.toHaveTextContent(/rail/i);
+    expect(screen.getByTestId('lab-ov-rate')).toHaveTextContent('12.5');
+    expect(screen.getByTestId('lab-ov-flow')).toHaveTextContent('0.731');
+    expect(screen.getByTestId('lab-overview-connected')).toHaveTextContent('2 of 3 instruments connected');
+    expect(calls.some((c) => c.includes('/api/lab/history?seconds=300'))).toBe(true);
+  });
+
+  it('shows no Lab Controller card for another source', async () => {
+    stub({ '/api/lab-runs/active': () => ({ body: { run: null } }), '/api/instruments': () => ({ body: { mode: 'SIMULATION', instruments: [] } }) });
+    renderWithMantine(<MemoryRouter><Overview frames={[]} mode="SIMULATION" run={null} source={noSource} transport="connected" /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId('monitor-state')).toBeInTheDocument());
+    expect(screen.queryByTestId('lab-overview')).toBeNull();
+  });
 });
 
 describe('Operator note on a selection', () => {

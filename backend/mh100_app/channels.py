@@ -24,12 +24,18 @@ CHANNELS: dict[str, ChannelDef] = {c.id: c for c in [
     ChannelDef(id="subcooling_est_k", label="Subcooling (ESTIMATE)", unit="K", kind=Kind.ESTIMATED, description="t_eq − t_fluid_est"),
     ChannelDef(id="t_hot_c", label="TEC hot side", unit="°C", kind=Kind.MEASURED, description="hot-plate sensor, if instrumented"),
     ChannelDef(id="t_coolant_in_c", label="Coolant inlet", unit="°C", kind=Kind.MEASURED),
-    ChannelDef(id="te_control_temp_c", label="Control-sensor temperature", unit="°C", kind=Kind.MEASURED,
-               description="TE Technology controller control-sensor reading, from the TE software's timestamped log (read-only file handoff). "
-                           "Sensor LOCATION is unconfirmed, so this is NOT treated as rail temperature (t_rail_c).",
+    ChannelDef(id="te_control_temp_c", label="Copper cold-block temperature (TE MP-2444)", unit="°C", kind=Kind.MEASURED,
+               description="TE Technology TC-36-25 control sensor: the MP-2444 thermistor in the copper cold block, read by the "
+                           "Lab Controller feed or the TE software's timestamped log. It is NOT rail temperature: t_rail_c stays "
+                           "reserved for a verified rail measurement.",
                uncertainty_note="log column mapping, units and clock must be verified against a real log (docs/commissioning/TE_LOG_CONTRACT.md)"),
     ChannelDef(id="te_setpoint_c", label="Temperature setpoint", unit="°C", kind=Kind.MEASURED,
                description="TE Technology controller setpoint, from the same log (read-back; MH-100 never sets it)"),
+    ChannelDef(id="te_output_on", label="TEC output state", unit="-", kind=Kind.MEASURED, description="1 on, 0 off (controller read-back)"),
+    ChannelDef(id="te_output_power_pct", label="TEC output power", unit="%", kind=Kind.MEASURED, description="controller read-back"),
+    ChannelDef(id="te_alarm_count", label="TE active alarms", unit="-", kind=Kind.MEASURED, description="number of alarms the controller reports"),
+    ChannelDef(id="pump_infuse_rate_set_ul_min", label="Pump configured infuse rate", unit="µL/min", kind=Kind.MEASURED,
+               description="setting read back from the pump; not the current rate and not a flow measurement"),
     ChannelDef(id="tec_current_a", label="TEC current", unit="A", kind=Kind.MEASURED, description="controller read-back"),
     ChannelDef(id="q_ch4_sccm", label="Methane flow", unit="sccm (0 °C, 1 atm)", kind=Kind.MEASURED,
                description="Methane flow (sccm at STP). SOURCE UNCONFIRMED: no verified instrument feeds this channel yet; the earlier assumption that an ISCO 65DM syringe pump supplies it is NOT supported (the lab's ISCO is a CO₂ feed pump)."),

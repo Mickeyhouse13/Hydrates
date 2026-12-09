@@ -309,7 +309,7 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
         </Alert>
       )}
       {(review || source.active) && !eqOk && data.state !== 'loading' && (
-        <Alert color="yellow" variant="light" title="Equilibrium hidden" data-testid="pt-no-eq">
+        <Alert color="yellow" variant="light" title={source.mode === 'LAB_CONTROLLER' && !review ? 'Pressure-dependent calculations unavailable' : 'Equilibrium hidden'} data-testid="pt-no-eq">
           {eqReason}
         </Alert>
       )}
@@ -320,7 +320,7 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
         <Kpi label="P upstream" value={fmt(pBar)} unit="bar" sub={`setpoint ${fmt(spP, 1)} bar`} />
         <Kpi label="ΔP vs plan" value={fmt(dP)} unit="bar" badge={stP ? { text: `${stP} (±${tolP} bar)`, color: STATUS_COLOR[stP] } : undefined} />
         <Kpi label="Subcooling" value={fmt(sub)} unit="K" sub={pBar !== null ? `T_eq ${fmt(equilibriumTempC(pBar))} °C @ P` : ' '} />
-        <Kpi label="Phase region" value={inZone === null ? '—' : inZone ? 'Stable' : 'Outside'} sub={eqOk ? 'hydrate stability' : 'needs absolute pressure basis'}
+        <Kpi label="Phase region" value={inZone === null ? '—' : inZone ? 'Stable' : 'Outside'} sub={eqOk ? 'hydrate stability' : source.mode === 'LAB_CONTROLLER' && !review ? 'needs a reactor-pressure source' : 'needs absolute pressure basis'}
           badge={inZone === null ? undefined : { text: inZone ? 'hydrate-stable' : 'no hydrate', color: inZone ? 'blue' : 'gray' }} />
       </SimpleGrid>
 

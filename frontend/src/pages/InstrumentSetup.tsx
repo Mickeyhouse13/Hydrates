@@ -222,7 +222,9 @@ export function InstrumentSetup({ mode: appMode, source, transport }: Props) {
               <SegmentedControl fullWidth aria-label="Data source"
                 value={srcMode ?? 'NONE'}
                 onChange={(v) => { setSrcMode(v === 'NONE' ? null : (v as SourceMode)); setTest(null); setSaveNote(null); setSaveIssues([]); }}
-                data={[{ value: 'NONE', label: 'None' }, { value: 'SIMULATION', label: 'Simulation' }, { value: 'CSV_IMPORT', label: 'Import CSV' }]} />
+                data={[{ value: 'NONE', label: 'None' }, { value: 'SIMULATION', label: 'Simulation' }, { value: 'CSV_IMPORT', label: 'Import CSV' },
+                  // offered only where a Lab Controller can exist
+                  ...(appMode === 'LIVE' || source.active?.mode === 'LAB_CONTROLLER' ? [{ value: 'LAB_CONTROLLER', label: 'Lab Controller' }] : [])]} />
               {srcMode === null && (
                 <Text size="sm" c="dimmed" mt="sm" data-testid="empty-source">
                   <Badge color="gray" size="sm" mr={6}>NO SOURCE</Badge>
@@ -393,7 +395,7 @@ export function InstrumentSetup({ mode: appMode, source, transport }: Props) {
             <div><Text size="xs" c="dimmed">Saved revision</Text><Text fw={700} data-testid="active-revision">Revision {active.revision}</Text>
               <Text size="xs" c="dimmed">activated {active.activated_utc ?? active.created_utc}</Text></div>
             <div><Text size="xs" c="dimmed">Source</Text>
-              <Text fw={600}>{active.mode === 'SIMULATION' ? 'Simulation (generated signals)' : `Imported CSV · ${active.config.source.filename}`}</Text>
+              <Text fw={600}>{active.mode === 'SIMULATION' ? 'Simulation (generated signals)' : active.mode === 'LAB_CONTROLLER' ? 'Lab Controller instrument readbacks' : `Imported CSV · ${active.config.source.filename}`}</Text>
               {active.mode === 'CSV_IMPORT' && <Text size="xs" c="dimmed">{active.n_samples} samples · sha256 {active.config.source.sha256?.slice(0, 12)}…</Text>}</div>
             <div><Text size="xs" c="dimmed">Channel mapping</Text>
               <Text size="sm">Time ← <Code>{active.config.channel_mapping.time}</Code></Text>

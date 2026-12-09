@@ -99,6 +99,13 @@ describe('Protocols & Run Control states', () => {
     expect(screen.getByTestId('mode-blocked')).toBeInTheDocument();
     expect(screen.getByTestId('create-run')).toBeDisabled();
   });
+  it('LIVE mode with the Lab Controller as the saved source allows runs, matching the server', () => {
+    const lab = { ...active(), mode: 'LAB_CONTROLLER', config: { ...active().config, mode: 'LAB_CONTROLLER' } } as unknown as ActiveConfig;
+    page(ctx(null), source(lab), 'LIVE');
+    expect(screen.queryByTestId('mode-blocked')).not.toBeInTheDocument();
+    // only the run name is missing: the mode no longer blocks creation
+    expect(screen.getByText('To create: a run name.')).toBeInTheDocument();
+  });
   it('links the finished run to Overview, P-T Trajectory and its portal record', () => {
     page(ctx(run({ status: 'ended', read_only: true })), source(active()));
     const links = screen.getByTestId('run-links');

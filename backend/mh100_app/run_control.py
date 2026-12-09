@@ -31,6 +31,7 @@ from mh100.protocols import runner as rn
 
 from . import protocol_api
 from . import source_config as sc
+from .lab_bridge import bridge_folder, instrument_descriptions
 from .models import ExperimentCreate, Mode
 
 if TYPE_CHECKING:
@@ -48,6 +49,8 @@ NOT_STARTED, RUNNING, PAUSED, ENDED, INTERRUPTED = "not_started", "running", "pa
 LIVE_STATES = (RUNNING, PAUSED)
 OPEN_STATES = (NOT_STARTED, RUNNING, PAUSED)
 ALLOWED_MODES = (Mode.SIMULATION,)
+SOURCE_LABELS = {"SIMULATION": "Simulation", "CSV_IMPORT": "Imported data (review session)",
+                 "LAB_CONTROLLER": "Lab Controller"}
 
 # Operator-confirmed items; the automatic items are evaluated from server state on every read.
 MANUAL_ITEMS = {
@@ -133,12 +136,17 @@ def _source_block(ctx: dict) -> dict:
         "config_hash": snap.get("config_hash"),
         "active_revision": active_rev,
         "mismatch": active_rev != ctx["source_revision"],
-        "label": "Simulation" if ctx["source_mode"] == "SIMULATION" else "Imported data (review session)",
+        "label": SOURCE_LABELS.get(ctx["source_mode"], ctx["source_mode"]),
     }
 
 
+def _mode_allowed() -> bool:
+    """Run records only read. LIVE is allowed when the readings come through the desktop controller's feeds."""
+    return _b().mode in ALLOWED_MODES or (_b().mode == Mode.LIVE and bool(bridge_folder()))
+
+
 def _checklist(ctx: dict, src: dict) -> list[dict]:
-    mode_ok = _b().mode in ALLOWED_MODES
+    mode_ok = _mode_allowed()
     conf = ctx["checklist"]
     items: list[dict] = [
         {"id": "protocol", "label": "Protocol template and steps are saved with this run", "auto": True, "ok": True},
@@ -147,7 +155,7 @@ def _checklist(ctx: dict, src: dict) -> list[dict]:
          "reason": None if not src["mismatch"] else
          (f"Instrument Setup now has revision {src['active_revision']} active" if src["active_revision"] is not None
           else "No source is active")},
-        {"id": "mode", "label": "Application is in SIMULATION mode (no instrument access)", "auto": True, "ok": mode_ok,
+        {"id": "mode", "label": "Application only reads; no instrument commands", "auto": True, "ok": mode_ok,
          "reason": None if mode_ok else f"Application mode is {_b().mode.value}; run actions are disabled"},
     ]
     for key, label in MANUAL_ITEMS.items():
@@ -159,7 +167,7 @@ def _checklist(ctx: dict, src: dict) -> list[dict]:
 
 def _actions(ctx: dict, checklist: list[dict], src: dict) -> dict:
     s = ctx["status"]
-    mode_ok = _b().mode in ALLOWED_MODES
+    mode_ok = _mode_allowed()
     all_ok = all(i["ok"] for i in checklist)
     other = [c for c in _st().list_run_contexts() if c["run_id"] != ctx["run_id"] and c["status"] in LIVE_STATES]
     reasons: dict[str, str | None] = {}
@@ -200,7 +208,7 @@ def build_state(ctx: dict) -> dict:
                       "foreign_samples_skipped": b.foreign_samples_skipped if recording else 0},
         "app_mode": b.mode.value,
         "scope": {"allowed_modes": [m.value for m in ALLOWED_MODES], "hardware_commands": False,
-                  "note": "Simulation and imported-data review only. Pause pauses the run workflow; "
+                  "note": "Records and reviews data; sends no instrument commands. Pause pauses the run workflow; "
                           "connection and sample availability are separate."},
         "events": _st().list_run_events(ctx["run_id"]),
         "read_only": ctx["status"] in (ENDED, INTERRUPTED),
@@ -254,7 +262,7 @@ def _load(run_id: str):
 
 
 def _mode_guard() -> JSONResponse | None:
-    if _b().mode not in ALLOWED_MODES:
+    if not _mode_allowed():
         return _err("hardware_mode_not_supported",
                     f"Run actions are available only in SIMULATION mode (application is in {_b().mode.value}). "
                     "This workflow never commands an instrument.", 403)
@@ -347,7 +355,9 @@ async def create_lab_run(body: dict = Body(...)):
         snap_state = run.to_dict()
         template_snapshot = {"template": snap_state["template"], "params": params, "steps": snap_state["steps"]}
         cfg = active["config"]
-        source_snapshot = {"revision": active["revision"], "created_utc": active["created_utc"],
+        instruments = instrument_descriptions(bridge_folder()) if active["mode"] == "LAB_CONTROLLER" else None
+        source_snapshot = {**({"instruments": instruments} if instruments is not None else {}),
+                           "revision": active["revision"], "created_utc": active["created_utc"],
                            "activated_utc": active.get("activated_utc"), "config": cfg,
                            "n_samples": active.get("n_samples"), "config_hash": sc.content_hash(cfg)}
         checklist = {k: {"confirmed": False, "confirmed_utc": None} for k in MANUAL_ITEMS}
@@ -425,7 +435,7 @@ async def start_lab_run(run_id: str):
         if [c for c in _st().list_run_contexts() if c["run_id"] != run_id and c["status"] in LIVE_STATES]:
             return _err("another_run_active", "Another run is active. Finish it first.", 409)
         b = _b()
-        record = ctx["source_mode"] == "SIMULATION"
+        record = ctx["source_mode"] in ("SIMULATION", "LAB_CONTROLLER")
         if record and b.recording:
             return _err("another_recording", "An experiment is already recording.", 409)
         eid = ctx["experiment_id"]
@@ -441,7 +451,7 @@ async def start_lab_run(run_id: str):
         except Exception:
             logger.exception("starting run %s failed", run_id)
             return _err("start_failed", "The run could not be started.", 500)
-        if record:                                           # simulated stream: archive samples of THIS revision only
+        if record:                                           # live stream: archive samples of THIS revision only
             b.experiment_id = eid
             b.recording_revision = ctx["source_revision"]
             b.foreign_samples_skipped = 0

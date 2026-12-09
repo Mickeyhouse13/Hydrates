@@ -21,7 +21,9 @@ One real log sample appears correctly on Thermal & Pressure, survives reopening 
 6. Timestamp text exactly as shown, plus the ThinkCentre's clock/time zone and whether it is synced (note the Windows time next to a wall clock).
 7. Units (°C or °F) and which column is the **control-sensor temperature** and which is the **setpoint**.
 8. Photo of the TE software window at the same moment (e.g. 24.73 °C reading, 10.00 °C setpoint) to compare with the row.
-9. Where the control sensor is physically (rail, plate, other). Until confirmed it is shown as *Control-sensor temperature*, never as rail temperature.
+9. Where the control sensor is physically. Confirmed by the lab (2026-12-08): the MP-2444 thermistor in the copper
+   cold block. It is shown as *Copper cold-block temperature (TE MP-2444)* and never as rail temperature;
+   `t_rail_c` stays reserved for a verified rail measurement.
 
 ## Configuration (once the above is known)
 ```

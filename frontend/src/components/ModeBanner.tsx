@@ -65,9 +65,11 @@ function SourceStrip({ mode, source, transport }: { mode: Mode; source: SourceSt
         {source.mode === null && <Badge color="gray" variant="filled" size="sm">NO SOURCE</Badge>}
         {source.mode === 'SIMULATION' && <Badge color="yellow" variant="filled" size="sm">SIMULATION</Badge>}
         {source.mode === 'CSV_IMPORT' && <Badge color="blue" variant="filled" size="sm">IMPORTED DATA</Badge>}
+        {source.mode === 'LAB_CONTROLLER' && <Badge color="green" variant="filled" size="sm">LAB CONTROLLER</Badge>}
         <Text size="xs" c="dimmed">
           {source.mode === null && 'Configure a source in Instrument Setup'}
           {source.mode === 'SIMULATION' && 'Generated signals, no hardware'}
+          {source.mode === 'LAB_CONTROLLER' && 'Instrument readbacks from the desktop controller'}
           {source.mode === 'CSV_IMPORT' && (source.filename || 'CSV file')}
           {source.revision !== null && ` · revision ${source.revision}`}
         </Text>

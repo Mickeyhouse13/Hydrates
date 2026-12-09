@@ -24,6 +24,7 @@ import zipfile
 from datetime import datetime, timezone
 
 from .identity import current_actor
+from .channels import CHANNELS
 from .models import Experiment, ExperimentCreate, Mode
 
 
@@ -656,6 +657,7 @@ class Storage:
             replay_kind = "simulated" if kinds == {"simulated"} else "measured"
             meta_path.write_text(json.dumps({
                 "mode": frame.get("mode"), "kind": replay_kind,
+                "units": {k: CHANNELS[k].unit for k in vals if k in CHANNELS},
                 "provenance": "See telemetry_samples.jsonl for every sample's kind, quality, source and timestamp",
                 "format_version": 1
             }, indent=2) + "\n", encoding="utf-8")

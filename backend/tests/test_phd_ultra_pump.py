@@ -1,8 +1,7 @@
 """PHD ULTRA 4400 read-only adapter: fake serial device only, never hardware.
 
-The `status` reply layout used here is the ASSUMED one documented in adapters/phd_ultra_protocol.py
-(UNVERIFIED against the real pump). These tests pin the adapter's behaviour for that layout; they are not
-evidence of what the real pump sends.
+The `status` reply layout is the one in adapters/phd_ultra_protocol.py (user's guide plus an idle reply
+captured from the pump). Running replies are built from the guide, not captured.
 """
 from __future__ import annotations
 
@@ -21,8 +20,8 @@ from mh100_app.channels import CHANNELS
 from mh100_app.models import Quality
 
 
-def reply(rate, elapsed, vol, flags, prompt=":"):
-    return f"{rate} {elapsed} {vol} {flags}\r\n{prompt}".encode()
+def reply(rate, millis, vol, flags="I...I.", prompt=":"):
+    return f"\n{rate} {millis} {vol} {flags}\r\n{prompt}".encode()
 
 
 class FakeSerial:
@@ -69,21 +68,27 @@ def test_unit_conversions_are_exact():
     assert P.fl_to_ul(2.5e9) == pytest.approx(2.5)
 
 
-@pytest.mark.parametrize("flags,rate,state", [
-    (0, 0, P.PumpState.IDLE), (1, 1e7, P.PumpState.INFUSING), (1, -1e7, P.PumpState.WITHDRAWING),
-    (3, 1e7, P.PumpState.STALLED), (2, 0, P.PumpState.STALLED), (4, 0, P.PumpState.IDLE)])
-def test_state_flags(flags, rate, state):
-    assert P.decode_status(reply(rate, 12.5, 3e9, flags)).state == state
+def test_captured_idle_reply_from_the_pump():
+    s = P.decode_status(b"\n4166666666 0 0 i..TI.\r\n:")
+    assert s.state == P.PumpState.IDLE and s.rate_fl_s == 0 and s.volume_ul == 0 and s.elapsed_s == 0
+
+
+@pytest.mark.parametrize("flags,prompt,state", [
+    ("i...i.", ":", P.PumpState.IDLE), ("I...I.", ">", P.PumpState.INFUSING), ("W...W.", "<", P.PumpState.WITHDRAWING),
+    ("i.S.i.", "*", P.PumpState.STALLED), ("i...iT", "T*", P.PumpState.IDLE)])
+def test_state_flags(flags, prompt, state):
+    assert P.decode_status(reply(16666667, 12500, 3000000000, flags, prompt)).state == state
 
 
 def test_direction_is_preserved_and_address_prefix_accepted():
-    s = P.decode_status(b"00:-1.6666667e7 30 -5e8 1\r\n:")
+    s = P.decode_status(b"00:16666667 30000 500000000 W...W.\r\n<")
     assert s.rate_ul_min == pytest.approx(-1.0, rel=1e-6) and s.volume_ul == pytest.approx(-0.5)
     assert s.state == P.PumpState.WITHDRAWING and s.elapsed_s == 30
 
 
-@pytest.mark.parametrize("raw", [b"", b"1 2 3 1", b"1 2 3 1\r\n", b"1 2\r\n:", b"a b c d\r\n:", b"1 -2 3 1\r\n:",
-                                 b"1 2 3 1\r\nextra\r\n:", b"nan 2 3 1\r\n:", b"\xff\xfe\r\n:", b"x" * 400 + b":"])
+@pytest.mark.parametrize("raw", [b"", b"1 2 3 i...i.", b"1 2 3 i...i.\r\n", b"1 2\r\n:", b"a b c d\r\n:",
+                                 b"1 -2 3 i...i.\r\n:", b"1 2 3 1\r\n:", b"1 2 3 i...i.\r\nextra\r\n:",
+                                 b"\xff\xfe\r\n:", b"x" * 400 + b":"])
 def test_partial_or_malformed_replies_are_rejected(raw):
     with pytest.raises(P.ProtocolError):
         P.decode_status(raw)
@@ -92,7 +97,7 @@ def test_partial_or_malformed_replies_are_rejected(raw):
 # ---- adapter against a fake serial device ----------------------------------------------------------------
 @pytest.mark.asyncio
 async def test_valid_reply_populates_channels_with_receipt_time_and_source():
-    p, devs, _ = make([[reply(1.6666667e7, 12.5, 2.5e9, 1)]])
+    p, devs, _ = make([[reply(16666667, 12500, 2500000000)]])
     out = await p.read(5.0)
     assert out[CH_RATE].value == pytest.approx(1.0, rel=1e-6) and out[CH_VOLUME].value == pytest.approx(2.5)
     assert out[CH_STATE].value == 1.0 and out[CH_ELAPSED].value == 12.5 and out[CH_RECEIVED].value == 1_700_000_000.5
@@ -103,7 +108,7 @@ async def test_valid_reply_populates_channels_with_receipt_time_and_source():
 
 @pytest.mark.asyncio
 async def test_only_the_fixed_status_query_is_ever_written():
-    p, devs, clk = make([[reply(0, 0, 0, 0)] * 3])
+    p, devs, clk = make([[reply(0, 0, 0, "i...i.")] * 3])
     for _ in range(3):
         await p.read(1.0); clk.t += 1
     assert devs[0].written == [b"status\r"] * 3
@@ -111,7 +116,7 @@ async def test_only_the_fixed_status_query_is_ever_written():
 
 @pytest.mark.asyncio
 async def test_timeout_marks_stale_then_backs_off_then_recovers():
-    p, devs, clk = make([[reply(1e7, 1, 1e9, 1), b""], [b""], [reply(1e7, 9, 9e9, 1)]], backoff_initial_s=2.0)
+    p, devs, clk = make([[reply(10000000, 1000, 1000000000), b""], [b""], [reply(10000000, 9000, 9000000000)]], backoff_initial_s=2.0)
     assert (await p.read(0.0))[CH_RATE].quality == Quality.OK
     clk.t += 1
     out = await p.read(1.0)                                   # timeout -> stale, last value retained, flagged
@@ -126,7 +131,7 @@ async def test_timeout_marks_stale_then_backs_off_then_recovers():
 
 @pytest.mark.asyncio
 async def test_malformed_reply_reports_stale_not_a_guess():
-    p, _, _ = make([[reply("x", 1, 1, 1)]])
+    p, _, _ = make([[reply("x", 1, 1)]])
     out = await p.read(0.0)
     assert all(s.value is None and s.quality == Quality.MISSING for s in out.values())
     assert "malformed" in p.last_error
@@ -134,14 +139,14 @@ async def test_malformed_reply_reports_stale_not_a_guess():
 
 @pytest.mark.asyncio
 async def test_partial_reply_is_not_accepted():
-    p, _, _ = make([[b"1e7 4 5e9 1\r\n"]])                    # no prompt -> incomplete
+    p, _, _ = make([[b"10000000 4000 5000000000 I...I.\r\n"]])                    # no prompt -> incomplete
     out = await p.read(0.0)
     assert out[CH_RATE].value is None and "partial" in p.last_error
 
 
 @pytest.mark.asyncio
 async def test_disconnect_then_reconnect_reopens_the_port():
-    p, devs, clk = make([[reply(1e7, 1, 1e9, 1), OSError("device unplugged")], [reply(-1e7, 2, 0, 1)]], backoff_initial_s=1.0)
+    p, devs, clk = make([[reply(10000000, 1000, 1000000000), OSError("device unplugged")], [reply(10000000, 2000, 0, "W...W.")]], backoff_initial_s=1.0)
     await p.read(0.0); clk.t += 1
     out = await p.read(1.0)
     assert out[CH_RATE].quality == Quality.STALE and devs[0].closed and not p.connected
@@ -158,9 +163,9 @@ async def test_port_that_cannot_open_is_unavailable_not_an_exception():
 
 
 @pytest.mark.asyncio
-async def test_status_detail_flags_unverified_layout():
-    p, _, _ = make([[reply(0, 0, 0, 0)]])
-    assert "UNVERIFIED" in p.status(0.0).detail
+async def test_status_detail_says_running_values_are_uncompared():
+    p, _, _ = make([[reply(0, 0, 0, "i...i.")]])
+    assert "not yet compared" in p.status(0.0).detail
 
 
 # ---- configuration ----------------------------------------------------------------------------------------
@@ -177,7 +182,7 @@ async def test_pump_readings_reach_the_run_record(tmp_path):
     from mh100_app.models import Mode
     from mh100_app.telemetry import TelemetryBus
     from mh100_app.adapters.live import LiveRaman, LiveCamera
-    p, _, _ = make([[reply(1.6666667e7, 12.5, 2.5e9, 1)] * 20])
+    p, _, _ = make([[reply(16666667, 12500, 2500000000)] * 20])
     frames = []
     bus = TelemetryBus(p, LiveCamera(), LiveRaman(watch_dir=None), mode=Mode.LIVE, sample_interval_s=0.01)
     bus.record_sink = lambda eid, fd: frames.append(fd)

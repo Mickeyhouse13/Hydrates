@@ -52,9 +52,10 @@ export function BronkhorstCard({ frame }: { frame: TelemetryFrame | null }) {
         <Text fw={600} size="sm">Bronkhorst water mass flow · independent measurement</Text>
         <Badge color={BADGE[st]} variant={st === 'live' ? 'light' : 'filled'}>{st}</Badge>
       </Group>
-      <Field id="bronkhorst-flow" label="Measured water mass flow" value={fmt(s, 3)} unit="instrument units (unconfirmed)" />
+      <Field id="bronkhorst-flow" label="Measured water mass flow" value={fmt(s, 3)} unit="g/h" />
       <Text size="xs" c="dimmed" mt="xs">
-        Recorded separately from the Harvard pump-reported rate. Unavailable until a Bronkhorst meter on the water line and its interface are confirmed.
+        Recorded separately from the Harvard pump-reported rate.
+        {st === 'unavailable' && ' Unavailable until a Bronkhorst meter on the water line is connected and reporting g/h.'}
       </Text>
     </Card>
   );
