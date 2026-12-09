@@ -7,6 +7,8 @@ import { useAuth } from '../../hooks/auth';
 import { get } from '../../utils/api';
 import { fmtTs } from '../portal/format';
 import { SpectrumView } from './SpectrumView';
+import { PeakSummary } from './RamanPeakTracking';
+import type { Peaks } from './peakMetrics';
 
 export const LABSPEC_POLL_MS = 2000;
 const BASE = import.meta.env.VITE_API_URL || '';
@@ -22,7 +24,7 @@ export interface LabSpecStatus {
   events: WatchEvent[]; saving_to: { run_id: string; name: string | null; status: string } | null;
   source?: 'labspec_settings' | 'operator' | null; ls6_files?: { count: number; latest_name: string } | null;
 }
-interface Latest extends LatestSummary { x: number[]; y: number[] }
+interface Latest extends LatestSummary { x: number[]; y: number[]; peaks?: Peaks }
 
 const BADGE: Record<string, { color: string; text: (s: LabSpecStatus) => string }> = {
   watching: { color: 'green', text: () => 'Connected: watching the auto-save folder' },
@@ -159,6 +161,7 @@ export function LabSpecLive({ onNewSaved }: { onNewSaved?: () => void }) {
             </Badge>
           </Group>
           <SpectrumView raw={{ x: latest.x, y: latest.y }} view="raw" markers={[]} showReference={false} />
+          <PeakSummary peaks={latest.peaks} />
           <Text size="xs" c="dimmed" data-testid="labspec-latest-facts">
             {latest.name} · written {fmtTs(latest.file_written_utc)} · {latest.n_points} points
             {latest.layout === 'array' ? ` · scan of ${latest.n_spectra} spectra, showing the last (position ${latest.position}, unit not stated)` : ''}

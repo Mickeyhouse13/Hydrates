@@ -38,6 +38,7 @@ from .run_control import router as run_control_router
 from .portal_api import router as portal_router
 from .evidence_api import router as evidence_router
 from . import labspec_watch
+from . import raman_peaks
 from .reactor_map_api import router as reactor_map_router
 from .kinetics_runs_api import router as kinetics_runs_router
 from .figure_runs_api import router as figure_runs_router
@@ -233,6 +234,7 @@ app.include_router(run_control_router)
 app.include_router(portal_router)
 app.include_router(evidence_router)
 app.include_router(labspec_watch.router)
+app.include_router(raman_peaks.router)
 app.include_router(reactor_map_router)
 app.include_router(kinetics_runs_router)
 app.include_router(figure_runs_router)
