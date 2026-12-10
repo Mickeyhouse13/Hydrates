@@ -92,6 +92,14 @@ def test_auto_prepurges_holds_through_cold_and_ends_after_surfaces_clear_room_de
     assert steps[17]["expect"]["valve"] == 0
 
 
+def test_end_of_warmup_purge_has_hysteresis():
+    steps = _vector("warmup_end_has_hysteresis")
+    assert steps[15]["expect"]["phase"] == "DONE" and steps[15]["expect"]["valve"] == 0
+    # 11.3 C is below the 11.55 C that ended the purge but inside the 0.5 K band: the valve stays closed
+    assert all(steps[t]["expect"]["valve"] == 0 and steps[t]["expect"]["phase"] == "DONE" for t in (16, 17, 18))
+    assert steps[19]["expect"]["valve"] == 1 and steps[19]["expect"]["phase"] == "COLD"
+
+
 def test_without_room_dew_point_the_operator_ends_the_warmup_purge():
     steps = _vector("auto_without_room_needs_operator_end")
     assert steps[10]["cmd_ok"] is False                   # still cold: refused

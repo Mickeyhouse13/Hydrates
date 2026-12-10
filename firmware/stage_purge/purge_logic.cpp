@@ -313,7 +313,11 @@ void PurgeLogic::step(uint32_t now_ms, const Reading surfaces[3], const Reading 
       }
     }
     if (phase == PH_DONE) {
-      if (cold) {
+      // Hysteresis: reopen only when a surface falls margin_hyst_k below the threshold that closed the valve.
+      bool recold = probe_fault;
+      for (int i = 0; i < fitted; i++)
+        if (surfaces[i].ok() && surfaces[i].value < clear_at - cfg[C_MARGIN_HYST]) recold = true;
+      if (recold) {
         event(now_ms, "recooled", probe_fault ? "probe fault" : "a surface is cold again");
         clear_set_ = false;
         set_phase(PH_COLD, now_ms);

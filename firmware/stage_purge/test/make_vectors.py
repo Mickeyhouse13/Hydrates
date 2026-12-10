@@ -105,6 +105,15 @@ def scenarios() -> list[dict]:
                     *seconds(16, 18, block=21.0, air=(21.0, 3.0), room=(22.0, 45.0), flow=0.0),
                     *seconds(18, 21, block=21.0, air=(21.0, 3.0), room=(22.0, 45.0), flow=0.0, fail=("s1",)),
                     *seconds(21, 23, block=21.0, air=(21.0, 3.0), room=(22.0, 45.0), flow=0.8, fail=("s1",))]})
+    # Room dew point at 22 C / 45 % is 9.55 C, so the warm-up purge ends above 11.55 C (clear margin 2 K) and the valve
+    # reopens only below 11.05 C (hysteresis 0.5 K): 11.3 C keeps it closed, 10.5 C reopens it.
+    out.append({"name": "warmup_end_has_hysteresis", "commissioned": True, "config": {**fast, "room_fitted": 1}, "steps": [
+        *seconds(0, 2, {0: "ACK", 1: "MODE AUTO"}, room=(22.0, 45.0), flow=0.8),
+        *seconds(2, 9, room=(22.0, 45.0), flow=0.8),
+        *seconds(9, 11, block=-5.0, air=(15.0, 3.0), room=(22.0, 45.0), flow=0.8),
+        *seconds(11, 16, block=12.0, air=(18.0, 3.0), room=(22.0, 45.0), flow=0.8),
+        *seconds(16, 19, block=11.3, air=(18.0, 3.0), room=(22.0, 45.0), flow=0.0),
+        *seconds(19, 21, block=10.5, air=(18.0, 3.0), room=(22.0, 45.0), flow=0.8)]})
     out.append({"name": "no_flow_and_flow_when_closed", "config": fast, "steps": [
         *seconds(0, 2, {0: "ACK", 1: "MODE MANUAL"}, flow=0.0),
         *seconds(2, 7, flow=0.0),

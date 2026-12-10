@@ -313,7 +313,9 @@ class PurgeLogic:
                     self._clear_since = None
                     self._set_phase("COLD", now_ms)
             if self.phase == "DONE":
-                if cold:
+                # Hysteresis: the valve closed once every surface cleared clear_at; it reopens only when one falls
+                # margin_hyst_k below that, so a reading hovering at the threshold cannot cycle the valve.
+                if probe_fault or any(v < clear_at - cfg["margin_hyst_k"] for v in surface_values):
                     self.event(now_ms, "recooled", "probe fault" if probe_fault else "a surface is cold again")
                     self._clear_since = None
                     self._set_phase("COLD", now_ms)
