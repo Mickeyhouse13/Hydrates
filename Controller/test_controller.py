@@ -283,8 +283,10 @@ class Gui(unittest.TestCase):
             self.assertTrue(rows[-1][column])
             self.assertRegex(rows[-1]["time"], r"[+-]\d\d:\d\d$")  # time zone included
             # every reading carries the shared host clock and its own number, so none is mistaken for another
-            self.assertGreater(float(rows[-1]["host_qpc_s"]), float(rows[0]["host_qpc_s"]))
-            self.assertEqual([int(r["read_seq"]) for r in rows[-2:]], [len(rows) - 1, len(rows)])
+            # (a page connected only briefly may have written a single row)
+            qpc = [float(r["host_qpc_s"]) for r in rows]
+            self.assertTrue(all(b > a for a, b in zip(qpc, qpc[1:])), name)
+            self.assertEqual([int(r["read_seq"]) for r in rows], list(range(1, len(rows) + 1)))
 
 
 class CommandOutcomes(unittest.TestCase):
