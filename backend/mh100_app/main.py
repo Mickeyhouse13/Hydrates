@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .spa import SPAStaticFiles
 from fastapi.responses import JSONResponse
 
-from . import __version__
+from . import __version__, data_home
 from .api import configure, router
 from .models import Mode
 from .kinetics_api import router as kinetics_router
@@ -59,7 +59,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 
 MODE = Mode(os.environ.get("MH100_MODE", "SIMULATION"))
 REPLAY_DIR = os.environ.get("MH100_REPLAY_DIR", "")
-DATA_DIR = os.environ.get("MH100_DATA_DIR", "mh100_data")
+DATA_DIR = data_home.data_dir()  # lab_data at the repository root unless MH100_DATA_DIR says otherwise
 SAMPLE_INTERVAL = float(os.environ.get("MH100_SAMPLE_INTERVAL", "0.5"))
 PORT = int(os.environ.get("MH100_PORT", "8100"))
 # Folder LabSpec 6 is configured to auto-export .txt spectra into (docs/integration_architecture.md Sec.1).
@@ -252,6 +252,7 @@ if _frontend.exists():
 
 @app.on_event("startup")
 async def startup():
+    data_home.claim(DATA_DIR)  # one app per data folder
     storage = Storage(DATA_DIR)
     bus = _make_bus()
     configure(bus, storage)

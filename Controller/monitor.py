@@ -8,6 +8,7 @@ import contextlib
 import ctypes
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -18,6 +19,11 @@ from pathlib import Path
 from tkinter import ttk
 
 REPO = Path(__file__).resolve().parent.parent
+LAB_DATA = REPO / "lab_data"  # the one lab record; the web app's own default (mh100_app.data_home)
+FRONTEND = REPO / "frontend"
+# What the dashboard is built from: a newer one of these means the built pages are out of date.
+BUILD_INPUTS = ("index.html", "package.json", "package-lock.json", "vite.config.ts", "tsconfig.json",
+                "tsconfig.app.json", "tsconfig.node.json")
 TITLE = "MH-100"  # start of the web page's title
 EDGE_PATHS = [Path(os.environ.get(v, "")) / r"Microsoft\Edge\Application\msedge.exe"
               for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
@@ -80,6 +86,22 @@ def server_env(feed_dir: Path, data_dir: Path) -> dict[str, str]:
     return env
 
 
+def dashboard_is_current(frontend: Path = FRONTEND) -> bool:
+    """True when the built pages are newer than every file they are built from."""
+    index = frontend / "dist" / "index.html"
+    if not index.is_file():
+        return False
+    built = index.stat().st_mtime
+    inputs = [frontend / name for name in BUILD_INPUTS]
+    inputs += [p for folder in ("src", "public") for p in (frontend / folder).rglob("*")]
+    return all(p.stat().st_mtime <= built for p in inputs if p.is_file())
+
+
+def npm() -> str | None:
+    fallback = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "nodejs" / "npm.cmd"
+    return shutil.which("npm.cmd") or (str(fallback) if fallback.is_file() else None)
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -116,8 +138,9 @@ class MonitorTab(ttk.Frame):
         self.on_request, self.path = on_request, "/"
         self.feed_dir, self.data_dir, self.work_dir = feed_dir, data_dir, work_dir
         self._request_seq = self._read_request().get("seq")
-        self.job = self.server = self.browser = self.hwnd = self._timer = None
+        self.job = self.server = self.browser = self.hwnd = self._timer = self.builder = None
         self.url = ""
+        self.build_note = ""  # shown above the dashboard when its pages could not be brought up to date
         self.message = tk.StringVar()
         self.notice = ttk.Label(self, textvariable=self.message, padding=6)
         self.view = tk.Frame(self, background="white")
@@ -157,12 +180,37 @@ class MonitorTab(ttk.Frame):
         edge = next((p for p in EDGE_PATHS if p.is_file()), None)
         if edge is None:
             return self.message.set("Microsoft Edge was not found.")
-        if not (REPO / "frontend" / "dist" / "index.html").is_file():
-            return self.message.set("Dashboard not built: run `npm run build` in the frontend folder.")
         self.work_dir.mkdir(parents=True, exist_ok=True)
+        self.job = new_job()
+        if not dashboard_is_current():
+            command = npm()
+            if command:
+                self.message.set("Updating the dashboard to the current version\u2026")
+                # npm runs `node`, which the desktop icon's environment may not have on its PATH
+                env = {**os.environ, "PATH": str(Path(command).parent) + os.pathsep + os.environ.get("PATH", "")}
+                with open(self.work_dir / "build.log", "w") as log:
+                    self.builder = self._spawn([command, "run", "build"], cwd=str(FRONTEND), stdout=log, stderr=log,
+                                               env=env, creationflags=subprocess.CREATE_NO_WINDOW)
+                self._timer = self.after(500, self._await_build, edge, 1200)
+                return
+            self.build_note = "The dashboard may be out of date: Node.js was not found to rebuild it."
+        self._start_server(edge)
+
+    def _await_build(self, edge: Path, tries: int) -> None:
+        self._timer = None
+        if self.builder.poll() is None and tries:
+            self._timer = self.after(500, self._await_build, edge, tries - 1)
+            return
+        if self.builder.poll() != 0 or not dashboard_is_current():
+            self.build_note = f"The dashboard may be out of date: rebuilding it failed. See {self.work_dir / 'build.log'}"
+        self.builder = None
+        self._start_server(edge)
+
+    def _start_server(self, edge: Path) -> None:
+        if not (FRONTEND / "dist" / "index.html").is_file():
+            return self.message.set(f"The dashboard is not built and could not be built. See {self.work_dir / 'build.log'}")
         port = free_port()
         self.url = f"http://127.0.0.1:{port}"
-        self.job = new_job()
         with open(self.work_dir / "monitor.log", "w") as log:
             self.server = self._spawn(
                 [str(Path(sys.executable).with_name("python.exe")), "-m", "uvicorn", "mh100_app.main:app",
@@ -215,7 +263,7 @@ class MonitorTab(ttk.Frame):
         user32.SetWindowLongW(hwnd, -16, ctypes.c_long(style).value)
         user32.SetParent(hwnd, self.view.winfo_id())
         self.hwnd = hwnd
-        self.message.set("")
+        self.message.set(self.build_note)
         self._fit()
         self.after(500, self._fit)  # Edge lays out its title bar after the move
 
@@ -247,4 +295,4 @@ class MonitorTab(ttk.Frame):
             kernel32.CloseHandle(self.job)  # ends the web app and Edge
         if self.server:
             self.server.wait(5)
-        self.job = self.server = self.browser = self.hwnd = self._timer = None
+        self.job = self.server = self.browser = self.hwnd = self._timer = self.builder = None

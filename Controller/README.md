@@ -32,10 +32,20 @@ Staying connected:
 | `monitor.py` | shows the MH-100 pages inside the window |
 | `start_webapp.ps1` | runs the same web app without the controller window |
 
-MH-100 pages: build `frontend/` once (`npm run build`). Sidebar entries outside **Control** start the web app,
-show it with Microsoft Edge and end both when the window closes. The web app never opens a serial port; it reads
-the feeds, records runs from them (source **Lab Controller**) and exports them from the Experimental Portal.
-Port numbers are found from each device's USB id and can be changed on its page.
+MH-100 pages: the Lab Controller is the one place to monitor, record, review and export. Sidebar entries
+outside **Control** start the web app, show it with Microsoft Edge inside the window and end both when the
+window closes; no separate browser is needed. Before starting it, the controller checks that the built pages
+are newer than `frontend/` and rebuilds them if not (`logs/monitor/build.log`); if that fails, a note above the
+pages says they may be out of date. The web app never opens a serial port; it reads the feeds, records runs from
+them (source **Lab Controller**) and exports them from the Experimental Portal. Port numbers are found from each
+device's USB id and can be changed on its page.
+
+The lab record: every run, note, spectrum, image and analysis is kept in `lab_data/` at the repository root. It
+is also the web app's own default, and only one app may have it open at a time (two would record the same
+runs and LabSpec files twice), so `start_webapp.ps1` refuses to start while the controller is open. `--sim`
+records into `logs/monitor-data-sim/` instead, so simulated runs never enter the lab record. Older folders can
+be added to it with `python -m mh100_app.merge_data` (from `backend/`): nothing is overwritten, clashing ids get
+new ones, and `lab_data/MERGE_REPORT.json` lists every decision.
 
 Running a driver file directly prints one read-only snapshot.
 
