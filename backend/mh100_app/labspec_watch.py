@@ -369,7 +369,7 @@ def _handle_image(path: pathlib.Path, mtime: float, raw: bytes, sha: str, ctx: d
     except ImportError_ as e:
         _event("skipped", f"{path.name}: {e.message}", file=str(path), code=e.code)
         return "skipped"
-    saved = None
+    saved, reason = None, None if ctx is not None else "no_run"
     if ctx is not None:
         eid_ = _save_image(ctx, raw, png, facts, path, mtime, sha)
         saved = {"run_id": ctx["run_id"], "run_name": ctx.get("name"), "evidence_id": eid_}
@@ -379,6 +379,7 @@ def _handle_image(path: pathlib.Path, mtime: float, raw: bytes, sha: str, ctx: d
     _counter += 1
     _state["latest_image"] = {"id": _counter, "name": path.name, "file": str(path), "base_name": path.stem,
                               "file_written_utc": datetime.fromtimestamp(mtime, timezone.utc).isoformat(), "saved": saved,
+                              "detected_utc": _now_iso(), "not_saved_reason": reason,
                               "width_px": facts["width_px"], "height_px": facts["height_px"], "um_per_px": facts["um_per_px"],
                               "png": png if png is not None else raw, "media": "image/png" if png is not None or path.suffix.lower() == ".png" else "image/jpeg"}
     return "saved" if saved else "shown"
@@ -401,10 +402,12 @@ def _handle(path: pathlib.Path, mtime: float, size: int, cfg: dict, ctx: dict | 
         _event("skipped", f"{path.name}: only {parsed['n_points']} points, so not a Raman spectrum (map profiles and similar exports are skipped).",
                file=str(path), code="not_a_spectrum")
         return "skipped"
-    saved = None
+    saved, reason = None, None
     if ctx is None:
+        reason = "no_run"
         _event("shown", f"{path.name}: shown live, not saved (no run is recording).", file=str(path))
     elif not cfg["units_cm1_confirmed"]:
+        reason = "units_not_confirmed"
         _event("shown", f"{path.name}: shown live, not saved (confirm the folder's units first).", file=str(path))
     else:
         ids = _save_to_run(ctx, raw, parsed, path, mtime, sha, cfg["units_basis"])
@@ -418,7 +421,7 @@ def _handle(path: pathlib.Path, mtime: float, size: int, cfg: dict, ctx: dict | 
                         "position": last["position"], "position_unit": parsed.get("position_unit"), "position_axis": parsed.get("position_axis"),
                         "format": parsed["format"], "base_name": path.stem,
                         "acquired_utc": datetime.fromtimestamp(last["acquired_unix_s"], timezone.utc).isoformat() if last.get("acquired_unix_s") else None,
-                        "x": parsed["x"], "y": last["y"], "saved": saved, "sha256": sha}
+                        "x": parsed["x"], "y": last["y"], "saved": saved, "not_saved_reason": reason, "sha256": sha}
     return "saved" if saved else "shown"
 
 
@@ -505,6 +508,18 @@ def _latest_summary() -> dict | None:
     return None if lt is None else {k: v for k, v in lt.items() if k not in ("x", "y", "peaks")}
 
 
+def _received_summary() -> dict | None:
+    """The newest file the watcher read, spectrum or image (both count up the same id), and whether it went to a run."""
+    items = [(k, v) for k, v in (("spectrum", _state["latest"]), ("image", _state["latest_image"])) if v is not None]
+    if not items:
+        return None
+    kind, it = max(items, key=lambda kv: kv[1]["id"])
+    saved = it.get("saved")
+    return {"kind": kind, "id": it["id"], "name": it["name"], "file_written_utc": it["file_written_utc"], "detected_utc": it.get("detected_utc"),
+            "attached_to": {"run_id": saved["run_id"], "run_name": saved.get("run_name")} if saved else None,
+            "not_saved_reason": None if saved else it.get("not_saved_reason")}
+
+
 def _latest_image_summary() -> dict | None:
     li = _state["latest_image"]
     return None if li is None else {k: v for k, v in li.items() if k != "png"}
@@ -520,7 +535,11 @@ async def status():
             "saving_to": {"run_id": ctx["run_id"], "name": ctx.get("name"), "status": ctx.get("status")} if ctx else None,
             "source": cfg["source"] if cfg["folder"] else None,
             # the format LabSpec is actually saving in, from the newest file read (the settings file is only written when LabSpec closes)
-            "format_seen": _state["format_seen"], "latest_image": _latest_image_summary()}
+            "format_seen": _state["format_seen"], "latest_image": _latest_image_summary(),
+            # newest file of either kind, and files seen but not read yet because LabSpec may still be writing them
+            "latest_received": _received_summary(),
+            "pending_files": [{"name": pathlib.Path(k).name, "file_written_utc": datetime.fromtimestamp(m, timezone.utc).isoformat()}
+                              for k, (m, _s) in sorted(_pending.items(), key=lambda kv: kv[1][0])]}
 
 
 @router.get("/latest-image")

@@ -156,8 +156,11 @@ async def lab_instruments():
     return {"bridged": bool(folder), "instruments": instrument_descriptions(folder) if folder else {}}
 
 
-def _series(frames: list[tuple[float, dict]], channels: list[str], max_points: int) -> dict:
-    """Chart points for the monitor pages. A reading that is not OK is a gap, and a gap survives thinning."""
+def _series(frames: list[tuple[float, dict]], channels: list[str], max_points: int, times: tuple[str, ...] = ()) -> dict:
+    """Chart points for the monitor pages. A reading that is not OK is a gap, and a gap survives thinning.
+
+    times: channels whose collection time (when the instrument was read, not when the frame was taken) each point
+    carries in "c", for a cursor that says when each reading was sampled. Only valid readings have one."""
     latest, last_valid = {}, {}
     rows = []
     for wall, values in frames:
@@ -167,6 +170,8 @@ def _series(frames: list[tuple[float, dict]], channels: list[str], max_points: i
             ok = s.get("quality") == "ok" and s.get("value") is not None
             row[ch] = s.get("value") if ok else None
             collected = s.get("source_unix_s", s.get("collected_unix_s"))
+            if ch in times:
+                row[f"@{ch}"] = collected if ok else None
             latest[ch] = {"value": s.get("value"), "quality": s.get("quality", "missing"), "collected_unix_s": collected}
             if ok:
                 last_valid[ch] = {"value": s.get("value"), "collected_unix_s": collected}
@@ -175,21 +180,33 @@ def _series(frames: list[tuple[float, dict]], channels: list[str], max_points: i
     points = []
     for start in range(0, len(rows), size):
         bucket = rows[start:start + size]
-        points.append({"t": bucket[-1][0], "v": {
-            ch: None if any(r[ch] is None for _, r in bucket) else bucket[-1][1][ch] for ch in channels}})
+        v = {ch: None if any(r[ch] is None for _, r in bucket) else bucket[-1][1][ch] for ch in channels}
+        point = {"t": bucket[-1][0], "v": v}
+        if times:
+            point["c"] = {ch: bucket[-1][1].get(f"@{ch}") if v.get(ch) is not None else None for ch in times}
+        points.append(point)
     return {"points": points, "latest": latest, "last_valid": last_valid}
 
 
 @router.get("/api/lab/history")
 async def lab_history(seconds: float = Query(900, gt=0, le=18000), run: str | None = None,
-                      max_points: int = Query(600, ge=50, le=2000)):
+                      max_points: int = Query(600, ge=50, le=2000), times: str | None = None):
     """The Lab Controller channels over the last `seconds`, or over one saved run."""
     assert _bus is not None
     channels = [ch for ids in FEED_CHANNELS.values() for ch in ids]
     now = time.time()
+    recorded = None
     if run:
-        from . import portal_api
+        from . import portal_api, run_control
         exp, ctx = portal_api._resolve(run)
+        if ctx is not None:
+            # What recorded this run, as captured when it was created: never the instruments connected now.
+            snap = ctx.get("source_snapshot") or {}
+            recorded = {"run_id": ctx["run_id"], "source_mode": ctx.get("source_mode"),
+                        "source_label": run_control.SOURCE_LABELS.get(ctx.get("source_mode"), ctx.get("source_mode")),
+                        "captured_utc": ctx.get("created_utc"),
+                        "instruments": {name: {k: v for k, v in (info or {}).items() if k not in ("connected", "stale", "last_update_unix_s")}
+                                        for name, info in (snap.get("instruments") or {}).items()} if snap.get("instruments") else None}
         saved = portal_api._telemetry(exp, ctx) if exp is not None else {"samples": []}
         start = portal_api._parse_ms((ctx or {}).get("started_utc")) or 0
         frames = [(start / 1000 + (s.get("t_run_s") or 0), {
@@ -199,7 +216,7 @@ async def lab_history(seconds: float = Query(900, gt=0, le=18000), run: str | No
     else:
         frames = [(f["sampled_wall_unix_s"], f["values"]) for f in _bus.ring.all()
                   if f.get("sampled_wall_unix_s", 0) >= now - seconds]
-    return {"now": now, "run": run, **_series(frames, channels, max_points)}
+    return {"now": now, "run": run, **({"recorded": recorded} if run else {}), **_series(frames, channels, max_points, tuple(c for c in (times or "").split(",") if c in channels))}
 
 
 @router.get("/api/lab/ui")

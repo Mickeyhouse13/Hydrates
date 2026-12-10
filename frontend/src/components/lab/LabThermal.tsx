@@ -6,13 +6,13 @@ import { COLD_BLOCK_LABEL, COLD_BLOCK_SHORT } from '../../constants/channels';
 import type { LabRun } from '../../types/runControl';
 import { clock, readout, series, useLabData, useLabWindow } from './data';
 import { LabChart } from './LabChart';
-import { DeviceCard, LinkedMoment, PageHead, Stat } from './parts';
+import { DeviceCard, LinkedMoment, PageHead, RecordedBy, Stat } from './parts';
 
 const temp = (v: number | null) => (v === null ? '—' : v.toFixed(2).replace('-', '−'));
 
 export function LabThermal({ run }: { run: LabRun | null }) {
   const [seconds, setSeconds] = useLabWindow();
-  const { history, instruments, savedId, offline, finishedId, showView, at } = useLabData(seconds, run);
+  const { history, instruments, savedId, offline, finishedId, showView, at, recorded } = useLabData(seconds, run);
   const nav = useNavigate();
   const control = readout(history, 'te_control_temp_c', offline);
   const setpoint = readout(history, 'te_setpoint_c', offline);
@@ -20,7 +20,8 @@ export function LabThermal({ run }: { run: LabRun | null }) {
   const output = readout(history, 'te_output_on', offline);
 
   const te = instruments?.temperature;
-  const alarms = te?.details?.Alarms && te.details.Alarms !== 'none' ? te.details.Alarms : null;
+  // In a saved run the instrument is the one captured with the run; its alarm text then is history, so only live shows it.
+  const alarms = !savedId && te?.details?.Alarms && te.details.Alarms !== 'none' ? te.details.Alarms : null;
   const outputText = output.value === null ? '—' : output.value ? 'On' : 'Off';
   const times = history?.points.map((p) => p.t) ?? [];
   const to = history?.now ?? 0;
@@ -30,6 +31,7 @@ export function LabThermal({ run }: { run: LabRun | null }) {
     <Stack gap="md" data-testid="lab-thermal">
       <PageHead title="Thermal & Pressure" subtitle="Temperature, setpoint, alarms and reactor pressure on the run time axis." action="Temperature Controller" page="temperature"
         seconds={seconds} onSeconds={setSeconds} savedId={savedId} offline={offline} finishedId={finishedId} showView={showView} />
+      <RecordedBy recorded={recorded} savedId={savedId} />
       <LinkedMoment at={at} from={from} to={to} />
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Stat id="lab-control-temp" label={COLD_BLOCK_LABEL} value={temp(control.value)} unit="°C" note={control.note ?? ['TC-36-25', te?.port].filter(Boolean).join(' · ')} />
@@ -48,7 +50,7 @@ export function LabThermal({ run }: { run: LabRun | null }) {
           </Card>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 4 }}>
-          <DeviceCard title="TE Technology TC-36-25" instrument={te} stale={setpoint.state !== 'ok'} linkText="Open Temperature Controller" page="temperature"
+          <DeviceCard title="TE Technology TC-36-25" instrument={te} stale={setpoint.state !== 'ok'} linkText="Open Temperature Controller" page="temperature" recorded={!!savedId}
             rows={[['Output state', outputText], ['Setpoint source', te?.details?.['Setpoint source'] ?? '—'], ['Control type', te?.details?.['Control type'] ?? '—'], ['Last valid sample', clock(control.collected)]]}>
             {alarms && (
               <Alert color="yellow" variant="light" mb="sm" title={alarms.charAt(0).toUpperCase() + alarms.slice(1)} data-testid="lab-alarm">

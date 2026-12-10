@@ -23,6 +23,7 @@ import type { SourceData } from '../hooks/useSourceData';
 import type { LabRun, RunEvent } from '../types/runControl';
 import type { EvidenceKey, GasInfo, Mode, ProtocolTemplateMeta, StepRecordDTO, TelemetryFrame } from '../types';
 import { ProtocolExplorer } from './ProtocolExplorer';
+import { ChannelReadiness } from '../components/run/ChannelReadiness';
 
 interface Props {
   ctx: RunContext;
@@ -111,6 +112,7 @@ export function RunControl({ ctx, source, mode, frames }: Props) {
 function RunBody({ ctx, source, mode }: { ctx: RunContext; source: SourceData; mode: Mode }) {
   const { run } = ctx;
   const [creating, setCreating] = useState(false);
+  const [setupTemplate, setSetupTemplate] = useState('B');                 // the template picked in the setup form
   const showSetup = !run || creating;
   return (
     <Stack gap="md">
@@ -119,14 +121,14 @@ function RunBody({ ctx, source, mode }: { ctx: RunContext; source: SourceData; m
         <Grid.Col span={{ base: 12, lg: 7 }}>
           <Stack gap="md">
             {showSetup
-              ? <SetupCard ctx={ctx} source={source} mode={mode} onCreated={() => setCreating(false)} onCancel={run ? () => setCreating(false) : undefined} />
+              ? <SetupCard ctx={ctx} source={source} mode={mode} onCreated={() => setCreating(false)} onCancel={run ? () => setCreating(false) : undefined} onTemplate={setSetupTemplate} />
               : run && <RunSummaryCard run={run} />}
             <StepsCard ctx={ctx} showSetup={showSetup} />
           </Stack>
         </Grid.Col>
         <Grid.Col span={{ base: 12, lg: 5 }}>
           <Stack gap="md">
-            <ReadinessCard run={showSetup ? null : run} source={source} />
+            <ReadinessCard run={showSetup ? null : run} source={source} setupTemplate={setupTemplate} />
             {run && !showSetup && <ChecklistAndControls ctx={ctx} run={run} />}
             {run && !showSetup && <CurrentStepCard ctx={ctx} run={run} />}
           </Stack>
@@ -229,7 +231,7 @@ function SourceSummary({ source }: { source: SourceData }) {
   );
 }
 
-function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext; source: SourceData; mode: Mode; onCreated: () => void; onCancel?: () => void }) {
+function SetupCard({ ctx, source, mode, onCreated, onCancel, onTemplate }: { ctx: RunContext; source: SourceData; mode: Mode; onCreated: () => void; onCancel?: () => void; onTemplate?: (id: string) => void }) {
   const { canWrite } = useAuth();
   const [templates, setTemplates] = useState<ProtocolTemplateMeta[]>([]);
   const [templateId, setTemplateId] = useState<string>('B');
@@ -285,7 +287,7 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
     setPreview(null);
     const info = gasInfo.find((x) => x.gas === g);
     setPressure(info?.default_pressure_bar ?? (g === 'CO2' ? 26.5 : 50));
-    if (g === 'CO2' && templateId === 'A') setTemplateId('B');
+    if (g === 'CO2' && templateId === 'A') { setTemplateId('B'); onTemplate?.('B'); }
   };
 
   const missing: string[] = [];
@@ -318,7 +320,7 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel }: { ctx: RunContext
         <Select label="Protocol template" data={templates.map((t) => ({
           value: t.id, label: t.available === false ? `${t.id} — not for ${gasLabel}` : `${t.id} — ${t.name}`, disabled: t.available === false,
         }))}
-          value={templateId} onChange={(v) => v && setTemplateId(v)} allowDeselect={false} />
+          value={templateId} onChange={(v) => { if (v) { setTemplateId(v); onTemplate?.(v); } }} allowDeselect={false} />
         {tpl && tpl.available === false && <Alert color="yellow" variant="light" p="xs"><Text size="xs">{tpl.reason}</Text></Alert>}
         {tpl && tpl.available !== false && (
           <Alert color={tpl.historical_reference ? 'yellow' : 'blue'} variant="light" p="xs">
@@ -399,10 +401,15 @@ function StepsCard({ ctx, showSetup }: { ctx: RunContext; showSetup: boolean }) 
   );
 }
 
-function ReadinessCard({ run, source }: { run: LabRun | null; source: SourceData }) {
+function ReadinessCard({ run, source, setupTemplate }: { run: LabRun | null; source: SourceData; setupTemplate: string }) {
+  // Channel readiness before recording: while setting a run up, or for a run created but not started yet.
+  const before = !run ? { template: setupTemplate, mode: source.active?.mode ?? null } : run.status === 'not_started' ? { template: run.template.id, mode: run.source.mode } : null;
   return (
     <Card withBorder aria-labelledby="h-ready">
       <Title order={4} id="h-ready" mb="xs">Source readiness</Title>
+      {before?.mode === 'LAB_CONTROLLER' && (
+        <div style={{ marginBottom: 8 }}><ChannelReadiness templateId={before.template} sourceMode={before.mode} /></div>
+      )}
       {!run ? (
         source.active ? (
           <Group gap="xs" data-testid="readiness-ok">

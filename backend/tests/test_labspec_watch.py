@@ -120,6 +120,8 @@ async def test_old_files_are_ignored_and_new_ones_are_shown_without_a_run(client
     scan_twice()
     s = (await client.get("/api/labspec/status")).json()
     assert s["latest"]["name"] == "new.txt" and s["latest"]["saved"] is None and s["saving_to"] is None
+    rec = s["latest_received"]
+    assert rec["kind"] == "spectrum" and rec["name"] == "new.txt" and rec["attached_to"] is None and rec["not_saved_reason"] == "no_run"
     assert any("not saved (no run is recording)" in e["text"] for e in s["events"])
     assert not any(e.get("file") == str(old) for e in s["events"])
     latest = (await client.get("/api/labspec/latest")).json()["latest"]
@@ -133,6 +135,8 @@ async def test_a_file_still_being_written_is_not_read_yet(client, watch):
     write(watch, "fresh.txt", single_txt(), age_s=0)
     lw.scan_once()
     assert lw._state["latest"] is None
+    s = (await client.get("/api/labspec/status")).json()
+    assert [p["name"] for p in s["pending_files"]] == ["fresh.txt"] and s["latest_received"] is None   # seen, not read yet
 
 
 @pytest.mark.asyncio
@@ -146,6 +150,8 @@ async def test_scan_saves_every_spectrum_to_the_recording_run_once(client, stora
     st = (await client.get("/api/labspec/status")).json()
     assert st["saving_to"]["run_id"] == rid
     assert st["latest"]["saved"]["run_id"] == rid and len(st["latest"]["saved"]["evidence_ids"]) == 3
+    assert st["latest_received"]["attached_to"]["run_id"] == rid and st["latest_received"]["not_saved_reason"] is None
+    assert st["pending_files"] == []
     ev = (await client.get(f"/api/portal/runs/{rid}/evidence")).json()["evidence"]
     spectra = [e for e in ev if e["kind"] == "raman"]
     assert len(spectra) == 3 and all(e["origin"] == "import" and e["run_id"] == rid for e in spectra)

@@ -9,6 +9,7 @@ import pathlib
 import sys
 import time
 import zipfile
+from datetime import datetime
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -122,6 +123,10 @@ async def test_a_lab_controller_run_is_recorded_reopened_and_exported(tmp_path, 
             writers[name].write(data)
 
     poll()
+    # recorded on hardware: the controller reports serial ports while the run is created
+    hardware = {"temperature": ("TE Technology TC-36-25", "COM5"), "pump": ("PHD ULTRA 4400", "COM6"), "flow": ("ML120 (M1234)", "COM7")}
+    for name, (ident, port) in hardware.items():
+        writers[name].describe(identity=ident, port=port, connected=True, details={"Alarms": "none"} if name == "temperature" else {})
     members = controller_feed_members({"MH100_LIVE_CONTROLLER_FEED": str(folder)})
     bus = TelemetryBus(LiveCompositeSensors(members), None, None, mode=Mode.LIVE, sample_interval_s=0.05)
     storage = Storage(str(tmp_path / "data"))
@@ -142,11 +147,17 @@ async def test_a_lab_controller_run_is_recorded_reopened_and_exported(tmp_path, 
                 poll()
                 await asyncio.sleep(0.05)
             assert (await client.post(f"/api/lab-runs/{rid}/finish", json={})).status_code == 200
+            # the live setup changes afterwards: the controller now runs simulated instruments
+            for name in hardware:
+                writers[name].describe(identity=f"{name} SIM", port="SIM", connected=True)
+            poll()
             saved = (await client.get(f"/api/portal/runs/{rid}/telemetry")).json()
             package = await client.get(f"/api/portal/runs/{rid}/package")
             coverage = (await client.get(f"/api/portal/runs/{rid}/coverage")).json()
             history = (await client.get(f"/api/lab/history?run={rid}")).json()
+            timed = (await client.get(f"/api/lab/history?run={rid}&times=bronkhorst_water_mass_flow,not_a_channel")).json()
             live = (await client.get("/api/lab/history?seconds=60")).json()
+            live_instruments = (await client.get("/api/lab/instruments")).json()["instruments"]
             route = await client.post("/api/lab/ui", json={"page": "pump"})
     finally:
         await bus.stop()
@@ -159,6 +170,19 @@ async def test_a_lab_controller_run_is_recorded_reopened_and_exported(tmp_path, 
     assert history["last_valid"]["bronkhorst_water_mass_flow"]["value"] == -0.064
     assert history["latest"]["pump_rate_h2o_ul_min"]["collected_unix_s"] and live["points"] and route.json()["ok"]
     assert package.status_code == 200
+    # the saved run keeps the instruments that recorded it; live shows what is connected now
+    rec = history["recorded"]
+    assert rec["run_id"] == rid and rec["source_mode"] == "LAB_CONTROLLER" and rec["source_label"] == "Lab Controller"
+    assert {n: (i["identity"], i["port"]) for n, i in rec["instruments"].items()} == hardware
+    assert all("connected" not in i and "stale" not in i for i in rec["instruments"].values())   # no live state in a record
+    assert {n: i["port"] for n, i in live_instruments.items()} == {"temperature": "SIM", "pump": "SIM", "flow": "SIM"}
+    assert "recorded" not in live
+    # opt-in per-point read times, for the Hydrodynamics cursor: only for valid readings, unknown channels ignored
+    assert "c" not in history["points"][-1]
+    tp = timed["points"][-1]
+    assert set(tp["c"]) == {"bronkhorst_water_mass_flow"} and tp["c"]["bronkhorst_water_mass_flow"] <= tp["t"]
+    assert tp["c"]["bronkhorst_water_mass_flow"] == pytest.approx(
+        datetime.fromisoformat(flow["collected_utc"]).timestamp(), abs=1e-3)
     z = zipfile.ZipFile(io.BytesIO(package.content))
     names = z.namelist()
     assert any(n.endswith("telemetry_samples.jsonl") for n in names), names

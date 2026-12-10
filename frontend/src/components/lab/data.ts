@@ -8,10 +8,14 @@ export interface Reading { value: number | null; quality: string; collected_unix
 export interface LabHistory {
   now: number;
   run: string | null;
-  points: { t: number; v: Record<string, number | null> }[];
+  /** c: when each requested channel was read (useLabData's times), only for valid readings. */
+  points: { t: number; v: Record<string, number | null>; c?: Record<string, number | null> }[];
   latest: Record<string, Reading | undefined>;
   last_valid: Record<string, { value: number; collected_unix_s: number | null } | undefined>;
+  /** Saved run only: the source and instruments captured when the run was created (instruments null for older runs). */
+  recorded?: LabRecorded | null;
 }
+export interface LabRecorded { run_id: string; source_mode: string | null; source_label: string | null; captured_utc: string | null; instruments: Partial<Instruments> | null }
 /** connected is false once the controller's feed has gone quiet (stale); simulated = the controller's simulated instrument. */
 export interface Instrument {
   connected?: boolean; identity?: string; port?: string; details?: Record<string, string>; simulated?: boolean; stale?: boolean;
@@ -53,7 +57,9 @@ export function windowFor(ageS: number): number | null {
 
 /** Live by default; the selected finished run is shown only when the operator asks for it, and that choice is kept.
  * A link's `?run=<id>` opens that run's record directly, and `?at=<unix s>` marks one moment on the charts. */
-export function useLabData(seconds: number, run: LabRun | null) {
+/** times: channels whose per-point collection time the page needs (a cursor that says when each reading was taken). */
+export function useLabData(seconds: number, run: LabRun | null, times: string[] = []) {
+  const timesKey = times.join(',');
   const [sp, setSp] = useSearchParams();
   const linkedRun = sp.get('run');
   const at = Number(sp.get('at')) || null;
@@ -75,7 +81,7 @@ export function useLabData(seconds: number, run: LabRun | null) {
   useEffect(() => {
     let alive = true;
     const read = () => {
-      const query: Record<string, string | number> = savedId ? { run: savedId } : { seconds };
+      const query: Record<string, string | number> = { ...(savedId ? { run: savedId } : { seconds }), ...(timesKey ? { times: timesKey } : {}) };
       Promise.all([get<LabHistory>('/api/lab/history', query), get<{ instruments: Instruments }>('/api/lab/instruments')])
         .then(([h, i]) => { if (alive) { setHistory(h); setInstruments(i.instruments); setOffline(false); } })
         .catch(() => { if (alive) setOffline(true); });
@@ -83,9 +89,13 @@ export function useLabData(seconds: number, run: LabRun | null) {
     read();
     const id = savedId ? undefined : setInterval(read, 1000);
     return () => { alive = false; clearInterval(id); };
-  }, [seconds, savedId]);
+  }, [seconds, savedId, timesKey]);
 
-  return { history, instruments, savedId, offline, finishedId, showView, at };
+  // A saved run shows what recorded it, never the instruments connected now. Older runs without a snapshot show none.
+  const shown: Instruments | null = savedId
+    ? (history?.run === savedId ? { temperature: undefined, pump: undefined, flow: undefined, ...(history.recorded?.instruments ?? {}) } : null)
+    : instruments;
+  return { history, instruments: shown, savedId, offline, finishedId, showView, at, recorded: savedId && history?.run === savedId ? history.recorded ?? null : null };
 }
 
 export const clock = (unix: number | null | undefined) => (unix ? new Date(unix * 1000).toLocaleTimeString() : '—');

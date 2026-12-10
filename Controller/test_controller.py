@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 import app
+import commands as cmds
 import flow_meter as fm
 import monitor
 import temp_controller as tc
@@ -256,6 +257,121 @@ class Gui(unittest.TestCase):
                 rows = list(csv.DictReader(handle))
             self.assertTrue(rows[-1][column])
             self.assertRegex(rows[-1]["time"], r"[+-]\d\d:\d\d$")  # time zone included
+
+
+class CommandOutcomes(unittest.TestCase):
+    def setUp(self):
+        self.now = 0.0
+        self.t = cmds.Tracker(clock=lambda: self.now, ack_timeout_s=5, verify_timeout_s=3)
+
+    def test_each_outcome(self):
+        verified = self.t.sent("setpoint 5 °C", cmds.near("setpoint", 5.0, 0.006), "setpoint 5 °C")
+        no_readback = self.t.sent("reset alarms")
+        refused = self.t.sent("diameter -1", cmds.numeric("diameter", -1))
+        unanswered = self.t.sent("infuse", cmds.equals("state", "infusing"))
+        ignored = self.t.sent("setpoint 2", cmds.near("setpoint", 2.0, 1e-4), "setpoint 2")
+        self.t.reading({"setpoint": 5.0})               # an old reading: nothing was acknowledged yet
+        self.assertEqual(verified.state, cmds.PENDING)
+        for c in (verified, no_readback, ignored):
+            self.t.acknowledged(c.id)
+        self.t.failed(refused.id, "value must be greater than zero")
+        self.t.reading({"setpoint": 5.0, "state": "idle"})
+        self.assertEqual((verified.state, no_readback.state, refused.state), (cmds.VERIFIED, cmds.ACKNOWLEDGED, cmds.FAILED))
+        self.assertIn("no readback", no_readback.text())
+        self.now = 4.0
+        self.t.tick()
+        self.assertEqual(ignored.state, cmds.TIMED_OUT)
+        self.assertIn("readback did not show setpoint 2", ignored.text())
+        self.assertEqual(unanswered.state, cmds.PENDING)
+        self.now = 6.0
+        self.t.tick()
+        self.assertEqual(unanswered.state, cmds.TIMED_OUT)
+        self.assertIn("no answer from the instrument", unanswered.detail)
+        # a final outcome is never overwritten
+        self.t.failed(verified.id, "late error")
+        self.assertEqual(verified.state, cmds.VERIFIED)
+
+    def test_a_closed_link_fails_what_was_waiting(self):
+        waiting = self.t.sent("output on", cmds.equals("output_on", True))
+        accepted = self.t.sent("setpoint 3", cmds.near("setpoint", 3, 0.01))
+        self.t.acknowledged(accepted.id)
+        self.t.disconnected()
+        self.assertEqual((waiting.state, accepted.state), (cmds.FAILED, cmds.FAILED))
+        self.assertIn("readback", accepted.detail)
+
+    def test_text_readbacks_match_the_number_not_the_unit_spelling(self):
+        self.assertTrue(cmds.numeric("infuse_rate", 0.5)({"infuse_rate": "0.5 ml/min"}))
+        self.assertTrue(cmds.numeric("infuse_rate", 0.5)({"infuse_rate": "0.5 m/m"}))
+        self.assertTrue(cmds.numeric("force", 80)({"force": "80%"}))
+        self.assertFalse(cmds.numeric("infuse_rate", 0.5)({"infuse_rate": "0.25 ml/min"}))
+        self.assertFalse(cmds.numeric("target_volume", 2)({"target_volume": "Target volume not set"}))
+
+
+class IgnoresSetpoint(SimFlowMeter):
+    """A meter that answers every write but keeps its old setpoint, as one on analog control would."""
+    def reply(self, line):
+        before = self.reg[fm.PARAMS["setpoint"][:2]][1]
+        out = super().reply(line)
+        self.reg[fm.PARAMS["setpoint"][:2]][1] = before
+        return out
+
+
+class MasterCommandOutcomes(unittest.TestCase):
+    def test_mixed_outcomes_on_simulated_devices(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.object(app, "LOG_DIR", Path(folder.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        window = app.App(simulate=True)
+        window.withdraw()
+        temp, pump, flow = window.tabs
+        flow.simulator = IgnoresSetpoint
+        flow.commands.verify_timeout_s = 0.6
+
+        def wait(condition, what):
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                window.update()
+                if condition():
+                    return
+                time.sleep(0.02)
+            self.fail(f"not reached: {what}")
+
+        try:
+            window.master_tab.connect_all(True)
+            wait(lambda: all(tab.last for tab in window.tabs), "all connected")
+            with mock.patch.object(app.messagebox, "askokcancel", return_value=True):
+                temp.setpoint.set("12.5")
+                temp.set_setpoint()                                       # verified by readback
+                temp.send("reset alarms", lambda d: d.reset_alarms())     # acknowledged: no readback
+                pump.rates["infuse"][0].set("0.5")
+                pump.set_rate("infuse")                                   # verified ("0.5 m/m")
+                pump.diameter.set("-1")
+                pump.set_value(pump.diameter, "diameter", lambda d, v: d.set_diameter(v), readback="diameter")  # refused
+                flow.setpoint.set("1.5")
+                flow.set_setpoint()                                       # accepted, never read back: times out
+            states = lambda: {c.label: c.state for tab in window.tabs for c in tab.commands.commands}
+            expected = {"setpoint 12.5 °C": cmds.VERIFIED, "reset alarms": cmds.ACKNOWLEDGED,
+                                      "infuse rate 0.5 ml/min": cmds.VERIFIED, "diameter -1": cmds.FAILED,
+                        "setpoint 1.5": cmds.TIMED_OUT}
+            wait(lambda: states() == expected, f"mixed outcomes, have {states()}")
+            self.assertEqual(temp.commands.commands[0].label, "reset alarms")  # newest first
+            # Master Control shows each instrument's outcomes in its own column
+            self.assertIn("setpoint 12.5 °C: verified by readback", temp.command_text.get())
+            self.assertIn("reset alarms: acknowledged (no readback for this command)", temp.command_text.get())
+            self.assertIn("diameter -1: FAILED (value must be greater than zero)", pump.command_text.get())
+            self.assertIn("setpoint 1.5: TIMED OUT (accepted, but the readback did not show setpoint 1.5", flow.command_text.get())
+            # a stop clears what is still queued: those commands are reported dropped, not left pending
+            pump.worker.submit("slow", lambda d: time.sleep(0.4))
+            queued = pump.commands.sent("infuse rate 0.3 ml/min", cmds.numeric("infuse_rate", 0.3))
+            pump.worker.submit(queued.label, lambda d: d.set_rate("infuse", 0.3, "ml/min"), cid=queued.id)
+            pump.stop()
+            wait(lambda: pump.commands.commands[0].state == cmds.VERIFIED, "stop verified")
+            self.assertEqual(queued.state, cmds.FAILED)
+            self.assertIn("dropped from the queue by stop", queued.detail)
+        finally:
+            window.close()
 
 
 if __name__ == "__main__":

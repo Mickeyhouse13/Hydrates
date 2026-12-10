@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Anchor, Badge, Button, Card, Divider, Group, SegmentedControl, Stack, Text, Title } from '@mantine/core';
 import { openControl, type ControlPage } from '../../utils/embedded';
-import { WINDOWS, clock, type Instrument } from './data';
+import { WINDOWS, clock, type Instrument, type LabRecorded } from './data';
 
 export function PageHead({ title, subtitle, action, page, seconds, onSeconds, savedId, offline, finishedId, showView }: {
   title: string; subtitle: string; action: string; page: ControlPage; seconds: number; onSeconds: (s: number) => void; savedId: string | null; offline: boolean;
@@ -45,22 +45,40 @@ export function Stat({ label, value, unit, note, id }: { label: string; value: s
   );
 }
 
-export function DeviceCard({ title, instrument, stale, rows, linkText, page, children }: {
-  title: string; instrument: Instrument | undefined; stale: boolean; rows: [string, string][]; linkText: string; page: ControlPage; children?: ReactNode;
+/** recorded: a saved run's device as captured with that run. It shows what recorded the data, not a connection state. */
+/** Saved view: which source and instruments recorded this run (captured when the run was created), not what is connected now. */
+export function RecordedBy({ recorded, savedId }: { recorded: LabRecorded | null; savedId: string | null }) {
+  if (!savedId) return null;
+  const inst = recorded?.instruments;
+  const parts = inst ? Object.values(inst).filter((i): i is Instrument => !!i && !!(i.identity || i.port)).map((i) => [i.identity, i.port].filter(Boolean).join(' · ')) : [];
+  return (
+    <Text size="sm" c="dimmed" data-testid="lab-recorded-by">
+      Recorded by {recorded?.source_label ?? 'an unknown source'}{parts.length ? `: ${parts.join('; ')}` : ''}
+      {recorded && !inst ? ' · this run predates instrument capture, so its instruments and ports were not saved' : ''}
+      {recorded?.captured_utc ? ` · captured ${recorded.captured_utc.slice(0, 19).replace('T', ' ')} UTC` : ''}
+    </Text>
+  );
+}
+
+export function DeviceCard({ title, instrument, stale, rows, linkText, page, children, recorded = false }: {
+  title: string; instrument: Instrument | undefined; stale: boolean; rows: [string, string][]; linkText: string; page: ControlPage; children?: ReactNode; recorded?: boolean;
 }) {
   const connected = !!instrument?.connected && !stale;
+  const ident = [instrument?.identity, instrument?.port].filter(Boolean).join(' · ');
   return (
     <Card withBorder radius="md" p="md" h="100%">
       <Group justify="space-between" wrap="nowrap">
         <Title order={4}>{title}</Title>
         <Group gap={4} wrap="nowrap">
           {instrument?.simulated && <Badge color="violet" variant="light" data-testid="device-simulated">Simulated</Badge>}
-          <Badge color={connected ? 'green' : instrument?.connected ? 'orange' : 'gray'} variant="light">
-            {connected ? 'Connected' : instrument?.connected ? 'Stale' : 'Not connected'}
-          </Badge>
+          {recorded ? <Badge color="blue" variant="light" data-testid="device-recorded">Recorded with this run</Badge> : (
+            <Badge color={connected ? 'green' : instrument?.connected ? 'orange' : 'gray'} variant="light">
+              {connected ? 'Connected' : instrument?.connected ? 'Stale' : 'Not connected'}
+            </Badge>
+          )}
         </Group>
       </Group>
-      <Text size="sm" c="dimmed" mb="sm">{[instrument?.identity, instrument?.port].filter(Boolean).join(' · ') || 'No identity reported'}</Text>
+      <Text size="sm" c="dimmed" mb="sm" data-testid="device-identity">{ident || (recorded ? 'Instrument not recorded with this run' : 'No identity reported')}</Text>
       {children}
       <Stack gap={6}>
         {rows.map(([name, value]) => (
