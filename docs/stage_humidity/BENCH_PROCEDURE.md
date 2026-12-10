@@ -87,7 +87,9 @@ Purpose: does a steady low purge keep the stage clear without moving the sample 
 
 Pass for each flow:
 - the smallest margin stays ≥ the agreed minimum through the whole run, and no fog/frost note was made;
-- s2 (the sample-location trace) during the hold differs from the Step 1 baseline by no more than the agreed tolerance.
+- the sample-location offset during the hold (s2 minus the TE controller's sensor, at the coldest setpoint) differs
+  from the same offset in the Step 1 baseline by no more than the agreed tolerance. The report works this out when
+  it is given the baseline package (`--baseline`). Use the same setpoint profile as Step 1.
 
 Then try the **same profile in Auto** at the operating flow (after commissioning, below). Auto should pre-purge, report
 *ready to cool*, hold the purge through cold and warm-up, and end it by itself, or ask you to end it without a room probe.
@@ -135,7 +137,7 @@ Only after Steps 1–4 pass and the report below is signed:
 
 ```powershell
 cd backend
-..\.venv-backend\Scripts\python.exe -m mh100_app.bench_report <package1.zip> <package2.zip> ... --min-margin-k <K> --max-sample-delta-k <K> --out ..\docs\stage_humidity\BENCH_REPORT.md
+..\.venv-backend\Scripts\python.exe -m mh100_app.bench_report <step2 and later packages> --baseline <step1 package> --min-margin-k <K> --max-sample-delta-k <K> --out ..\docs\stage_humidity\BENCH_REPORT.md
 ```
 
 The report holds each run's smallest margin and the probe that set it, flow while the valve was open, faults,
