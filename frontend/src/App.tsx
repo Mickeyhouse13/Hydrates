@@ -33,6 +33,7 @@ import { NotFound } from './pages/NotFound';
 import { EmbeddedShell } from './components/lab/EmbeddedShell';
 import { LabHydrodynamics } from './components/lab/LabHydrodynamics';
 import { LabThermal } from './components/lab/LabThermal';
+import { LabStageHumidity } from './components/lab/LabStageHumidity';
 import { embedded } from './utils/embedded';
 
 const theme = createTheme({
@@ -79,6 +80,7 @@ export default function App() {
             <Route path="/hydrate" element={<HydrateGrowth frames={legacyFrames} />} />
             <Route path="/thermal" element={source.mode === 'LAB_CONTROLLER' ? <LabThermal run={runCtx.run} />
               : <ThermalPressure frames={legacyFrames} source={source} run={runCtx.run} />} />
+            <Route path="/thermal/humidity" element={<LabStageHumidity run={runCtx.run} />} />
             <Route path="/experiments" element={<Experiments />} />
             <Route path="/experiments/:key" element={<Experiments />} />
             <Route path="/protocols" element={<RunControl ctx={runCtx} source={source} frames={legacyFrames} mode={mode} />} />

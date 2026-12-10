@@ -53,6 +53,17 @@ class Sample(BaseModel):
     # Every complete NEW source row that arrived since the previous poll (oldest first), for sources that write faster than
     # they are polled (e.g. the TE log). `value` stays the latest reading; these let the run record keep intermediate readings.
     rows: list[dict] | None = None
+    # Run clock (mh100_app/clock.py): the Windows performance counter, shared by the Lab Controller and this app.
+    unit: str | None = None
+    timestamp_basis: str | None = None       # "device_acquisition" (the instrument's own clock) or "host_receipt"
+    received_qpc_s: float | None = None      # when the Lab Controller received the reply
+    acquired_qpc_s: float | None = None      # when the instrument acquired it, mapped onto the host counter
+    device_time_ms: int | None = None        # the instrument's own clock, as it reported it
+    clock_unc_ms: float | None = None        # bound on the device-to-host mapping error
+    read_seq: int | None = None              # the reading's number in its feed: a repeated number is the same reading
+    repeat: bool | None = None               # True when this frame carries a reading an earlier frame already had
+    latency_s: float | None = None           # acquisition (or receipt) to this app seeing it, for a new reading
+    delayed: bool | None = None              # latency above clock.DELAYED_AFTER_S
 
 
 class TelemetryFrame(BaseModel):
@@ -63,6 +74,7 @@ class TelemetryFrame(BaseModel):
     experiment_id: str | None = None
     recording: bool = False
     sampled_wall_unix_s: float | None = None
+    sampled_qpc_s: float | None = None    # the run clock (clock.py) when this frame was taken
     clock_basis: str = "host_monotonic_elapsed_since_bus_start"
     # Instrument Setup stamps (None until a source configuration is active). `normalized` is the shared sample
     # contract (source_config.NORMALIZED_FIELDS) and is only present for the SIMULATION source.

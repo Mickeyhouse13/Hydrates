@@ -181,7 +181,7 @@ export function BenchOverview({ run, source, transport }: { run: LabRun | null; 
   return (
     <Stack gap="md" data-testid="bench-overview" data-offline={offline ? 'true' : 'false'}>
       <RunStrip run={run} saved={saved} finishedId={finishedId} showView={showView} source={source} transport={transport} />
-      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
+      <SimpleGrid cols={{ base: 1, sm: 2, lg: readings.length > 4 ? 5 : 4 }}>
         {readings.map((c) => <ReadingCard key={c.id} c={c} linkTo={linkTo} />)}
       </SimpleGrid>
       <Grid>

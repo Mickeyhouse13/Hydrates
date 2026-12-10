@@ -13,7 +13,7 @@ import { separation, verifiedScale } from '../../utils/evidenceMarks';
 function When({ e }: { e: PortalEvidence }) {
   return (
     <Stack gap={0}>
-      <Text size="xs" data-testid="evidence-acquired">Acquired: {e.acquired_utc ? `${fmtTs(e.acquired_utc)}${e.acquisition_timestamp_source ? ` (${e.acquisition_timestamp_source.replace(/_/g, ' ')})` : ''}` : 'no acquisition timestamp recorded'}</Text>
+      <Text size="xs" data-testid="evidence-acquired">Acquired: {e.acquired_utc ? `${fmtTs(e.acquired_utc)}${e.arrival_time_only ? ' (arrival time only: when the file appeared, not when LabSpec acquired it)' : e.acquisition_timestamp_source ? ` (${e.acquisition_timestamp_source.replace(/_/g, ' ')})` : ''}` : 'no acquisition timestamp recorded'}</Text>
       <Text size="xs" c="dimmed" data-testid="evidence-captured">Saved to this record: {e.captured_utc ? fmtTs(e.captured_utc) : 'time not recorded'}{e.t_s !== null ? ` · t = ${e.t_s.toFixed(1)} s` : ''}</Text>
     </Stack>
   );

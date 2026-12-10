@@ -47,7 +47,18 @@ export function describe(i: TimelineItem): { label: string; text: string; color:
     case 'plan_tracking_stopped': return { label: 'Plan tracking stopped', text: `rev ${s('plan_revision')}`, color: 'gray' };
     case 'review_flag_resolved': return { label: 'Flag resolved', text: s('text'), color: 'green' };
     case 'experiment_event': return { label: s('label') || 'Experiment event', text: s('detail'), color: 'gray' };
-    default: return { label: i.kind.replace(/_/g, ' '), text: '', color: 'gray' };
+    case 'spectrum_acquired': return { label: d.arrival_time_only ? 'Spectrum (arrival time only)' : 'Spectrum acquired',
+      text: `${s('file')}; ${d.arrival_time_only ? `file arrived ${fmtTs(s('acquired_utc') || s('captured_utc'))}, LabSpec's acquisition time unknown`
+        : `acquired ${fmtTs(s('acquired_utc'))} (${s('time_basis').replace(/_/g, ' ')})`}`, color: 'violet' };
+    case 'purge_command': return { label: 'Purge command sent', text: `${s('text')} · Lab Controller ${fmtTs(s('received_utc'))}`, color: 'cyan' };
+    case 'purge_command_applied': return { label: 'Purge controller applied command', text: `${s('text')} · board time ${fmtTs(s('acquired_utc'))}`, color: 'cyan' };
+    case 'purge_first_airflow': return { label: 'Purge airflow confirmed', text: `${s('text')} · board time ${fmtTs(s('acquired_utc'))}`, color: 'teal' };
+    case 'purge_fault': return { label: 'Purge fault', text: s('text'), color: 'red' };
+    case 'purge_fault_cleared': return { label: 'Purge fault cleared', text: s('text'), color: 'green' };
+    case 'data_gap': return { label: `Data gap: ${s('source')}`, text: `no new reading for over ${s('threshold_s')} s; last ${fmtTs(s('last_reading_utc'))}`, color: 'orange' };
+    case 'data_resumed': return { label: `Data resumed: ${s('source')}`, text: d.gap_s !== undefined ? `after ${s('gap_s')} s` : '', color: 'green' };
+    default:
+      if (i.kind.startsWith('purge_')) return { label: `Purge ${i.kind.slice(6).replace(/_/g, ' ')}`, text: s('text'), color: 'cyan' }; return { label: i.kind.replace(/_/g, ' '), text: '', color: 'gray' };
   }
 }
 

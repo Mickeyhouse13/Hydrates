@@ -206,7 +206,7 @@ async def lab_history(seconds: float = Query(900, gt=0, le=18000), run: str | No
                         "source_label": run_control.SOURCE_LABELS.get(ctx.get("source_mode"), ctx.get("source_mode")),
                         "captured_utc": ctx.get("created_utc"),
                         "instruments": {name: {k: v for k, v in (info or {}).items() if k not in ("connected", "stale", "last_update_unix_s")}
-                                        for name, info in (snap.get("instruments") or {}).items()} if snap.get("instruments") else None}
+                                        for name, info in (snap.get("instruments") or {}).items() if info} if snap.get("instruments") else None}
         saved = portal_api._telemetry(exp, ctx) if exp is not None else {"samples": []}
         start = portal_api._parse_ms((ctx or {}).get("started_utc")) or 0
         frames = [(start / 1000 + (s.get("t_run_s") or 0), {
@@ -217,6 +217,33 @@ async def lab_history(seconds: float = Query(900, gt=0, le=18000), run: str | No
         frames = [(f["sampled_wall_unix_s"], f["values"]) for f in _bus.ring.all()
                   if f.get("sampled_wall_unix_s", 0) >= now - seconds]
     return {"now": now, "run": run, **({"recorded": recorded} if run else {}), **_series(frames, channels, max_points, tuple(c for c in (times or "").split(",") if c in channels))}
+
+
+@router.get("/api/lab/timing")
+async def lab_timing(seconds: float = Query(300, gt=0, le=18000), run: str | None = None):
+    """How often each Lab Controller channel was updated, how late its readings reached this app, and how well their
+    times are known: over the last `seconds` live, or over one saved run. Each reading is counted once."""
+    assert _bus is not None
+    from . import run_timing
+    channels = [ch for ids in FEED_CHANNELS.values() for ch in ids]
+    if run:
+        from . import portal_api
+        exp, ctx = portal_api._resolve(run)
+        if exp is None or ctx is None or ctx.get("source_mode") != "LAB_CONTROLLER":
+            return JSONResponse({"error": "not a Lab Controller run"}, status_code=404)
+        tele = portal_api._telemetry(exp, ctx)
+        events = portal_api._st().list_run_events(ctx["run_id"])
+        summary = run_timing.timing_summary(tele, events, portal_api._evidence(exp.id))
+    else:
+        now = time.time()
+        tele = {"samples": [{"t_run_s": f.get("sampled_wall_unix_s"), "channels": {
+            ch: {"value": s.get("value"), "quality": s.get("quality"), **run_timing.reading_times(s, 0.0)}
+            for ch in channels if (s := (f.get("values") or {}).get(ch)) is not None}}
+            for f in _bus.ring.all() if f.get("sampled_wall_unix_s", 0) >= now - seconds]}
+        summary = run_timing.timing_summary(tele, [], None)
+        summary["clock"]["note"] = None
+    return {"run": run, "seconds": None if run else seconds, "channels": summary["channels"], "clock": summary["clock"],
+            "uncertainty_note": summary["uncertainty_note"], "labspec": summary["labspec"] if run else None}
 
 
 @router.get("/api/lab/ui")
@@ -230,7 +257,7 @@ async def lab_request(body: dict = Body(...)):
     """Window navigation only (which page to show); nothing here reaches an instrument."""
     folder = bridge_folder()
     page, path = str(body.get("page") or ""), str(body.get("path") or "")
-    if not folder or page not in ("route", "master", "temperature", "pump", "flow"):
+    if not folder or page not in ("route", "master", "temperature", "pump", "flow", "purge"):
         return JSONResponse({"error": "not available"}, status_code=404)
     request_desktop(folder, page, path[:200])
     return {"ok": True}

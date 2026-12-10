@@ -22,6 +22,7 @@ import feed
 from mh100_app.adapters.bronkhorst import BRONKHORST_CHANNELS, CH_FLOW
 from mh100_app.adapters.controller_feed import (ControllerFeedConfigError, LiveControllerFeed,
                                                 controller_feed_members, instrument_descriptions)
+from mh100_app.adapters.controller_feed import PURGE_CHANNELS
 from mh100_app.adapters.phd_ultra import CH_RATE, CH_RECEIVED, CH_STATE, CH_VOLUME, PUMP_CHANNELS
 from mh100_app.adapters.te_log import CH_CONTROL, CH_SETPOINT
 from mh100_app.adapters.live import LiveCompositeSensors
@@ -36,6 +37,9 @@ PUMP = {"direction": "withdraw", "running": True, "stalled": False, "rate_ul_min
         "elapsed_s": 3.0, "infuse_rate": "0.25 ml/min"}
 TEMP = {"units": "°C", "temperature": -2.0, "setpoint": -7.0, "output_on": False, "power_pct": 0.0, "alarms": "none"}
 FLOW = {"unit": "g/h", "fluid": "H2O", "flow": -0.064, "temperature": 25.0}
+PURGE = {"block_c": -4.5, "air_c": 15.0, "air_rh_pct": 3.0, "dew_c": -27.0, "frost_c": -24.6, "margin_k": 20.1,
+         "margin_probe_index": 1, "flow_slpm": 0.8, "valve_cmd": 1, "flow_confirmed": 1, "mode": "AUTO",
+         "phase": "COLD", "fault_mask": 0, "faults": [], "dry": 1, "host_lost": 0, "device_ms": 120000}
 
 
 def write(folder, name, to_row, data):
@@ -49,9 +53,24 @@ async def test_all_three_feeds_reach_the_web_channels(tmp_path):
     write(tmp_path, "temperature", feed.temperature_row, TEMP)
     write(tmp_path, "pump", feed.pump_row, PUMP)
     write(tmp_path, "flow", feed.flow_row, FLOW)
+    now_qpc = time.perf_counter()
+    write(tmp_path, "purge", feed.purge_row, {**PURGE, "host_qpc_s": now_qpc, "acq_qpc_s": now_qpc - 0.25,
+                                              "clock_unc_ms": 3.0})
     out = {}
-    for member in controller_feed_members({"MH100_LIVE_CONTROLLER_FEED": str(tmp_path)}):
+    members = controller_feed_members({"MH100_LIVE_CONTROLLER_FEED": str(tmp_path)})
+    for member in members:
         out.update(await member.read(1.0))
+    purge = {ch: out.pop(ch) for ch in list(out) if ch in PURGE_CHANNELS and out[ch].value is None}
+    assert set(purge) == {"stage_surface_2_c", "stage_surface_3_c", "room_air_c", "room_rh_pct", "room_dewpoint_c",
+                          "stage_margin_unc_k"}  # not fitted / not sent: missing, never zero
+    block = out["stage_block_surface_c"]
+    assert (block.value, block.unit, block.timestamp_basis, block.read_seq, block.repeat) == \
+        (-4.5, "°C", "device_acquisition", 1, False)
+    assert block.acquired_qpc_s == pytest.approx(now_qpc - 0.25) and block.received_qpc_s == pytest.approx(now_qpc)
+    assert block.delayed is False and block.device_time_ms == 120000
+    assert out[CH_CONTROL].timestamp_basis == "host_receipt"
+    again = await members[-1].read(2.0)  # the same row on the next tick is the same reading
+    assert again["stage_block_surface_c"].repeat is True and again["stage_block_surface_c"].latency_s is None
     assert (out[CH_CONTROL].value, out[CH_SETPOINT].value) == (-2.0, -7.0)
     assert (out[CH_RATE].value, out[CH_VOLUME].value, out[CH_STATE].value) == (-5.0, -2.0, 2.0)
     assert (out["te_output_on"].value, out["pump_infuse_rate_set_ul_min"].value) == (0.0, 250.0)  # zeros are readings
@@ -175,7 +194,8 @@ async def test_a_lab_controller_run_is_recorded_reopened_and_exported(tmp_path, 
     assert rec["run_id"] == rid and rec["source_mode"] == "LAB_CONTROLLER" and rec["source_label"] == "Lab Controller"
     assert {n: (i["identity"], i["port"]) for n, i in rec["instruments"].items()} == hardware
     assert all("connected" not in i and "stale" not in i for i in rec["instruments"].values())   # no live state in a record
-    assert {n: i["port"] for n, i in live_instruments.items()} == {"temperature": "SIM", "pump": "SIM", "flow": "SIM"}
+    assert {n: i["port"] for n, i in live_instruments.items() if i} == {"temperature": "SIM", "pump": "SIM", "flow": "SIM"}
+    assert live_instruments["purge"] == {}             # no stage purge controller described: an empty entry, not a fake one
     assert "recorded" not in live
     # opt-in per-point read times, for the Hydrodynamics cursor: only for valid readings, unknown channels ignored
     assert "c" not in history["points"][-1]
@@ -192,10 +212,12 @@ async def test_a_lab_controller_run_is_recorded_reopened_and_exported(tmp_path, 
     assert last_flow["unit"] == "g/h" and float(last_flow["value"]) == -0.064 and last_flow["quality"] == "ok"
     assert last_flow["collected_utc"] == flow["collected_utc"] and float(last_flow["t_run_s"]) == saved["samples"][-1]["t_run_s"]
     assert last_flow["sampled_utc"].startswith("20")
-    assert len({r["t_run_s"] for r in rows}) == saved["n_samples"]
+    # each reading once: a frame that only repeated an earlier reading adds no row
+    assert len({r["t_run_s"] for r in rows}) <= saved["n_samples"]
+    flow_rows = [r for r in rows if r["channel"] == "bronkhorst_water_mass_flow"]
     # coverage: every channel valid in every sample of this short clean run, in the package too
     cov = {c["channel"]: c for c in coverage["channels"]}
     assert coverage["available"] and coverage["n_samples"] == saved["n_samples"]
-    assert cov["bronkhorst_water_mass_flow"]["unit"] == "g/h" and cov["bronkhorst_water_mass_flow"]["n_valid"] == saved["n_samples"]
+    assert cov["bronkhorst_water_mass_flow"]["unit"] == "g/h" and cov["bronkhorst_water_mass_flow"]["n_valid"] == len(flow_rows)
     assert cov["bronkhorst_water_mass_flow"]["last_valid"]["value"] == -0.064
     assert json.loads(z.read("run/coverage.json"))["channels"] == coverage["channels"]

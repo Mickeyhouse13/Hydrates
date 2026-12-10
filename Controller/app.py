@@ -927,7 +927,7 @@ CONTROL_KEYS = ("master", "temperature", "pump", "flow", "purge")
 # (docs/revb/STAGE_FILES.md), not something the bench operator needs.
 NAVIGATION = (
     ("Monitor", (("/", "Overview"), ("/pt-trajectory", "P–T Trajectory"), ("/thermal", "Thermal & Pressure"),
-                 ("/hydrodynamics", "Hydrodynamics"), ("/raman-microscope", "Raman & Microscope"))),
+                 ("/thermal/humidity", "Stage Humidity"), ("/hydrodynamics", "Hydrodynamics"), ("/raman-microscope", "Raman & Microscope"))),
     ("Experiment", (("/protocols", "Protocols & Run Control"), ("/experiments", "Experimental Portal"))),
     ("Control", tuple(zip(CONTROL_KEYS, ("Master Control", "Temperature Controller", "Syringe Pump", "Flow Meter",
                                          "Stage Purge")))),

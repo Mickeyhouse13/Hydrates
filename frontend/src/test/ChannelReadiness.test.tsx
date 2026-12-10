@@ -11,7 +11,7 @@ const ok = (value: number) => ({ value, quality: 'ok', collected_unix_s: NOW - 1
 const history = (latest: LabHistory['latest']): LabHistory => ({ now: NOW, run: null, points: [], latest, last_valid: {} });
 const all = { te_control_temp_c: ok(5), te_setpoint_c: ok(4), pump_rate_h2o_ul_min: ok(10), bronkhorst_water_mass_flow: ok(0.6) };
 const conn = (simulated = false) => ({ connected: true, simulated });
-const instruments = (over: Partial<Instruments> = {}): Instruments => ({ temperature: conn(), pump: conn(), flow: conn(), ...over });
+const instruments = (over: Partial<Instruments> = {}): Instruments => ({ temperature: conn(), pump: conn(), flow: conn(), purge: undefined, ...over });
 
 describe('channel readiness model', () => {
   it('keeps connected, valid and ready apart', () => {

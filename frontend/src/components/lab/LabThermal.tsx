@@ -6,7 +6,7 @@ import { COLD_BLOCK_LABEL, COLD_BLOCK_SHORT } from '../../constants/channels';
 import type { LabRun } from '../../types/runControl';
 import { clock, readout, series, useLabData, useLabWindow } from './data';
 import { LabChart } from './LabChart';
-import { DeviceCard, LinkedMoment, PageHead, RecordedBy, Stat } from './parts';
+import { DeviceCard, LinkedMoment, PageHead, RecordedBy, Stat, ThermalTabs } from './parts';
 
 const temp = (v: number | null) => (v === null ? '—' : v.toFixed(2).replace('-', '−'));
 
@@ -31,6 +31,7 @@ export function LabThermal({ run }: { run: LabRun | null }) {
     <Stack gap="md" data-testid="lab-thermal">
       <PageHead title="Thermal & Pressure" subtitle="Temperature, setpoint, alarms and reactor pressure on the run time axis." action="Temperature Controller" page="temperature"
         seconds={seconds} onSeconds={setSeconds} savedId={savedId} offline={offline} finishedId={finishedId} showView={showView} />
+      <ThermalTabs active="thermal" />
       <RecordedBy recorded={recorded} savedId={savedId} />
       <LinkedMoment at={at} from={from} to={to} />
       <SimpleGrid cols={{ base: 2, md: 4 }}>

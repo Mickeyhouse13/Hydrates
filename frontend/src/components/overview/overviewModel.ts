@@ -79,11 +79,65 @@ export function cards(history: LabHistory | null, instruments: Instruments | nul
     card('ov-card-flow', 'Bronkhorst mass flow', flow, (v) => fixed(v, 3), 'g/h', sim('flow', 'mini CORI-FLOW'), [
       `Measured · Signed flow${flow.value !== null && flow.value < 0 ? ' · below zero' : ''}`,
     ], { to: '/hydrodynamics', label: 'Hydrodynamics' }),
+    ...(hasStage(history, instruments) ? [stageCard(history, offline, saved, now, sim)] : []),
   ];
 }
 
+const STAGE_MODES = ['Off', 'Manual low', 'Auto'];
+const STAGE_PROBES = ['', 'block surface', 'surface 2', 'surface 3'];
+
+/** The stage purge controller is shown once it is connected, or when the history holds its readings (a saved run). */
+export const hasStage = (history: LabHistory | null, instruments: Instruments | null) =>
+  !!instruments?.purge?.connected || history?.last_valid.purge_mode_code !== undefined;
+
+function stageCard(history: LabHistory | null, offline: boolean, saved: boolean, now: number | null, sim: (k: keyof Instruments, s: string) => string): Card {
+  const r = (ch: string) => reading(history, ch, offline, saved);
+  const margin = r('stage_min_margin_k'), probe = r('stage_margin_probe'), mode = r('purge_mode_code'), flow = r('purge_slpm');
+  const valve = r('purge_valve_cmd'), faults = r('purge_fault_count'), dry = r('purge_dry');
+  const fresh = (x: Reading) => (x.quality === 'fresh' || x.quality === 'recorded' ? x.value : null);
+  const state = fresh(faults) ? `${fresh(faults)} fault${fresh(faults) === 1 ? '' : 's'}` : fresh(dry) === 1 ? 'Dry' : fresh(dry) === 0 ? 'Not confirmed dry' : 'State unknown';
+  return {
+    id: 'ov-card-stage', title: 'Stage dew/frost margin', unit: 'K', source: sim('purge', 'Stage purge controller'),
+    quality: margin.quality, dimmed: margin.quality === 'stale', value: margin.value === null ? '—' : fixed(margin.value, 1),
+    sample: sampleText(margin, now, saved), link: { to: '/thermal/humidity', label: 'Stage Humidity' },
+    details: [`${state}${fresh(probe) ? ` · set by ${STAGE_PROBES[fresh(probe)!] ?? `probe ${fresh(probe)}`}` : ''}`,
+      `Purge ${fresh(mode) === null ? '—' : STAGE_MODES[fresh(mode)!] ?? fresh(mode)} · valve ${fresh(valve) === null ? '—' : fresh(valve) ? 'open' : 'closed'} · ${fresh(flow) === null ? '—' : fixed(fresh(flow)!, 2)} sL/min`],
+  };
+}
+
+/** Stage humidity items: a fault, commanded flow not confirmed, margin below threshold, a probe not reading, link lost. */
+export function stageAttention(history: LabHistory | null, instruments: Instruments | null, offline: boolean, saved: boolean): Attention[] {
+  if (offline || !hasStage(history, instruments)) return [];
+  const ok = (ch: string) => (history?.latest[ch]?.quality === 'ok' ? history.latest[ch]!.value : null);
+  const to = '/thermal/humidity', label = 'Stage Humidity';
+  const items: Attention[] = [];
+  const faults = ok('purge_fault_count');
+  if (ok('purge_mode_code') === null) {
+    if (!saved) items.push({ id: 'stage-stale', level: 'warning', title: 'Stage purge readings are stale', detail: 'No fresh reading from the purge controller', to, label });
+    return items;
+  }
+  if (faults) {
+    const text = !saved ? instruments?.purge?.details?.Faults : null;
+    items.push({ id: 'stage-fault', level: 'error', title: `Stage purge fault${faults > 1 ? 's' : ''}`, detail: text && text !== 'none' ? text : `${faults} active`, to, label });
+  }
+  if (ok('purge_valve_cmd') === 1 && ok('purge_flow_confirmed') === 0) {
+    items.push({ id: 'stage-no-flow', level: 'warning', title: 'Purge commanded, airflow not confirmed', detail: 'The valve is open but measured flow has not reached the confirm threshold', to, label });
+  }
+  const margin = ok('stage_min_margin_k');
+  if (!faults && ok('purge_dry') === 0 && margin !== null) {
+    items.push({ id: 'stage-margin', level: 'warning', title: 'Stage dew/frost margin below threshold', detail: `${fixed(margin, 1)} K`, to, label });
+  }
+  if (!faults && ok('stage_block_surface_c') === null) {
+    items.push({ id: 'stage-probe', level: 'warning', title: 'Block surface probe not reading', detail: 'Margin and dry state withheld', to, label });
+  }
+  if (ok('purge_host_lost') === 1) {
+    items.push({ id: 'stage-host-lost', level: 'warning', title: 'Purge controller reports the host link lost', detail: 'It keeps its current mode', to, label });
+  }
+  return items;
+}
+
 const SOURCES: [keyof Instruments, string][] = [['temperature', 'TE'], ['pump', 'Harvard'], ['flow', 'Bronkhorst']];
-const CHANNEL_OF: Record<keyof Instruments, string> = { temperature: 'te_control_temp_c', pump: 'pump_rate_h2o_ul_min', flow: 'bronkhorst_water_mass_flow' };
+const CHANNEL_OF: Record<keyof Instruments, string> = { temperature: 'te_control_temp_c', pump: 'pump_rate_h2o_ul_min', flow: 'bronkhorst_water_mass_flow', purge: 'stage_min_margin_k' };
 
 /** Alarm text as the TE controller reports it ("open sensor 2"), or null. */
 export function teAlarms(instruments: Instruments | null): string | null {
@@ -116,7 +170,9 @@ export function attention(history: LabHistory | null, instruments: Instruments |
       return now !== null && now - t >= 12 * 3600 ? new Date(t * 1000).toLocaleString() : clock(t);
     };
     // One item for every instrument the controller does not hold (its channels are stale by definition) ...
-    const down = SOURCES.filter(([k]) => instruments && !instruments[k]?.connected);
+    // the purge controller counts once the controller has described it (it is optional hardware)
+    const down = [...SOURCES, ...(instruments?.purge?.identity ? [['purge', 'Stage purge'] as [keyof Instruments, string]] : [])]
+      .filter(([k]) => instruments && !instruments[k]?.connected);
     if (down.length) {
       items.push({ id: 'disconnected', level: 'warning', title: `${down.map(([, n]) => n).join(', ')} not connected`,
         detail: `Last reading ${when(CHANNEL_OF[down[0][0]])}`, to: '/status', label: 'System Status' });
@@ -133,12 +189,14 @@ export function attention(history: LabHistory | null, instruments: Instruments |
       }
     }
   }
+  items.push(...stageAttention(history, instruments, offline, saved));
   const order = { error: 0, warning: 1, info: 2 };
   return items.sort((a, b) => order[a.level] - order[b.level]);
 }
 
 /** "TE · Harvard · Bronkhorst" for the instruments the controller holds. */
-export const sourceNames = (instruments: Instruments | null) => SOURCES.filter(([k]) => instruments?.[k]?.connected).map(([, n]) => n);
+export const sourceNames = (instruments: Instruments | null) =>
+  [...SOURCES, ['purge', 'Stage purge'] as [keyof Instruments, string]].filter(([k]) => instruments?.[k]?.connected).map(([, n]) => n);
 
 export const hms = (s: number | null | undefined) => {
   if (s === null || s === undefined || !Number.isFinite(s)) return '—';
@@ -150,6 +208,9 @@ const KIND_TEXT: Record<string, string> = {
   created: 'Run created', checklist: 'Checklist confirmed', started: 'Recording started', paused: 'Run paused', resumed: 'Run resumed',
   finished: 'Run finished', interrupted: 'Run interrupted', step_confirmed: 'Protocol step confirmed', step_skipped: 'Protocol step skipped',
   step_changed: 'Protocol step changed', note: 'Note', alarm: 'TE alarm reported', alarm_cleared: 'TE alarm cleared',
+  purge_command: 'Purge command sent', purge_command_applied: 'Purge controller applied command', purge_first_airflow: 'Purge airflow confirmed',
+  purge_fault: 'Purge fault', purge_fault_cleared: 'Purge fault cleared', purge_ready_to_cool: 'Stage ready to cool',
+  purge_complete: 'Warm-up purge complete', data_gap: 'Data gap', data_resumed: 'Data resumed',
 };
 
 /** A persisted run event as one line: time since the run started, what happened, and its detail. */
@@ -163,6 +224,7 @@ export function eventLine(e: RunEvent, run: LabRun): { t: string; text: string; 
     : e.kind === 'started' ? `${run.source.label} source`
       : e.kind === 'note' ? String(d.text ?? d.note ?? '')
         : e.kind.startsWith('step') ? String(step ?? d.title ?? '')
-          : e.kind === 'interrupted' ? String(d.reason ?? '') : '';
+          : e.kind === 'interrupted' ? String(d.reason ?? '')
+            : e.kind.startsWith('purge_') || e.kind.startsWith('data_') ? String(d.text ?? d.source ?? '') : '';
   return { t, text: KIND_TEXT[e.kind] ?? e.kind.replace(/_/g, ' '), detail };
 }
