@@ -66,6 +66,35 @@ describe('LabSpec 6 live panel', () => {
     expect(screen.queryByTestId('labspec-settings')).toBeNull();
   });
 
+  it('sums up the watcher, the latest file and the destination run: attached, still being written, not attached', async () => {
+    const watching = { ...base, state: 'watching' as const, folder: 'C:\\LabSpec Data', enabled: true, units_cm1_confirmed: true, last_scan_utc: '2026-12-09T10:00:05Z' };
+    const received = { kind: 'image' as const, id: 7, name: 'site_03.jpg', file_written_utc: '2026-12-09T10:00:00Z', detected_utc: '2026-12-09T10:00:02Z' };
+    stub({ ...watching, saving_to: { run_id: 'r42', name: 'CO2 at 300 psi', status: 'running' },
+      latest_received: { ...received, attached_to: { run_id: 'r42', run_name: 'CO2 at 300 psi' }, not_saved_reason: null }, pending_files: [] });
+    renderWithMantine(<LabSpecLive />);
+    const latestCell = await screen.findByTestId('labspec-summary-latest');
+    expect(screen.getByTestId('labspec-summary-watcher')).toHaveTextContent('Connected: watching the auto-save folder');
+    expect(latestCell).toHaveAttribute('data-state', 'attached');
+    expect(latestCell).toHaveTextContent('site_03.jpg (camera image)');
+    expect(screen.getByTestId('labspec-summary-attachment')).toHaveTextContent('Attached to run CO2 at 300 psi');
+    expect(screen.getByTestId('labspec-target')).toHaveTextContent('CO2 at 300 psi');
+    cleanup(); vi.unstubAllGlobals();
+
+    stub({ ...watching, saving_to: { run_id: 'r42', name: 'CO2 at 300 psi', status: 'running' },
+      latest_received: { ...received, attached_to: { run_id: 'r42', run_name: 'CO2 at 300 psi' }, not_saved_reason: null },
+      pending_files: [{ name: 'depth_09.l6m', file_written_utc: '2026-12-09T10:00:06Z' }] });
+    renderWithMantine(<LabSpecLive />);
+    await waitFor(() => expect(screen.getByTestId('labspec-summary-latest')).toHaveAttribute('data-state', 'pending'));
+    expect(screen.getByTestId('labspec-summary-attachment')).toHaveTextContent('Pending: depth_09.l6m still being written by LabSpec');
+    cleanup(); vi.unstubAllGlobals();
+
+    stub({ ...watching, latest_received: { ...received, kind: 'spectrum', name: 'w.txt', attached_to: null, not_saved_reason: 'no_run' }, pending_files: [] });
+    renderWithMantine(<LabSpecLive />);
+    await waitFor(() => expect(screen.getByTestId('labspec-summary-latest')).toHaveAttribute('data-state', 'not_attached'));
+    expect(screen.getByTestId('labspec-summary-attachment')).toHaveTextContent('Not attached: no run was recording');
+    expect(screen.getByTestId('labspec-target')).toHaveTextContent('None');
+  });
+
   it('says spectra are not saved when no run is recording', async () => {
     stub({ ...base, state: 'watching', folder: 'C:\\LabSpec Data', enabled: true, units_cm1_confirmed: true });
     renderWithMantine(<LabSpecLive />);

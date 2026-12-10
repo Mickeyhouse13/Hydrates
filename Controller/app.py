@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import messagebox, ttk
 
+import commands as cmds
 import feed
 import flow_meter
 import monitor
@@ -38,12 +39,17 @@ class Worker(threading.Thread):
         self.wake = threading.Event()
         self.quit = threading.Event()
 
-    def submit(self, label: str, action, urgent: bool = False) -> None:
+    def submit(self, label: str, action, urgent: bool = False, cid: int | None = None) -> None:
         if urgent:
-            self.actions.clear()  # a stop must not be followed by an older queued start
-            self.actions.appendleft((label, action, True))
+            while True:  # a stop must not be followed by an older queued start; popleft is atomic, iterating is not
+                try:
+                    dropped = self.actions.popleft()
+                except IndexError:
+                    break
+                self.events.put(("dropped", (dropped[3], f"dropped from the queue by {label}")))
+            self.actions.appendleft((label, action, True, cid))
         else:
-            self.actions.append((label, action, False))
+            self.actions.append((label, action, False, cid))
         self.wake.set()
 
     def shutdown(self) -> None:
@@ -59,13 +65,16 @@ class Worker(threading.Thread):
             while True:
                 self.wake.clear()
                 while self.actions:
-                    label, action, urgent = self.actions.popleft()
+                    label, action, urgent, cid = self.actions.popleft()
                     if self.quit.is_set() and not urgent:
+                        self.events.put(("dropped", (cid, "dropped: disconnecting")))
                         continue  # disconnecting drops queued changes, but never a stop
                     try:
                         action(device)
+                        self.events.put(("ack", cid))
                         self.events.put(("log", f"OK: {label}"))
                     except Exception as error:
+                        self.events.put(("fail", (cid, str(error))))
                         self.events.put(("error", f"{label}: {error}"))
                 if self.quit.is_set():
                     break
@@ -103,6 +112,8 @@ class DeviceTab(ttk.Frame):
     stop_text = ""
     stop_label = ""
     stop_action = None
+    stop_check = None  # readback that shows the stop took effect
+    stop_expect = ""
 
     def __init__(self, parent, simulator=None):
         super().__init__(parent, padding=10)
@@ -118,6 +129,8 @@ class DeviceTab(ttk.Frame):
         self.keep_connected = False  # True from Connect until Disconnect: a lost link is reopened
         self._retry = None
         self._retry_delay = RECONNECT_FIRST_S
+        self.commands = cmds.Tracker()  # what became of each command sent to this instrument
+        self.command_text = tk.StringVar(value="No commands sent yet")
         self.columnconfigure(1, weight=1)
 
         bar = ttk.Frame(self)
@@ -186,14 +199,21 @@ class DeviceTab(ttk.Frame):
 
     # Actions
     def stop(self) -> None:
-        self.send(self.stop_label, self.stop_action, urgent=True)
+        self.send(self.stop_label, self.stop_action, urgent=True, check=self.stop_check, expect=self.stop_expect)
 
-    def send(self, label: str, action, confirm: str = "", urgent: bool = False) -> None:
+    def send(self, label: str, action, confirm: str = "", urgent: bool = False, check=None, expect: str = "") -> None:
+        """check(reading) -> True once the instrument reads back the requested value; None when it has no readback."""
         if not self.worker:
             return
         if confirm and not messagebox.askokcancel(self.title, confirm, icon="warning", parent=self):
             return
-        self.worker.submit(label, action, urgent)
+        command = self.commands.sent(label, check, expect)
+        self.worker.submit(label, action, urgent, command.id)
+        self._show_commands()
+
+    def _show_commands(self) -> None:
+        recent = self.commands.recent()
+        self.command_text.set("\n".join(c.text() for c in recent) if recent else "No commands sent yet")
 
     def number(self, var: tk.StringVar, name: str) -> float | None:
         try:
@@ -275,8 +295,14 @@ class DeviceTab(ttk.Frame):
                 if self.feed:
                     self.feed.describe(identity=str(payload), port=self.port.get())
             elif kind == "data":
+                self.commands.reading(payload)
                 self._show(payload)
+            elif kind == "ack":
+                self.commands.acknowledged(payload)
+            elif kind in ("fail", "dropped"):
+                self.commands.failed(*payload)
             elif kind == "disconnected":
+                self.commands.disconnected()
                 self.worker = None
                 self._set_enabled(False)
                 for var in self.values.values():
@@ -297,6 +323,8 @@ class DeviceTab(ttk.Frame):
                     self.write_log("Disconnected")
             else:
                 self.write_log(payload if kind == "log" else f"ERROR {payload}")
+        self.commands.tick()
+        self._show_commands()
         self.after(100, self._drain)
 
     def _show(self, data: dict) -> None:
@@ -359,6 +387,8 @@ class TemperatureTab(DeviceTab):
     stop_text = "OUTPUT OFF"
     stop_label = "output off"
     stop_action = staticmethod(lambda d: d.set_output(False))
+    stop_check = staticmethod(cmds.equals("output_on", False))
+    stop_expect = "output off"
 
     def build_controls(self, parent) -> None:
         self.stop_button(parent)
@@ -378,26 +408,33 @@ class TemperatureTab(DeviceTab):
         box = self.group(parent, "Mode and alarms")
         self.button(box, 0, 0, "Computer setpoint", lambda: self.send(
             "computer setpoint", lambda d: d.use_computer_setpoint(),
-            confirm="Take the setpoint from this computer?"))
+            confirm="Take the setpoint from this computer?", check=cmds.equals("set_type", "computer"), expect="setpoint source computer"))
         self.button(box, 0, 1, "PID control", lambda: self.send(
-            "PID control", lambda d: d.use_pid_control(), confirm="Switch to PID control?"))
+            "PID control", lambda d: d.use_pid_control(), confirm="Switch to PID control?",
+            check=cmds.equals("control_type", "PID"), expect="control type PID"))
+        # no readback: an alarm whose cause persists comes straight back, so "alarms none" would not prove the reset
         self.button(box, 0, 2, "Reset alarms", lambda: self.send("reset alarms", lambda d: d.reset_alarms()))
 
     def set_setpoint(self) -> None:
         value = self.number(self.setpoint, "setpoint")
         if value is not None:
             self.send(f"setpoint {value:g} °C", lambda d: d.set_temperature(value),
-                      confirm=f"Change the setpoint to {value:g} °C?")
+                      confirm=f"Change the setpoint to {value:g} °C?",
+                      check=cmds.near("setpoint", value, 0.006), expect=f"setpoint {value:g} °C")
 
     def enable_output(self) -> None:
         self.send("output on", lambda d: d.set_output(True),
-                  confirm="Enable the thermoelectric output?\nCheck that the heat sink cooling is running.")
+                  confirm="Enable the thermoelectric output?\nCheck that the heat sink cooling is running.",
+                  check=cmds.equals("output_on", True), expect="output on")
 
     def set_pid(self) -> None:
         values = [self.number(var, "PID") for var in self.pid]
         if None not in values:
+            band, integral, derivative = values
             self.send("PID {:g} / {:g} / {:g}".format(*values), lambda d: d.set_pid(*values),
-                      confirm="Overwrite the PID tuning?")
+                      confirm="Overwrite the PID tuning?", expect="PID {:g} / {:g} / {:g}".format(*values),
+                      check=lambda r: all(cmds.near(k, v, 0.006)(r) for k, v in
+                                          (("band", band), ("integral", integral), ("derivative", derivative))))
 
 
 class PumpTab(DeviceTab):
@@ -421,6 +458,8 @@ class PumpTab(DeviceTab):
     stop_text = "STOP PUMP"
     stop_label = "stop"
     stop_action = staticmethod(lambda d: d.stop())
+    stop_check = staticmethod(cmds.equals("running", False))
+    stop_expect = "not running"
 
     def build_controls(self, parent) -> None:
         self.stop_button(parent)
@@ -447,13 +486,15 @@ class PumpTab(DeviceTab):
         ttk.Label(box, text="Time (s)").grid(row=1, column=0, sticky="w")
         self.target_time = self.entry(box, 1, 1)
         self.button(box, 1, 3, "Set", self.set_target_time)
-        self.button(box, 1, 4, "Clear targets", lambda: self.send("clear targets", lambda d: d.clear_target()))
+        self.button(box, 1, 4, "Clear targets", lambda: self.send(
+            "clear targets", lambda d: d.clear_target(), expect="targets not set",
+            check=lambda r: "not set" in str(r.get("target_volume")) and "not set" in str(r.get("target_time"))))
 
         box = self.group(parent, "Syringe")
         ttk.Label(box, text="Diameter mm").grid(row=0, column=0, sticky="w")
         self.diameter = self.entry(box, 0, 1)
         self.button(box, 0, 3, "Set", lambda: self.set_value(
-            self.diameter, "diameter", lambda d, v: d.set_diameter(v)))
+            self.diameter, "diameter", lambda d, v: d.set_diameter(v), readback="diameter"))
         ttk.Label(box, text="Volume").grid(row=1, column=0, sticky="w")
         self.syringe = self.entry(box, 1, 1)
         self.syringe_unit = self.choice(box, 1, 2, ("ul", "ml"), "ml")
@@ -461,17 +502,21 @@ class PumpTab(DeviceTab):
         ttk.Label(box, text="Force %").grid(row=2, column=0, sticky="w")
         self.force = self.entry(box, 2, 1)
         self.button(box, 2, 3, "Set", lambda: self.set_value(
-            self.force, "force", lambda d, v: d.set_force(v)))
+            self.force, "force", lambda d, v: d.set_force(v), readback="force"))
 
     def run_pump(self, direction: str) -> None:
         rate = self.last.get(f"{direction}_rate") or "unknown"
+        state = "infusing" if direction == "infuse" else "withdrawing"
         self.send(direction, lambda d: getattr(d, direction)(),
-                  confirm=f"Start {direction} at {rate}?\nSyringe diameter: {self.last.get('diameter')}")
+                  confirm=f"Start {direction} at {rate}?\nSyringe diameter: {self.last.get('diameter')}",
+                  check=cmds.equals("state", state), expect=state)
 
-    def set_value(self, var, name: str, action) -> None:
+    def set_value(self, var, name: str, action, readback: str = "") -> None:
+        """readback: the reading that reports this setting back as text with a unit, if the pump has one."""
         value = self.number(var, name)
         if value is not None:
-            self.send(f"{name} {value:g}", lambda d: action(d, value))
+            self.send(f"{name} {value:g}", lambda d: action(d, value),
+                      check=cmds.numeric(readback, value) if readback else None, expect=f"{name} {value:g}" if readback else "")
 
     def set_rate(self, direction: str) -> None:
         var, unit_var = self.rates[direction]
@@ -480,18 +525,18 @@ class PumpTab(DeviceTab):
             confirm = (f"The pump is running. Change the {direction} rate to {value:g} {unit}?"
                        if self.last.get("running") else "")
             self.send(f"{direction} rate {value:g} {unit}", lambda d: d.set_rate(direction, value, unit),
-                      confirm=confirm)
+                      confirm=confirm, check=cmds.numeric(f"{direction}_rate", value), expect=f"{direction} rate {value:g}")
 
     def set_target_volume(self) -> None:
         unit = self.target_unit.get()
-        self.set_value(self.target, f"target volume ({unit})", lambda d, v: d.set_target_volume(v, unit))
+        self.set_value(self.target, f"target volume ({unit})", lambda d, v: d.set_target_volume(v, unit), readback="target_volume")
 
     def set_target_time(self) -> None:
         self.set_value(self.target_time, "target time (s)", lambda d, v: d.set_target_time(v))
 
     def set_syringe_volume(self) -> None:
         unit = self.syringe_unit.get()
-        self.set_value(self.syringe, f"syringe volume ({unit})", lambda d, v: d.set_syringe_volume(v, unit))
+        self.set_value(self.syringe, f"syringe volume ({unit})", lambda d, v: d.set_syringe_volume(v, unit), readback="syringe_volume")
 
 
 class FlowTab(DeviceTab):
@@ -516,6 +561,8 @@ class FlowTab(DeviceTab):
     stop_text = "SETPOINT ZERO"
     stop_label = "setpoint 0"
     stop_action = staticmethod(lambda d: d.set_setpoint(0.0))
+    stop_check = staticmethod(cmds.near("setpoint", 0.0, 1e-4))
+    stop_expect = "setpoint 0"
 
     def build_controls(self, parent) -> None:
         self.stop_button(parent)
@@ -534,10 +581,10 @@ class FlowTab(DeviceTab):
         self.button(box, 1, 2, "Apply", self.set_mode)
 
     def start_total(self) -> None:
-        self.send("start totalizer", lambda d: d.start_counter())
+        self.send("start totalizer", lambda d: d.start_counter(), check=cmds.equals("counter_mode", 1), expect="totalizer running")
 
     def stop_total(self) -> None:
-        self.send("stop totalizer", lambda d: d.stop_counter())
+        self.send("stop totalizer", lambda d: d.stop_counter(), check=cmds.equals("counter_mode", 0), expect="totalizer stopped")
 
     def reset_total(self) -> None:
         self.send("reset totalizer", lambda d: d.reset_counter(), confirm="Reset the totalizer to zero?")
@@ -546,12 +593,14 @@ class FlowTab(DeviceTab):
         value = self.number(self.setpoint, "setpoint")
         if value is not None:
             self.send(f"setpoint {value:g}", lambda d: d.set_setpoint(value),
-                      confirm=f"Set the flow setpoint to {value:g} {self.last.get('unit', '')}?")
+                      confirm=f"Set the flow setpoint to {value:g} {self.last.get('unit', '')}?",
+                      check=cmds.near("setpoint", value, max(abs(value) * 1e-3, 1e-4)), expect=f"setpoint {value:g}")
 
     def set_mode(self) -> None:
         name = self.mode.get()
         self.send(f"control mode: {name}", lambda d: d.set_control_mode(self.modes[name]),
-                  confirm=f"Change the control mode to '{name}'?")
+                  confirm=f"Change the control mode to '{name}'?",
+                  check=cmds.equals("control_mode", self.modes[name]), expect=f"control mode {self.modes[name]}")
 
 
 class MasterTab(ttk.Frame):
@@ -617,6 +666,11 @@ class MasterTab(ttk.Frame):
                 row=row, column=1, sticky="w")
         stop = red_button(panel, tab.stop_text, tab.stop)
         stop.pack(side="bottom", fill="x", pady=(6, 0))
+        # every command to this instrument: pending, acknowledged, verified by readback, failed or timed out
+        outcomes = ttk.LabelFrame(panel, text="Command outcomes", padding=4)
+        outcomes.pack(side="bottom", fill="x", pady=(6, 0))
+        ttk.Label(outcomes, textvariable=tab.command_text, wraplength=260, justify="left",
+                  font=("Segoe UI", 8)).pack(anchor="w")
         self._register(tab, stop, "normal")
         ttk.Checkbutton(panel, text="Log to CSV", variable=tab.logging).pack(side="bottom", anchor="w")
         controls = ttk.Frame(panel)

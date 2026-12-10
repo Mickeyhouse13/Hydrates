@@ -2,7 +2,7 @@
  *  The app only reads LabSpec's auto-save folder; it never controls LabSpec. While a run records, each new
  *  spectrum is also saved to that run (the saved-spectra panel below then shows it). */
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, Card, Checkbox, Group, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Checkbox, Group, SimpleGrid, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { useAuth } from '../../hooks/auth';
 import { get } from '../../utils/api';
 import { fmtTs } from '../portal/format';
@@ -29,6 +29,57 @@ export interface LabSpecStatus {
   events: WatchEvent[]; saving_to: { run_id: string; name: string | null; status: string } | null;
   source?: 'labspec_settings' | 'operator' | null;
   format_seen?: { format: 'LS6' | 'TXT'; name: string; utc: string } | null; latest_image?: LatestImage | null;
+  /** the newest file read, spectrum or image, and whether it was attached to a run */
+  latest_received?: Received | null;
+  /** files seen in the folder but not read yet: LabSpec may still be writing them */
+  pending_files?: { name: string; file_written_utc: string }[];
+}
+export interface Received {
+  kind: 'spectrum' | 'image'; id: number; name: string; file_written_utc: string; detected_utc: string | null;
+  attached_to: { run_id: string; run_name: string | null } | null; not_saved_reason: 'no_run' | 'units_not_confirmed' | null;
+}
+
+/** Whether the newest file reached a run: attached, pending (still being written, or waiting on the units), or not attached. */
+function attachment(s: LabSpecStatus): { state: 'attached' | 'pending' | 'not_attached' | 'none'; color: string; text: string } {
+  const pend = s.pending_files ?? [];
+  const r = s.latest_received;
+  if (pend.length) return { state: 'pending', color: 'blue', text: `Pending: ${pend.length === 1 ? pend[0].name : `${pend.length} files`} still being written by LabSpec` };
+  if (!r) return { state: 'none', color: 'gray', text: 'No file received yet' };
+  if (r.attached_to) return { state: 'attached', color: 'green', text: `Attached to run ${r.attached_to.run_name || r.attached_to.run_id}` };
+  if (r.not_saved_reason === 'units_not_confirmed') return { state: 'pending', color: 'orange', text: 'Pending: confirm the folder\'s units, then import it' };
+  return { state: 'not_attached', color: 'orange', text: 'Not attached: no run was recording' };
+}
+
+/** Watcher state, the latest file received and where new files go, in one place. */
+function WatchSummary({ status }: { status: LabSpecStatus }) {
+  const a = attachment(status);
+  const r = status.latest_received;
+  const dest = status.saving_to;
+  return (
+    <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs" mt="xs" data-testid="labspec-summary">
+      <Stack gap={0} data-testid="labspec-summary-watcher">
+        <Text size="xs" c="dimmed">Watcher</Text>
+        <Text size="sm" fw={600}>{BADGE[status.state]?.text(status) ?? status.state}</Text>
+        <Text size="xs" c="dimmed">{status.last_scan_utc ? `Last checked ${fmtTs(status.last_scan_utc)}` : 'Not checked yet'}</Text>
+      </Stack>
+      <Stack gap={0} data-testid="labspec-summary-latest" data-state={a.state}>
+        <Text size="xs" c="dimmed">Latest file received</Text>
+        <Text size="sm" fw={600}>{r ? `${r.name} (${r.kind === 'image' ? 'camera image' : 'spectrum'})` : '—'}</Text>
+        {r && <Text size="xs" c="dimmed">written {fmtTs(r.file_written_utc)}{r.detected_utc ? ` · read ${fmtTs(r.detected_utc)}` : ''}</Text>}
+        <Badge size="sm" variant="light" color={a.color} mt={2} style={{ alignSelf: 'flex-start' }} data-testid="labspec-summary-attachment">{a.text}</Badge>
+      </Stack>
+      <Stack gap={0} data-testid="labspec-target">
+        <Text size="xs" c="dimmed">Destination run</Text>
+        {dest ? <>
+          <Text size="sm" fw={600}>{dest.name || dest.run_id}</Text>
+          <Text size="xs" c="dimmed">New spectra are saved to run {dest.name || dest.run_id} ({dest.status}).</Text>
+        </> : <>
+          <Text size="sm" fw={600}>None</Text>
+          <Text size="xs" c="dimmed">No run is recording: new spectra are shown here but not saved. Start a run to save them.</Text>
+        </>}
+      </Stack>
+    </SimpleGrid>
+  );
 }
 interface Latest extends LatestSummary { x: number[]; y: number[]; peaks?: Peaks }
 
@@ -185,13 +236,7 @@ export function LabSpecLive({ onNewSaved }: { onNewSaved?: () => void }) {
         </Text>
       )}
       {status && <FormatLine status={status} />}
-      {status?.state === 'watching' && (
-        <Text size="sm" mt={4} data-testid="labspec-target">
-          {status.saving_to
-            ? <>New spectra are saved to run <b>{status.saving_to.name || status.saving_to.run_id}</b> ({status.saving_to.status}).</>
-            : 'No run is recording: new spectra are shown here but not saved. Start a run to save them.'}
-        </Text>
-      )}
+      {status?.state === 'watching' && <WatchSummary status={status} />}
       {status && <ImportExisting status={status} onDone={() => savedCb.current?.()} />}
       {status?.scan_error && <Alert color="red" variant="light" mt={6}>The folder could not be read: {status.scan_error}</Alert>}
       {showSettings && <Card withBorder p="sm" mt="sm"><Settings status={status} onSaved={(s) => { setStatus(s); setEditing(false); }} /></Card>}
