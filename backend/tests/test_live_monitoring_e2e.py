@@ -38,9 +38,15 @@ def save_fixture_csv(page, name="demo_excursion_gap.csv", basis="Absolute", afte
 
 
 def attrs(page, testid, *names):
+    """The element's data-* attributes, read together in one snapshot once it has left the 'loading' state.
+
+    Reading them one call at a time could mix renders: a count from while the record was loading with gaps and
+    state from after it had loaded."""
     el = page.get_by_test_id(testid)
     el.wait_for(timeout=15000)
-    return {n: el.get_attribute(f"data-{n}") for n in names}
+    page.wait_for_function("(id) => { const e = document.querySelector(`[data-testid=${id}]`); "
+                           "return !!e && e.dataset.state !== 'loading'; }", arg=testid, timeout=15000)
+    return el.evaluate("(e, names) => Object.fromEntries(names.map((n) => [n, e.getAttribute('data-' + n)]))", list(names))
 
 
 def wait_availability(page, text: str, timeout: int = 15000) -> None:
@@ -144,6 +150,7 @@ def test_b_excursion_and_gap_overview_alert_to_window_and_pt_scrubbing(page, sta
         return m.group(1), float(m.group(2)), float(m.group(3))
     assert window() == (rid, T0 + 240 - 180, T0 + 420 + 180)
     page.reload()
+    page.wait_for_function("document.querySelector('[data-testid=thermal-data-info]')?.dataset.count === '14'", timeout=15000)
     info = attrs(page, "thermal-data-info", "run", "count", "gaps", "basis", "state")
     assert info == {"run": rid, "count": "14", "gaps": "1", "basis": "timestamp", "state": "ready"}
     assert window() == (rid, T0 + 240 - 180, T0 + 420 + 180)
