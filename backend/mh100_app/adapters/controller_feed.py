@@ -67,7 +67,7 @@ class LiveControllerFeed(SensorAdapter):
         self._row: dict | None = None
         self._received = 0.0
         self.last_error: str | None = None
-        self._last_seq: int | None = None   # read_seq of the previous tick's row
+        self._last_key: tuple | None = None  # (read_seq, host_qpc_s) of the previous tick's row
         self._qpc = clock.qpc_s
 
     async def connect(self):
@@ -133,8 +133,11 @@ class LiveControllerFeed(SensorAdapter):
         seq = _number(row, "read_seq")
         received, acquired = _number(row, "host_qpc_s"), _number(row, "acq_qpc_s")
         device_ms = _number(row, "device_ms")
-        repeat = None if seq is None else seq == self._last_seq
-        self._last_seq = seq
+        # The same number AND receipt time: a restarted Lab Controller counts from 1 again, so the number alone could
+        # match an earlier, different reading.
+        key = (seq, received)
+        repeat = None if seq is None else key == self._last_key
+        self._last_key = key
         basis = "device_acquisition" if acquired is not None else "host_receipt"
         # the acquisition on the wall clock: the receipt time less the time between acquisition and receipt
         source_unix = stamp - (received - acquired) if acquired is not None and received is not None else stamp

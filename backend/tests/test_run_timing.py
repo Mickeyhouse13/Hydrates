@@ -47,6 +47,59 @@ def test_gap_threshold_and_percentile():
     assert clock.percentile([1, 2, 3, 4, 100], 0.5) == 3 and clock.percentile([], 0.5) is None
 
 
+def _package(path, rows):
+    """A minimal exported package: lab_channels.csv rows of (t_run_s, channel, value)."""
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["t_run_s", "sampled_utc", "channel", "unit", "value", "quality", "collected_utc", "source"])
+    for t, ch, v in rows:
+        w.writerow([t, "", ch, "", v, "ok", "", ""])
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("run/lab_channels.csv", buf.getvalue())
+        z.writestr("run/run.json", json.dumps({"run_id": path.stem}))
+    return path
+
+
+def _hold_run(path, sample_offset):
+    """Room temperature for 10 s, then a hold at -5 C: the sample probe reads the TE sensor + sample_offset."""
+    rows = []
+    for t in range(30):
+        sp = 20.0 if t < 10 else -5.0
+        rows += [(t, "te_setpoint_c", sp), (t, "te_control_temp_c", sp), (t, "stage_surface_2_c", sp + (0.0 if t < 10 else sample_offset))]
+    return _package(path, rows)
+
+
+def test_bench_report_compares_the_sample_location_with_the_purge_off_baseline(tmp_path):
+    base = bench_report.load(_hold_run(tmp_path / "baseline.zip", 0.30))
+    small = bench_report.load(_hold_run(tmp_path / "purge_small.zip", 0.45))
+    large = bench_report.load(_hold_run(tmp_path / "purge_large.zip", 1.30))
+    assert bench_report.hold_offset(base) == pytest.approx(0.30)
+    assert bench_report.temperature_impact(small, 0.5, base)["shift"] == pytest.approx(0.15)
+    assert bench_report.temperature_impact(small, 0.5, base)["verdict"] == "PASS"
+    assert bench_report.temperature_impact(large, 0.5, base)["verdict"] == "FAIL"
+    assert bench_report.temperature_impact(small, 0.5)["verdict"] == "not assessed (no baseline run given)"
+    assert bench_report.temperature_impact(small, None, base)["verdict"] == "not assessed (no tolerance agreed)"
+    text = bench_report.report([small], None, 0.5, base)
+    assert "Purge-off baseline: baseline.zip" in text and "| Hold offset, this run / baseline / change | 0.45 / 0.30 / 0.15 K |" in text
+
+
+@pytest.mark.asyncio
+async def test_a_restarted_controller_reusing_a_read_number_is_still_a_new_reading(tmp_path):
+    folder = tmp_path / "feed"
+    first = feed.Feed(folder / "temperature.csv", feed.temperature_row)
+    first.write({**TEMP, "host_qpc_s": 100.0})
+    first.close()
+    member = next(m for m in controller_feed_members({"MH100_LIVE_CONTROLLER_FEED": str(folder)}) if "temperature" in m.source)
+    before = (await member.read(1.0))["te_control_temp_c"]
+    (folder / "temperature.csv").unlink()
+    again = feed.Feed(folder / "temperature.csv", feed.temperature_row)   # the controller restarted: read_seq is 1 again
+    again.write({**TEMP, "temperature": -3.0, "host_qpc_s": 200.0})
+    again.close()
+    after = (await member.read(2.0))["te_control_temp_c"]
+    assert before.read_seq == after.read_seq == 1 and after.repeat is False and after.value == -3.0
+    assert (await member.read(3.0))["te_control_temp_c"].repeat is True
+
+
 def test_purge_lines_become_run_events_with_both_times():
     host = run_timing.purge_run_event({"seq": None, "kind": "host_command", "detail": "purge MANUAL low",
                                        "received_qpc_s": 10.0, "received_wall_unix_s": 1.7e9}, "R1")
@@ -154,7 +207,8 @@ async def test_a_run_keeps_one_clock_each_reading_once_and_the_purge_events(tmp_
     pkg.write_bytes(package.content)
     loose = bench_report.report([bench_report.load(pkg)], None, None)
     assert "Smallest margin | 20.1 K" in loose and "set by block surface (s1)" in loose
-    assert loose.count("not assessed (no tolerance agreed)") == 2 and "Tolerances: minimum dew/frost margin NOT AGREED" in loose
+    assert loose.count("not assessed (no tolerance agreed)") == 1 and "Tolerances: minimum dew/frost margin NOT AGREED" in loose
+    assert "| Sample-location criterion | not recorded |" in loose       # no sample-location probe in this run
     assert "Sample location − block surface | not recorded" in loose     # no independent sample-location probe fitted
     assert "purge_first_airflow" in loose and "## Not tested" in loose
     strict = bench_report.report([bench_report.load(pkg)], 2.0, 0.5)

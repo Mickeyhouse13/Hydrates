@@ -72,7 +72,8 @@ export function LabStageHumidity({ run }: { run: LabRun | null }) {
   const faultText = !savedId && purge?.details?.Faults && purge.details.Faults !== 'none' ? purge.details.Faults : null;
   const probeName = s.probe ? PROBE_NAMES[s.probe] ?? `probe ${s.probe}` : null;
   const location = (key: string) => purge?.probes?.[key] || 'location not recorded';
-  const events = (run?.events ?? []).filter((e) => e.kind.startsWith('purge_') || e.kind === 'data_gap' || e.kind === 'data_resumed').slice(-12).reverse();
+  // events belong to the run shown: in a saved view, only when it is the selected run
+  const events = (savedId && savedId !== run?.run_id ? [] : run?.events ?? []).filter((e) => e.kind.startsWith('purge_') || e.kind === 'data_gap' || e.kind === 'data_resumed').slice(-12).reverse();
 
   return (
     <Stack gap="md" data-testid="lab-stage-humidity">
