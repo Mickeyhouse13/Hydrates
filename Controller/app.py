@@ -770,7 +770,9 @@ class App(tk.Tk):
         for tab, (name, to_row) in zip(self.tabs, (("temperature", feed.temperature_row),
                                                    ("pump", feed.pump_row), ("flow", feed.flow_row))):
             tab.feed = feed.Feed(feed_dir / f"{name}.csv", to_row)
-        data_dir = LOG_DIR / "monitor-data-sim" if simulate else monitor.REPO / "mh100_data"
+        # Real runs are recorded in the one lab record (lab_data). Simulated runs stay out of it, in their own folder,
+        # so a simulation can run beside the real controller without both recording into the same folder.
+        data_dir = LOG_DIR / "monitor-data-sim" if simulate else monitor.LAB_DATA
         # Own folder per mode: a shared Edge profile would make the second Edge hand its window to the first.
         work_dir = LOG_DIR / ("monitor-sim" if simulate else "monitor")
         self.monitor_tab = monitor.MonitorTab(self.content, feed_dir, data_dir, work_dir, self._web_request)

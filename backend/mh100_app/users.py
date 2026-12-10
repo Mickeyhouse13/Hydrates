@@ -1,6 +1,6 @@
 """Manage individual accounts: `python -m mh100_app.users add alice --role operator`.
 
-Run it on the machine that holds the data directory (MH100_DATA_DIR, default ./mh100_data). The password is read from the
+Run it on the machine that holds the data directory (MH100_DATA_DIR, default lab_data at the repository root). The password is read from the
 terminal, or from the MH100_NEW_PASSWORD environment variable for scripted set-up; it is never taken as a command-line argument.
 Once at least one account exists the dashboard asks people to sign in, and the shared MH100_API_KEY becomes read-only.
 """
@@ -12,7 +12,7 @@ import os
 import re
 import sys
 
-from . import security
+from . import data_home, security
 from .storage import Storage
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$")
@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("disable", help="disable a user (their sessions stop working immediately)")
     d.add_argument("username")
     args = ap.parse_args(argv)
-    st = Storage(os.environ.get("MH100_DATA_DIR", "mh100_data"))
+    st = Storage(data_home.data_dir())
     if args.cmd == "list":
         for u in st.list_users():
             print(f"{u['username']}\t{u['role']}\t{'disabled' if u['disabled'] else 'active'}")

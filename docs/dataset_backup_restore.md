@@ -5,7 +5,7 @@ The MH-100 SQLite experiment metadata and raw evidence files live under the conf
 **First stop the FastAPI server and any data recorder**, then from the repository root:
 
 ```shell
-python scripts/backup_mh100_data.py --backup mh100_data --output /separate/safe/location/mh100_20261118.tar.gz
+python scripts/backup_mh100_data.py --backup lab_data --output /separate/safe/location/mh100_20261118.tar.gz
 python scripts/backup_mh100_data.py --verify /separate/safe/location/mh100_20261118.tar.gz
 python scripts/backup_mh100_data.py --restore /separate/safe/location/mh100_20261118.tar.gz --destination /new/empty/restore_directory
 ```

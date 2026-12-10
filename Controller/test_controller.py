@@ -179,6 +179,28 @@ class Monitor(unittest.TestCase):
         self.assertNotIn("MH100_LIVE_PHD_PORT", env)
         self.assertEqual((env["MH100_MODE"], env["MH100_LIVE_CONTROLLER_FEED"]), ("LIVE", "feed"))
 
+    def test_built_pages_older_than_their_sources_are_rebuilt(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertFalse(monitor.dashboard_is_current(root))  # never built
+            (root / "src").mkdir()
+            (root / "dist").mkdir()
+            source, index = root / "src" / "App.tsx", root / "dist" / "index.html"
+            source.write_text("x")
+            index.write_text("<html>")
+            os.utime(source, (1000, 1000))
+            os.utime(index, (2000, 2000))
+            self.assertTrue(monitor.dashboard_is_current(root))
+            os.utime(source, (3000, 3000))  # a source edited after the build
+            self.assertFalse(monitor.dashboard_is_current(root))
+            (root / "package.json").write_text("{}")
+            os.utime(source, (1000, 1000))
+            self.assertFalse(monitor.dashboard_is_current(root))  # so does a changed build setting
+
+    def test_real_runs_go_to_the_lab_record(self):
+        self.assertEqual(monitor.LAB_DATA, monitor.REPO / "lab_data")
+
 
 class Gui(unittest.TestCase):
     def test_buttons_drive_the_simulated_devices(self):
