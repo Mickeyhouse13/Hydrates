@@ -1,0 +1,6644 @@
+{
+ "generated_by": "make_vectors.py",
+ "vectors": [
+  {
+   "name": "manual_purge_confirms_flow_and_dries",
+   "commissioned": false,
+   "config": {
+    "t_prepurge_s": 5,
+    "t_clear_s": 3,
+    "t_confirm_s": 3,
+    "host_timeout_s": 600
+   },
+   "steps": [
+    {
+     "t_ms": 0,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 1,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 1000,
+     "cmd": "ACK",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 2000,
+     "cmd": "MODE MANUAL",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 3000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 4000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 5000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 6000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 7000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 8000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 9000,
+     "cmd": "MODE OFF",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    }
+   ]
+  },
+  {
+   "name": "auto_refused_until_commissioned_and_acknowledged",
+   "commissioned": false,
+   "config": {
+    "t_prepurge_s": 5,
+    "t_clear_s": 3,
+    "t_confirm_s": 3,
+    "host_timeout_s": 600
+   },
+   "steps": [
+    {
+     "t_ms": 0,
+     "cmd": "MODE AUTO",
+     "cmd_ok": false,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 1,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 1000,
+     "cmd": "COMMISSION",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 1,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 2000,
+     "cmd": "MODE AUTO",
+     "cmd_ok": false,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 1,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 3000,
+     "cmd": "ACK",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 4000,
+     "cmd": "MODE AUTO",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    }
+   ]
+  },
+  {
+   "name": "auto_cycle_with_room_dew_point",
+   "commissioned": true,
+   "config": {
+    "t_prepurge_s": 5,
+    "t_clear_s": 3,
+    "t_confirm_s": 3,
+    "host_timeout_s": 600,
+    "room_fitted": 1
+   },
+   "steps": [
+    {
+     "t_ms": 0,
+     "cmd": "ACK",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 1000,
+     "cmd": "MODE AUTO",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 2000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 3000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 4000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 5000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 6000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 7000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "READY",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 8000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "READY",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 9000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": -10.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 15.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 17.135,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -30.025,
+      "frost": -27.135
+     }
+    },
+    {
+     "t_ms": 10000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": -10.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 15.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 17.135,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -30.025,
+      "frost": -27.135
+     }
+    },
+    {
+     "t_ms": 11000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": -10.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 15.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 17.135,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -30.025,
+      "frost": -27.135
+     }
+    },
+    {
+     "t_ms": 12000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 11.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 18.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 38.984,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -27.984,
+      "frost": -25.244
+     }
+    },
+    {
+     "t_ms": 13000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 11.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 18.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 38.984,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -27.984,
+      "frost": -25.244
+     }
+    },
+    {
+     "t_ms": 14000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 20.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "CLEARING",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.628,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -26.628,
+      "frost": -23.991
+     }
+    },
+    {
+     "t_ms": 15000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 20.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "CLEARING",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.628,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -26.628,
+      "frost": -23.991
+     }
+    },
+    {
+     "t_ms": 16000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 20.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "CLEARING",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.628,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -26.628,
+      "frost": -23.991
+     }
+    },
+    {
+     "t_ms": 17000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 20.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.628,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -26.628,
+      "frost": -23.991
+     }
+    },
+    {
+     "t_ms": 18000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 20.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.628,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -26.628,
+      "frost": -23.991
+     }
+    },
+    {
+     "t_ms": 19000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 20.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.628,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -26.628,
+      "frost": -23.991
+     }
+    },
+    {
+     "t_ms": 20000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 20.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.628,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -26.628,
+      "frost": -23.991
+     }
+    },
+    {
+     "t_ms": 21000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 20.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.628,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -26.628,
+      "frost": -23.991
+     }
+    }
+   ]
+  },
+  {
+   "name": "auto_without_room_needs_operator_end",
+   "commissioned": true,
+   "config": {
+    "t_prepurge_s": 5,
+    "t_clear_s": 3,
+    "t_confirm_s": 3,
+    "host_timeout_s": 600
+   },
+   "steps": [
+    {
+     "t_ms": 0,
+     "cmd": "ACK",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 1000,
+     "cmd": "MODE AUTO",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 2000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 3000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 4000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 5000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 6000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 7000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "READY",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 8000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "READY",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 9000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": -5.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 16.0,
+       "rh": 4.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 18.623,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 1,
+      "host_lost": 0,
+      "dew": -26.23,
+      "frost": -23.623
+     }
+    },
+    {
+     "t_ms": 10000,
+     "cmd": "END_WARMUP",
+     "cmd_ok": false,
+     "in": {
+      "s": [
+       {
+        "v": -5.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 16.0,
+       "rh": 4.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 18.623,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 1,
+      "host_lost": 0,
+      "dew": -26.23,
+      "frost": -23.623
+     }
+    },
+    {
+     "t_ms": 11000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 4.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 43.738,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 1,
+      "host_lost": 0,
+      "dew": -22.738,
+      "frost": -20.414
+     }
+    },
+    {
+     "t_ms": 12000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 4.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 43.738,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 1,
+      "host_lost": 0,
+      "dew": -22.738,
+      "frost": -20.414
+     }
+    },
+    {
+     "t_ms": 13000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 4.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 43.738,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 1,
+      "host_lost": 0,
+      "dew": -22.738,
+      "frost": -20.414
+     }
+    },
+    {
+     "t_ms": 14000,
+     "cmd": "END_WARMUP",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 4.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 43.738,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -22.738,
+      "frost": -20.414
+     }
+    },
+    {
+     "t_ms": 15000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 4.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 43.738,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -22.738,
+      "frost": -20.414
+     }
+    },
+    {
+     "t_ms": 16000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 4.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 43.738,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -22.738,
+      "frost": -20.414
+     }
+    }
+   ]
+  },
+  {
+   "name": "probe_failure_holds_auto_purge_and_hides_dry",
+   "commissioned": true,
+   "config": {
+    "t_prepurge_s": 5,
+    "t_clear_s": 3,
+    "t_confirm_s": 3,
+    "host_timeout_s": 600,
+    "room_fitted": 1
+   },
+   "steps": [
+    {
+     "t_ms": 0,
+     "cmd": "ACK",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 1000,
+     "cmd": "MODE AUTO",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 2000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 3000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 4000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 5000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "PREPURGE",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 6000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "READY",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 7000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "READY",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 8000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "READY",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 9000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": -8.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 15.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 19.135,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -30.025,
+      "frost": -27.135
+     }
+    },
+    {
+     "t_ms": 10000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": -8.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 15.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 19.135,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -30.025,
+      "frost": -27.135
+     }
+    },
+    {
+     "t_ms": 11000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "CLEARING",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.952,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    },
+    {
+     "t_ms": 12000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "CLEARING",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.952,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    },
+    {
+     "t_ms": 13000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "CLEARING",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.952,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    },
+    {
+     "t_ms": 14000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.952,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    },
+    {
+     "t_ms": 15000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.952,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    },
+    {
+     "t_ms": 16000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.952,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    },
+    {
+     "t_ms": 17000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "DONE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 46.952,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    },
+    {
+     "t_ms": 18000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": null,
+        "rh": null,
+        "st": "fail"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 2,
+      "dry": 0,
+      "margin": null,
+      "margin_probe": 0,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    },
+    {
+     "t_ms": 19000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": null,
+        "rh": null,
+        "st": "fail"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 2,
+      "dry": 0,
+      "margin": null,
+      "margin_probe": 0,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    },
+    {
+     "t_ms": 20000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": null,
+        "rh": null,
+        "st": "fail"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 2,
+      "dry": 0,
+      "margin": null,
+      "margin_probe": 0,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    },
+    {
+     "t_ms": 21000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": null,
+        "rh": null,
+        "st": "fail"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 2,
+      "dry": 0,
+      "margin": null,
+      "margin_probe": 0,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    },
+    {
+     "t_ms": 22000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": null,
+        "rh": null,
+        "st": "fail"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 21.0,
+       "rh": 3.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "AUTO",
+      "phase": "COLD",
+      "valve": 1,
+      "faults": 2,
+      "dry": 0,
+      "margin": null,
+      "margin_probe": 0,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -25.952,
+      "frost": -23.367
+     }
+    }
+   ]
+  },
+  {
+   "name": "no_flow_and_flow_when_closed",
+   "commissioned": false,
+   "config": {
+    "t_prepurge_s": 5,
+    "t_clear_s": 3,
+    "t_confirm_s": 3,
+    "host_timeout_s": 600
+   },
+   "steps": [
+    {
+     "t_ms": 0,
+     "cmd": "ACK",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 1000,
+     "cmd": "MODE MANUAL",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 2000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 3000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 4000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 64,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 5000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 64,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 6000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 64,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 7000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 8000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 9000,
+     "cmd": "MODE OFF",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.5,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 10000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.5,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 11000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.5,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 12000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.5,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 128,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 13000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.5,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 128,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 14000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.5,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 128,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 15000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 16000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    }
+   ]
+  },
+  {
+   "name": "frost_basis_and_extra_probe",
+   "commissioned": false,
+   "config": {
+    "t_prepurge_s": 5,
+    "t_clear_s": 3,
+    "t_confirm_s": 3,
+    "host_timeout_s": 600,
+    "surfaces_fitted": 2
+   },
+   "steps": [
+    {
+     "t_ms": 0,
+     "cmd": "ACK",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": -5.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": -4.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 10.0,
+       "rh": 20.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 5.653,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -11.981,
+      "frost": -10.653
+     }
+    },
+    {
+     "t_ms": 1000,
+     "cmd": "MODE MANUAL",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": -5.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": -4.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 10.0,
+       "rh": 20.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 5.653,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -11.981,
+      "frost": -10.653
+     }
+    },
+    {
+     "t_ms": 2000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": -5.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": -6.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 10.0,
+       "rh": 20.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 4.653,
+      "margin_probe": 2,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -11.981,
+      "frost": -10.653
+     }
+    },
+    {
+     "t_ms": 3000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": -5.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": -6.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 10.0,
+       "rh": 20.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 4.653,
+      "margin_probe": 2,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -11.981,
+      "frost": -10.653
+     }
+    },
+    {
+     "t_ms": 4000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": -5.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "fail"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 10.0,
+       "rh": 20.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 4,
+      "dry": 0,
+      "margin": 5.653,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -11.981,
+      "frost": -10.653
+     }
+    },
+    {
+     "t_ms": 5000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": -5.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "fail"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 10.0,
+       "rh": 20.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 4,
+      "dry": 0,
+      "margin": 5.653,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": -11.981,
+      "frost": -10.653
+     }
+    }
+   ]
+  },
+  {
+   "name": "dry_hysteresis",
+   "commissioned": false,
+   "config": {
+    "t_prepurge_s": 5,
+    "t_clear_s": 3,
+    "t_confirm_s": 3,
+    "host_timeout_s": 600,
+    "margin_warn_k": 3.0,
+    "margin_hyst_k": 0.5
+   },
+   "steps": [
+    {
+     "t_ms": 0,
+     "cmd": "ACK",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 11.5,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 50.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 0,
+      "margin": 2.245,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.255,
+      "frost": 8.076
+     }
+    },
+    {
+     "t_ms": 1000,
+     "cmd": "MODE MANUAL",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 11.5,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 50.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 0,
+      "margin": 2.245,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.255,
+      "frost": 8.076
+     }
+    },
+    {
+     "t_ms": 2000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 12.6,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 50.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 3.345,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.255,
+      "frost": 8.076
+     }
+    },
+    {
+     "t_ms": 3000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 12.6,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 50.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 3.345,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.255,
+      "frost": 8.076
+     }
+    },
+    {
+     "t_ms": 4000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 12.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 50.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 2.745,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.255,
+      "frost": 8.076
+     }
+    },
+    {
+     "t_ms": 5000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 12.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 50.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 2.745,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.255,
+      "frost": 8.076
+     }
+    },
+    {
+     "t_ms": 6000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 11.6,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 50.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 0,
+      "margin": 2.345,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.255,
+      "frost": 8.076
+     }
+    },
+    {
+     "t_ms": 7000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 11.6,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 50.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 0,
+      "margin": 2.345,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.255,
+      "frost": 8.076
+     }
+    },
+    {
+     "t_ms": 8000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 12.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 50.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 0,
+      "margin": 2.745,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.255,
+      "frost": 8.076
+     }
+    },
+    {
+     "t_ms": 9000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 12.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 20.0,
+       "rh": 50.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 0,
+      "margin": 2.745,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.255,
+      "frost": 8.076
+     }
+    }
+   ]
+  },
+  {
+   "name": "host_lost_keeps_mode",
+   "commissioned": false,
+   "config": {
+    "t_prepurge_s": 5,
+    "t_clear_s": 3,
+    "t_confirm_s": 3,
+    "host_timeout_s": 3
+   },
+   "steps": [
+    {
+     "t_ms": 0,
+     "cmd": "ACK",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 1000,
+     "cmd": "MODE MANUAL",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 2000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 3000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 4000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 5000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 1,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 6000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 1,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 7000,
+     "cmd": null,
+     "cmd_ok": null,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 1,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 8000,
+     "cmd": "MODE MANUAL",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.8,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "MANUAL",
+      "phase": "MANUAL",
+      "valve": 1,
+      "faults": 0,
+      "dry": 1,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 1,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    }
+   ]
+  },
+  {
+   "name": "config_limits",
+   "commissioned": false,
+   "config": {},
+   "steps": [
+    {
+     "t_ms": 0,
+     "cmd": "CFG margin_warn_k=0.1",
+     "cmd_ok": false,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 1,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 1000,
+     "cmd": "CFG margin_warn_k=4",
+     "cmd_ok": true,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 1,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 2000,
+     "cmd": "CFG nonsense=1",
+     "cmd_ok": false,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 1,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    },
+    {
+     "t_ms": 3000,
+     "cmd": "MODE SIDEWAYS",
+     "cmd_ok": false,
+     "in": {
+      "s": [
+       {
+        "v": 21.0,
+        "rh": null,
+        "st": "ok"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       },
+       {
+        "v": null,
+        "rh": null,
+        "st": "absent"
+       }
+      ],
+      "air": {
+       "v": 22.0,
+       "rh": 45.0,
+       "st": "ok"
+      },
+      "room": {
+       "v": null,
+       "rh": null,
+       "st": "absent"
+      },
+      "flow": {
+       "v": 0.0,
+       "rh": null,
+       "st": "ok"
+      }
+     },
+     "expect": {
+      "mode": "OFF",
+      "phase": "IDLE",
+      "valve": 0,
+      "faults": 1,
+      "dry": 0,
+      "margin": 11.485,
+      "margin_probe": 1,
+      "flow_confirmed": 0,
+      "end_warmup_needed": 0,
+      "host_lost": 0,
+      "dew": 9.515,
+      "frost": 8.3
+     }
+    }
+   ]
+  }
+ ]
+}

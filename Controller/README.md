@@ -24,6 +24,8 @@ Staying connected:
 | `temp_controller.py` | TE Technology TC-36-25 driver |
 | `syringe_pump.py` | Harvard PHD ULTRA driver |
 | `flow_meter.py` | Bronkhorst ML120 driver |
+| `stage_purge.py` | stage purge controller (Arduino UNO R4, `firmware/stage_purge`) driver and line protocol |
+| `purge_logic.py` | the purge controller's decision logic and dew/frost point maths: the reference model the firmware follows |
 | `serialport.py` | serial I/O and USB-ID port discovery |
 | `app.py` | the window: grouped sidebar, Master Control and one control page per device |
 | `keep_running.pyw` | runs `app.py` and restarts it after an unexpected exit |
@@ -47,10 +49,25 @@ records into `logs/monitor-data-sim/` instead, so simulated runs never enter the
 be added to it with `python -m mh100_app.merge_data` (from `backend/`): nothing is overwritten, clashing ids get
 new ones, and `lab_data/MERGE_REPORT.json` lists every decision.
 
+Stage Purge (stage humidity): its own USB board and COM port. It reads the block surface temperature beside
+the capillary, the cover air T/RH and the measured dry-air flow, and switches only the normally closed purge valve.
+The TE controller keeps its own sensor, setpoint and loop.
+- Modes: Off, Manual low purge, and Auto. Auto stays locked until it is commissioned on the page after the bench
+  test passes (`docs/stage_humidity/`). After any restart the valve is closed, the mode is Off and Auto must be
+  chosen again.
+- The board keeps running its mode if the controller or the USB link goes away. **STOP ALL** leaves the purge as it
+  is, because a cold stage must stay dry; **CLOSE PURGE VALVE** on its page closes it.
+- "Stage dry" is shown only when every probe reads fresh and no fault stands. Stale or failed probes are faults;
+  so is a valve commanded open with no airflow measured.
+- Its feed adds the board's own acquisition time, and `logs/feed/purge_events.jsonl` keeps every command, valve
+  change, first confirmed flow and fault, with board and host times. Every feed now carries `host_qpc_s` (the
+  shared Windows performance counter) and `read_seq` (see `feed.py`).
+- Until the board is first plugged in, choose its COM port by hand and fill in `USB_KEY` in `stage_purge.py`.
+
 Running a driver file directly prints one read-only snapshot.
 
 - Connecting only reads. Actions that change temperature or move fluid ask for confirmation.
-- Closing the app does **not** stop the pump or the temperature output.
+- Closing the app does **not** stop the pump, the temperature output or the stage purge.
 - The red buttons are software stops, not a safety interlock.
 - The USB serial numbers in each driver's `USB_KEY` are specific to this bench.
 

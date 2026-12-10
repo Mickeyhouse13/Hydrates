@@ -63,6 +63,24 @@ jobs:
       - name: pytest (backend/)
         run: python -m pytest backend/tests -q
 
+  test-firmware-logic:
+    name: firmware/stage_purge (reference logic + C++ port)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: pip install pytest
+      - name: Reference logic, psychrometrics and test vectors
+        run: python -m pytest firmware/stage_purge/test -q
+      - name: The firmware's C++ logic against the same vectors
+        working-directory: firmware/stage_purge/test
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -o vector_runner ../purge_logic.cpp vector_runner.cpp
+          ./vector_runner
+
   test-frontend:
     name: frontend/ (TypeScript, Vite, Vitest, lint)
     runs-on: ubuntu-latest

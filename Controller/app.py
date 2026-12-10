@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import ctypes
+import json
 import math
 import queue
 import sys
@@ -18,6 +19,8 @@ import commands as cmds
 import feed
 import flow_meter
 import monitor
+import purge_logic
+import stage_purge
 import syringe_pump
 import temp_controller
 from serialport import find_port, list_ports
@@ -79,7 +82,11 @@ class Worker(threading.Thread):
                 if self.quit.is_set():
                     break
                 try:
-                    self.events.put(("data", device.read()))
+                    data = device.read()
+                    # when the reply arrived, on the shared performance counter and the wall clock (feed.py)
+                    data.setdefault("host_qpc_s", time.perf_counter())
+                    data.setdefault("host_wall_unix_s", time.time())
+                    self.events.put(("data", data))
                     failures = 0
                 except Exception as error:
                     failures += 1
@@ -204,12 +211,13 @@ class DeviceTab(ttk.Frame):
     def send(self, label: str, action, confirm: str = "", urgent: bool = False, check=None, expect: str = "") -> None:
         """check(reading) -> True once the instrument reads back the requested value; None when it has no readback."""
         if not self.worker:
-            return
+            return False
         if confirm and not messagebox.askokcancel(self.title, confirm, icon="warning", parent=self):
-            return
+            return False
         command = self.commands.sent(label, check, expect)
         self.worker.submit(label, action, urgent, command.id)
         self._show_commands()
+        return True
 
     def _show_commands(self) -> None:
         recent = self.commands.recent()
@@ -603,8 +611,189 @@ class FlowTab(DeviceTab):
                   check=cmds.equals("control_mode", self.modes[name]), expect=f"control mode {self.modes[name]}")
 
 
+def celsius(value) -> str:
+    return f"{value:.2f} °C"
+
+
+class PurgeTab(DeviceTab):
+    """Stage humidity: the purge controller board (firmware/stage_purge). It switches only the dry-air valve; the
+    TE controller keeps its own sensor, setpoint and loop. The board keeps running its mode if this program closes."""
+    title = "Stage purge"
+    usb_key = stage_purge.USB_KEY
+    device_class = stage_purge.StagePurge
+    readings = (
+        ("mode", "Mode", str),
+        ("phase", "Auto phase", str),
+        ("valve_cmd", "Valve command", lambda v: "OPEN" if v else "closed"),
+        ("flow_slpm", "Measured flow", lambda v: f"{v:.2f} SLPM"),
+        ("flow_confirmed", "Flow confirmed", yes_no),
+        ("dry", "Stage dry", lambda v: "yes" if v else "NOT confirmed"),
+        ("margin_k", "Smallest margin", lambda v: f"{v:+.1f} K"),
+        ("margin_probe", "Set by", str),
+        ("block_c", "Block surface temp.", celsius),
+        ("air_c", "Cover air", celsius),
+        ("air_rh_pct", "Cover RH", lambda v: f"{v:.1f} %"),
+        ("dew_c", "Dew point (cover)", celsius),
+        ("frost_c", "Frost point (cover)", celsius),
+        ("room_dew_c", "Room dew point", celsius),
+        ("faults", "Faults", lambda v: ", ".join(v) or "none"),
+        ("host_lost", "Host link", lambda v: "LOST: board kept its mode" if v else "ok"),
+        ("commissioned", "Auto commissioned", yes_no),
+    )
+    stop_text = "CLOSE PURGE VALVE"
+    stop_label = "purge off"
+    stop_action = staticmethod(lambda d: d.close_valve())
+    stop_check = staticmethod(cmds.equals("valve_cmd", 0))
+    stop_expect = "valve closed"
+    PROBES = (("s1", "Block surface (s1)"), ("s2", "Surface 2"), ("s3", "Surface 3"),
+              ("air", "Cover air T/RH"), ("room", "Room T/RH"), ("flow", "Purge flow"))
+    probe_file = LOG_DIR / "stage_purge_probes.json"
+
+    def build_controls(self, parent) -> None:
+        self.stop_button(parent)
+
+        box = self.group(parent, "Purge mode (kept by the board if this program closes)")
+        self.button(box, 0, 0, "Manual low purge", self.manual)
+        self.auto_button = ttk.Button(box, text="Auto", command=self.auto)
+        self.auto_button.grid(row=0, column=1, padx=3, pady=2, sticky="ew")
+        self.button(box, 0, 2, "Acknowledge faults", self.acknowledge)
+        self.end_button = ttk.Button(box, text="End warm-up purge", command=self.end_warmup)
+        self.end_button.grid(row=1, column=0, columnspan=2, padx=3, pady=2, sticky="ew")
+        self.auto_note = tk.StringVar()
+        ttk.Label(box, textvariable=self.auto_note, wraplength=380, foreground="#9a3412").grid(
+            row=2, column=0, columnspan=3, sticky="w")
+
+        box = self.group(parent, "Settings (stored on the board; defaults are NOT validated)")
+        self.setting = self.choice(box, 0, 0, purge_logic.CONFIG, "margin_warn_k", width=18)
+        self.setting_value = self.entry(box, 0, 1)
+        self.button(box, 0, 2, "Set", self.set_setting)
+        self.setting_now = tk.StringVar()
+        ttk.Label(box, textvariable=self.setting_now).grid(row=1, column=0, columnspan=3, sticky="w")
+        self.setting.trace_add("write", lambda *_: self._show_setting())
+
+        box = self.group(parent, "Probe locations (saved with every reading)")
+        saved = self.load_locations()
+        self.locations = {}
+        for i, (key, label) in enumerate(self.PROBES):
+            row, column = divmod(i, 2)
+            ttk.Label(box, text=label).grid(row=row, column=column * 2, sticky="w")
+            self.locations[key] = tk.StringVar(value=saved.get(key, ""))
+            ttk.Entry(box, textvariable=self.locations[key], width=24).grid(row=row, column=column * 2 + 1,
+                                                                            padx=3, pady=2)
+        ttk.Button(box, text="Save locations", command=self.save_locations).grid(
+            row=3, column=0, columnspan=4, sticky="ew", pady=(4, 0))
+
+        box = self.group(parent, "Auto commissioning (only after the bench test has passed)")
+        self.button(box, 0, 0, "Commission Auto…", self.commission)
+        self.button(box, 0, 1, "Withdraw commissioning", self.decommission)
+        self._update_buttons()
+
+    # What the board allows right now
+    def _update_buttons(self) -> None:
+        data = self.last if self.worker else {}
+        faults = data.get("faults") or []
+        if not self.worker:
+            note = ""
+        elif not data.get("commissioned"):
+            note = "Auto is locked: not commissioned. Commission it only after the bench test passes."
+        elif "RESTARTED" in faults:
+            note = "The board restarted: acknowledge it, then choose Auto again."
+        else:
+            note = ""
+        self.auto_note.set(note)
+        self.auto_button.configure(state="normal" if self.worker and not note else "disabled")
+        self.end_button.configure(state="normal" if self.worker and data.get("end_warmup_needed") else "disabled")
+
+    def _set_enabled(self, enabled: bool) -> None:
+        super()._set_enabled(enabled)
+        if hasattr(self, "auto_button"):
+            self._update_buttons()
+
+    def _show(self, data: dict) -> None:
+        super()._show(data)
+        self._update_buttons()
+        self._show_setting()
+
+    def _show_setting(self) -> None:
+        value = (self.last.get("config") or {}).get(self.setting.get()) if self.worker else None
+        low, high = purge_logic.CONFIG[self.setting.get()][1:]
+        self.setting_now.set(f"On the board: {'–' if value is None else f'{value:g}'}   (allowed {low:g} to {high:g})")
+
+    # Commands. Each is also written to the purge event file as sent, beside the board's own events.
+    def send(self, label: str, action, confirm: str = "", urgent: bool = False, check=None, expect: str = "") -> bool:
+        sent = super().send(label, action, confirm, urgent, check, expect)
+        if sent and self.feed:
+            self.feed.event({"seq": None, "kind": "host_command", "detail": label, "device_ms": None,
+                             "acq_qpc_s": None, "acq_wall_unix_s": None, "received_qpc_s": time.perf_counter(),
+                             "received_wall_unix_s": time.time()})
+        return sent
+
+    def manual(self) -> None:
+        self.send("purge MANUAL low", lambda d: d.set_mode("MANUAL"), expect="mode MANUAL, valve open",
+                  check=lambda r: r.get("mode") == "MANUAL" and r.get("valve_cmd") == 1)
+
+    def auto(self) -> None:
+        prepurge = (self.last.get("config") or {}).get("t_prepurge_s", "?")
+        self.send("purge AUTO", lambda d: d.set_mode("AUTO"), check=cmds.equals("mode", "AUTO"), expect="mode AUTO",
+                  confirm=f"Start Auto purge?\nIt pre-purges for {prepurge} s of confirmed flow, then reports ready "
+                          "to cool. Start the cooldown only after that.")
+
+    def acknowledge(self) -> None:
+        self.send("acknowledge faults", lambda d: d.acknowledge(), expect="restart acknowledged",
+                  check=lambda r: "RESTARTED" not in (r.get("faults") or []))
+
+    def end_warmup(self) -> None:
+        self.send("end warm-up purge", lambda d: d.end_warmup(), check=cmds.equals("phase", "DONE"),
+                  expect="Auto phase DONE, valve closed",
+                  confirm="There is no room dew point, so the board cannot tell when the warm-up is over.\n"
+                          "End the warm-up purge now? Check that the window and stage are clear and warm first.")
+
+    def set_setting(self) -> None:
+        name = self.setting.get()
+        value = self.number(self.setting_value, name)
+        if value is None:
+            return
+        try:
+            stored = purge_logic.check_config(name, value)
+        except ValueError as error:
+            self.write_log(str(error))
+            return
+        self.send(f"{name} = {stored:g}", lambda d: d.set_config(name, stored), expect=f"{name} {stored:g}",
+                  check=lambda r: abs((r.get("config") or {}).get(name, math.nan) - stored) < 1e-6)
+
+    def commission(self) -> None:
+        self.send("commission Auto", lambda d: d.commission(True), check=cmds.equals("commissioned", 1),
+                  expect="Auto commissioned",
+                  confirm="Commission Auto purge?\nOnly after the bench test has passed and its report is signed "
+                          "off (docs/stage_humidity/BENCH_PROCEDURE.md). The setting is kept by the board.")
+
+    def decommission(self) -> None:
+        self.send("withdraw Auto commissioning", lambda d: d.commission(False), check=cmds.equals("commissioned", 0),
+                  expect="Auto not commissioned",
+                  confirm="Withdraw Auto commissioning? A board in Auto switches to Manual low purge.")
+
+    # Probe locations: a file on this PC, sent with the instrument description
+    def load_locations(self) -> dict:
+        try:
+            return json.loads(self.probe_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def save_locations(self) -> None:
+        locations = {key: var.get().strip() for key, var in self.locations.items()}
+        try:
+            self.probe_file.parent.mkdir(exist_ok=True)
+            self.probe_file.write_text(json.dumps(locations, indent=1), encoding="utf-8")
+        except OSError as error:
+            self.write_log(f"ERROR saving probe locations: {error}")
+            return
+        if self.feed:
+            self.feed.describe(probes=locations)
+        self.write_log("probe locations saved")
+
+
 class MasterTab(ttk.Frame):
-    """All three devices on one page. Uses the device tabs' connections, values and actions."""
+    """All devices on one page. Uses the device tabs' connections, values and actions."""
 
     def __init__(self, parent):
         super().__init__(parent, padding=10)
@@ -622,8 +811,9 @@ class MasterTab(ttk.Frame):
         self.log = tk.Text(self, height=6, state="disabled", wrap="word")
         self.log.pack(fill="both", expand=True)
 
-    def attach(self, temp: TemperatureTab, pump: PumpTab, flow: FlowTab) -> None:
-        self.devices = (temp, pump, flow)
+    def attach(self, temp: TemperatureTab, pump: PumpTab, flow: FlowTab, purge: PurgeTab) -> None:
+        self.devices = (temp, pump, flow)  # what STOP ALL stops; the purge is left as it is, so a cold stage stays dry
+        self.connectable = (temp, pump, flow, purge)
         box = self._column(0, temp, ("temperature", "setpoint", "power_pct", "output_on", "alarms"))
         self._entry(box, temp, temp.setpoint, 0, 0)
         self._button(box, temp, "Set °C", temp.set_setpoint, 0, 1)
@@ -644,6 +834,12 @@ class MasterTab(ttk.Frame):
         self._button(box, flow, "Start total", flow.start_total, 1, 0)
         self._button(box, flow, "Stop total", flow.stop_total, 1, 1)
         self._button(box, flow, "Reset total", flow.reset_total, 2, 0, span=2)
+
+        box = self._column(3, purge, ("mode", "valve_cmd", "flow_slpm", "margin_k", "faults"))
+        self._button(box, purge, "Manual low purge", purge.manual, 0, 0)
+        self._button(box, purge, "Auto", purge.auto, 0, 1)
+        self._button(box, purge, "Acknowledge faults", purge.acknowledge, 1, 0, span=2)
+        purge.log_mirror = lambda message: self.write_log(message)
 
         for row, tab in enumerate(self.devices):
             tab.log_mirror = lambda message, tab=tab: self.device_log(tab, message)
@@ -693,7 +889,7 @@ class MasterTab(ttk.Frame):
         self._place(tab, ttk.Button(parent, text=text, command=command), "normal", row, column, span)
 
     def connect_all(self, connect: bool) -> None:
-        for tab in self.devices:
+        for tab in self.connectable:
             tab.connect() if connect else tab.disconnect()
 
     def stop_all(self) -> None:
@@ -725,7 +921,7 @@ class MasterTab(ttk.Frame):
         self.log.configure(state="disabled")
 
 
-CONTROL_KEYS = ("master", "temperature", "pump", "flow")
+CONTROL_KEYS = ("master", "temperature", "pump", "flow", "purge")
 # Sidebar: (group, ((key, label), ...)). Keys starting with "/" are dashboard pages.
 # The web app's Rev B Stage Files page is left out on purpose: it is design documentation
 # (docs/revb/STAGE_FILES.md), not something the bench operator needs.
@@ -733,7 +929,8 @@ NAVIGATION = (
     ("Monitor", (("/", "Overview"), ("/pt-trajectory", "P–T Trajectory"), ("/thermal", "Thermal & Pressure"),
                  ("/hydrodynamics", "Hydrodynamics"), ("/raman-microscope", "Raman & Microscope"))),
     ("Experiment", (("/protocols", "Protocols & Run Control"), ("/experiments", "Experimental Portal"))),
-    ("Control", tuple(zip(CONTROL_KEYS, ("Master Control", "Temperature Controller", "Syringe Pump", "Flow Meter")))),
+    ("Control", tuple(zip(CONTROL_KEYS, ("Master Control", "Temperature Controller", "Syringe Pump", "Flow Meter",
+                                         "Stage Purge")))),
     ("Analysis", (("/hydrate", "Hydrate Growth"), ("/formation", "Formation Kinetics"),
                   ("/reactor-map", "Reactor Map"), ("/kinetics", "Kinetics & Figure Studio"),
                   ("/comparison", "Method Comparison"))),
@@ -749,10 +946,11 @@ class App(tk.Tk):
         self.scale = self.winfo_fpixels("1i") / 96
         self.title("Lab Controller" + (" (SIMULATION)" if simulate else ""))
         self.minsize(self.px(1000), self.px(680))
-        sims = (None, None, None)
+        sims = (None, None, None, None)
         if simulate:
             import simulators
-            sims = (simulators.SimTemperatureController, simulators.SimSyringePump, simulators.SimFlowMeter)
+            sims = (simulators.SimTemperatureController, simulators.SimSyringePump, simulators.SimFlowMeter,
+                    simulators.SimStagePurge)
         self.geometry(f"{min(self.px(1360), self.winfo_screenwidth())}x{min(self.px(820), self.winfo_screenheight())}")
         self._header()
         side = tk.Frame(self, background="white", width=self.px(215))
@@ -764,12 +962,13 @@ class App(tk.Tk):
 
         self.master_tab = MasterTab(self.content)
         self.tabs = [tab_class(self.content, sim)
-                     for tab_class, sim in zip((TemperatureTab, PumpTab, FlowTab), sims)]
+                     for tab_class, sim in zip((TemperatureTab, PumpTab, FlowTab, PurgeTab), sims)]
         self.master_tab.attach(*self.tabs)
         feed_dir = LOG_DIR / ("feed-sim" if simulate else "feed")  # simulated data never mixes with real
-        for tab, (name, to_row) in zip(self.tabs, (("temperature", feed.temperature_row),
-                                                   ("pump", feed.pump_row), ("flow", feed.flow_row))):
+        for tab, (name, to_row) in zip(self.tabs, (("temperature", feed.temperature_row), ("pump", feed.pump_row),
+                                                   ("flow", feed.flow_row), ("purge", feed.purge_row))):
             tab.feed = feed.Feed(feed_dir / f"{name}.csv", to_row)
+        self.tabs[3].feed.describe(probes=self.tabs[3].load_locations())
         # Real runs are recorded in the one lab record (lab_data). Simulated runs stay out of it, in their own folder,
         # so a simulation can run beside the real controller without both recording into the same folder.
         data_dir = LOG_DIR / "monitor-data-sim" if simulate else monitor.LAB_DATA
@@ -832,7 +1031,8 @@ class App(tk.Tk):
             self._highlight(request["path"])
 
     def close(self) -> None:
-        running = [t for t in self.tabs if t.worker and (t.last.get("running") or t.last.get("output_on"))]
+        running = [t for t in self.tabs if t.worker and (t.last.get("running") or t.last.get("output_on")
+                                                         or t.last.get("valve_cmd") or t.last.get("mode") == "AUTO")]
         if running and not messagebox.askokcancel(
                 "Close", "Hardware is still active and will keep running:\n"
                 + "\n".join(t.title for t in running), icon="warning"):

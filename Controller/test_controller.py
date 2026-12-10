@@ -1,6 +1,7 @@
 """python -m unittest -v   (no hardware is touched)"""
 import contextlib
 import csv
+import json
 import importlib.machinery
 import importlib.util
 import queue
@@ -17,7 +18,9 @@ import monitor
 import temp_controller as tc
 from flow_meter import FlowMeter
 from serialport import DeviceError
-from simulators import SimFlowMeter, SimSyringePump, SimTemperatureController
+import feed
+import stage_purge as sp
+from simulators import SimFlowMeter, SimStagePurge, SimSyringePump, SimTemperatureController
 from syringe_pump import SyringePump
 from temp_controller import TemperatureController
 
@@ -211,7 +214,7 @@ class Gui(unittest.TestCase):
         self.addCleanup(patcher.stop)
         window = app.App(simulate=True)
         window.withdraw()
-        temp, pump, flow = window.tabs
+        temp, pump, flow, purge = window.tabs
 
         def wait(condition):
             deadline = time.monotonic() + 5
@@ -273,12 +276,15 @@ class Gui(unittest.TestCase):
         finally:
             window.close()
         columns = {"temperature": "te_control_temp_c", "pump": "pump_rate_h2o_ul_min",
-                   "flow": "bronkhorst_water_mass_flow"}
+                   "flow": "bronkhorst_water_mass_flow", "purge": "stage_block_surface_c"}
         for name, column in columns.items():
             with open(Path(folder.name) / "feed-sim" / f"{name}.csv", encoding="utf-8", newline="") as handle:
                 rows = list(csv.DictReader(handle))
             self.assertTrue(rows[-1][column])
             self.assertRegex(rows[-1]["time"], r"[+-]\d\d:\d\d$")  # time zone included
+            # every reading carries the shared host clock and its own number, so none is mistaken for another
+            self.assertGreater(float(rows[-1]["host_qpc_s"]), float(rows[0]["host_qpc_s"]))
+            self.assertEqual([int(r["read_seq"]) for r in rows[-2:]], [len(rows) - 1, len(rows)])
 
 
 class CommandOutcomes(unittest.TestCase):
@@ -347,7 +353,7 @@ class MasterCommandOutcomes(unittest.TestCase):
         self.addCleanup(patcher.stop)
         window = app.App(simulate=True)
         window.withdraw()
-        temp, pump, flow = window.tabs
+        temp, pump, flow, purge = window.tabs
         flow.simulator = IgnoresSetpoint
         flow.commands.verify_timeout_s = 0.6
 
@@ -398,3 +404,190 @@ class MasterCommandOutcomes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StagePurgeDriver(unittest.TestCase):
+    """The purge controller protocol, driven against the simulated board on a fake clock."""
+
+    def setUp(self):
+        self.t = 100.0
+        self.sim = SimStagePurge(clock=lambda: self.t)
+        self.device = sp.StagePurge(self.sim, clock=lambda: self.t + 0.004, wall=lambda: 1.8e9 + self.t)
+        self.device.identify()
+
+    def tick(self, seconds=1):
+        for _ in range(seconds):
+            self.t += 1
+            data = self.device.read()
+        return data
+
+    def test_lines_carry_a_checksum_and_bad_ones_are_refused(self):
+        self.assertEqual(sp.decode(sp.encode("READ")), "READ")
+        with self.assertRaises(DeviceError):
+            sp.decode(b"READ *00")
+        self.sim.write(b"MODE MANUAL *00\n")
+        self.assertIn(b"ERR crc", self.sim.read_some())
+        self.assertEqual(self.sim.logic.mode, "OFF")
+
+    def test_power_up_is_closed_and_off_and_auto_needs_commissioning_and_acknowledgement(self):
+        data = self.device.read()
+        self.assertEqual((data["mode"], data["valve_cmd"], data["faults"]), ("OFF", 0, ["RESTARTED"]))
+        self.assertIn("restart", [e["kind"] for e in data["events"]])
+        self.assertFalse(data["dry"])  # never shown while a fault stands
+        with self.assertRaisesRegex(DeviceError, "not commissioned"):
+            self.device.set_mode("AUTO")
+        self.device.commission(True)
+        with self.assertRaisesRegex(DeviceError, "acknowledge"):
+            self.device.set_mode("AUTO")
+        self.device.acknowledge()
+        self.device.set_mode("AUTO")
+        self.assertEqual(self.tick()["phase"], "PREPURGE")
+
+    def test_manual_purge_events_have_device_and_host_times(self):
+        self.device.read()
+        self.device.acknowledge()
+        self.device.set_mode("MANUAL")
+        events = []
+        for _ in range(5):
+            events += self.tick()["events"]
+        kinds = [e["kind"] for e in events]
+        self.assertLess(kinds.index("command"), kinds.index("valve"))
+        self.assertLess(kinds.index("valve"), kinds.index("flow_confirmed"))
+        confirmed = events[kinds.index("flow_confirmed")]
+        valve = events[kinds.index("valve")]
+        self.assertGreater(confirmed["device_ms"], valve["device_ms"])        # airflow follows the command
+        self.assertLessEqual(confirmed["acq_qpc_s"], confirmed["received_qpc_s"])  # acquired before it arrived
+        data = self.tick()
+        self.assertEqual((data["valve_cmd"], data["flow_confirmed"], data["dry"]), (1, 1, 1))
+        # with a steady link delay the mapping can only bound the acquisition time by the receipt time
+        self.assertLessEqual(data["acq_qpc_s"], data["host_qpc_s"])
+        self.assertIsNotNone(data["clock_unc_ms"])
+
+    def test_stale_or_failed_probe_is_blank_never_repeated(self):
+        self.device.read()
+        self.device.acknowledge()
+        self.sim.fail.add("s1")
+        data = self.tick()
+        self.assertIsNone(data["block_c"])
+        self.assertIsNone(data["margin_k"])
+        self.assertIn("BLOCK_PROBE", data["faults"])
+        self.assertFalse(data["dry"])
+        row = feed.purge_row(data)
+        self.assertIsNone(row["stage_block_surface_c"])
+        self.assertEqual(row["purge_fault_count"], 1)
+
+    def test_valve_commanded_without_airflow_is_a_fault(self):
+        self.device.read()
+        self.device.acknowledge()
+        self.sim.restrictor_slpm = 0.0  # the needle valve is shut
+        self.device.set_mode("MANUAL")
+        data = self.tick(12)
+        self.assertEqual(data["valve_cmd"], 1)
+        self.assertIn("NO_FLOW", data["faults"])
+        self.assertFalse(data["flow_confirmed"])
+
+    def test_restart_closes_the_valve_and_disarms_auto(self):
+        self.device.read()
+        self.device.commission(True)
+        self.device.acknowledge()
+        self.device.set_mode("AUTO")
+        self.assertEqual(self.tick(3)["valve_cmd"], 1)
+        self.sim.restart()  # power cycle: settings and commissioning are kept
+        data = self.tick()
+        self.assertEqual((data["mode"], data["valve_cmd"], data["commissioned"]), ("OFF", 0, 1))
+        self.assertIn("RESTARTED", data["faults"])
+        self.assertIn("restart", [e["kind"] for e in data["events"]])  # event numbering started again
+
+    def test_link_loss_keeps_the_mode(self):
+        self.device.read()
+        self.device.acknowledge()
+        self.device.set_mode("MANUAL")
+        self.t += 45  # no host for longer than host_timeout_s
+        data = self.device.read()
+        self.assertEqual((data["mode"], data["valve_cmd"]), ("MANUAL", 1))
+        self.assertIn("host_lost", [e["kind"] for e in data["events"]])
+
+    def test_settings_are_read_back(self):
+        self.device.set_config("t_prepurge_s", 120)
+        self.assertEqual(self.device.config["t_prepurge_s"], 120)
+        with self.assertRaises(ValueError):
+            self.device.set_config("margin_warn_k", 0.1)
+
+    def test_clock_map_restarts_with_the_board(self):
+        clock = sp.ClockMap()
+        clock.add(5000, 10.010)
+        clock.add(6000, 11.004)
+        self.assertAlmostEqual(clock.to_host(6000), 11.004)
+        self.assertAlmostEqual(clock.uncertainty_ms(), 6.0)
+        clock.add(100, 12.0)  # board restarted
+        self.assertAlmostEqual(clock.to_host(100), 12.0)
+
+
+class PurgeFeed(unittest.TestCase):
+    def test_events_go_to_their_own_file_beside_the_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = feed.Feed(Path(tmp) / "purge.csv", feed.purge_row)
+            out.write({"block_c": 1.5, "mode": "MANUAL", "faults": [], "host_qpc_s": 5.0, "host_wall_unix_s": 1.8e9,
+                       "events": [{"seq": 1, "kind": "valve", "detail": "open"}]})
+            out.close()
+            with open(Path(tmp) / "purge.csv", encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual((rows[0]["stage_block_surface_c"], rows[0]["purge_mode_code"]), ("1.5", "1"))
+            self.assertEqual((rows[0]["host_qpc_s"], rows[0]["read_seq"]), ("5.000000", "1"))
+            self.assertIn('"kind": "valve"', (Path(tmp) / "purge_events.jsonl").read_text(encoding="utf-8"))
+
+
+class PurgeGui(unittest.TestCase):
+    def test_purge_page_locks_auto_until_commissioned(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.object(app, "LOG_DIR", Path(folder.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(app.PurgeTab, "probe_file", Path(folder.name) / "probes.json")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        window = app.App(simulate=True)
+        window.withdraw()
+        purge = window.tabs[3]
+
+        def wait(condition, what):
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                window.update()
+                if condition():
+                    return
+                time.sleep(0.02)
+            self.fail(f"not reached: {what}")
+
+        try:
+            purge.connect()
+            wait(lambda: purge.last, "connected")
+            self.assertEqual(str(purge.auto_button["state"]), "disabled")
+            self.assertIn("not commissioned", purge.auto_note.get())
+            purge.acknowledge()
+            purge.manual()
+            wait(lambda: purge.last.get("valve_cmd") == 1, "manual purge")
+            with mock.patch.object(app.messagebox, "askokcancel", return_value=True):
+                purge.commission()
+                wait(lambda: purge.last.get("commissioned") == 1, "commissioned")
+                self.assertEqual(str(purge.auto_button["state"]), "normal")
+                purge.auto()
+                wait(lambda: purge.last.get("phase") == "PREPURGE", "Auto pre-purge")
+            window.master_tab.stop_all()  # STOP ALL leaves the purge alone: a cold stage must stay dry
+            window.update()
+            self.assertEqual(purge.last.get("mode"), "AUTO")
+            purge.stop()
+            wait(lambda: purge.last.get("valve_cmd") == 0, "valve closed")
+            purge.locations["s1"].set("block, 2 mm from capillary")
+            purge.save_locations()
+            states = {c.label: c.state for c in purge.commands.commands}
+            self.assertEqual(states["purge off"], cmds.VERIFIED)
+            self.assertEqual(states["commission Auto"], cmds.VERIFIED)
+        finally:
+            window.close()
+        described = json.loads((Path(folder.name) / "feed-sim" / "purge.json").read_text(encoding="utf-8"))
+        self.assertEqual(described["probes"]["s1"], "block, 2 mm from capillary")
+        events = (Path(folder.name) / "feed-sim" / "purge_events.jsonl").read_text(encoding="utf-8")
+        for kind in ("host_command", "flow_confirmed", "phase"):
+            self.assertIn(f'"kind": "{kind}"', events)

@@ -60,7 +60,7 @@ _k32.CloseHandle.argtypes = [wintypes.HANDLE]
 class SerialPort(Transport):
     """8N1, no flow control."""
 
-    def __init__(self, port: str, baud: int):
+    def __init__(self, port: str, baud: int, dtr: bool = False):
         self.port = port
         handle = _k32.CreateFileW(rf"\\.\{port}", 0xC0000000, 0, None, 3, 0, None)
         if handle in (None, wintypes.HANDLE(-1).value):
@@ -70,7 +70,7 @@ class SerialPort(Transport):
             dcb = ctypes.create_string_buffer(64)
             ctypes.c_uint32.from_buffer(dcb).value = 28  # DCBlength
             self._check(_k32.GetCommState(handle, dcb))
-            self._check(_k32.BuildCommDCBW(f"baud={baud} parity=N data=8 stop=1 dtr=off rts=off", dcb))
+            self._check(_k32.BuildCommDCBW(f"baud={baud} parity=N data=8 stop=1 dtr={'on' if dtr else 'off'} rts=off", dcb))
             self._check(_k32.SetCommState(handle, dcb))
             # Return as soon as any byte arrives, else after 20 ms.
             timeouts = _Timeouts(0xFFFFFFFF, 0xFFFFFFFF, 20, 0, 500)
