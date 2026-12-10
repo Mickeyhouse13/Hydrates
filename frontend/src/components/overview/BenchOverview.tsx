@@ -11,7 +11,7 @@ import type { LabRun } from '../../types/runControl';
 import type { Transport } from '../../types/setup';
 import { get } from '../../utils/api';
 import { fmtTs } from '../portal/format';
-import { WINDOWS, series, useLabData, useLabWindow } from '../lab/data';
+import { WINDOWS, labLink, series, useLabData, useLabWindow, windowFor } from '../lab/data';
 import { LabChart } from '../lab/LabChart';
 import { attention, cards, eventLine, hms, sourceNames, type Card as CardModel, type Quality } from './overviewModel';
 
@@ -89,7 +89,9 @@ function RunStrip({ run, saved, finishedId, showView, source, transport }: {
   );
 }
 
-function ReadingCard({ c }: { c: CardModel }) {
+type LinkTo = (path: string, at?: number | null) => string;
+
+function ReadingCard({ c, linkTo }: { c: CardModel; linkTo: LinkTo }) {
   const q = QUALITY[c.quality];
   return (
     <Card withBorder radius="md" p="md" data-testid={c.id} data-quality={c.quality}>
@@ -103,7 +105,7 @@ function ReadingCard({ c }: { c: CardModel }) {
       <Text size="xs" c="dimmed">{c.source}</Text>
       {c.details.map((d) => <Text key={d} size="xs" c="dimmed">{d}</Text>)}
       <Group justify="space-between" mt={6} wrap="nowrap">
-        <Anchor component={Link} to={c.link.to} size="xs" fw={600}>{c.link.label} →</Anchor>
+        <Anchor component={Link} to={linkTo(c.link.to)} size="xs" fw={600} data-testid={`${c.id}-link`}>{c.link.label} →</Anchor>
         <Text size="xs" c={c.quality === 'stale' ? 'orange' : 'dimmed'} data-testid={`${c.id}-sample`}>{c.sample}</Text>
       </Group>
     </Card>
@@ -153,7 +155,7 @@ function Evidence({ run }: { run: LabRun | null }) {
 
 export function BenchOverview({ run, source, transport }: { run: LabRun | null; source: SourceData; transport: Transport }) {
   const [seconds, setSeconds] = useLabWindow();
-  const { history, instruments, savedId, offline, finishedId, showView } = useLabData(seconds, run);
+  const { history, instruments, savedId, offline, finishedId, showView, at } = useLabData(seconds, run);
   const saved = !!savedId;
   const readings = cards(history, instruments, offline, saved);
   const items = attention(history, instruments, offline, run, saved);
@@ -162,13 +164,25 @@ export function BenchOverview({ run, source, transport }: { run: LabRun | null; 
   const to = history?.now ?? 0;
   const from = saved ? times[0] ?? to : to - seconds;
   const events = run ? [...run.events].sort((a, b) => b.ts_utc.localeCompare(a.ts_utc)).slice(0, 6) : [];
+  // Monitor pages open with the same run (saved view) or the same live window, and at the item's moment when it has one.
+  const linkTo: LinkTo = (path, at = null) => {
+    if (path !== '/thermal' && path !== '/hydrodynamics') return path;
+    if (saved) return labLink(path, { run: savedId, at });
+    if (at && history) {
+      const age = history.now - at;                            // negative: a moment after the server's now (clock skew)
+      const w = age >= 0 ? windowFor(age) : null;
+      if (w) return labLink(path, { win: Math.max(w, seconds), at });
+      if (run) return labLink(path, { run: run.run_id, at });
+    }
+    return labLink(path, { win: seconds, at });
+  };
   const windowLabel = saved ? 'whole run' : `last ${WINDOWS.find((w) => Number(w.value) === seconds)?.label ?? `${Math.round(seconds / 60)} min`}`;
 
   return (
     <Stack gap="md" data-testid="bench-overview" data-offline={offline ? 'true' : 'false'}>
       <RunStrip run={run} saved={saved} finishedId={finishedId} showView={showView} source={source} transport={transport} />
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
-        {readings.map((c) => <ReadingCard key={c.id} c={c} />)}
+        {readings.map((c) => <ReadingCard key={c.id} c={c} linkTo={linkTo} />)}
       </SimpleGrid>
       <Grid>
         <Grid.Col span={{ base: 12, md: 8 }}>
@@ -180,14 +194,14 @@ export function BenchOverview({ run, source, transport }: { run: LabRun | null; 
               </div>
               {!saved && <SegmentedControl size="xs" aria-label="Time window" data={WINDOWS} value={String(seconds)} onChange={(v) => setSeconds(Number(v))} />}
             </Group>
-            <LabChart testId="ov-chart-temperature" times={times} from={from} to={to} axis={saved ? 'elapsed' : 'ago'} series={[
+            <LabChart testId="ov-chart-temperature" times={times} from={from} to={to} axis={saved ? 'elapsed' : 'ago'} marker={at} series={[
               { label: COLD_BLOCK_SHORT, color: '#257de0', values: series(history, 'te_control_temp_c') },
               { label: 'TE setpoint', color: '#f47230', dashed: true, values: series(history, 'te_setpoint_c') },
             ]} />
             <Text size="xs" c="dimmed">Shaded spans have no valid sample; the line is not drawn across them.</Text>
             <Group gap="md" mt={6}>
-              <Anchor component={Link} to="/thermal" size="sm" fw={600}>Open Thermal & Pressure →</Anchor>
-              <Anchor component={Link} to="/hydrodynamics" size="sm" fw={600}>Pump & flow trends →</Anchor>
+              <Anchor component={Link} to={linkTo('/thermal')} size="sm" fw={600} data-testid="ov-trend-thermal">Open Thermal & Pressure →</Anchor>
+              <Anchor component={Link} to={linkTo('/hydrodynamics')} size="sm" fw={600} data-testid="ov-trend-hydro">Pump & flow trends →</Anchor>
             </Group>
           </Card>
         </Grid.Col>
@@ -201,7 +215,7 @@ export function BenchOverview({ run, source, transport }: { run: LabRun | null; 
                   <Text size="sm" fw={600}>{a.title}</Text>
                   <Group justify="space-between" wrap="nowrap" gap="xs">
                     <Text size="xs" c="dimmed">{a.detail}</Text>
-                    <Anchor component={Link} to={a.to} size="xs" style={{ whiteSpace: 'nowrap' }}>{a.label} →</Anchor>
+                    <Anchor component={Link} to={linkTo(a.to, a.at)} size="xs" style={{ whiteSpace: 'nowrap' }}>{a.label} →</Anchor>
                   </Group>
                 </div>
               ))}
@@ -223,7 +237,8 @@ export function BenchOverview({ run, source, transport }: { run: LabRun | null; 
                   const l = eventLine(e, run);
                   return (
                     <Group key={e.id} gap="sm" wrap="nowrap" data-testid="ov-event" data-kind={e.kind}>
-                      <Text size="xs" ff="monospace" c="dimmed" w={64}>{l.t}</Text>
+                      <Anchor component={Link} to={linkTo('/thermal', Date.parse(e.ts_utc) / 1000)} size="xs" ff="monospace" w={64} data-testid="ov-event-link"
+                        title="Show this moment on Thermal & Pressure">{l.t}</Anchor>
                       <Text size="sm">{l.text}{l.detail ? <Text span size="xs" c="dimmed"> · {l.detail}</Text> : null}</Text>
                     </Group>
                   );

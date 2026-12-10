@@ -1,4 +1,5 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
+import type { RunCoverage } from '../types/portal';
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
   EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation, KineticsFit, FigureSpec, RenderedFigure, SavedFigure, ResidenceEstimate } from '../types/portal';
 
@@ -44,6 +45,7 @@ export const portalApi = {
   },
   record: (key: string) => call<{ record: PortalRecord }>('GET', `/runs/${encodeURIComponent(key)}`),
   telemetry: (key: string, offset = 0, limit = 500) => call<PortalTelemetry>('GET', `/runs/${encodeURIComponent(key)}/telemetry?offset=${offset}&limit=${limit}`),
+  coverage: (key: string) => call<RunCoverage>('GET', `/runs/${encodeURIComponent(key)}/coverage`),
   temperatureLog: (key: string) => call<TemperatureLog>('GET', `/runs/${encodeURIComponent(key)}/temperature-log`),
   evidence: (key: string) => call<{ evidence: PortalEvidence[] }>('GET', `/runs/${encodeURIComponent(key)}/evidence`),
   timeline: (key: string) => call<{ timeline: TimelineItem[] }>('GET', `/runs/${encodeURIComponent(key)}/timeline`),

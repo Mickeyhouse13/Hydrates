@@ -4,7 +4,7 @@ import { Card, Grid, SimpleGrid, Stack, Title } from '@mantine/core';
 import type { LabRun } from '../../types/runControl';
 import { readout, series, useLabData, useLabWindow } from './data';
 import { LabChart } from './LabChart';
-import { DeviceCard, PageHead, Stat } from './parts';
+import { DeviceCard, LinkedMoment, PageHead, Stat } from './parts';
 
 const signed = (v: number | null, digits: number) => (v === null ? '—' : v.toFixed(digits).replace('-', '−'));
 const compact = (v: number | null) => (v === null ? '—' : String(+v.toFixed(3)).replace('-', '−'));
@@ -12,7 +12,7 @@ const STATES = ['Idle', 'Infusing', 'Withdrawing', 'Stalled'];
 
 export function LabHydrodynamics({ run }: { run: LabRun | null }) {
   const [seconds, setSeconds] = useLabWindow();
-  const { history, instruments, savedId, offline, finishedId, showView } = useLabData(seconds, run);
+  const { history, instruments, savedId, offline, finishedId, showView, at } = useLabData(seconds, run);
   const rate = readout(history, 'pump_rate_h2o_ul_min', offline);
   const set = readout(history, 'pump_infuse_rate_set_ul_min', offline);
   const volume = readout(history, 'pump_volume_ul', offline);
@@ -33,6 +33,7 @@ export function LabHydrodynamics({ run }: { run: LabRun | null }) {
     <Stack gap="md" data-testid="lab-hydrodynamics">
       <PageHead title="Hydrodynamics" subtitle="Water injection, independent mass flow and CO₂ pump readback." action="Open Master Control" page="master"
         seconds={seconds} onSeconds={setSeconds} savedId={savedId} offline={offline} finishedId={finishedId} showView={showView} />
+      <LinkedMoment at={at} from={from} to={to} />
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Stat id="lab-rate" label="Harvard current rate" value={compact(rate.value)} unit="µL/min" note={rate.note ?? `Pump-reported · ${motor}`} />
         <Stat id="lab-rate-set" label="Harvard infuse rate set" value={setValue} unit={setUnit} note={set.note ?? 'Configured rate readback'} />
@@ -43,7 +44,7 @@ export function LabHydrodynamics({ run }: { run: LabRun | null }) {
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Card withBorder radius="md" p="md" h="100%">
             <Title order={4} mb="xs">Harvard water injection rate · µL/min</Title>
-            <LabChart testId="lab-chart-rate" times={times} from={from} to={to}
+            <LabChart testId="lab-chart-rate" times={times} from={from} to={to} marker={at}
               series={[{ label: 'Pump-reported current rate', color: '#1c7ed6', values: series(history, 'pump_rate_h2o_ul_min') }]} />
           </Card>
         </Grid.Col>
@@ -54,7 +55,7 @@ export function LabHydrodynamics({ run }: { run: LabRun | null }) {
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Card withBorder radius="md" p="md" h="100%">
             <Title order={4} mb="xs">Bronkhorst measured mass flow · g/h</Title>
-            <LabChart testId="lab-chart-flow" times={times} from={from} to={to}
+            <LabChart testId="lab-chart-flow" times={times} from={from} to={to} marker={at}
               series={[{ label: 'Measured mass flow', color: '#0f766e', values: series(history, 'bronkhorst_water_mass_flow') }]} />
           </Card>
         </Grid.Col>

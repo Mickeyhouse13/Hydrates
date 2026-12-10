@@ -6,13 +6,13 @@ import { COLD_BLOCK_LABEL, COLD_BLOCK_SHORT } from '../../constants/channels';
 import type { LabRun } from '../../types/runControl';
 import { clock, readout, series, useLabData, useLabWindow } from './data';
 import { LabChart } from './LabChart';
-import { DeviceCard, PageHead, Stat } from './parts';
+import { DeviceCard, LinkedMoment, PageHead, Stat } from './parts';
 
 const temp = (v: number | null) => (v === null ? '—' : v.toFixed(2).replace('-', '−'));
 
 export function LabThermal({ run }: { run: LabRun | null }) {
   const [seconds, setSeconds] = useLabWindow();
-  const { history, instruments, savedId, offline, finishedId, showView } = useLabData(seconds, run);
+  const { history, instruments, savedId, offline, finishedId, showView, at } = useLabData(seconds, run);
   const nav = useNavigate();
   const control = readout(history, 'te_control_temp_c', offline);
   const setpoint = readout(history, 'te_setpoint_c', offline);
@@ -30,6 +30,7 @@ export function LabThermal({ run }: { run: LabRun | null }) {
     <Stack gap="md" data-testid="lab-thermal">
       <PageHead title="Thermal & Pressure" subtitle="Temperature, setpoint, alarms and reactor pressure on the run time axis." action="Temperature Controller" page="temperature"
         seconds={seconds} onSeconds={setSeconds} savedId={savedId} offline={offline} finishedId={finishedId} showView={showView} />
+      <LinkedMoment at={at} from={from} to={to} />
       <SimpleGrid cols={{ base: 2, md: 4 }}>
         <Stat id="lab-control-temp" label={COLD_BLOCK_LABEL} value={temp(control.value)} unit="°C" note={control.note ?? ['TC-36-25', te?.port].filter(Boolean).join(' · ')} />
         <Stat id="lab-setpoint" label="Controller setpoint" value={temp(setpoint.value)} unit="°C" note={setpoint.note ?? 'TE setpoint readback'} />
@@ -40,7 +41,7 @@ export function LabThermal({ run }: { run: LabRun | null }) {
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Card withBorder radius="md" p="md" h="100%">
             <Title order={4} mb="xs">Temperature and controller setpoint · °C</Title>
-            <LabChart testId="lab-chart-temperature" times={times} from={from} to={to} series={[
+            <LabChart testId="lab-chart-temperature" times={times} from={from} to={to} marker={at} series={[
               { label: COLD_BLOCK_SHORT, color: '#1c7ed6', values: series(history, 'te_control_temp_c') },
               { label: 'Controller setpoint', color: '#7048a8', dashed: true, values: series(history, 'te_setpoint_c') },
             ]} />

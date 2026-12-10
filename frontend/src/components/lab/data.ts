@@ -1,5 +1,6 @@
 /** Readings of the Lab Controller channels, live or from the selected saved run. */
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { LabRun } from '../../types/runControl';
 import { get } from '../../utils/api';
 
@@ -20,20 +21,53 @@ export type Instruments = Record<'temperature' | 'pump' | 'flow', Instrument | u
 const WINDOW_KEY = 'mh100.labWindow';
 export const WINDOWS = [{ value: '300', label: '5 min' }, { value: '900', label: '15 min' }, { value: '3600', label: '60 min' }];
 
-/** The time window is shared by the monitor pages and survives page changes. */
+/** The time window is shared by the monitor pages and survives page changes. A link's `?win=` (seconds) sets it. */
 export function useLabWindow(): [number, (s: number) => void] {
-  const [seconds, setSeconds] = useState(() => Number(sessionStorage.getItem(WINDOW_KEY)) || 900);
-  return [seconds, (s) => { sessionStorage.setItem(WINDOW_KEY, String(s)); setSeconds(s); }];
+  const [sp, setSp] = useSearchParams();
+  const fromLink = Number(sp.get('win'));
+  const [stored, setSeconds] = useState(() => Number(sessionStorage.getItem(WINDOW_KEY)) || 900);
+  const seconds = fromLink > 0 && fromLink <= 18000 ? fromLink : stored;
+  return [seconds, (s) => {
+    sessionStorage.setItem(WINDOW_KEY, String(s)); setSeconds(s);
+    if (sp.has('win')) { const p = new URLSearchParams(sp); p.delete('win'); setSp(p, { replace: true }); }
+  }];
 }
 
 const VIEW_KEY = 'mh100.labView';
 
-/** Live by default; the selected finished run is shown only when the operator asks for it, and that choice is kept. */
+/** A link to a monitor page that opens the same run, window and moment: `run` (a saved run), `win` (live window, s), `at` (unix s). */
+export function labLink(path: string, ctx: { run?: string | null; win?: number | null; at?: number | null }) {
+  const p = new URLSearchParams();
+  if (ctx.run) p.set('run', ctx.run);
+  else if (ctx.win) p.set('win', String(ctx.win));
+  if (ctx.at) p.set('at', String(Math.round(ctx.at * 1000) / 1000));
+  const q = p.toString();
+  return q ? `${path}?${q}` : path;
+}
+
+/** The smallest live window that still shows a moment `ageS` seconds ago (null when it is older than the longest). */
+export function windowFor(ageS: number): number | null {
+  const fit = WINDOWS.map((w) => Number(w.value)).find((w) => w >= ageS + 30);
+  return fit ?? null;
+}
+
+/** Live by default; the selected finished run is shown only when the operator asks for it, and that choice is kept.
+ * A link's `?run=<id>` opens that run's record directly, and `?at=<unix s>` marks one moment on the charts. */
 export function useLabData(seconds: number, run: LabRun | null) {
-  const finishedId = run && (run.status === 'ended' || run.status === 'interrupted') && run.source.mode === 'LAB_CONTROLLER' ? run.run_id : null;
+  const [sp, setSp] = useSearchParams();
+  const linkedRun = sp.get('run');
+  const at = Number(sp.get('at')) || null;
+  const finishedId = linkedRun ?? (run && (run.status === 'ended' || run.status === 'interrupted') && run.source.mode === 'LAB_CONTROLLER' ? run.run_id : null);
   const [view, setView] = useState(() => sessionStorage.getItem(VIEW_KEY) ?? 'live');
-  const showView = (v: string) => { sessionStorage.setItem(VIEW_KEY, v); setView(v); };
-  const savedId = view === 'saved' ? finishedId : null;
+  const showView = (v: string) => {
+    if (v === 'live' && linkedRun) {
+      const p = new URLSearchParams(sp);
+      p.delete('run'); p.delete('at');
+      setSp(p, { replace: true });
+    }
+    sessionStorage.setItem(VIEW_KEY, v); setView(v);
+  };
+  const savedId = linkedRun ?? (view === 'saved' ? finishedId : null);
   const [history, setHistory] = useState<LabHistory | null>(null);
   const [instruments, setInstruments] = useState<Instruments | null>(null);
   const [offline, setOffline] = useState(false);
@@ -51,7 +85,7 @@ export function useLabData(seconds: number, run: LabRun | null) {
     return () => { alive = false; clearInterval(id); };
   }, [seconds, savedId]);
 
-  return { history, instruments, savedId, offline, finishedId, showView };
+  return { history, instruments, savedId, offline, finishedId, showView, at };
 }
 
 export const clock = (unix: number | null | undefined) => (unix ? new Date(unix * 1000).toLocaleTimeString() : '—');

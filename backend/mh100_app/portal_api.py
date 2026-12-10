@@ -352,7 +352,7 @@ def _lab_telemetry(base: dict, ctx: dict, rev: int, cfg: dict) -> dict:
                          "collected_utc": _utc(s.get("source_unix_s"))}
                     for ch in units if (s := values.get(ch)) is not None}
         samples.append({"t_s": f.get("t_s"), "t_run_s": (ms - start_ms) / 1000 if ms is not None and start_ms is not None else None,
-                        "source_timestamp_utc": None, "rail_temperature_c": None, "upstream_pressure_bar": None,
+                        "sampled_utc": _utc(wall), "source_timestamp_utc": None, "rail_temperature_c": None, "upstream_pressure_bar": None,
                         "kind": "measured", "channels": channels})
     return {**base, "available": True, "samples": samples, "n_samples": len(samples), "reason": None, "time_basis": tb,
             "window": window, "excluded": {"other_revision": other_rev, "outside_window": outside}}
@@ -384,6 +384,80 @@ def _telemetry_page(exp, ctx: dict | None, offset: int, limit: int, chart_points
     chart = _reduce(allv, chart_points)
     return {**t, "samples": allv[offset:offset + limit], "offset": offset, "chart": chart,
             "downsampled": len(chart) < len(allv), "chart_points": len(chart)}
+
+
+def _coverage(tele: dict) -> dict:
+    """Per channel of a saved run: how many samples hold a valid reading, when the first and last were read, and every gap
+    (a span between two valid readings with invalid readings or no samples in between, plus any span at the start or end
+    of the run window without one). Times are run time (s since start) and UTC, so each gap can be opened at its moment."""
+    base = {"run_id": tele.get("run_id"), "source_mode": tele.get("source_mode"), "window": tele.get("window")}
+    if not tele.get("available"):
+        return {**base, "available": False, "reason": tele.get("reason"), "channels": [], "frame_gaps": []}
+    samples = [s for s in tele["samples"] if s.get("t_run_s") is not None]
+    win = tele.get("window") or {}
+    start_ms, end_ms = _parse_ms(win.get("from_utc")), _parse_ms(win.get("to_utc"))
+    start = start_ms / 1000 if start_ms is not None else None
+    duration = (end_ms - start_ms) / 1000 if start_ms is not None and end_ms is not None else (samples[-1]["t_run_s"] if samples else 0.0)
+    times = [s["t_run_s"] for s in samples]
+    dts = sorted(b - a for a, b in zip(times, times[1:]) if b > a)
+    median = dts[len(dts) // 2] if dts else None
+    limit = max(3 * (median or 1.0), 3.0)
+    at = lambda t: _utc(start + t) if start is not None else None
+
+    def span(a: float, b: float, reason: str) -> dict:
+        return {"from_s": round(a, 3), "to_s": round(b, 3), "duration_s": round(b - a, 3), "from_utc": at(a), "to_utc": at(b), "reason": reason}
+
+    frame_gaps = [span(a, b, "no sample") for a, b in zip(times, times[1:]) if b - a > limit]
+    if tele.get("source_mode") == "LAB_CONTROLLER":
+        units = tele.get("channel_units") or {}
+        reading = lambda s, ch: (s.get("channels") or {}).get(ch)
+    else:
+        units = {"rail_temperature_c": tele["units"]["rail_temperature"], "upstream_pressure_bar": tele["units"]["upstream_pressure"]}
+        reading = lambda s, ch: None if s.get(ch) is None else {"value": s[ch], "quality": "ok", "collected_utc": None}
+    channels = []
+    for ch, unit in units.items():
+        ok_t, counts, gaps, last_ok, bad = [], {"ok": 0, "stale": 0, "missing": 0, "other": 0}, [], None, set()
+        first = last = None
+        for s in samples:
+            r = reading(s, ch)
+            q = (r or {}).get("quality") or "missing"
+            valid = q == "ok" and (r or {}).get("value") is not None
+            counts["ok" if valid else q if q in counts else "other"] += 1
+            t = s["t_run_s"]
+            if not valid:
+                bad.add(q)
+                continue
+            if last_ok is None and (bad or t > limit):
+                gaps.append(span(0.0, t, " / ".join(sorted(bad)) if bad else "no valid reading at the start"))
+            elif last_ok is not None and (bad or t - last_ok > limit):
+                gaps.append(span(last_ok, t, " / ".join(sorted(bad)) if bad else "no sample"))
+            bad, last_ok = set(), t
+            first = first or {"t_run_s": t, "collected_utc": (r or {}).get("collected_utc")}
+            last = {"t_run_s": t, "collected_utc": (r or {}).get("collected_utc"), "value": r["value"]}
+        if last_ok is None:
+            gaps.append(span(0.0, duration, "no valid reading in the run"))
+        elif bad or duration - last_ok > limit:
+            gaps.append(span(last_ok, max(duration, last_ok), " / ".join(sorted(bad)) if bad else "no valid reading at the end"))
+        n = len(samples)
+        channels.append({"channel": ch, "unit": unit, "n_samples": n, "n_valid": counts["ok"], "n_stale": counts["stale"],
+                         "n_missing": counts["missing"], "n_other": counts["other"],
+                         "coverage_pct": round(100 * counts["ok"] / n, 1) if n else 0.0, "first_valid": first, "last_valid": last, "gaps": gaps})
+    return {**base, "available": True, "started_unix": start, "duration_s": round(duration, 3), "n_samples": len(samples),
+            "median_interval_s": median, "gap_threshold_s": round(limit, 3), "frame_gaps": frame_gaps, "channels": channels}
+
+
+def _lab_channels_csv(tele: dict) -> bytes:
+    """One row per reading of a Lab Controller run: run time, the frame's wall time, the channel with its unit, the value,
+    its quality, the time Lab Controller read it and where it came from. Nothing is interpolated or filled in."""
+    units = tele.get("channel_units") or {}
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["t_run_s", "sampled_utc", "channel", "unit", "value", "quality", "collected_utc", "source"])
+    for s in tele["samples"]:
+        for ch, r in (s.get("channels") or {}).items():
+            w.writerow(["" if s.get("t_run_s") is None else s["t_run_s"], s.get("sampled_utc") or "", ch, units.get(ch, ""),
+                        "" if r.get("value") is None else r["value"], r.get("quality") or "", r.get("collected_utc") or "", r.get("source") or ""])
+    return buf.getvalue().encode("utf-8")
 
 
 def _telemetry_status(exp, ctx: dict | None) -> str | None:
@@ -655,6 +729,15 @@ async def get_telemetry(key: str, offset: int = Query(0, ge=0), limit: int = Que
     if exp is None:
         return _not_found(key)
     return _telemetry_page(exp, ctx, offset, limit, chart_points)
+
+
+@router.get("/runs/{key}/coverage")
+async def get_coverage(key: str):
+    """Per-channel coverage of a saved run: valid readings, first and last valid reading, and every gap with its times."""
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    return _coverage(_telemetry(exp, ctx))
 
 
 @router.get("/runs/{key}/evidence")
@@ -1017,6 +1100,9 @@ def package_extras(eid: str) -> dict[str, bytes]:
                         s["rail_temperature_c"], s["upstream_pressure_bar"], tele["pressure_basis"], s["kind"] or "", tele["source_mode"],
                         "" if tele["bound_revision"] is None else tele["bound_revision"]])
         add("run/samples.csv", "run_samples", buf.getvalue().encode("utf-8"))
+        if tele.get("source_mode") == "LAB_CONTROLLER":
+            add("run/lab_channels.csv", "lab_channel_readings", _lab_channels_csv(tele))
+        add("run/coverage.json", "channel_coverage", json.dumps(_coverage(tele), indent=2).encode())
     else:
         missing.append({"artifact": "run/samples.csv", "reason": tele["reason"]})
     te_rows = _te_log_rows(exp.id)
