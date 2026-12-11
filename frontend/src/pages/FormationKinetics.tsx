@@ -1,10 +1,14 @@
-/** Formation Kinetics — equilibrium vs kinetic hydrate formation in a sand-packed reactor, after
- * Yin, Moridis, Tan & Linga, Applied Energy 220 (2018). A lumped 0-D model, SIMULATED output only;
- * the paper's curves are shown as approximate literature data read off its figures. */
+/** Formation Kinetics.
+ * First: reviewed induction-time comparisons, built only from Run Review verdicts (which runs entered each group, events and
+ * censoring, exclusion reasons and uncertainty), grouped by gas, coating, capillary and cycle at matched pressure and subcooling.
+ * Then the per-run kinetics fits.
+ * Under Reference Models: equilibrium vs kinetic hydrate formation in a sand-packed reactor, after Yin, Moridis, Tan & Linga,
+ * Applied Energy 220 (2018). A lumped 0-D model, SIMULATED output only; the paper's curves are approximate literature data. */
 import { useMemo, useState } from 'react';
 import { Stack, Title, Text, Card, Group, Badge, NumberInput, SegmentedControl, Alert, Grid, Table, Button } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { RunKineticsFit } from '../components/RunKineticsFit';
+import { ReviewedComparison } from '../components/kinetics/ReviewedComparison';
 import { SimpleChart, type ChartSeries } from '../components/SimpleChart';
 import {
   PAPER_STEP_F1, PAPER_F1_PRESSURE_MPA, simulateLumped, bathTemperatureK, type ReactionMode,
@@ -62,10 +66,21 @@ export function FormationKinetics({ runKey = null }: { runKey?: string | null })
     <Stack gap="md">
       <Group justify="space-between">
         <Title order={2}>Formation Kinetics</Title>
+        <Badge color="green" variant="light">MEASURED · reviewed runs</Badge>
+      </Group>
+      <Card withBorder>
+        <Group justify="space-between" mb="xs">
+          <Title order={4}>Reviewed induction-time comparison</Title>
+          <Badge variant="light" color="indigo">from Run Review verdicts</Badge>
+        </Group>
+        <ReviewedComparison />
+      </Card>
+      <RunKineticsFit runKey={runKey} />
+      <Group justify="space-between" mt="lg" data-testid="reference-models">
+        <Title order={3}>Reference Models</Title>
         <Badge color="orange" variant="light">SIMULATED · literature-based</Badge>
       </Group>
-      <RunKineticsFit runKey={runKey} />
-      <Title order={4}>Literature-based sand-reactor model (separate from fits above)</Title>
+      <Title order={4}>Sand-reactor formation model (Yin et al., 2018), separate from the measurements above</Title>
       <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="Indicative model, not a prediction for MH-100">
         Lumped 0-D model of Step F1 in the Yin et al. (2018) 1 L sand reactor (excess-water method, 9.5 MPa, cooled from 288 K to 274.5 K).
         It is not the paper's TOUGH+Hydrate simulator, and the comparison data points are read by eye from the paper's figures.
