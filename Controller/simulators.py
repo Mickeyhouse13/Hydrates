@@ -1,9 +1,13 @@
 """Fake devices that speak the wire protocols, for testing without hardware."""
 from __future__ import annotations
 
+import math
 import struct
+import time
 
 import flow_meter as fm
+import purge_logic as pl
+import stage_purge as sp
 import temp_controller as tc
 from serialport import Transport
 
@@ -121,3 +125,155 @@ class SimFlowMeter(_Sim):
         else:
             packed = value.to_bytes(2 if kind == fm.INT else 1, "big")
         return fm.frame(bytes([fm.NODE, 0x02, process, index]) + packed)
+
+
+class SimStagePurge(_Sim):
+    """The stage purge firmware in Python: the same protocol and the reference logic (purge_logic), with a simple
+    stage: the block follows block_target, the cover air dries while dry air flows and re-humidifies from the room
+    when it stops. Set restrictor_slpm = 0 for a closed needle valve, add names to `fail` ("s1", "air", "flow",
+    "room") for a dead probe, and call restart() for a power cycle. `clock` gives seconds."""
+
+    ROOM_C, ROOM_RH, DRY_HPA = 22.0, 45.0, 0.13  # the dry-air line at about -40 degC dew point
+    _shared: dict = {}  # survives restart(), like the board's EEPROM
+
+    def __init__(self, clock=time.monotonic, room_fitted: bool = False):
+        super().__init__()
+        self.clock = clock
+        self.t0 = clock()
+        self.block_c = self.block_target = 21.0
+        self.restrictor_slpm = 0.8
+        self.flow = 0.0
+        self.e_cover = pl.vapour_pressure_hpa(self.ROOM_C, self.ROOM_RH)
+        self.fail: set = set()
+        self.eeprom = {"config": {**pl.defaults(), "room_fitted": int(room_fitted)}, "commissioned": False}
+        self._boot()
+
+    def _boot(self) -> None:
+        self.logic = pl.PurgeLogic(config=dict(self.eeprom["config"]), commissioned=self.eeprom["commissioned"])
+        self.boot_s = self.clock()
+        self.seq = self.sample_seq = 0
+        self.ring: list = []
+        self.lost = 0
+        self.last_step_ms = None
+        self.logic.boot(self._ms())
+        self._collect()
+        self._step()
+
+    def restart(self) -> None:
+        """Power cycle: the valve drops closed, settings and commissioning survive."""
+        self.flow = 0.0
+        self._boot()
+
+    def _ms(self) -> int:
+        return int((self.clock() - self.boot_s) * 1000)
+
+    def _collect(self) -> None:
+        for item in self.logic.events:
+            self.seq += 1
+            self.ring.append({"seq": self.seq, **item})
+            if len(self.ring) > 32:
+                self.ring.pop(0)
+                self.lost += 1
+        self.logic.events.clear()
+
+    def _physics(self, dt: float) -> None:
+        self.block_c += (self.block_target - self.block_c) * (1 - math.exp(-dt / 60.0))
+        target_flow = self.restrictor_slpm if self.logic.valve else 0.0
+        self.flow += (target_flow - self.flow) * (1 - math.exp(-dt / 1.0))
+        e_room = pl.vapour_pressure_hpa(self.ROOM_C, self.ROOM_RH)
+        if self.flow > 0.05:
+            tau = 60.0 * 0.8 / self.flow
+            self.e_cover += (self.DRY_HPA - self.e_cover) * (1 - math.exp(-dt / tau))
+        else:
+            self.e_cover += (e_room - self.e_cover) * (1 - math.exp(-dt / 300.0))
+
+    def _readings(self):
+        air_c = self.ROOM_C + (self.block_c - self.ROOM_C) * 0.2
+        air_rh = min(100.0, self.e_cover / pl.saturation_hpa(air_c) * 100.0)
+        surfaces = [pl.Reading(self.block_c, "ok"), pl.Reading(status="absent"), pl.Reading(status="absent")]
+        cfg = self.logic.config
+        for i in range(1, cfg["surfaces_fitted"]):
+            surfaces[i] = pl.Reading(self.block_c + 0.4 * i, "ok")
+        air = pl.Reading(air_c, "ok", air_rh)
+        room = pl.Reading(self.ROOM_C, "ok", self.ROOM_RH) if cfg["room_fitted"] else pl.Reading(status="absent")
+        flow = pl.Reading(self.flow, "ok")
+        for name, reading in (("s1", surfaces[0]), ("air", air), ("room", room), ("flow", flow)):
+            if name in self.fail and reading.status != "absent":
+                reading.value, reading.rh, reading.status = math.nan, math.nan, "fail"
+        return surfaces, air, room, flow
+
+    def _step(self) -> None:
+        now = self._ms()
+        if self.last_step_ms is not None and now - self.last_step_ms < 1000:
+            return
+        while self.last_step_ms is not None and now - self.last_step_ms >= 2000:  # catch up a second at a time
+            self.last_step_ms += 1000
+            self._physics(1.0)
+            self.logic.step(self.last_step_ms, *self._readings())
+        dt = 1.0 if self.last_step_ms is None else (now - self.last_step_ms) / 1000.0
+        self._physics(dt)
+        self.surfaces, self.air, self.room, self.flow_reading = self._readings()
+        self.logic.step(now, self.surfaces, self.air, self.room, self.flow_reading)
+        self.last_step_ms = now
+        self.sample_seq += 1
+        self._collect()
+
+    def write(self, data: bytes, char_delay: float = 0.0) -> None:
+        self._rx += data
+        while b"\n" in self._rx:
+            raw, self._rx = self._rx.split(b"\n", 1)
+            self.sent.append(raw)
+            try:
+                text = sp.decode(raw)
+            except Exception:
+                self._tx += sp.encode("ERR crc")
+                continue
+            self._step()
+            self.logic.host_contact(self._ms())
+            for line in self.reply_lines(text):
+                self._tx += sp.encode(line)
+            self._collect()
+
+    def reply_lines(self, text: str) -> list[str]:
+        name, _, arg = text.partition(" ")
+        logic = self.logic
+        if name == "ID?":
+            return [f"ID model={sp.MODEL} fw=sim-1.0.0 serial=SIM-PURGE-1 commissioned={int(logic.commissioned)}"]
+        if name == "READ":
+            return [self._data()]
+        if name == "EVT?":
+            after = int(arg or 0)
+            newer = [e for e in self.ring if e["seq"] > after][:16]
+            out = [f"EVT seq={e['seq']} t_ms={e['t_ms']} kind={e['kind']} detail={e['detail']}" for e in newer]
+            last = newer[-1]["seq"] if newer else self.seq
+            lost, self.lost = self.lost, 0
+            return [*out, f"END last={last} lost={lost}"]
+        if name == "CFG?":
+            return ["CFG " + " ".join(f"{k}={v:g}" for k, v in logic.config.items())]
+        ok, message = logic.command(self._ms(), name, arg)
+        self.eeprom["config"] = dict(logic.config)
+        self.eeprom["commissioned"] = logic.commissioned
+        return [f"OK {message}" if ok else f"ERR {message}"]
+
+    def _data(self) -> str:
+        o = self.logic.out
+
+        def num(value, digits=2):
+            return "nan" if value is None or (isinstance(value, float) and math.isnan(value)) else f"{value:.{digits}f}"
+
+        s = self.surfaces
+        parts = {
+            "t_ms": self.last_step_ms, "seq": self.sample_seq, "mode": o["mode"], "phase": o["phase"],
+            "valve": o["valve"], "faults": o["faults"], "dry": o["dry"],
+            "flow": num(self.flow_reading.value, 3), "flow_st": self.flow_reading.status,
+            "flow_v": num(1.0 + self.flow_reading.value / 10.0 * 4.0, 3) if self.flow_reading.ok else "nan",
+            "s1": num(s[0].value), "s1_st": s[0].status, "s2": num(s[1].value), "s2_st": s[1].status,
+            "s3": num(s[2].value), "s3_st": s[2].status,
+            "air_t": num(self.air.value), "air_rh": num(self.air.rh), "air_st": self.air.status,
+            "room_t": num(self.room.value), "room_rh": num(self.room.rh), "room_st": self.room.status,
+            "dew": num(o["dew"]), "frost": num(o["frost"]), "room_dew": num(o["room_dew"]),
+            "margin": num(o["margin"]), "probe": o["margin_probe"], "unc": num(o["margin_unc"]),
+            "flowok": o["flow_confirmed"], "host_lost": o["host_lost"], "comm": o["commissioned"],
+            "endwarm": o["end_warmup_needed"], "evt": self.seq,
+        }
+        return "DATA " + " ".join(f"{k}={v}" for k, v in parts.items())
