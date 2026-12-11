@@ -1,6 +1,9 @@
 # MH-100 Gas Hydrates — Claude → ChatGPT takeover → Claude return handoff
 **Prepared:** 2026-11-19 (America/New_York)  
 **Repository:** `niwamanyanoah13/Hydrates` (private) — **single integration branch: `main`**  
+
+> **Status update, 2026-12-11:** the Vercel deployment described here has been retired. The Vercel project `mh100-reactor-viewer` was deleted, so `https://mh100-reactor-viewer.vercel.app/` no longer exists. The cloud preview is now the Cloudflare Worker `hydrates` (`https://hydrates.niwamanyanoah13.workers.dev/`, behind Cloudflare Access), built and deployed by Cloudflare from `main`; see `docs/webapp_auth_and_deployment.md`. The rest of this record is kept as written on its date.
+
 **For Claude Code:** This is not a new project or a request to rewrite the reactor/application. The user told ChatGPT that Claude had hit usage limits and expressly asked us to **continue where Claude stopped, finish unfinished engineering, fix real issues, and preserve everything previously built**. This document records **what was inherited, what ChatGPT did during the gap, why the approach changed, what was verified, and what Claude must do next**.
 
 ## 1. Exact inherited baseline — when Claude's limits ended
@@ -62,11 +65,11 @@ The **north-star goal** is a coherent, research-grade **MH-100 reactor + experim
 
 ### Priority P0: independent restoration/regression audit, immediately followed by fixes
 1. Check HEAD of `main`, exact deployment contents, React 12-route navigation, protected SSO, browser deep-links/refreshed routes and `/engineering/` viewer. Check **desktop and mobile**. Make a recovered-vs-not-yet-connected feature matrix with route, API endpoint, storage state and evidence.
-2. Fix any route rewrite issues, UI bugs, misleading controls and silent backend errors **without deleting/rewriting the original pages**. Offline Vercel must say offline and disable actions that cannot persist; local backend must retain authenticated behavior.
+2. Fix any route rewrite issues, UI bugs, misleading controls and silent backend errors **without deleting/rewriting the original pages**. The offline cloud preview (Vercel then, the Cloudflare Worker now) must say offline and disable actions that cannot persist; local backend must retain authenticated behavior.
 3. Confirm the **experimental portal** handles create/start/stop/export and Raman/image evidence, and guided **protocol run-control** (start/pause/advance/confirm/notes/export) end-to-end **in local SIMULATION and REPLAY against the actual FastAPI backend**; provide tests/evidence. Do not claim the cloud release performs those calls without a deployed API.
 4. Check for regressions from the cloud-preview AuthGate and ModeBanner edits, particularly access control if the API becomes reachable and SIMULATION vs LIVE label fidelity.
 5. Investigate GitHub full-project `Tests` failure on **stale CAD hash** and solve from source/regeneration, keeping evidence gates honest.
-6. Set up reproducible production build/deploy from verified `main`, reconnect Vercel to private GitHub repo **only with appropriate permissions**; otherwise document and automate a safe artifact route. Keep one URL and prevent frontend/engineering asset drift.
+6. Set up reproducible production build/deploy from verified `main`, reconnect Vercel to private GitHub repo **only with appropriate permissions**; otherwise document and automate a safe artifact route. *(Done 2026-12-11: Cloudflare builds and deploys from `main`; Vercel retired.)* Keep one URL and prevent frontend/engineering asset drift.
 
 ### Priority P1: actual monitored research platform (separate from web preview)
 1. Architect **secure lab-local API/telemetry worker + authenticated read-only gateway** (subject to NYU policy) with stable WebSocket/API schemas, device health, freshness, reconnect/offline buffering, provenance `measured/simulated/replay`, auditability and persistence/backups.
