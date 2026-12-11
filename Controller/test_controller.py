@@ -648,7 +648,7 @@ class DashboardStaysInsideTheWindow(unittest.TestCase):
             root.update()
             frame = ctypes_parent(root.winfo_id())
             self.assertTrue(monitor.user32.IsWindowVisible(frame))
-            self.assertGreaterEqual(monitor.hide_windows(os.getpid()), 1)
+            self.assertGreaterEqual(monitor.hide_windows(monitor.owned_by(os.getpid())), 1)
             self.assertFalse(monitor.user32.IsWindowVisible(frame))
         finally:
             root.destroy()
@@ -660,16 +660,18 @@ class DashboardStaysInsideTheWindow(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as d:
                 tab = monitor.MonitorTab(root, Path(d), Path(d), Path(d))
-                tab.browser = mock.Mock(pid=4242)
+                tab.browser, tab.job = mock.Mock(pid=4242), "job"
                 found = iter([None, None, 777])
                 with mock.patch.object(monitor, "hide_windows") as hide, \
                         mock.patch.object(monitor, "find_window", side_effect=lambda *a, **k: next(found)), \
-                        mock.patch.object(tab, "_embed") as embed, mock.patch.object(tab, "after", return_value="t") as later:
+                        mock.patch.object(tab, "_embed") as embed, mock.patch.object(tab, "after", return_value="t") as later, \
+                        mock.patch.object(monitor, "in_job", return_value="matcher") as job_match:
                     tab._await_window(5)
                     for _ in range(2):
                         self.assertEqual(later.call_args.args[0], 50)                     # polls every 50 ms while loading
                         tab._await_window(5)
-                self.assertEqual([c.args for c in hide.call_args_list], [(4242,)] * 3)   # hidden on every poll while loading
+                self.assertEqual([c.args for c in hide.call_args_list], [("matcher",)] * 3)   # hidden on every poll while loading
+                job_match.assert_called_with("job")                                   # Edge's windows are found by the job, not one pid
                 embed.assert_called_once_with(777)
                 with mock.patch.object(monitor.user32, "SetWindowLongW"), mock.patch.object(monitor.user32, "GetWindowLongW", return_value=0), \
                         mock.patch.object(monitor.user32, "SetParent"), mock.patch.object(monitor.user32, "ShowWindow") as show, \
@@ -678,6 +680,29 @@ class DashboardStaysInsideTheWindow(unittest.TestCase):
                 show.assert_called_once_with(777, monitor.SW_SHOW)                     # shown only once it is a child of the tab
         finally:
             root.destroy()
+
+
+class JobMatch(unittest.TestCase):
+    def test_a_window_of_a_process_in_the_job_matches_and_one_outside_does_not(self):
+        import os
+        import subprocess
+        import tkinter as tk
+        job = monitor.new_job()
+        child = subprocess.Popen(["cmd", "/c", "ping -n 30 127.0.0.1 >nul"], creationflags=subprocess.CREATE_NO_WINDOW)
+        root = tk.Tk()
+        try:
+            monitor.kernel32.AssignProcessToJobObject(job, int(child._handle))
+            root.update()
+            mine = monitor.in_job(job)
+            self.assertFalse(mine(ctypes_parent(root.winfo_id())))      # this test's own window: not in the job
+            outside = monitor.in_job(monitor.new_job())
+            self.assertFalse(outside(ctypes_parent(root.winfo_id())))
+            me = monitor.kernel32.CreateJobObjectW(None, None)                  # a plain job: nothing is ended when it closes
+            monitor.kernel32.AssignProcessToJobObject(me, monitor.kernel32.GetCurrentProcess())
+            self.assertTrue(monitor.in_job(me)(ctypes_parent(root.winfo_id())))  # once this process is in the job, its window matches
+        finally:
+            root.destroy()
+            monitor.kernel32.CloseHandle(job)
 
 
 def ctypes_parent(hwnd):

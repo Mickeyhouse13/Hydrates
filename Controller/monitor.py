@@ -52,6 +52,8 @@ kernel32.CreateJobObjectW.restype = wintypes.HANDLE
 kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
 kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+kernel32.OpenProcess.argtypes, kernel32.OpenProcess.restype = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD], wintypes.HANDLE
+kernel32.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
 
 
 @contextlib.contextmanager
@@ -137,6 +139,26 @@ def hidden_startup() -> subprocess.STARTUPINFO:
     return info
 
 
+def in_job(job) -> "callable":
+    """Matches windows of any process in the job. Edge often relaunches itself under a new process id; the relaunched
+    process inherits the job, so this finds the dashboard's windows and never the user's own Edge windows."""
+    known: dict[int, bool] = {}
+
+    def match(hwnd) -> bool:
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        pid = owner.value
+        if pid not in known:
+            inside = wintypes.BOOL(False)
+            handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+            if handle:
+                kernel32.IsProcessInJob(handle, job, ctypes.byref(inside))
+                kernel32.CloseHandle(handle)
+            known[pid] = bool(inside)
+        return known[pid]
+    return match
+
+
 def owned_by(pid: int):
     def match(hwnd) -> bool:
         owner = wintypes.DWORD()
@@ -145,9 +167,9 @@ def owned_by(pid: int):
     return match
 
 
-def hide_windows(pid: int) -> int:
-    """Hide every visible top-level window of a process; a hidden window has no taskbar button. Returns how many."""
-    mine, hidden = owned_by(pid), []
+def hide_windows(mine) -> int:
+    """Hide every visible top-level window that `mine` matches; a hidden window has no taskbar button. Returns how many."""
+    hidden = []
 
     def visit(hwnd, _):
         if mine(hwnd) and user32.IsWindowVisible(hwnd):
@@ -281,8 +303,8 @@ class MonitorTab(ttk.Frame):
         """Until the dashboard's window is placed in this tab, keep every Edge window hidden: the dashboard is part of this
         program's one window and must never show as a window or taskbar button of its own, not even while it loads."""
         self._timer = None
-        hide_windows(self.browser.pid)
-        mine = owned_by(self.browser.pid)
+        mine = in_job(self.job)
+        hide_windows(mine)
         hwnd = find_window(lambda h: mine(h) and _text(user32.GetWindowTextW, h).startswith(TITLE))
         if hwnd:
             self._embed(hwnd)
