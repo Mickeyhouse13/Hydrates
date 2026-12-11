@@ -593,3 +593,39 @@ class PurgeGui(unittest.TestCase):
         events = (Path(folder.name) / "feed-sim" / "purge_events.jsonl").read_text(encoding="utf-8")
         for kind in ("host_command", "flow_confirmed", "phase"):
             self.assertIn(f'"kind": "{kind}"', events)
+
+
+class ProbePorts(unittest.TestCase):
+    """probe_ports.py names which instrument answers on a port, using only read commands, and never touches COM4."""
+
+    def run_main(self, args, ports, transports):
+        import io
+        import probe_ports as pp
+        opened = []
+
+        def fake_port(port, baud):
+            opened.append((port, baud))
+            t = transports.get(port)
+            if t is None:
+                raise DeviceError("no device")
+            return t(baud)
+        out = io.StringIO()
+        with mock.patch.object(pp, "list_ports", return_value=ports), mock.patch.object(pp, "describe", return_value={}), \
+                mock.patch.object(pp, "SerialPort", side_effect=fake_port), contextlib.redirect_stdout(out):
+            pp.main(args)
+        return out.getvalue(), opened
+
+    def test_listing_alone_opens_nothing(self):
+        text, opened = self.run_main([], ["COM4", "COM6"], {})
+        self.assertEqual(opened, [])
+        self.assertIn("COM4", text)
+
+    def test_identifies_each_instrument_and_skips_com4(self):
+        silent = type("Silent", (SimTemperatureController,), {"write": lambda self, data, char_delay=0.0: None})
+        text, opened = self.run_main(["COM4", "COM6", "COM7"], ["COM4", "COM6", "COM7"], {
+            "COM6": lambda baud: SimTemperatureController(),
+            "COM7": lambda baud: silent() if baud != 38400 else SimFlowMeter()})
+        self.assertNotIn("COM4", {p for p, _ in opened})
+        self.assertIn("COM4: skipped", text)
+        self.assertIn("COM6: TE Technology TC-36-25 at 115200 baud", text)
+        self.assertIn("COM7: Bronkhorst", text)
