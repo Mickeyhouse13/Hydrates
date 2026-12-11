@@ -37,6 +37,19 @@ export function ThermalTabs({ active }: { active: 'thermal' | 'humidity' }) {
 }
 
 /** The moment a link pointed at (`?at=`), so it is clear what the dashed line on the charts marks. */
+/** Channels with no verified source yet. Shared by Thermal & Pressure and Stage Humidity so both say the same thing:
+ * nothing is shown for them, and the ISCO pump's own pressure is never presented as reactor pressure. */
+export function NotConnectedList({ testId }: { testId: string }) {
+  return (
+    <Stack gap={6} data-testid={testId}>
+      <Group justify="space-between"><Text size="sm">Chiller (heat-sink circuit)</Text><Badge color="gray" variant="light">No readback</Badge></Group>
+      <Group justify="space-between"><Text size="sm">ISCO CO₂ pump pressure (the pump's own read-back)</Text><Badge color="gray" variant="light">No driver</Badge></Group>
+      <Group justify="space-between"><Text size="sm">Reactor pressure</Text><Badge color="gray" variant="light">DAQ unverified</Badge></Group>
+      <Text size="xs" c="dimmed">ISCO pump pressure is not reactor pressure; neither is shown until a verified source is connected.</Text>
+    </Stack>
+  );
+}
+
 export function LinkedMoment({ at, from, to }: { at: number | null; from: number; to: number }) {
   if (at === null) return null;
   const inside = at >= from && at <= to;

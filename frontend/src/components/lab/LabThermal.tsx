@@ -6,7 +6,7 @@ import { COLD_BLOCK_LABEL, COLD_BLOCK_SHORT } from '../../constants/channels';
 import type { LabRun } from '../../types/runControl';
 import { clock, readout, series, useLabData, useLabWindow } from './data';
 import { LabChart } from './LabChart';
-import { DeviceCard, LinkedMoment, PageHead, RecordedBy, Stat, ThermalTabs } from './parts';
+import { DeviceCard, LinkedMoment, NotConnectedList, PageHead, RecordedBy, Stat, ThermalTabs } from './parts';
 
 const temp = (v: number | null) => (v === null ? '—' : v.toFixed(2).replace('-', '−'));
 
@@ -68,6 +68,8 @@ export function LabThermal({ run }: { run: LabRun | null }) {
               <Text fw={600}>Reactor pressure unavailable</Text>
               <Text size="sm" c="dimmed">Upstream and downstream traces appear when the DAQ is verified.</Text>
             </Card>
+            <Title order={5} mt="md" mb="xs">Not connected</Title>
+            <NotConnectedList testId="thermal-unavailable-list" />
           </Card>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 4 }}>
