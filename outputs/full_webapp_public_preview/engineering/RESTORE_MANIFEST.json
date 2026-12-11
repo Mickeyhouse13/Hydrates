@@ -4,7 +4,7 @@
   "files": [
     {
       "file": "engineering/index.html",
-      "sha256": "7c782786b8dd0c4f25b00f17ac464ff941f5556b4a40ea345c828442dd4588f9"
+      "sha256": "703c4db8b9a5c28d44b034f903094bfd1f43434014c01499770e391ca23df351"
     },
     {
       "file": "engineering/revb_viewer.html",
@@ -12,7 +12,7 @@
     },
     {
       "file": "engineering/monitoring.js",
-      "sha256": "fb56a4ead85adf48d8b8972e9955ed6b8a29535573e037cd3f7bbd159948bb49"
+      "sha256": "7828dd3a027f8dba0a184e1419507032c8696b06ca87e1ada7d194b9e971fb85"
     },
     {
       "file": "engineering/monitoring.css",

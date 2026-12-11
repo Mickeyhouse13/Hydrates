@@ -1,6 +1,6 @@
 /* MH-100 cloud engineering monitor preview.
  * SIMULATION ONLY. The actual read-only React/FastAPI lab monitor lives in
- * frontend/ and backend/ and is not reachable by this static Vercel project.
+ * frontend/ and backend/ and is not reachable from this static cloud preview.
  * Never connect instrument hardware here; no web control API exists.
  */
 (() => {
