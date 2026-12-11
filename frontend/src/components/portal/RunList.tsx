@@ -78,7 +78,7 @@ export function RunList({ selectedKey, highlight, onRows, refreshToken }: Props)
         <Text fw={600}>Runs &amp; records</Text>
         <Button size="xs" onClick={() => setShowCreate(true)}>New Experiment</Button>
       </Group>
-      <TextInput placeholder="Search by run ID or title" aria-label="Search runs" leftSection={<IconSearch size={14} />} value={q}
+      <TextInput placeholder="Search by run ID, serial number or title" aria-label="Search runs" leftSection={<IconSearch size={14} />} value={q}
         onChange={(e) => setQ(e.currentTarget.value)} data-testid="run-search" />
       <Group grow>
         <Select aria-label="Filter by source" placeholder="Any source" clearable value={source} onChange={setSource} data-testid="filter-source"
@@ -127,6 +127,7 @@ export function RunList({ selectedKey, highlight, onRows, refreshToken }: Props)
               </Group>
               <Group gap={6}>
                 {row.run_id ? <Badge size="xs" variant="outline" data-testid="linked-run-id">Run {row.run_id}</Badge> : <Badge size="xs" variant="outline" color="gray">No run ID</Badge>}
+                {row.serial && <Badge size="xs" variant="outline" color="dark" ff="monospace" tt="none" data-testid="row-serial">{row.serial}</Badge>}
                 <Badge size="xs" variant="light" color={SOURCE_COLOR[row.source_mode] ?? 'gray'}>{row.source_label}{row.source_revision !== null ? ` · rev ${row.source_revision}` : ''}</Badge>
                 <Badge size="xs" color={STATUS_COLOR[row.status] ?? 'blue'}>{row.status.replace('_', ' ')}</Badge>
               </Group>

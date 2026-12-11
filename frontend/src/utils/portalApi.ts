@@ -1,5 +1,5 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
-import type { RunCoverage } from '../types/portal';
+import type { RunCoverage, FigureEvents } from '../types/portal';
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
   EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation, KineticsFit, FigureSpec, RenderedFigure, SavedFigure, ResidenceEstimate } from '../types/portal';
 
@@ -75,7 +75,9 @@ export const portalApi = {
   kineticsFits: (key: string) => call<{ fits: KineticsFit[] }>('GET', `/runs/${encodeURIComponent(key)}/kinetics-fits`),
   computeKineticsFit: (key: string, body: Record<string, unknown>) => call<{ fit: KineticsFit }>('POST', `/runs/${encodeURIComponent(key)}/kinetics-fits/compute`, body),
   saveKineticsFit: (key: string, body: Record<string, unknown>) => call<{ fit: KineticsFit; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/kinetics-fits`, body),
-  figureFields: () => call<{ fields: { field: string; label: string; unit: string }[] }>('GET', '/figure-fields'),
+  figureFields: () => call<{ fields: { field: string; label: string; unit: string; lab_controller?: boolean }[] }>('GET', '/figure-fields'),
+  figureEvents: (runs: string[]) => call<FigureEvents>('GET', `/figure-events?runs=${encodeURIComponent(runs.join(','))}`),
+  figureBundleUrl: (key: string, id: number) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/figures/${id}/bundle.zip`,
   previewFigure: (key: string, spec: FigureSpec) => call<{ figure: RenderedFigure }>('POST', `/runs/${encodeURIComponent(key)}/figures/preview`, { spec }),
   saveFigure: (key: string, spec: FigureSpec, request_id: string) => call<{ figure: SavedFigure; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/figures`, { spec, request_id }),
   figures: (key: string) => call<{ figures: SavedFigure[] }>('GET', `/runs/${encodeURIComponent(key)}/figures`),

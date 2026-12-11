@@ -58,7 +58,7 @@ export function RunDetail({ recKey, onChanged }: { recKey: string; onChanged?: (
       </Alert>
     );
   }
-  if (!rec || (rec.run_id && rec.run_id !== recKey && rec.experiment_id !== recKey)) {
+  if (!rec || (rec.run_id && rec.run_id !== recKey && rec.experiment_id !== recKey && rec.serial !== recKey)) {
     return <Group gap="xs"><Loader size="sm" /><Text size="sm" c="dimmed" data-testid="detail-loading">Loading the record…</Text></Group>;
   }
   const status = rec.header.status;
@@ -71,6 +71,7 @@ export function RunDetail({ recKey, onChanged }: { recKey: string; onChanged?: (
             <Title order={3} style={{ wordBreak: 'break-word' }} data-testid="portal-title">{rec.title ?? '(untitled)'}</Title>
             <Group gap="xs">
               <Badge size="lg" color="dark" variant="outline" data-testid="portal-run-id">{rec.run_id ? `Run ${rec.run_id}` : 'No run ID (legacy record)'}</Badge>
+              {rec.serial && <Badge size="lg" color="dark" variant="light" ff="monospace" tt="none" data-testid="portal-run-serial">{rec.serial}</Badge>}
               <Text size="xs" c="dimmed" data-testid="portal-experiment-id">Experiment {rec.experiment_id ?? '—'}</Text>
             </Group>
             <Group gap="xs">

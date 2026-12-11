@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter, Body, Query
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
+from .run_names import serial_of
 from . import run_timing
 from . import run_control
 
@@ -90,6 +91,12 @@ def _resolve(key: str):
         return exp, ctx
     exp = _st().get_experiment(key)
     if exp is None:
+        if str(key).upper().startswith("MH100-"):                       # a run serial number (run_names.py)
+            from .run_names import serial_of
+            ctxs = _st().list_run_contexts()
+            c = next((c for c in ctxs if serial_of(c, ctxs) == str(key).upper()), None)
+            if c is not None:
+                return (_st().get_experiment(c["experiment_id"]) if c.get("experiment_id") else None), c
         return None, None
     return exp, _st().get_run_context_by_experiment(exp.id)
 
@@ -637,6 +644,7 @@ def _detail(exp, ctx: dict | None) -> dict:
     sample = exp.sample if exp else {}
     return {
         "key": ctx["run_id"] if ctx else eid, "run_id": ctx["run_id"] if ctx else None, "experiment_id": eid,
+        "serial": serial_of(ctx) if ctx else None,
         "title": ctx["name"] if ctx else (exp.title if exp else None),
         "legacy": ctx is None,
         # frozen at run creation: which Rev B file set (ids + hashes) this run used; None for runs that never recorded one
@@ -695,14 +703,16 @@ async def list_records(q: str = "", source: str = "", status: str = "", study: s
     reviewed)."""
     from .run_review import review_status
     q = q.strip().lower()
-    ctxs = {c["experiment_id"]: c for c in _st().list_run_contexts() if c.get("experiment_id")}
+    all_ctx = _st().list_run_contexts()
+    ctxs = {c["experiment_id"]: c for c in all_ctx if c.get("experiment_id")}
     rows = []
     for exp in _st().list_experiments():
         ctx = ctxs.get(exp.id)
         row_source = ctx["source_mode"] if ctx else "LEGACY"
         row_status = ctx["status"] if ctx else exp.status
         title = ctx["name"] if ctx else exp.title
-        if q and q not in " ".join(str(x or "") for x in (ctx["run_id"] if ctx else "", exp.id, title, exp.title)).lower():
+        serial = serial_of(ctx, all_ctx) if ctx else None
+        if q and q not in " ".join(str(x or "") for x in (ctx["run_id"] if ctx else "", serial, exp.id, title, exp.title)).lower():
             continue
         if source and source != row_source:
             continue
@@ -718,7 +728,7 @@ async def list_records(q: str = "", source: str = "", status: str = "", study: s
         tm = ctx["template_snapshot"]["template"] if ctx else None
         rows.append({
             "key": ctx["run_id"] if ctx else exp.id, "run_id": ctx["run_id"] if ctx else None, "experiment_id": exp.id,
-            "title": title, "date_utc": ctx["created_utc"] if ctx else exp.created_utc,
+            "serial": serial, "title": title, "date_utc": ctx["created_utc"] if ctx else exp.created_utc,
             "protocol": {"id": tm["id"], "name": tm["name"]} if tm else None,
             "source_mode": row_source, "source_revision": ctx["source_revision"] if ctx else None,
             "source_label": run_control.SOURCE_LABELS.get(row_source, f"Legacy ({exp.mode.value})"),

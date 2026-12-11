@@ -68,3 +68,68 @@ async def test_mixed_units_and_missing_channel_are_refused(client, bus):
     assert r.status_code == 422 and r.json()["code"] == "mixed_units"
     flow = await client.post(f"/api/portal/runs/{a}/figures", json={"request_id": "f", "spec": spec(a, field="flow_h2o_ul_min")})
     assert flow.status_code == 409 and flow.json()["code"] == "no_data"                                   # imported file recorded no flow: nothing invented
+
+
+# -- My Run Figures: alignment by a named event, Lab Controller channels, and the figure + data + recipe bundle ---------------
+
+@pytest.mark.asyncio
+async def test_series_align_on_each_runs_own_named_event_and_a_run_without_it_is_refused(client, bus, monkeypatch):
+    from mh100_app import figure_runs_api as fr
+    a = await review_run(client, "k1", t0_c=3.0)
+    b = await review_run(client, "k2", t0_c=5.0)
+    base = {"title": "T", "series": [{"run": a, "field": "rail_temperature_c", "offset_s": 0}, {"run": b, "field": "rail_temperature_c", "offset_s": 0}]}
+    plain = (await client.post(f"/api/portal/runs/{a}/figures/preview", json={"spec": base})).json()["figure"]
+    # "first sample" is a real event of an imported run: aligning on it gives the run's own axis back
+    first = (await client.post(f"/api/portal/runs/{a}/figures/preview", json={"spec": {**base, "align_event": "first sample"}})).json()["figure"]
+    assert first["series"][0]["t_aligned_s"] == pytest.approx(plain["series"][0]["t_aligned_s"])
+    assert first["align_event"] == "first sample" and "from first sample" in first["x_label"]
+    assert first["series"][0]["run_serial"].startswith("MH100-") and first["series"][0]["label"].startswith(first["series"][0]["run_serial"])
+    # each run is shifted by ITS OWN event time
+    real = fr.named_events
+    def shifted(exp, ctx, tele=None):
+        ev = real(exp, ctx, tele)
+        t0 = next(e["t"] for e in ev if e["name"] == "first sample")
+        return ev + [{"name": "valve opened", "t": t0 + (20 if ctx["run_id"] == a else 50), "utc": "x", "source": "test"}]
+    monkeypatch.setattr(fr, "named_events", shifted)
+    al = (await client.post(f"/api/portal/runs/{a}/figures/preview", json={"spec": {**base, "align_event": "valve opened"}})).json()["figure"]
+    for i, d in ((0, 20), (1, 50)):
+        assert al["series"][i]["t_aligned_s"] == pytest.approx([t - d for t in plain["series"][i]["t_aligned_s"]])
+        assert al["series"][i]["event"]["name"] == "valve opened" and "valve opened of this run" in al["series"][i]["time_zero"]
+    off = {**base, "align_event": "valve opened", "series": [base["series"][0], {**base["series"][1], "offset_s": 5}]}
+    al5 = (await client.post(f"/api/portal/runs/{a}/figures/preview", json={"spec": off})).json()["figure"]
+    assert al5["series"][1]["t_aligned_s"][0] == pytest.approx(al["series"][1]["t_aligned_s"][0] + 5)       # a stated offset still adds
+    r = await client.post(f"/api/portal/runs/{a}/figures/preview", json={"spec": {**base, "align_event": "reviewed onset"}})
+    assert r.status_code == 409 and r.json()["code"] == "event_missing" and "reviewed onset" in r.json()["error"]
+    ev = (await client.get("/api/portal/figure-events", params={"runs": f"{a},{b}"})).json()
+    assert "valve opened" in ev["common"] and "first sample" in ev["common"] and all(r["run_serial"] for r in ev["runs"])
+
+
+@pytest.mark.asyncio
+async def test_bundle_holds_the_figure_its_data_and_its_recipe(client, bus):
+    a = await review_run(client, "k1", t0_c=3.0)
+    sp = {"title": "Rail T", "align_event": "first sample", "series": [{"run": a, "field": "rail_temperature_c", "offset_s": 0, "label": "A"}]}
+    r = await client.post(f"/api/portal/runs/{a}/figures", json={"request_id": "b1", "spec": sp})
+    assert r.status_code == 201, r.text
+    fid = r.json()["figure"]["id"]
+    resp = await client.get(f"/api/portal/runs/{a}/figures/{fid}/bundle.zip")
+    assert resp.status_code == 200 and resp.headers["content-type"] == "application/zip"
+    z = zipfile.ZipFile(io.BytesIO(resp.content))
+    names = sorted(z.namelist())
+    assert [n.rsplit("_figure", 1)[1] for n in names] == [f"{fid}.svg", f"{fid}_data.csv", f"{fid}_recipe.json"]
+    assert names[0].startswith("MH100-")                                                      # named by the run serial
+    svg = z.read(next(n for n in names if n.endswith(".svg"))).decode()
+    assert svg.startswith("<svg") and "Rail T" in svg and "<path" in svg
+    rec = json.loads(z.read(next(n for n in names if n.endswith("_recipe.json"))))
+    assert rec["spec"]["align_event"] == "first sample" and rec["rendered_now_matches_saved"] is True
+    assert rec["sources"][0]["run_serial"].startswith("MH100-") and rec["sources"][0]["event"]["name"] == "first sample"
+    data = z.read(next(n for n in names if n.endswith("_data.csv"))).decode()
+    assert hashlib.sha256(data.encode()).hexdigest() == rec["data_sha256"]
+
+
+def test_lab_controller_channels_are_offered_and_read_only_when_quality_is_ok():
+    from mh100_app import figure_runs_api as fr
+    f = fr.all_fields()
+    assert "te_control_temp_c" in f and "p_up_bar" in f and "rail_temperature_c" in f and "te_output_on" not in f
+    assert fr.value_of({"channels": {"p_up_bar": {"value": 26.5, "quality": "ok"}}}, "p_up_bar") == 26.5
+    assert fr.value_of({"channels": {"p_up_bar": {"value": 26.5, "quality": "stale"}}}, "p_up_bar") is None
+    assert fr.value_of({"rail_temperature_c": 4.0}, "rail_temperature_c") == 4.0

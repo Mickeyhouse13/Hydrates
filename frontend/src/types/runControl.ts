@@ -39,6 +39,8 @@ export interface RunSource {
 
 export interface LabRun {
   run_id: string;
+  /** MH100-YYYYMMDD-HHMMSSZ-NNNN: creation date, UTC time and running number */
+  serial?: string | null;
   experiment_id: string | null;
   name: string;
   meta: { gas: string; liquid: string; capillary: { kind?: string; label?: string; registry_id?: string | null; coating?: string | null; pore_size_nm?: number | null; cycle?: number | null }; operator: string; stage_revision?: { id: string; label: string; n_files: number; manifest_sha256: string; status: string; captured_utc: string } | null; study?: RunStudy | null };
