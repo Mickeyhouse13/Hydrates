@@ -30,7 +30,7 @@ Do not change the KIMBLE geometry or physical validation gates to fix a browser 
 
 The main web site contains **Overview / Monitoring / 3D Assembly / Components / Calculations / Validation / Documentation** tabs within the same domain and navigation. Monitoring has simulated telemetry, synthetic Raman illustration, offline camera/instrument status, temporary rolling samples and a SIMULATED-labelled CSV export. It deliberately cannot request LAN instrument data, receive real video or trigger lab equipment. The actual fully featured React/FastAPI application remains in `frontend/` and `backend/` and must be launched locally on an authorized lab workstation for SIMULATION/REPLAY or for separately validated read-only LIVE adapters.
 
-`node scripts/build_unified_portal.mjs` copies source-controlled engineering assets, 3D viewer and monitor scripts to `dist-web/`. The GitHub workflow `.github/workflows/unified-webapp.yml` runs build and contract checks. The cloud preview is deployed by Cloudflare Pages from `main` with `scripts/build_pages.sh` (the full portal build, which includes this engineering portal at `/engineering/`); see `docs/webapp_auth_and_deployment.md`.
+`node scripts/build_unified_portal.mjs` copies source-controlled engineering assets, 3D viewer and monitor scripts to `dist-web/`. The GitHub workflow `.github/workflows/unified-webapp.yml` runs build and contract checks. The cloud preview is deployed as the Cloudflare Worker `hydrates` from `main` with `scripts/build_pages.sh` (the full portal build, which includes this engineering portal at `/engineering/`); see `docs/webapp_auth_and_deployment.md`.
 
 ## Verification before release
 

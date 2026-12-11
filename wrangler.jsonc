@@ -1,0 +1,17 @@
+// Cloudflare Worker "hydrates": the offline cloud preview. Cloudflare builds it from main with
+// `bash scripts/build_pages.sh` (Build command) and `npx wrangler deploy` (Deploy command), root directory
+// empty. See docs/webapp_auth_and_deployment.md.
+{
+  "name": "hydrates",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    // the React portal on / and the engineering 3D portal on /engineering/
+    "directory": "./frontend/dist",
+    "binding": "ASSETS",
+    // page links such as /thermal get index.html, so the portal's own router shows the page
+    "not_found_handling": "single-page-application",
+    // these never reach the static files: the worker answers them with 404 (no backend in the cloud)
+    "run_worker_first": ["/api/*", "/ws/*"]
+  }
+}

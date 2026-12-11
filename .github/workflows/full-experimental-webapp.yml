@@ -8,7 +8,8 @@ on:
       - "engineering-portal/**"
       - "scripts/build_full_webapp.mjs"
       - "scripts/build_pages.sh"
-      - "functions/**"
+      - "wrangler.jsonc"
+      - "worker/**"
       - ".github/workflows/full-experimental-webapp.yml"
   workflow_dispatch:
 
@@ -74,7 +75,7 @@ jobs:
           git commit -m "Build original MH-100 experiment portal and engineering viewer (offline cloud preview)"
           git fetch origin main
           # Fail rather than push a bundle if app/build inputs advanced during CI.
-          if ! git diff --quiet "$original_source" origin/main -- frontend/ engineering-portal/ scripts/build_full_webapp.mjs scripts/build_pages.sh functions/; then
+          if ! git diff --quiet "$original_source" origin/main -- frontend/ engineering-portal/ scripts/build_full_webapp.mjs scripts/build_pages.sh wrangler.jsonc worker/; then
             echo "::error::Source inputs advanced during browser bundle build. Rerun on current main."
             exit 1
           fi
