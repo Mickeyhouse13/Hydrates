@@ -214,6 +214,16 @@ describe('timestamp links', () => {
     expect(screen.getByTestId('ov-trend-hydro')).toHaveAttribute('href', '/hydrodynamics?run=DEMO-01');
   });
 
+  it('Thermal & Pressure lists the channels with no source, keeping ISCO pump pressure apart from reactor pressure', async () => {
+    stub(history(all, { run: 'r9' }));
+    renderWithMantine(<MemoryRouter initialEntries={['/thermal']}><LabThermal run={null} /></MemoryRouter>);
+    const list = await screen.findByTestId('thermal-unavailable-list');
+    expect(list).toHaveTextContent('Chiller (heat-sink circuit)');
+    expect(list).toHaveTextContent('ISCO CO₂ pump pressure');
+    expect(list).toHaveTextContent('Reactor pressure');
+    expect(list).toHaveTextContent('ISCO pump pressure is not reactor pressure');
+  });
+
   it('Thermal & Pressure opened from a link shows that saved run and marks the moment', async () => {
     const calls = stub(history(all, { run: 'r9' }));
     renderWithMantine(<MemoryRouter initialEntries={[`/thermal?run=r9&at=${NOW - 1.5}`]}><LabThermal run={null} /></MemoryRouter>);

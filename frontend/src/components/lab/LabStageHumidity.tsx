@@ -2,12 +2,12 @@
  * margin and the probe that sets it, valve command beside measured flow, faults, and how well each reading is timed.
  * "Dry" is shown only when the board says so: never while a fault stands or a probe is not reading fresh. */
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Card, Grid, Group, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Card, Grid, Group, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
 import type { LabRun } from '../../types/runControl';
 import { get } from '../../utils/api';
 import { clock, readout, series, useLabData, useLabWindow, type LabHistory } from './data';
 import { LabChart } from './LabChart';
-import { DeviceCard, LinkedMoment, PageHead, RecordedBy, Stat, ThermalTabs } from './parts';
+import { DeviceCard, LinkedMoment, NotConnectedList, PageHead, RecordedBy, Stat, ThermalTabs } from './parts';
 
 const MODES = ['Off', 'Manual low purge', 'Auto'];
 const PHASES = ['Idle', 'Manual', 'Pre-purge', 'Ready to cool', 'Cold hold', 'Warm-up purge', 'Done'];
@@ -175,12 +175,7 @@ export function LabStageHumidity({ run }: { run: LabRun | null }) {
         <Grid.Col span={{ base: 12, md: 6 }}>
           <Card withBorder radius="md" p="md" h="100%" data-testid="stage-unavailable">
             <Title order={4} mb="xs">Not connected</Title>
-            <Stack gap={6}>
-              <Group justify="space-between"><Text size="sm">Chiller (heat-sink circuit)</Text><Badge color="gray" variant="light">No readback</Badge></Group>
-              <Group justify="space-between"><Text size="sm">ISCO CO₂ pump pressure (the pump's own read-back)</Text><Badge color="gray" variant="light">No driver</Badge></Group>
-              <Group justify="space-between"><Text size="sm">Reactor pressure</Text><Badge color="gray" variant="light">DAQ unverified</Badge></Group>
-            </Stack>
-            <Text size="xs" c="dimmed" mt="xs">ISCO pump pressure is not reactor pressure; neither is shown until a verified source is connected.</Text>
+            <NotConnectedList testId="stage-unavailable-list" />
           </Card>
         </Grid.Col>
       </Grid>
