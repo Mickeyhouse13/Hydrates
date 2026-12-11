@@ -82,3 +82,63 @@ async def test_missing_pressure_and_unusable_evidence_stay_visible_with_reasons(
     assert {rid, empty} <= keys
     st = (await client.get("/api/onset/statistics")).json()
     assert any(x["run_id"] == rid for x in st["excluded"])
+
+
+@pytest.mark.asyncio
+async def test_exported_run_reopens_elsewhere_with_the_same_review_evidence_figure_and_eligibility(client, watch, monkeypatch, tmp_path):
+    from mh100_app import package_reopen as pr
+    from mh100_app import portal_api as pa
+    rid = await _run_with_spectra(client, watch, monkeypatch)
+    sp = (await client.get(f"/api/run-review/runs/{rid}")).json()["spectra"]
+    verdict = {"outcome": "hydrate onset", "verdict": "no_onset", "reason": "frost obscured the view after this spectrum",
+               "links": [{"kind": "spectrum", "id": sp[3]["id"]}], "last_usable_observation": sp[3]["id"]}
+    r = await client.post(f"/api/run-review/runs/{rid}/outcomes", json=verdict)
+    assert r.status_code == 200, r.text
+    fig = (await client.post(f"/api/portal/runs/{rid}/figures", json={"request_id": "re-1", "spec": {
+        "title": "Baseline", "series": [{"run": rid, "field": "rail_temperature_c", "offset_s": 0}]}})).json()["figure"]
+    live_elig = (await client.get(f"/api/portal/runs/{rid}/eligibility")).json()
+    live_onset = (await client.get(f"/api/onset/runs/{rid}")).json()
+    assert (await client.post(f"/api/lab-runs/{rid}/finish", json={"final_notes": "baseline"})).status_code == 200
+    package = (await client.get(f"/api/portal/runs/{rid}/package")).content
+    z = zipfile.ZipFile(io.BytesIO(package))
+
+    # "another computer": its own folder for reopened packages, and no access to the original lab record at all
+    monkeypatch.setattr(pr, "_home", lambda: tmp_path / "home" / "reopened_packages")
+    def no_lab_record(*a, **k):
+        raise AssertionError("a reopened package must not read the original lab record")
+    monkeypatch.setattr(pa, "_resolve", no_lab_record)
+    monkeypatch.setattr(pa, "_evidence", no_lab_record)
+    up = await client.post("/api/packages/reopen?filename=run.zip", content=package, headers={"content-type": "application/zip"})
+    assert up.status_code == 201, up.text
+    p = up.json()["package"]
+    assert p["read_only"] and p["integrity"]["status"] == "verified" and p["integrity"]["evidence_files_checked"] > 0
+    assert p["run"]["run_id"] == rid
+    # same review
+    assert p["review"]["verdicts"][-1]["verdict"] == "no_onset" and p["review"]["verdicts"][-1]["reason"] == verdict["reason"]
+    assert p["onset"]["final"]["outcome"] == live_onset["final"]["outcome"]
+    # same evidence, byte for byte, served from the package
+    for s in sp:
+        got = await client.get(f"/api/packages/{p['id']}/file", params={"path": "evidence/" + s["id"]})
+        assert got.status_code == 200 and got.content == z.read("evidence/" + s["id"])
+    assert {e["path"] for e in p["evidence"]} >= {"evidence/" + s["id"] for s in sp}
+    # same figure: its spec and the very data file that was exported
+    f = next(x for x in p["figures"] if x["id"] == fig["id"])
+    assert f["title"] == "Baseline" and f["data_sha256"] == hashlib.sha256(z.read(f"run/figures/figure_{fig['id']}_data.csv")).hexdigest()
+    # same eligibility
+    assert [(i["analysis"], i["eligible"], i["reasons"]) for i in p["eligibility"]["analyses"]] == \
+           [(i["analysis"], i["eligible"], i["reasons"]) for i in live_elig["analyses"]]
+    # listed, reopened once (the same package again is the same copy), and never added to this computer's run list
+    again = await client.post("/api/packages/reopen", content=package)
+    assert again.status_code == 200 and again.json()["duplicate"] and again.json()["package"]["id"] == p["id"]
+    assert [x["id"] for x in (await client.get("/api/packages")).json()["packages"]] == [p["id"]]
+    assert (await client.get(f"/api/packages/{p['id']}/file", params={"path": "../reopened.json"})).status_code == 404
+
+    # a package that was changed after export is refused, and names what changed
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as out:
+        for info in z.infolist():
+            data = z.read(info.filename)
+            out.writestr(info.filename, data + b"0" if info.filename == "evidence/" + sp[0]["id"] else data)
+    bad = await client.post("/api/packages/reopen", content=buf.getvalue())
+    assert bad.status_code == 422 and bad.json()["code"] == "integrity_failed" and sp[0]["id"] in bad.json()["error"]
+    assert (await client.post("/api/packages/reopen", content=b"not a zip")).json()["code"] == "not_a_zip"

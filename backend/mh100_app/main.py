@@ -44,6 +44,7 @@ from .studies import router as studies_router
 from .run_review import router as run_review_router
 from .kinetics_review import router as kinetics_review_router
 from .analysis_eligibility import router as eligibility_router
+from .package_reopen import router as package_reopen_router
 from .onset import router as onset_router
 from .reactor_map_api import router as reactor_map_router
 from .kinetics_runs_api import router as kinetics_runs_router
@@ -246,6 +247,7 @@ app.include_router(studies_router)
 app.include_router(run_review_router)
 app.include_router(kinetics_review_router)
 app.include_router(eligibility_router)
+app.include_router(package_reopen_router)
 app.include_router(onset_router)
 app.include_router(reactor_map_router)
 app.include_router(kinetics_runs_router)

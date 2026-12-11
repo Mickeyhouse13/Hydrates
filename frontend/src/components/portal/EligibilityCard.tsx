@@ -25,7 +25,14 @@ export function EligibilityCard({ recKey, refresh = 0 }: { recKey: string; refre
           qualifies for {e.eligible.length} of {e.analyses.length}</Badge>}
       </Group>
       {cur?.error && <Alert color="red" variant="light">Eligibility could not be computed ({cur.error}).</Alert>}
-      {e && (
+      {e && <EligibilityTable e={e} />}
+    </Card>
+  );
+}
+
+/** The eligibility list itself, for a run in this app or one reopened from a package. */
+export function EligibilityTable({ e }: { e: Eligibility }) {
+  return (
         <Stack gap={4}>
           <Table fz="xs" verticalSpacing={3}>
             <Table.Tbody>
@@ -49,7 +56,5 @@ export function EligibilityCard({ recKey, refresh = 0 }: { recKey: string; refre
             ISCO pump pressure is never used as reactor pressure.
           </Text>
         </Stack>
-      )}
-    </Card>
   );
 }
