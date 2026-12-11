@@ -44,7 +44,9 @@ for _name, _args, _result in (
         ("GetClientRect", [wintypes.HWND, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
         ("SetThreadDpiAwarenessContext", [ctypes.c_void_p], ctypes.c_void_p),
         ("MoveWindow", [wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.BOOL], wintypes.BOOL),
-        ("IsWindow", [wintypes.HWND], wintypes.BOOL)):
+        ("IsWindow", [wintypes.HWND], wintypes.BOOL),
+        ("IsWindowVisible", [wintypes.HWND], wintypes.BOOL),
+        ("ShowWindow", [wintypes.HWND, ctypes.c_int], wintypes.BOOL)):
     getattr(user32, _name).argtypes, getattr(user32, _name).restype = _args, _result
 kernel32.CreateJobObjectW.restype = wintypes.HANDLE
 kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
@@ -122,6 +124,39 @@ def find_window(match, parent=None) -> int | None:
     else:
         user32.EnumWindows(callback, 0)
     return found[0] if found else None
+
+
+SW_HIDE, SW_SHOW = 0, 5
+
+
+def hidden_startup() -> subprocess.STARTUPINFO:
+    """Ask the started program to create its first window hidden, so it gets no taskbar button."""
+    info = subprocess.STARTUPINFO()
+    info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    info.wShowWindow = SW_HIDE
+    return info
+
+
+def owned_by(pid: int):
+    def match(hwnd) -> bool:
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        return owner.value == pid
+    return match
+
+
+def hide_windows(pid: int) -> int:
+    """Hide every visible top-level window of a process; a hidden window has no taskbar button. Returns how many."""
+    mine, hidden = owned_by(pid), []
+
+    def visit(hwnd, _):
+        if mine(hwnd) and user32.IsWindowVisible(hwnd):
+            user32.ShowWindow(hwnd, SW_HIDE)
+            hidden.append(hwnd)
+        return True
+
+    user32.EnumWindows(EnumProc(visit), 0)
+    return len(hidden)
 
 
 def _text(function, hwnd) -> str:
@@ -238,22 +273,21 @@ class MonitorTab(ttk.Frame):
             str(edge), f"--app={self.url}{self.path}?embedded=1", f"--user-data-dir={self.work_dir / 'edge-view'}",
             # a view only: never sign the Windows account into this profile or sync into it
             "--disable-sync", "--disable-features=msImplicitSignin",
-            "--no-first-run", "--no-default-browser-check", "--window-position=-32000,-32000"])
-        self._await_window(100)
+            "--no-first-run", "--no-default-browser-check", "--window-position=-32000,-32000"],
+            startupinfo=hidden_startup())
+        self._await_window(400)
 
     def _await_window(self, tries: int) -> None:
+        """Until the dashboard's window is placed in this tab, keep every Edge window hidden: the dashboard is part of this
+        program's one window and must never show as a window or taskbar button of its own, not even while it loads."""
         self._timer = None
-
-        def ours(hwnd):
-            pid = wintypes.DWORD()
-            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            return pid.value == self.browser.pid and _text(user32.GetWindowTextW, hwnd).startswith(TITLE)
-
-        hwnd = find_window(ours)
+        hide_windows(self.browser.pid)
+        mine = owned_by(self.browser.pid)
+        hwnd = find_window(lambda h: mine(h) and _text(user32.GetWindowTextW, h).startswith(TITLE))
         if hwnd:
             self._embed(hwnd)
         elif tries:
-            self._timer = self.after(200, self._await_window, tries - 1)
+            self._timer = self.after(50, self._await_window, tries - 1)
         else:
             self.message.set(f"Could not place the view in this tab. The dashboard is at {self.url}")
 
@@ -262,6 +296,7 @@ class MonitorTab(ttk.Frame):
         style = (style & ~0x80CF0000) | 0x40000000  # drop popup/caption/border, add WS_CHILD
         user32.SetWindowLongW(hwnd, -16, ctypes.c_long(style).value)
         user32.SetParent(hwnd, self.view.winfo_id())
+        user32.ShowWindow(hwnd, SW_SHOW)  # it was kept hidden while loading; as a child it shows only inside this tab
         self.hwnd = hwnd
         self.message.set(self.build_note)
         self._fit()

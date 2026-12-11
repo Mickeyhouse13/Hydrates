@@ -629,3 +629,60 @@ class ProbePorts(unittest.TestCase):
         self.assertIn("COM4: skipped", text)
         self.assertIn("COM6: TE Technology TC-36-25 at 115200 baud", text)
         self.assertIn("COM7: Bronkhorst", text)
+
+
+class DashboardStaysInsideTheWindow(unittest.TestCase):
+    """The dashboard is part of the Lab Controller's one window: its Edge view never shows as a window or taskbar button."""
+
+    def test_edge_starts_hidden(self):
+        info = monitor.hidden_startup()
+        self.assertTrue(info.dwFlags & monitor.subprocess.STARTF_USESHOWWINDOW)
+        self.assertEqual(info.wShowWindow, monitor.SW_HIDE)
+
+    def test_hide_windows_hides_a_real_top_level_window(self):
+        import os
+        import tkinter as tk
+        root = tk.Tk()
+        try:
+            root.geometry("80x60+-32000+-32000")
+            root.update()
+            frame = ctypes_parent(root.winfo_id())
+            self.assertTrue(monitor.user32.IsWindowVisible(frame))
+            self.assertGreaterEqual(monitor.hide_windows(os.getpid()), 1)
+            self.assertFalse(monitor.user32.IsWindowVisible(frame))
+        finally:
+            root.destroy()
+
+    def test_every_poll_hides_edge_and_the_found_view_is_embedded_and_shown(self):
+        import tkinter as tk
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                tab = monitor.MonitorTab(root, Path(d), Path(d), Path(d))
+                tab.browser = mock.Mock(pid=4242)
+                found = iter([None, None, 777])
+                with mock.patch.object(monitor, "hide_windows") as hide, \
+                        mock.patch.object(monitor, "find_window", side_effect=lambda *a, **k: next(found)), \
+                        mock.patch.object(tab, "_embed") as embed, mock.patch.object(tab, "after", return_value="t") as later:
+                    tab._await_window(5)
+                    for _ in range(2):
+                        self.assertEqual(later.call_args.args[0], 50)                     # polls every 50 ms while loading
+                        tab._await_window(5)
+                self.assertEqual([c.args for c in hide.call_args_list], [(4242,)] * 3)   # hidden on every poll while loading
+                embed.assert_called_once_with(777)
+                with mock.patch.object(monitor.user32, "SetWindowLongW"), mock.patch.object(monitor.user32, "GetWindowLongW", return_value=0), \
+                        mock.patch.object(monitor.user32, "SetParent"), mock.patch.object(monitor.user32, "ShowWindow") as show, \
+                        mock.patch.object(tab, "_fit"), mock.patch.object(tab, "after"):
+                    tab._embed(777)
+                show.assert_called_once_with(777, monitor.SW_SHOW)                     # shown only once it is a child of the tab
+        finally:
+            root.destroy()
+
+
+def ctypes_parent(hwnd):
+    import ctypes
+    from ctypes import wintypes
+    get = ctypes.windll.user32.GetParent
+    get.argtypes, get.restype = [wintypes.HWND], wintypes.HWND
+    return get(hwnd)
