@@ -392,6 +392,15 @@ async def create_lab_run(body: dict = Body(...)):
         gk = "CH4"
         meta["gas_assumed"] = True
     meta["gas_key"] = gk
+    # Study plan: the run joins one group and keeps the plan as it is now (with its revision). Optional: a run without
+    # one is exploratory, recorded the same way but never used in a quantitative comparison.
+    study = body.get("study") if isinstance(body.get("study"), dict) else None
+    if study and study.get("id"):
+        from .studies import snapshot as study_snapshot
+        snap, why = study_snapshot(str(study["id"]), str(study.get("group") or ""))
+        if snap is None:
+            return _err("study_invalid", why, 422)
+        meta["study"] = snap
     # Stage revision: the exact Rev B file set this run used, frozen into the run record at creation.
     want_stage = body.get("stage_revision") or None
     if meta["capillary"].get("kind") == "stage" and not want_stage:
@@ -432,6 +441,8 @@ async def create_lab_run(body: dict = Body(...)):
             title=name, operator=meta["operator"], notes=f"Run {run_id}",
             sample={"gas": meta["gas"], "liquid": meta["liquid"]},
             conditions={"run_id": run_id, "protocol": template.id, "protocol_version": template.version,
+                        **({"study_id": meta["study"]["id"], "study_group": meta["study"]["group"],
+                            "study_revision": meta["study"]["revision"]} if meta.get("study") else {}),
                         "capillary": meta["capillary"], **({"stage_revision": meta["stage_revision"]["id"]} if meta.get("stage_revision") else {}), **params},
             data_sources={"run_id": run_id, "source_mode": active["mode"], "source_revision": active["revision"],
                           "source_filename": (cfg.get("source") or {}).get("filename"),
@@ -731,6 +742,27 @@ async def add_note(run_id: str, body: dict = Body(...)):
         run.add_note(note, step_index=idx)
         _persist_protocol(run, ctx)
         return _ok(run_id)
+
+
+@router.get("/{run_id}/readiness")
+async def run_readiness(run_id: str):
+    """Two separate answers: ready to record (the pre-run checklist) and ready for quantitative analysis (the study plan's
+    requirements, judged against what the run actually recorded). Reads the run's saved samples, so it is fetched on its own
+    rather than with every run poll."""
+    ctx, err = _load(run_id)
+    if err:
+        return err
+    from . import portal_api, studies
+    events = _st().list_run_events(run_id)
+    exp = _st().get_experiment(ctx["experiment_id"]) if ctx.get("experiment_id") else None
+    counts = portal_api._evidence_counts(exp.id) if exp else {}
+    tele = studies.recorded(portal_api._telemetry(exp, ctx), ctx) if exp and ctx.get("started_utc") else None
+    checklist_ok = all(i["ok"] for i in _checklist(ctx, _source_block(ctx)))
+    started = ctx.get("started_utc") is not None
+    record = {"ready": started or checklist_ok, "recorded": started,
+              "reason": None if started or checklist_ok else "Complete the pre-run checklist."}
+    return {"run_id": run_id, "record": record,
+            "analysis": studies.analysis_readiness(ctx, events=events, evidence_counts=counts, telemetry=tele)}
 
 
 @router.get("/{run_id}/samples")

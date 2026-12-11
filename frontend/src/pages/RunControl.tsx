@@ -24,6 +24,8 @@ import type { LabRun, RunEvent } from '../types/runControl';
 import type { EvidenceKey, GasInfo, Mode, ProtocolTemplateMeta, StepRecordDTO, TelemetryFrame } from '../types';
 import { ProtocolExplorer } from './ProtocolExplorer';
 import { ChannelReadiness } from '../components/run/ChannelReadiness';
+import { RunStudyCard, StudyPlanCard, type StudyChoice } from '../components/run/StudyPlanCard';
+import { RunReadinessCard } from '../components/run/RunReadinessCard';
 
 interface Props {
   ctx: RunContext;
@@ -113,15 +115,17 @@ function RunBody({ ctx, source, mode }: { ctx: RunContext; source: SourceData; m
   const { run } = ctx;
   const [creating, setCreating] = useState(false);
   const [setupTemplate, setSetupTemplate] = useState('B');                 // the template picked in the setup form
+  const [study, setStudy] = useState<StudyChoice | null>(null);            // the study and group a new run joins
   const showSetup = !run || creating;
   return (
     <Stack gap="md">
       {run && !creating && <RunHeader run={run} fetchedAtMs={ctx.fetchedAtMs} onNew={() => setCreating(true)} />}
+      {showSetup ? <StudyPlanCard value={study} onChange={setStudy} /> : run && <RunStudyCard study={run.meta.study} />}
       <Grid gap="md">
         <Grid.Col span={{ base: 12, lg: 7 }}>
           <Stack gap="md">
             {showSetup
-              ? <SetupCard ctx={ctx} source={source} mode={mode} onCreated={() => setCreating(false)} onCancel={run ? () => setCreating(false) : undefined} onTemplate={setSetupTemplate} />
+              ? <SetupCard ctx={ctx} source={source} mode={mode} study={study} onCreated={() => setCreating(false)} onCancel={run ? () => setCreating(false) : undefined} onTemplate={setSetupTemplate} />
               : run && <RunSummaryCard run={run} />}
             <StepsCard ctx={ctx} showSetup={showSetup} />
           </Stack>
@@ -129,6 +133,7 @@ function RunBody({ ctx, source, mode }: { ctx: RunContext; source: SourceData; m
         <Grid.Col span={{ base: 12, lg: 5 }}>
           <Stack gap="md">
             <ReadinessCard run={showSetup ? null : run} source={source} setupTemplate={setupTemplate} />
+            {run && !showSetup && <RunReadinessCard run={run} />}
             {run && !showSetup && <ChecklistAndControls ctx={ctx} run={run} />}
             {run && !showSetup && <CurrentStepCard ctx={ctx} run={run} />}
           </Stack>
@@ -190,6 +195,7 @@ function RunSummaryCard({ run }: { run: LabRun }) {
       <Table withRowBorders={false} verticalSpacing={2} fz="sm">
         <Table.Tbody>
           <Table.Tr><Table.Td c="dimmed" w={170}>Name</Table.Td><Table.Td data-testid="run-name">{run.name}</Table.Td></Table.Tr>
+          <Table.Tr><Table.Td c="dimmed">Study / group</Table.Td><Table.Td data-testid="run-study-row">{run.meta.study ? `${run.meta.study.id} / ${run.meta.study.group}` : 'none (exploratory)'}</Table.Td></Table.Tr>
           <Table.Tr><Table.Td c="dimmed">Protocol</Table.Td><Table.Td>{run.template.id} — {run.template.name} (v{run.template.version})</Table.Td></Table.Tr>
           <Table.Tr><Table.Td c="dimmed">Gas / liquid</Table.Td><Table.Td>{run.meta.gas || '—'} / {run.meta.liquid || '—'}</Table.Td></Table.Tr>
           <Table.Tr><Table.Td c="dimmed">Capillary / stage</Table.Td><Table.Td>{cap?.kind ? `${cap.kind}: ` : ''}{cap?.label || '—'}</Table.Td></Table.Tr>
@@ -231,7 +237,7 @@ function SourceSummary({ source }: { source: SourceData }) {
   );
 }
 
-function SetupCard({ ctx, source, mode, onCreated, onCancel, onTemplate }: { ctx: RunContext; source: SourceData; mode: Mode; onCreated: () => void; onCancel?: () => void; onTemplate?: (id: string) => void }) {
+function SetupCard({ ctx, source, mode, study, onCreated, onCancel, onTemplate }: { ctx: RunContext; source: SourceData; mode: Mode; study: StudyChoice | null; onCreated: () => void; onCancel?: () => void; onTemplate?: (id: string) => void }) {
   const { canWrite } = useAuth();
   const [templates, setTemplates] = useState<ProtocolTemplateMeta[]>([]);
   const [templateId, setTemplateId] = useState<string>('B');
@@ -297,6 +303,7 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel, onTemplate }: { ctx
   if (capKind === 'stage' && !stageRev) missing.push('the stage revision (could not be read)');
   if (!pressureOk) missing.push(`a pressure within ${pMin}–${pMax} bar abs for ${gasLabel}`);
   if (tpl && tpl.available === false) missing.push(`a template that applies to ${gasLabel}`);
+  if (study && !study.group) missing.push('a study group');
   const create = async () => {
     setBusy(true); setErr(null);
     const params: Record<string, number> = { pressure_bar: pressure };
@@ -304,6 +311,7 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel, onTemplate }: { ctx
     const r: RunResult = await runApi.create({
       template_id: templateId, params, name: name.trim(), gas, liquid, ...(waterLength !== '' ? { water_length_mm: waterLength } : {}), capillary: capKind === 'capillary' && capId ? { kind: capKind, registry_id: capId } : { kind: capKind, label: capLabel }, idempotency_key: keyRef.current,
       ...(capKind === 'stage' && stageRev ? { stage_revision: stageRev.id } : {}),
+      ...(study?.group ? { study: { id: study.id, group: study.group } } : {}),
     });
     setBusy(false);
     if (r.ok) { keyRef.current = newId(); ctx.adopt(r.run); onCreated(); }
@@ -363,7 +371,7 @@ function SetupCard({ ctx, source, mode, onCreated, onCancel, onTemplate }: { ctx
         </div>
         {err && <Alert color="red" variant="light" icon={<IconAlertTriangle size={16} />} data-testid="create-error">{err}</Alert>}
         <Group justify="space-between">
-          <Text size="xs" c="dimmed">{missing.length ? `To create: ${missing.join(', ')}.` : 'The run is bound to the saved source revision shown above.'}</Text>
+          <Text size="xs" c="dimmed">{missing.length ? `To create: ${missing.join(', ')}.` : `The run is bound to the saved source revision shown above${study?.group ? ` and joins study ${study.id}, group ${study.group}` : ' (exploratory: no study)'}.`}</Text>
           <Group gap="xs">
             {onCancel && <Button variant="default" onClick={onCancel}>Cancel</Button>}
             <Button onClick={create} loading={busy} disabled={missing.length > 0 || !canWrite} data-testid="create-run">Create run</Button>

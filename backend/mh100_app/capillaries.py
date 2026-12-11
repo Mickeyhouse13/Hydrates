@@ -27,7 +27,7 @@ NUMBERS = (("inner_diameter_um", "inner diameter", "µm", 1, 20000),
            ("bet_area_m2_g", "BET surface area", "m²/g", 1, 3000),
            ("contact_angle_deg", "water contact angle", "°", 0, 180),
            ("length_mm", "capillary length", "mm", 1, 5000))
-TEXTS = ("coating_name", "coating_method", "prepared_on", "notes")
+TEXTS = ("coating_name", "coating_method", "coating_batch", "prepared_on", "notes")
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,39}$")
 
 
@@ -81,7 +81,7 @@ def _clean(body: dict, existing: dict | None = None) -> tuple[dict | None, str |
     if coating == "other" and not out.get("coating_name"):
         return None, "name the coating (coating_name) when it is 'other'"
     if coating == "none":
-        for k in ("coating_name", "coating_method"):
+        for k in ("coating_name", "coating_method", "coating_batch"):
             out[k] = None
     for key, label, unit, lo, hi in NUMBERS:
         if key not in body:
@@ -115,7 +115,7 @@ def snapshot(cid: str) -> dict | None:
     if item is None:
         return None
     return {"kind": "capillary", "label": item["id"], "registry_id": item["id"],
-            **{k: item.get(k) for k in ("coating", "coating_name", "coating_method", "prepared_on", *(n[0] for n in NUMBERS))},
+            **{k: item.get(k) for k in ("coating", "coating_name", "coating_method", "coating_batch", "prepared_on", *(n[0] for n in NUMBERS))},
             "cycle": len(_runs_using(cid)) + 1, "snapshot_utc": datetime.now(timezone.utc).isoformat()}
 
 
