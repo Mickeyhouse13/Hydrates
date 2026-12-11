@@ -81,6 +81,25 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -o vector_runner ../purge_logic.cpp vector_runner.cpp
           ./vector_runner
 
+  compile-firmware-sketch:
+    name: firmware/stage_purge (full sketch, UNO R4 Minima build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Builds the whole sketch (sensors, valve, EEPROM, watchdog, serial protocol) for the board it will be
+      # flashed to, so compile errors show here instead of at the bench. Compiling is not a hardware test.
+      - uses: arduino/compile-sketches@v1
+        with:
+          fqbn: arduino:renesas_uno:minima
+          sketch-paths: |
+            - firmware/stage_purge
+          libraries: |
+            - name: Adafruit MAX31865 library
+          enable-warnings-report: true
+          cli-compile-flags: |
+            - --warnings
+            - more
+
   test-frontend:
     name: frontend/ (TypeScript, Vite, Vitest, lint)
     runs-on: ubuntu-latest

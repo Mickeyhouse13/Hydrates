@@ -1,7 +1,9 @@
 # Stage purge controller firmware (Arduino UNO R4 Minima)
 
-**Not yet compiled for the board or run on hardware.** The decision logic is tested on a PC (below). The sketch's
-I/O code can only be checked on the bench.
+**Compiles for the UNO R4 Minima; not yet run on hardware.** CI builds the whole sketch for the board on every pull
+request (job *firmware/stage_purge (full sketch, UNO R4 Minima build)*; about 31 % of flash and 32 % of RAM), and tests
+the decision logic on a PC (below). Whether the sensors, valve and watchdog behave as intended can only be checked on
+the bench.
 
 | File | Role |
 |---|---|
@@ -35,6 +37,9 @@ The C++ port needs a C++ compiler (CI runs it on every pull request; job *firmwa
 ```powershell
 g++ -std=c++17 -Wall -Wextra -o vector_runner ../purge_logic.cpp vector_runner.cpp; ./vector_runner
 ```
+
+The whole sketch is compiled with `arduino-cli` for `arduino:renesas_uno:minima` with the Adafruit MAX31865 library
+(CI job *firmware/stage_purge (full sketch, UNO R4 Minima build)*). Compiling proves it builds, not that it works.
 
 Change the logic in both `Controller/purge_logic.py` and `purge_logic.cpp`, add or adjust a scenario in
 `test/make_vectors.py`, run it to regenerate the vectors, then run both tests.
