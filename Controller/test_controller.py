@@ -629,3 +629,106 @@ class ProbePorts(unittest.TestCase):
         self.assertIn("COM4: skipped", text)
         self.assertIn("COM6: TE Technology TC-36-25 at 115200 baud", text)
         self.assertIn("COM7: Bronkhorst", text)
+
+
+class DashboardStaysInsideTheWindow(unittest.TestCase):
+    """The dashboard is part of the Lab Controller's one window: its Edge view never shows as a window or taskbar button."""
+
+    def test_taskbar_button_is_removed_but_the_window_stays_shown(self):
+        import os
+        import tkinter as tk
+        root = tk.Tk()
+        try:
+            root.geometry("80x60+-32000+-32000")
+            root.update()
+            frame = ctypes_parent(root.winfo_id())
+            self.assertTrue(monitor.user32.IsWindowVisible(frame))
+            self.assertIsNotNone(monitor.taskbar().obj.value)                    # the Windows taskbar interface is available
+            with mock.patch.object(monitor.Taskbar, "remove") as remove:
+                self.assertGreaterEqual(monitor.hide_windows(monitor.owned_by(os.getpid())), 1)
+            self.assertIn(frame, [c.args[0] for c in remove.call_args_list])
+            monitor.taskbar().remove(frame)                                          # the real call works on a real window
+            self.assertTrue(monitor.user32.IsWindowVisible(frame))               # never hidden: Edge must keep drawing
+        finally:
+            root.destroy()
+
+    def test_every_poll_hides_edge_and_the_found_view_is_embedded_and_shown(self):
+        import tkinter as tk
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                tab = monitor.MonitorTab(root, Path(d), Path(d), Path(d))
+                tab.browser, tab.job = mock.Mock(pid=4242), "job"
+                found = iter([None, None, 777])
+                with mock.patch.object(monitor, "hide_windows") as hide, \
+                        mock.patch.object(monitor, "find_window", side_effect=lambda *a, **k: next(found)), \
+                        mock.patch.object(tab, "_embed") as embed, mock.patch.object(tab, "after", return_value="t") as later, \
+                        mock.patch.object(monitor, "in_job", return_value="matcher") as job_match:
+                    tab._await_window(5)
+                    for _ in range(2):
+                        self.assertEqual(later.call_args.args[0], 50)                     # polls every 50 ms while loading
+                        tab._await_window(5)
+                self.assertEqual([c.args for c in hide.call_args_list], [("matcher",)] * 3)   # hidden on every poll while loading
+                job_match.assert_called_with("job")                                   # Edge's windows are found by the job, not one pid
+                embed.assert_called_once_with(777)
+                with mock.patch.object(monitor.user32, "SetWindowLongW"), mock.patch.object(monitor.user32, "GetWindowLongW", return_value=0), \
+                        mock.patch.object(monitor.user32, "SetParent"), mock.patch.object(monitor.user32, "ShowWindow") as show, \
+                        mock.patch.object(tab, "_fit"), mock.patch.object(tab, "after"):
+                    tab._embed(777)
+                show.assert_not_called()                                              # Edge's window is never hidden or re-shown
+        finally:
+            root.destroy()
+
+
+class JobMatch(unittest.TestCase):
+    def test_a_window_of_a_process_in_the_job_matches_and_one_outside_does_not(self):
+        import os
+        import subprocess
+        import tkinter as tk
+        job = monitor.new_job()
+        child = subprocess.Popen(["cmd", "/c", "ping -n 30 127.0.0.1 >nul"], creationflags=subprocess.CREATE_NO_WINDOW)
+        root = tk.Tk()
+        try:
+            monitor.kernel32.AssignProcessToJobObject(job, int(child._handle))
+            root.update()
+            mine = monitor.in_job(job)
+            self.assertFalse(mine(ctypes_parent(root.winfo_id())))      # this test's own window: not in the job
+            outside = monitor.in_job(monitor.new_job())
+            self.assertFalse(outside(ctypes_parent(root.winfo_id())))
+            me = monitor.kernel32.CreateJobObjectW(None, None)                  # a plain job: nothing is ended when it closes
+            monitor.kernel32.AssignProcessToJobObject(me, monitor.kernel32.GetCurrentProcess())
+            self.assertTrue(monitor.in_job(me)(ctypes_parent(root.winfo_id())))  # once this process is in the job, its window matches
+        finally:
+            root.destroy()
+            monitor.kernel32.CloseHandle(job)
+
+
+def ctypes_parent(hwnd):
+    import ctypes
+    from ctypes import wintypes
+    get = ctypes.windll.user32.GetParent
+    get.argtypes, get.restype = [wintypes.HWND], wintypes.HWND
+    return get(hwnd)
+
+
+class ConnectionLights(unittest.TestCase):
+    """Each instrument shows a green light while connected and a red one otherwise, on its page and in the sidebar."""
+
+    def test_lights_follow_the_connection(self):
+        with mock.patch.object(app.monitor.MonitorTab, "navigate"), mock.patch.object(app.monitor.MonitorTab, "_poll_requests"):
+            window = app.App(simulate=True)
+        try:
+            window.withdraw()
+            self.assertEqual(set(window.lights), {"temperature", "pump", "flow", "purge"})        # every instrument, nothing else
+            self.assertNotIn("/stage", window.nav)                                                 # stage files stay in the repository
+            temp = window.device_pages["temperature"]
+            colour = lambda w: str(w.cget("foreground"))
+            self.assertEqual((colour(temp.light), colour(window.lights["temperature"])), (app.RED, app.RED))
+            temp.status.set("Connected: TE Technology TC-36-25")
+            self.assertEqual((colour(temp.light), colour(window.lights["temperature"])), (app.GREEN, app.GREEN))
+            self.assertEqual(colour(window.lights["flow"]), app.RED)                                # each light is its own instrument's
+            temp.status.set("Not connected: retrying in 5 s")
+            self.assertEqual((colour(temp.light), colour(window.lights["temperature"])), (app.RED, app.RED))
+        finally:
+            window.destroy()

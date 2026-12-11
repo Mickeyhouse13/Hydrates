@@ -44,12 +44,16 @@ for _name, _args, _result in (
         ("GetClientRect", [wintypes.HWND, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
         ("SetThreadDpiAwarenessContext", [ctypes.c_void_p], ctypes.c_void_p),
         ("MoveWindow", [wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.BOOL], wintypes.BOOL),
-        ("IsWindow", [wintypes.HWND], wintypes.BOOL)):
+        ("IsWindow", [wintypes.HWND], wintypes.BOOL),
+        ("IsWindowVisible", [wintypes.HWND], wintypes.BOOL),
+        ("ShowWindow", [wintypes.HWND, ctypes.c_int], wintypes.BOOL)):
     getattr(user32, _name).argtypes, getattr(user32, _name).restype = _args, _result
 kernel32.CreateJobObjectW.restype = wintypes.HANDLE
 kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
 kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+kernel32.OpenProcess.argtypes, kernel32.OpenProcess.restype = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD], wintypes.HANDLE
+kernel32.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
 
 
 @contextlib.contextmanager
@@ -122,6 +126,95 @@ def find_window(match, parent=None) -> int | None:
     else:
         user32.EnumWindows(callback, 0)
     return found[0] if found else None
+
+
+SW_HIDE, SW_SHOW = 0, 5
+
+
+class _GUID(ctypes.Structure):
+    _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
+
+    @classmethod
+    def parse(cls, text: str) -> "_GUID":
+        h = text.strip("{}").replace("-", "")
+        return cls(int(h[:8], 16), int(h[8:12], 16), int(h[12:16], 16), (ctypes.c_ubyte * 8)(*bytes.fromhex(h[16:])))
+
+
+class Taskbar:
+    """ITaskbarList: removes a window's taskbar button without hiding the window. Hiding Edge's window instead stops Edge
+    from drawing the page once it is shown inside the tab, so the window stays shown (parked off-screen) and only its
+    button is taken away."""
+
+    def __init__(self):
+        self.obj = ctypes.c_void_p()
+        ole32 = ctypes.WinDLL("ole32")
+        ole32.CoInitialize(None)
+        ole32.CoCreateInstance(ctypes.byref(_GUID.parse("56FDF344-FD6D-11d0-958A-006097C9A090")), None, 1,
+                               ctypes.byref(_GUID.parse("56FDF342-FD6D-11d0-958A-006097C9A090")), ctypes.byref(self.obj))
+        if self.obj:
+            self._call(3, ctypes.HRESULT)  # HrInit
+
+    def _call(self, index: int, restype, *args):
+        vtable = ctypes.cast(ctypes.cast(self.obj, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+        proto = ctypes.WINFUNCTYPE(restype, ctypes.c_void_p, *[a[0] for a in args])
+        return proto(vtable[index])(self.obj, *[a[1] for a in args])
+
+    def remove(self, hwnd: int) -> None:
+        if self.obj:
+            self._call(5, ctypes.HRESULT, (wintypes.HWND, hwnd))  # DeleteTab
+
+
+_taskbar: Taskbar | None = None
+
+
+def taskbar() -> Taskbar:
+    global _taskbar
+    if _taskbar is None:
+        _taskbar = Taskbar()
+    return _taskbar
+
+
+def in_job(job) -> "callable":
+    """Matches windows of any process in the job. Edge often relaunches itself under a new process id; the relaunched
+    process inherits the job, so this finds the dashboard's windows and never the user's own Edge windows."""
+    known: dict[int, bool] = {}
+
+    def match(hwnd) -> bool:
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        pid = owner.value
+        if pid not in known:
+            inside = wintypes.BOOL(False)
+            handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+            if handle:
+                kernel32.IsProcessInJob(handle, job, ctypes.byref(inside))
+                kernel32.CloseHandle(handle)
+            known[pid] = bool(inside)
+        return known[pid]
+    return match
+
+
+def owned_by(pid: int):
+    def match(hwnd) -> bool:
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        return owner.value == pid
+    return match
+
+
+def hide_windows(mine) -> int:
+    """Take the taskbar button away from every visible top-level window that `mine` matches. The windows stay shown
+    (Edge's is parked off-screen), so Edge keeps drawing. Returns how many."""
+    hidden = []
+
+    def visit(hwnd, _):
+        if mine(hwnd) and user32.IsWindowVisible(hwnd):
+            taskbar().remove(hwnd)
+            hidden.append(hwnd)
+        return True
+
+    user32.EnumWindows(EnumProc(visit), 0)
+    return len(hidden)
 
 
 def _text(function, hwnd) -> str:
@@ -239,21 +332,19 @@ class MonitorTab(ttk.Frame):
             # a view only: never sign the Windows account into this profile or sync into it
             "--disable-sync", "--disable-features=msImplicitSignin",
             "--no-first-run", "--no-default-browser-check", "--window-position=-32000,-32000"])
-        self._await_window(100)
+        self._await_window(400)
 
     def _await_window(self, tries: int) -> None:
+        """Until the dashboard's window is placed in this tab, keep every Edge window hidden: the dashboard is part of this
+        program's one window and must never show as a window or taskbar button of its own, not even while it loads."""
         self._timer = None
-
-        def ours(hwnd):
-            pid = wintypes.DWORD()
-            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            return pid.value == self.browser.pid and _text(user32.GetWindowTextW, hwnd).startswith(TITLE)
-
-        hwnd = find_window(ours)
+        mine = in_job(self.job)
+        hide_windows(mine)
+        hwnd = find_window(lambda h: mine(h) and _text(user32.GetWindowTextW, h).startswith(TITLE))
         if hwnd:
             self._embed(hwnd)
         elif tries:
-            self._timer = self.after(200, self._await_window, tries - 1)
+            self._timer = self.after(50, self._await_window, tries - 1)
         else:
             self.message.set(f"Could not place the view in this tab. The dashboard is at {self.url}")
 
