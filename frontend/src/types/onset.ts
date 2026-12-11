@@ -1,7 +1,7 @@
 /** Shapes returned by /api/onset and /api/capillaries (backend/mh100_app/onset.py, capillaries.py). */
 
 export interface Capillary {
-  id: string; coating: 'none' | 'SBA-15' | 'SBA-16' | 'other'; coating_name?: string | null; coating_method?: string | null;
+  id: string; coating: 'none' | 'SBA-15' | 'SBA-16' | 'other'; coating_name?: string | null; coating_method?: string | null; coating_batch?: string | null;
   inner_diameter_um?: number | null; coating_thickness_um?: number | null; pore_size_nm?: number | null; bet_area_m2_g?: number | null;
   contact_angle_deg?: number | null; prepared_on?: string | null; notes?: string | null;
   runs: number; last_run: { run_id: string; name: string | null; created_utc: string | null } | null;

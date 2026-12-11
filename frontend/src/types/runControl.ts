@@ -1,6 +1,7 @@
 /** Run Control (Step 2) DTOs. One canonical run id; the experiment record is linked, never a second identity. */
 import type { StepRecordDTO } from './index';
 import type { SourceMode } from './setup';
+import type { RunStudy } from './study';
 
 export type LabRunStatus = 'not_started' | 'running' | 'paused' | 'ended' | 'interrupted';
 
@@ -40,7 +41,7 @@ export interface LabRun {
   run_id: string;
   experiment_id: string | null;
   name: string;
-  meta: { gas: string; liquid: string; capillary: { kind?: string; label?: string; registry_id?: string | null; coating?: string | null; pore_size_nm?: number | null; cycle?: number | null }; operator: string; stage_revision?: { id: string; label: string; n_files: number; manifest_sha256: string; status: string; captured_utc: string } | null };
+  meta: { gas: string; liquid: string; capillary: { kind?: string; label?: string; registry_id?: string | null; coating?: string | null; pore_size_nm?: number | null; cycle?: number | null }; operator: string; stage_revision?: { id: string; label: string; n_files: number; manifest_sha256: string; status: string; captured_utc: string } | null; study?: RunStudy | null };
   status: LabRunStatus;
   created_utc: string;
   started_utc: string | null;

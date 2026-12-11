@@ -13,8 +13,8 @@ export function CapillaryPicker({ value, onChange, label, onLabel }:
   const [list, setList] = useState<Capillary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState<{ id: string; coating: string; coating_name: string; pore_size_nm: number | ''; inner_diameter_um: number | '' }>(
-    { id: '', coating: 'none', coating_name: '', pore_size_nm: '', inner_diameter_um: '' });
+  const [draft, setDraft] = useState<{ id: string; coating: string; coating_name: string; coating_batch: string; pore_size_nm: number | ''; inner_diameter_um: number | '' }>(
+    { id: '', coating: 'none', coating_name: '', coating_batch: '', pore_size_nm: '', inner_diameter_um: '' });
   const [saving, setSaving] = useState(false);
 
   const load = () => get<CapillaryList>('/api/capillaries')
@@ -27,6 +27,7 @@ export function CapillaryPicker({ value, onChange, label, onLabel }:
     try {
       const body: Record<string, unknown> = { id: draft.id.trim(), coating: draft.coating };
       if (draft.coating === 'other') body.coating_name = draft.coating_name.trim();
+      if (draft.coating !== 'none' && draft.coating_batch.trim()) body.coating_batch = draft.coating_batch.trim();
       if (draft.pore_size_nm !== '') body.pore_size_nm = draft.pore_size_nm;
       if (draft.inner_diameter_um !== '') body.inner_diameter_um = draft.inner_diameter_um;
       const r = await postChecked<{ capillary: Capillary }>('/api/capillaries', body);
@@ -48,7 +49,7 @@ export function CapillaryPicker({ value, onChange, label, onLabel }:
       </Group>
       {chosen && (
         <Text size="xs" c="dimmed" data-testid="capillary-chosen">
-          {coatingText(chosen)}{chosen.inner_diameter_um ? ` · ID ${chosen.inner_diameter_um} µm` : ''}{chosen.pore_size_nm ? ` · pores ${chosen.pore_size_nm} nm` : ''}
+          {coatingText(chosen)}{chosen.coating_batch ? ` (batch ${chosen.coating_batch})` : ''}{chosen.inner_diameter_um ? ` · ID ${chosen.inner_diameter_um} µm` : ''}{chosen.pore_size_nm ? ` · pores ${chosen.pore_size_nm} nm` : ''}
           {` · this will be use ${chosen.runs + 1} of this capillary`}{chosen.runs ? ' (earlier runs can leave a memory effect)' : ''}.
         </Text>
       )}
@@ -62,6 +63,8 @@ export function CapillaryPicker({ value, onChange, label, onLabel }:
               <Select size="xs" label="Coating" allowDeselect={false} value={draft.coating} onChange={(v) => v && setDraft({ ...draft, coating: v })}
                 data={[{ value: 'none', label: 'none (bare glass)' }, { value: 'SBA-15', label: 'SBA-15' }, { value: 'SBA-16', label: 'SBA-16' }, { value: 'other', label: 'other' }]} />
               {draft.coating === 'other' && <TextInput size="xs" label="Coating name" value={draft.coating_name} onChange={(e) => setDraft({ ...draft, coating_name: e.currentTarget.value })} />}
+              {draft.coating !== 'none' && <TextInput size="xs" label="Coating batch" value={draft.coating_batch} placeholder="e.g. B-2026-11" data-testid="capillary-batch"
+                onChange={(e) => setDraft({ ...draft, coating_batch: e.currentTarget.value })} />}
             </Group>
             <Group grow>
               <NumberInput size="xs" label="Inner diameter (µm)" value={draft.inner_diameter_um} min={1} max={5000}
