@@ -60,6 +60,7 @@ export function RunReviewTab({ recKey }: { recKey: string }) {
       <Card withBorder p="sm">
         <Timeline b={b} at={at} onAt={setAt} />
         <Text size="xs" c="dimmed" mt={4}>{b.axis.clock} Click the chart or a marker to move the cursor; ←/→ step between observations.</Text>
+        <Untimed b={b} />
       </Card>
       <Grid gap="md">
         <Grid.Col span={{ base: 12, lg: 6 }}><AtCursor b={b} at={at} recKey={recKey} /></Grid.Col>
@@ -138,11 +139,30 @@ function Timeline({ b, at, onAt }: { b: ReviewBundle; at: number; onAt: (t: numb
         );
       })}
       {ticks.map((t) => (
-        <text key={t} x={x(t)} y={H - 4} fontSize={10} textAnchor="middle" fill={INK}>{`${((t - t0run) / 60).toFixed(0)} min`}</text>
+        <text key={t} x={x(t)} y={H - 4} fontSize={10} textAnchor="middle" fill={INK}>{tickLabel(t - t0run, t1 - t0)}</text>
       ))}
       <line x1={x(at)} x2={x(at)} y1={2} y2={H - 16} stroke={CURSOR} strokeWidth={2} data-testid="review-cursor" />
       <text x={Math.min(x(at) + 4, W - 70)} y={laneTop - 2} fontSize={10} fill={CURSOR}>{fmtClock(at)}</text>
     </svg>
+  );
+}
+
+/** Run time for an axis label: seconds for a short run, minutes otherwise. */
+function tickLabel(s: number, span: number): string {
+  if (span < 120) return `${s.toFixed(span < 5 ? 1 : 0)} s`;
+  return `${(s / 60).toFixed(span < 1200 ? 1 : 0)} min`;
+}
+
+/** Observations saved with the run but without an acquisition time cannot be placed on the axis: say so, never hide them. */
+function Untimed({ b }: { b: ReviewBundle }) {
+  const sp = b.spectra.filter((s) => s.t === null), fr = b.frames.filter((f) => f.t === null);
+  if (!sp.length && !fr.length) return null;
+  const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`;
+  return (
+    <Text size="xs" c="orange" mt={2} data-testid="review-untimed">
+      Not on the axis (no acquisition time recorded): {[sp.length ? n(sp.length, 'spectrum').replace('spectrums', 'spectra') : '', fr.length ? n(fr.length, 'frame') : ''].filter(Boolean).join(' and ')}
+      {' '}({[...sp, ...fr].map((x) => x.id).join(', ')}). They can still be opened on the Evidence tab, but cannot place a verdict.
+    </Text>
   );
 }
 

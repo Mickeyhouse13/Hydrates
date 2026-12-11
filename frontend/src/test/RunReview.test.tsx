@@ -70,6 +70,15 @@ describe('Run Review tab', () => {
     expect(screen.getByTestId('cursor-pressure')).toHaveTextContent('not recorded');
     expect(screen.getByTestId('review-study')).toHaveTextContent('SBA15-vs-glass · SBA-15');
     expect(screen.getByTestId('review-suggestion')).toHaveTextContent('a suggestion only');
+    expect(screen.queryByTestId('review-untimed')).toBeNull();
+  });
+
+  it('says which observations have no acquisition time instead of hiding them', async () => {
+    stub({ ...BUNDLE, spectra: [...BUNDLE.spectra, spec(9, { t: null, utc: null, id: 'raman/imported.csv' })] });
+    page();
+    expect(await screen.findByTestId('review-untimed')).toHaveTextContent('1 spectrum');
+    expect(screen.getByTestId('review-untimed')).toHaveTextContent('raman/imported.csv');
+    expect(screen.getByTestId('review-lane-spectra')).toHaveAttribute('data-count', '3');
   });
 
   it('the arrow keys step the cursor between observations', async () => {
