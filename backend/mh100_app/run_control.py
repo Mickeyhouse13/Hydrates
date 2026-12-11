@@ -31,6 +31,7 @@ from mh100.protocols import runner as rn
 
 from . import protocol_api
 from . import source_config as sc
+from . import run_timing
 from .lab_bridge import bridge_folder, instrument_descriptions
 from .models import ExperimentCreate, Mode
 
@@ -64,7 +65,7 @@ def configure(bus: "TelemetryBus", storage: "Storage"):
     """Bind the router. Runs left open by a previous process become ``interrupted`` (read-only), once."""
     global _bus, _storage
     _bus, _storage = bus, storage
-    bus.frame_hook = watch_alarms
+    bus.frame_hook = on_frame
     _alarm_state.clear()
     for ctx in storage.list_run_contexts():
         if ctx["status"] in OPEN_STATES:
@@ -80,6 +81,17 @@ def configure(bus: "TelemetryBus", storage: "Storage"):
 
 
 _alarm_state: dict[str, float] = {}
+
+
+def on_frame(eid: str, frame: dict) -> None:
+    """After each recorded frame: TE alarm changes, then purge controller events and feed gaps (run_timing)."""
+    try:
+        watch_alarms(eid, frame)
+    except Exception:
+        logger.exception("alarm watcher failed")
+    ctx = next((c for c in _st().list_run_contexts() if c.get("experiment_id") == eid and c["status"] in LIVE_STATES), None)
+    if ctx is not None:
+        run_timing.on_frame(eid, frame, ctx["run_id"], _st().add_run_event)
 
 
 def watch_alarms(eid: str, frame: dict) -> None:
@@ -502,7 +514,7 @@ async def start_lab_run(run_id: str):
             _st().update_run_context(run_id, status=RUNNING, started_utc=_now())
             _st().add_run_event(_event(run_id, "started", {
                 "source_revision": ctx["source_revision"], "source_mode": ctx["source_mode"],
-                "review_session": not record}, dedupe_key="started"))
+                "review_session": not record, **(run_timing.begin(eid) if record else {})}, dedupe_key="started"))
         except Exception:
             logger.exception("starting run %s failed", run_id)
             return _err("start_failed", "The run could not be started.", 500)
@@ -597,6 +609,7 @@ async def finish_lab_run(run_id: str, body: dict = Body(default={})):
         if b.recording and b.experiment_id == eid:
             b.recording = False
             b.experiment_id = None
+        run_timing.end(eid)
         if b.recording_revision is not None and not b.recording:
             b.recording_revision = None
         _st().update_experiment(eid, status="stopped", stopped_t_s=t)

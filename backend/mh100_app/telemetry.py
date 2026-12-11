@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 
 from dataclasses import dataclass
 
+from . import clock
 from .models import EventRecord, Mode, Quality, TelemetryFrame
 
 if TYPE_CHECKING:
@@ -155,6 +156,7 @@ class TelemetryBus:
                 experiment_id=self.experiment_id,
                 recording=self.recording,
                 sampled_wall_unix_s=time.time(),
+                sampled_qpc_s=clock.qpc_s(),
                 source_mode=cfg.mode if cfg else None,
                 config_revision=cfg.revision if cfg else None,
             )

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Mapping
 
 ENV = "MH100_LIVE_CONTROLLER_FEED"
-INSTRUMENTS = ("temperature", "pump", "flow")
+INSTRUMENTS = ("temperature", "pump", "flow", "purge")
 
 
 def bridge_folder(env: Mapping[str, str] | None = None) -> str:

@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter, Body, Query
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
+from . import run_timing
 from . import run_control
 
 if TYPE_CHECKING:
@@ -184,6 +185,7 @@ def _evidence(eid: str) -> list[dict]:
                 "size_bytes": data.stat().st_size,
                 "captured_utc": _iso(meta.get("capture_wall_unix_s")), "t_s": meta.get("t_s"),
                 "acquired_utc": _iso(acquired), "acquisition_timestamp_source": acquired_basis,
+                "arrival_time_only": acquired_basis in ARRIVAL_ONLY,
                 "source": meta.get("source") or fm.get("source"), "data_kind": meta.get("kind") or fm.get("kind"), "mode": meta.get("mode"),
                 "requested_by": "operator" if str(requested_by or "").startswith("operator") else (requested_by or None),
                 "synchronization": "hardware_synchronized" if hw else "not_hardware_synchronized",
@@ -240,6 +242,10 @@ def _flow(values: dict) -> dict:
         v = (values or {}).get(ch)
         out[name] = v.get("value") if isinstance(v, dict) and isinstance(v.get("value"), (int, float)) else None
     return out
+
+
+# A spectrum timed by when its file appeared (or was last written), not by LabSpec's own acquisition time.
+ARRIVAL_ONLY = ("labspec_file_written", "source_file_mtime")
 
 
 def _telemetry(exp, ctx: dict | None) -> dict:
@@ -336,6 +342,7 @@ def _lab_telemetry(base: dict, ctx: dict, rev: int, cfg: dict) -> dict:
         return {**base, "available": False, "time_basis": tb, "window": window,
                 "reason": "This run recorded no samples (it was never started, or recording produced none)."}
     start_ms, end_ms = _parse_ms(ctx.get("started_utc")), _parse_ms(ctx.get("ended_utc"))
+    start_qpc = run_timing.started_qpc(_st().list_run_events(ctx["run_id"]))
     other_rev = outside = 0
     samples = []
     for f in _read_jsonl(path):
@@ -348,14 +355,16 @@ def _lab_telemetry(base: dict, ctx: dict, rev: int, cfg: dict) -> dict:
             outside += 1
             continue
         values = f.get("values") or {}
+        # repeat: the same reading an earlier frame already carried (counted once, never as a fresh sample)
         channels = {ch: {"value": s.get("value"), "quality": s.get("quality"), "source": s.get("source"),
-                         "collected_utc": _utc(s.get("source_unix_s"))}
+                         "collected_utc": _utc(s.get("source_unix_s")), **run_timing.reading_times(s, start_qpc)}
                     for ch in units if (s := values.get(ch)) is not None}
         samples.append({"t_s": f.get("t_s"), "t_run_s": (ms - start_ms) / 1000 if ms is not None and start_ms is not None else None,
                         "sampled_utc": _utc(wall), "source_timestamp_utc": None, "rail_temperature_c": None, "upstream_pressure_bar": None,
                         "kind": "measured", "channels": channels})
     return {**base, "available": True, "samples": samples, "n_samples": len(samples), "reason": None, "time_basis": tb,
-            "window": window, "excluded": {"other_revision": other_rev, "outside_window": outside}}
+            "window": window, "excluded": {"other_revision": other_rev, "outside_window": outside},
+            "run_clock": {"started_qpc_s": start_qpc, "kind": "host performance counter" if start_qpc is not None else None}}
 
 
 def _reduce(samples: list[dict], max_points: int) -> list[dict]:
@@ -420,6 +429,8 @@ def _coverage(tele: dict) -> dict:
         first = last = None
         for s in samples:
             r = reading(s, ch)
+            if (r or {}).get("repeat"):
+                continue
             q = (r or {}).get("quality") or "missing"
             valid = q == "ok" and (r or {}).get("value") is not None
             counts["ok" if valid else q if q in counts else "other"] += 1
@@ -455,6 +466,8 @@ def _lab_channels_csv(tele: dict) -> bytes:
     w.writerow(["t_run_s", "sampled_utc", "channel", "unit", "value", "quality", "collected_utc", "source"])
     for s in tele["samples"]:
         for ch, r in (s.get("channels") or {}).items():
+            if r.get("repeat"):
+                continue
             w.writerow(["" if s.get("t_run_s") is None else s["t_run_s"], s.get("sampled_utc") or "", ch, units.get(ch, ""),
                         "" if r.get("value") is None else r["value"], r.get("quality") or "", r.get("collected_utc") or "", r.get("source") or ""])
     return buf.getvalue().encode("utf-8")
@@ -547,6 +560,12 @@ def _timeline(exp, ctx: dict | None, steps: list[dict] | None) -> list[dict]:
                 items.append({"ts_utc": a["resolved_utc"], "source": "review", "kind": "review_flag_resolved", "step_index": None,
                               "detail": {"id": a["id"], "text": a["text"]}})
         for e in _evidence(exp.id):
+            if e["origin"] != "import" and e["kind"] == "raman" and (e["acquired_utc"] or e["captured_utc"]):
+                items.append({"ts_utc": e["acquired_utc"] or e["captured_utc"], "source": "evidence", "kind": "spectrum_acquired",
+                              "step_index": None, "detail": {
+                                  "file": e["file"], "acquired_utc": e["acquired_utc"], "captured_utc": e["captured_utc"],
+                                  "time_basis": "arrival time only" if e["arrival_time_only"] else e["acquisition_timestamp_source"],
+                                  "arrival_time_only": e["arrival_time_only"]}})
             if e["origin"] == "import":
                 items.append({"ts_utc": e["imported_utc"], "source": "review", "kind": "evidence_imported", "step_index": None, "actor": e["imported_by"],
                               "detail": {"file": e["file"], "evidence_kind": e["kind"], "source": e["source"], "acquired_utc": e["acquired_utc"],
@@ -1102,6 +1121,11 @@ def package_extras(eid: str) -> dict[str, bytes]:
         add("run/samples.csv", "run_samples", buf.getvalue().encode("utf-8"))
         if tele.get("source_mode") == "LAB_CONTROLLER":
             add("run/lab_channels.csv", "lab_channel_readings", _lab_channels_csv(tele))
+            events = _st().list_run_events(ctx["run_id"])
+            start_ms = _parse_ms(ctx.get("started_utc"))
+            add("run/timing.csv", "run_timing", run_timing.timing_csv(tele, events, start_ms / 1000 if start_ms else None))
+            add("run/timing_summary.json", "run_timing_summary",
+                json.dumps(run_timing.timing_summary(tele, events, _evidence(exp.id)), indent=2, default=str).encode())
         add("run/coverage.json", "channel_coverage", json.dumps(_coverage(tele), indent=2).encode())
     else:
         missing.append({"artifact": "run/samples.csv", "reason": tele["reason"]})

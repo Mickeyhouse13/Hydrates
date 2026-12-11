@@ -157,7 +157,7 @@ export interface ProcessedSpectrum {
 
 export interface PortalEvidence {
   id: string; kind: 'image' | 'raman'; file: string; media: string; size_bytes: number;
-  captured_utc: string | null; t_s: number | null; acquired_utc: string | null; acquisition_timestamp_source: string | null;
+  captured_utc: string | null; t_s: number | null; acquired_utc: string | null; acquisition_timestamp_source: string | null; arrival_time_only?: boolean;
   source: string | null; data_kind: string | null; mode: string | null;
   requested_by: string | null; synchronization: 'hardware_synchronized' | 'not_hardware_synchronized';
   clock_basis: string | null; pixel_scale_calibrated: boolean | null;
@@ -195,7 +195,7 @@ export interface EvidenceFormats {
 }
 
 export interface TimelineItem {
-  ts_utc: string | null; source: 'run' | 'experiment' | 'review'; kind: string; step_index: number | null;
+  ts_utc: string | null; source: 'run' | 'experiment' | 'review' | 'evidence'; kind: string; step_index: number | null;
   detail: Record<string, unknown>;
   /** the signed-in user who made this change (new records only; null for older records or an open bench) */
   actor?: string | null;

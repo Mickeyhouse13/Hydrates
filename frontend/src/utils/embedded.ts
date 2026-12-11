@@ -12,7 +12,7 @@ function detect(): boolean {
 
 export const embedded = detect();
 
-export type ControlPage = 'master' | 'temperature' | 'pump' | 'flow';
+export type ControlPage = 'master' | 'temperature' | 'pump' | 'flow' | 'purge';
 
 /** Ask the desktop window to open one of its control pages. Navigation only. */
 export const openControl = (page: ControlPage) => { void post('/api/lab/ui', { page }).catch(() => {}); };

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Anchor, Badge, Button, Card, Divider, Group, SegmentedControl, Stack, Text, Title } from '@mantine/core';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { openControl, type ControlPage } from '../../utils/embedded';
 import { WINDOWS, clock, type Instrument, type LabRecorded } from './data';
 
@@ -21,6 +22,17 @@ export function PageHead({ title, subtitle, action, page, seconds, onSeconds, sa
         <Button variant="default" onClick={() => openControl(page)}>{action} →</Button>
       </Group>
     </Group>
+  );
+}
+
+/** Thermal & Pressure and Stage Humidity are two views of one page group; the switch keeps the run, window and moment. */
+export function ThermalTabs({ active }: { active: 'thermal' | 'humidity' }) {
+  const nav = useNavigate();
+  const { search } = useLocation();
+  return (
+    <SegmentedControl size="xs" w="fit-content" aria-label="Thermal view" data-testid="thermal-tabs" value={active}
+      onChange={(v) => nav(`${v === 'humidity' ? '/thermal/humidity' : '/thermal'}${search}`)}
+      data={[{ value: 'thermal', label: 'Temperature & pressure' }, { value: 'humidity', label: 'Stage humidity' }]} />
   );
 }
 

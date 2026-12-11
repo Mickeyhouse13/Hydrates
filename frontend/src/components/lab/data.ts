@@ -19,8 +19,10 @@ export interface LabRecorded { run_id: string; source_mode: string | null; sourc
 /** connected is false once the controller's feed has gone quiet (stale); simulated = the controller's simulated instrument. */
 export interface Instrument {
   connected?: boolean; identity?: string; port?: string; details?: Record<string, string>; simulated?: boolean; stale?: boolean;
+  /** Stage purge controller only: where each probe is (s1, s2, s3, air, room, flow), as the operator recorded it. */
+  probes?: Record<string, string>;
 }
-export type Instruments = Record<'temperature' | 'pump' | 'flow', Instrument | undefined>;
+export type Instruments = Record<'temperature' | 'pump' | 'flow' | 'purge', Instrument | undefined>;
 
 const WINDOW_KEY = 'mh100.labWindow';
 export const WINDOWS = [{ value: '300', label: '5 min' }, { value: '900', label: '15 min' }, { value: '3600', label: '60 min' }];
@@ -93,7 +95,7 @@ export function useLabData(seconds: number, run: LabRun | null, times: string[] 
 
   // A saved run shows what recorded it, never the instruments connected now. Older runs without a snapshot show none.
   const shown: Instruments | null = savedId
-    ? (history?.run === savedId ? { temperature: undefined, pump: undefined, flow: undefined, ...(history.recorded?.instruments ?? {}) } : null)
+    ? (history?.run === savedId ? { temperature: undefined, pump: undefined, flow: undefined, purge: undefined, ...(history.recorded?.instruments ?? {}) } : null)
     : instruments;
   return { history, instruments: shown, savedId, offline, finishedId, showView, at, recorded: savedId && history?.run === savedId ? history.recorded ?? null : null };
 }
