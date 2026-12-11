@@ -40,13 +40,13 @@ describe('KineticsStudio', () => {
   });
 
   it('renders a figure with its title and provenance notes', async () => {
-    renderWithMantine(<KineticsStudio />);
+    renderWithMantine(<KineticsStudio initialFigure="6b" />);
     await waitFor(() => expect(screen.getByText('Growth rate vs. subcooling')).toBeInTheDocument());
     expect(screen.getByText(/Eq\. 10 evaluated at the 6 published/)).toBeInTheDocument();
   });
 
   it('switches figures and shows the "no measurements yet" note for Fig 8c instead of fabricating data', async () => {
-    renderWithMantine(<KineticsStudio />);
+    renderWithMantine(<KineticsStudio initialFigure="6b" />);
     await waitFor(() => expect(screen.getByText('Growth rate vs. subcooling')).toBeInTheDocument());
     fireEvent.click(screen.getByText('Fig 8(c) · Residuals'));
     await waitFor(() => expect(screen.getByText(/No MH-100 growth measurements supplied/)).toBeInTheDocument());
@@ -59,7 +59,7 @@ describe('KineticsStudio', () => {
         used_measurement_uncertainty: false, points: [], source: 'MH-100-specific empirical power-law fit',
       },
     } as any);
-    renderWithMantine(<KineticsStudio />);
+    renderWithMantine(<KineticsStudio initialFigure="6b" />);
     await waitFor(() => expect(screen.getByText('Growth rate vs. subcooling')).toBeInTheDocument());
     fireEvent.click(screen.getByText(/Fit v = K·ΔT\^n/));
     await waitFor(() => expect(screen.getByText(/K = 9\.000/)).toBeInTheDocument());
@@ -69,7 +69,7 @@ describe('KineticsStudio', () => {
 
   it('shows a fit error without crashing when too few measurements exist', async () => {
     vi.mocked(kineticsApi.mh100Fit).mockRejectedValue(new Error('400 Bad Request'));
-    renderWithMantine(<KineticsStudio />);
+    renderWithMantine(<KineticsStudio initialFigure="6b" />);
     await waitFor(() => expect(screen.getByText('Growth rate vs. subcooling')).toBeInTheDocument());
     fireEvent.click(screen.getByText(/Fit v = K·ΔT\^n/));
     await waitFor(() => expect(screen.getByText(/400 Bad Request/)).toBeInTheDocument());

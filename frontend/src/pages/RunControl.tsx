@@ -161,6 +161,12 @@ function RunHeader({ run, fetchedAtMs, onNew }: { run: LabRun; fetchedAtMs: numb
             <Text size="xs" c="dimmed">Run ID</Text>
             <Text fw={700} data-testid="run-id">{run.run_id}</Text>
           </div>
+          {run.serial && (
+            <div>
+              <Text size="xs" c="dimmed">Serial number</Text>
+              <Text fw={700} ff="monospace" data-testid="run-serial">{run.serial}</Text>
+            </div>
+          )}
           <div>
             <Text size="xs" c="dimmed">Status</Text>
             <Badge color={STATUS_COLOR[run.status]} data-testid="run-status">{run.status.replace('_', ' ')}</Badge>

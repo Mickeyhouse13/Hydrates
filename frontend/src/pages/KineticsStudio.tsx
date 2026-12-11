@@ -1,4 +1,5 @@
-/** Kinetics & Figure Studio — reproduces Chen, Pinho & Hartman (2017) Figs. 3-8 from the
+/** Kinetics & Figure Studio. Opens on My Run Figures (the lab's own recorded runs, aligned by a named event; figure, data and
+ * recipe export together). Reference figures: reproduces Chen, Pinho & Hartman (2017) Figs. 3-8 from the
  * repository's own equations/tables, plus residual diagnostics against MH-100 measurements
  * recorded on completed Protocol D runs, and a separate MH-100-specific power-law fit.
  * Nothing here commands any instrument; figures requiring measured data say so plainly
@@ -19,6 +20,7 @@ import { kineticsApi, type FigureData, type MH100FitResult } from '../utils/api'
 const CHEN_PRESSURES = [30.0, 39.6, 49.5, 60.8, 71.5, 80.9];
 
 const FIGURE_TABS: { id: string; label: string }[] = [
+  { id: 'runs', label: 'My Run Figures' },
   { id: '3a', label: 'Fig 3(a) · Phase' },
   { id: '3b', label: 'Fig 3(b) · Thermal' },
   { id: '4', label: 'Fig 4 · Raman' },
@@ -31,11 +33,10 @@ const FIGURE_TABS: { id: string; label: string }[] = [
   { id: '8b', label: 'Fig 8(b) · Alt. model' },
   { id: '8c', label: 'Fig 8(c) · Residuals' },
   { id: 'front', label: 'Front rate vs subcooling' },
-  { id: 'runs', label: 'Run figure' },
 ];
 
-export function KineticsStudio({ runKey = null }: { runKey?: string | null }) {
-  const [figId, setFigId] = useState('6b');
+export function KineticsStudio({ runKey = null, initialFigure = 'runs' }: { runKey?: string | null; initialFigure?: string }) {
+  const [figId, setFigId] = useState(initialFigure);
   const [pressureBar, setPressureBar] = useState(60.8);
   const [subcoolingK, setSubcoolingK] = useState(3.0);
   const [figure, setFigure] = useState<FigureData | null>(null);
@@ -80,7 +81,8 @@ export function KineticsStudio({ runKey = null }: { runKey?: string | null }) {
     <Stack gap="md">
       <Title order={3}>Kinetics &amp; Figure Studio</Title>
       <Text size="sm" c="dimmed">
-        Reproduces Chen, Pinho &amp; Hartman (2017) Figs. 3-8 from the repository's own calculation
+        My Run Figures plots your own recorded runs, lined up on a named event of each run. The other tabs are reference figures: they
+        reproduce Chen, Pinho &amp; Hartman (2017) Figs. 3-8 from the repository's own calculation
         modules (Eq. 10 growth kinetics, Klauda-Sandler equilibrium) and from evidence operators have
         recorded on Protocol Explorer runs. Figures needing measured data (Raman, front-tracking,
         residuals) say so plainly when none has been recorded yet.

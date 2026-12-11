@@ -29,6 +29,7 @@ from fastapi.responses import JSONResponse
 from mh100.protocols import definitions as defs
 from mh100.protocols import runner as rn
 
+from .run_names import serial_of
 from . import protocol_api
 from . import source_config as sc
 from . import run_timing
@@ -238,7 +239,7 @@ def build_state(ctx: dict) -> dict:
     recording = bool(b.recording and eid and b.experiment_id == eid)
     return {
         "run_id": ctx["run_id"], "experiment_id": eid, "name": ctx["name"], "meta": ctx["meta"],
-        "status": ctx["status"],
+        "serial": serial_of(ctx), "status": ctx["status"],
         "created_utc": ctx["created_utc"], "started_utc": ctx.get("started_utc"), "ended_utc": ctx.get("ended_utc"),
         "elapsed_s": _elapsed_s(ctx),
         "template": ctx["template_snapshot"]["template"], "template_params": ctx["template_snapshot"].get("params", {}),
@@ -327,9 +328,10 @@ def _persist_protocol(run: rn.ProtocolRun, ctx: dict):
 
 @router.get("")
 async def list_lab_runs():
-    return {"runs": [{"run_id": c["run_id"], "name": c["name"], "status": c["status"], "experiment_id": c.get("experiment_id"),
+    ctxs_all = _st().list_run_contexts()
+    return {"runs": [{"run_id": c["run_id"], "serial": serial_of(c, ctxs_all), "name": c["name"], "status": c["status"], "experiment_id": c.get("experiment_id"),
                       "source_revision": c["source_revision"], "source_mode": c["source_mode"], "created_utc": c["created_utc"]}
-                     for c in _st().list_run_contexts()]}
+                     for c in ctxs_all]}
 
 
 @router.get("/active")
@@ -427,6 +429,9 @@ async def create_lab_run(body: dict = Body(...)):
             return _err("template_invalid", str(e), 422)
 
         run_id = str(uuid.uuid4())[:8]
+        created = _now()
+        from .run_names import next_for
+        meta["serial"] = next_for(_st().list_run_contexts(), created)       # MH100-YYYYMMDD-HHMMSSZ-NNNN, fixed from now on
         run = rn.ProtocolRun(template, run_id=run_id)
         snap_state = run.to_dict()
         template_snapshot = {"template": snap_state["template"], "params": params, "gas": gk, "steps": snap_state["steps"]}
@@ -438,9 +443,9 @@ async def create_lab_run(body: dict = Body(...)):
                            "n_samples": active.get("n_samples"), "config_hash": sc.content_hash(cfg)}
         checklist = {k: {"confirmed": False, "confirmed_utc": None} for k in MANUAL_ITEMS}
         exp = _st().create_experiment(ExperimentCreate(
-            title=name, operator=meta["operator"], notes=f"Run {run_id}",
+            title=name, operator=meta["operator"], notes=f"Run {meta['serial']} ({run_id})",
             sample={"gas": meta["gas"], "liquid": meta["liquid"]},
-            conditions={"run_id": run_id, "protocol": template.id, "protocol_version": template.version,
+            conditions={"run_id": run_id, "run_serial": meta["serial"], "protocol": template.id, "protocol_version": template.version,
                         **({"study_id": meta["study"]["id"], "study_group": meta["study"]["group"],
                             "study_revision": meta["study"]["revision"]} if meta.get("study") else {}),
                         "capillary": meta["capillary"], **({"stage_revision": meta["stage_revision"]["id"]} if meta.get("stage_revision") else {}), **params},
@@ -450,7 +455,7 @@ async def create_lab_run(body: dict = Body(...)):
         run.experiment_id = exp.id
         ctx = {"run_id": run_id, "experiment_id": exp.id, "name": name, "meta": meta, "template_snapshot": template_snapshot,
                "source_revision": active["revision"], "source_mode": active["mode"], "source_snapshot": source_snapshot,
-               "checklist": checklist, "status": NOT_STARTED, "created_utc": _now(), "idempotency_key": key}
+               "checklist": checklist, "status": NOT_STARTED, "created_utc": created, "idempotency_key": key}
         try:
             _st().insert_run_context(ctx, _event(run_id, "created", {
                 "template": template.id, "template_version": template.version, "source_revision": active["revision"],

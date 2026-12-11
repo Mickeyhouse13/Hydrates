@@ -16,6 +16,8 @@ export interface PortalRow {
   legacy: boolean;
   evidence: { images: number; raman: number };
   needs_review: boolean;
+  /** MH100-YYYYMMDD-HHMMSSZ-NNNN: creation date, UTC time and running number; null for a legacy record */
+  serial?: string | null;
   /** the study and group the run belongs to; null for an exploratory or legacy record */
   study?: { id: string; group: string } | null;
   /** whether every outcome of the run has a Run Review verdict */
@@ -49,6 +51,7 @@ export interface ReviewSummary {
 export interface PortalRecord {
   key: string;
   run_id: string | null;
+  serial?: string | null;
   experiment_id: string | null;
   title: string | null;
   legacy: boolean;
@@ -127,10 +130,16 @@ export interface KineticsFit { id?: number; created_utc?: string; actor?: string
   inputs: KineticsFitInput[]; result: { K: number; n: number; sigma_K: number; sigma_n: number; r_squared: number; n_points: number; used_measurement_uncertainty: boolean; source: string } }
 
 export interface FigureSeriesSpec { run: string; field: string; label?: string; offset_s: number; t_from_s?: number | null; t_to_s?: number | null }
-export interface FigureSpec { title?: string | null; series: FigureSeriesSpec[] }
-export interface RenderedSeries extends FigureSeriesSpec { run_id: string; source_mode: string | null; unit: string; time_zero: string; t_original_s: number[]; t_aligned_s: number[]; values: number[]; n: number }
-export interface RenderedFigure { ok: true; title: string | null; x_label: string; y_label: string; unit: string; series: RenderedSeries[] }
-export interface SavedFigure { id: number; created_utc: string; actor: string | null; spec: FigureSpec; sources: { run_id: string; source_mode: string | null; source_revision: string | null }[]; data_sha256: string; n_points: number; unit: string }
+/** align_event: every series is placed so that this named event of its OWN run is t = 0 (plus its stated offset). */
+export interface FigureSpec { title?: string | null; align_event?: string | null; series: FigureSeriesSpec[] }
+export interface FigureEvent { name: string; t: number; utc: string; source: string }
+export interface RenderedSeries extends FigureSeriesSpec { run_id: string; run_serial?: string | null; source_mode: string | null; unit: string; time_zero: string;
+  event?: { name: string; utc: string; source: string } | null; t_original_s: number[]; t_aligned_s: number[]; values: number[]; n: number }
+export interface RenderedFigure { ok: true; title: string | null; align_event?: string | null; x_label: string; y_label: string; unit: string; series: RenderedSeries[] }
+export interface SavedFigure { id: number; created_utc: string; actor: string | null; spec: FigureSpec;
+  sources: { run_id: string; run_serial?: string | null; source_mode: string | null; source_revision: string | null; event?: { name: string; utc: string } }[];
+  data_sha256: string; n_points: number; unit: string }
+export interface FigureEvents { runs: { run: string; run_id?: string; run_serial?: string | null; found: boolean; events: FigureEvent[] }[]; common: string[] }
 
 export type ObservationKind = 'candidate_onset' | 'front_position' | 'peak' | 'flow_regime';
 export const FLOW_REGIMES = ['taylor_slug', 'bubbly', 'slug', 'annular', 'stratified', 'single_phase_liquid', 'single_phase_gas', 'other'] as const;
