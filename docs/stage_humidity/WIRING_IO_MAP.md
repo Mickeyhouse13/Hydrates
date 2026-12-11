@@ -96,9 +96,13 @@ A dead valve coil cannot be seen directly: this driver has no current sense. It 
 
 ## Sign-off
 
+The bench steps and acceptance criteria are in `BENCH_PROCEDURE.md`.
+
 | Check | Who | Date |
 |---|---|---|
 | Parts and ratings verified against datasheets | | |
 | Wiring checked against this map, before power | | |
 | Valve closed with the board unpowered and during a reset | | |
 | Probe offsets recorded | | |
+| Bench steps 1–4 passed (`BENCH_PROCEDURE.md`), report signed | | |
+| Auto commissioned on the board (firmware version: ___) | | |
