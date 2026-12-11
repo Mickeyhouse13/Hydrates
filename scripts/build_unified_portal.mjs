@@ -1,6 +1,6 @@
 /** Build single-domain MH-100 review web app (engineering + SIMULATION monitor).
  * This uses only committed, checked-in assets. No instrument credentials or LIVE
- * telemetry, no independent control paths. Output is a static Vercel deploy.
+ * telemetry, no independent control paths. Output is static.
  */
 import { cpSync, copyFileSync, existsSync, mkdirSync, rmSync, statSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

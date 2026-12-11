@@ -28,6 +28,10 @@ import {
   IconChartHistogram,
   IconGridDots,
 } from '@tabler/icons-react';
+
+// The static cloud preview also serves the engineering CAD portal on the same host, at /engineering/.
+// The local Lab Controller does not, so the link is shown in the preview build only.
+const STATIC_PREVIEW = import.meta.env.VITE_MH100_STATIC_PREVIEW === 'true';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Mode } from '../types';
 import { useAuth } from '../hooks/auth';
@@ -164,6 +168,10 @@ export function Layout({ mode, connected, transport, source }: Props) {
               ))}
             </div>
           ))}
+          {STATIC_PREVIEW && (
+            <NavLink component="a" href="/engineering/" label="Engineering 3D portal" leftSection={<IconCube size={18} />}
+              data-testid="nav-engineering" />
+          )}
         </ScrollArea>
       </AppShell.Navbar>
 
