@@ -5,6 +5,7 @@ import { Alert, Box, Text } from '@mantine/core';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import type { Basis, Gap, MonPoint } from '../../utils/monitor';
+import { safeXRange } from './xRange';
 
 export interface Band { from: number; to: number; id: number }
 
@@ -72,7 +73,7 @@ export function MonitorChart(p: Props) {
       legend: { show: false },
       select: { show: false, left: 0, top: 0, width: 0, height: 0 },
       tzDate: (ts: number) => uPlot.tzDate(new Date(ts * 1000), 'UTC'),            // source timestamps are UTC: never shown in the browser's zone
-      scales: { x: { time: p.basis === 'timestamp', range: () => (live.current.xRange ?? [u0(), u1()]) } },
+      scales: { x: { time: p.basis === 'timestamp', range: () => safeXRange(...(live.current.xRange ?? [u0(), u1()])) } },
       axes: [
         { stroke: '#666', grid: { stroke: '#3333' }, label: p.basis === 'timestamp' ? 'Source timestamp (UTC)' : 'Run time (s since start)', size: 44 },
         { stroke: p.color, grid: { stroke: '#3333' }, label: `${p.label} (${p.unit})`, size: 64 },
