@@ -25,40 +25,39 @@ By default (no `MH100_API_KEY`, no accounts) the app is open, as on a single iso
 - The signed-in user is stored with each new run event (created, checklist, started, paused, resumed, finished, steps, notes), review note, review flag, chart note and plan-tracking change. The portal timeline, the notes list and the run package (`run/notes.json`, `run/plan_tracking.json`) show it. Older records have no user. Legacy experiment events and protocol-run notes are blocked for Viewers but do not store a user.
 - Five failed sign-ins for a name within a minute are refused for the next minute.
 
-## Cloudflare Pages deployment (offline cloud preview, from 2026-12-11)
+## Cloudflare deployment (offline cloud preview, from 2026-12-11)
 
-The offline cloud preview (the full React portal on `/`, the engineering CAD portal on `/engineering/`) is
-hosted on **Cloudflare Pages**, built by Cloudflare from this repository whenever `main` changes. It replaced
-the Vercel deployment (`https://mh100-reactor-viewer.vercel.app/`), whose GitHub integration could not see
-this private repo and whose token-based workflow never ran. The build runs on Cloudflare, not in GitHub
-Actions, so it uses no Actions minutes.
+The offline cloud preview (the full React portal on `/`, the engineering CAD portal on `/engineering/`) is the
+Cloudflare **Worker `hydrates`** (`https://hydrates.niwamanyanoah13.workers.dev/`), built by Cloudflare from
+this repository whenever `main` changes. It replaced the Vercel deployment
+(`https://mh100-reactor-viewer.vercel.app/`), whose GitHub integration could not see this private repo and
+whose token-based workflow never ran. The build runs on Cloudflare, not in GitHub Actions, so it uses no
+Actions minutes.
 
-What is deployed is static: no instrument backend and no control path. `functions/api/[[path]].js` and
-`functions/ws/[[path]].js` answer every `/api/*` and `/ws/*` request with 404, so the portal shows its offline
-preview, as before.
+What is deployed is static: no instrument backend and no control path.
+- `wrangler.jsonc` serves `frontend/dist` as the Worker's static assets. Unknown paths get `index.html`, so a
+  link such as `/thermal` opens that page of the portal.
+- `worker/index.js` answers every `/api/*` and `/ws/*` request with 404 (they reach it before the static
+  files), so the portal shows its offline preview.
 
-**One-time setup (repo owner, in the Cloudflare dashboard; it needs your Cloudflare and GitHub sign-in):**
-1. Workers & Pages -> Create -> Pages -> Connect to Git. Authorise Cloudflare's GitHub app for this
-   repository only, and pick it.
-2. Build settings:
-   - Production branch: `main`
-   - Framework preset: None
-   - Build command: `bash scripts/build_pages.sh`
-   - Build output directory: `frontend/dist`
-   - Root directory: (leave empty: the repository root, where `functions/` is)
-3. Environment variables (Production and Preview):
-   - `NODE_VERSION` = `22`
-   - `SKIP_DEPENDENCY_INSTALL` = `1` (the build script installs the frontend itself; this stops the builder
-     trying to install the Python project from `pyproject.toml`)
-4. Save and deploy. The site is at `https://<project-name>.pages.dev/`.
-5. **Access.** A Pages site is public by default. The Vercel deployment was signed-in only; to keep that,
-   put the site behind Cloudflare Access (Zero Trust -> Access -> Applications -> Self-hosted, for
-   `<project-name>.pages.dev`, with an allow policy for your team's emails). Pages' own setting
-   (Settings -> General -> Access policy) covers preview deployments only, not the production URL.
-6. Builds for branches other than `main` become preview deployments. To build `main` only: Settings ->
-   Builds & deployments -> Preview deployments -> None.
+**Worker settings (Cloudflare dashboard -> Workers & Pages -> hydrates -> Settings -> Build):**
+| Setting | Value |
+|---|---|
+| Git repository | this repository |
+| Production branch | `main` |
+| Build command | `bash scripts/build_pages.sh` |
+| Deploy command | `npx wrangler deploy` |
+| Root directory | empty (the repository root, where `wrangler.jsonc` is) |
+| Build variables | `NODE_VERSION` = `22` |
 
-Each deployment in the Pages dashboard is listed against its commit SHA, which answers "is the live site
+The Worker's name in Cloudflare must stay `hydrates`, the `name` in `wrangler.jsonc`; the deploy fails if they
+differ.
+
+**Access.** A `workers.dev` address is public. The Vercel deployment was signed-in only; to keep that, turn on
+Cloudflare Access for the Worker (Worker -> Settings -> Domains & Routes -> `workers.dev` -> enable Cloudflare
+Access), and allow your team's emails in the Access policy it creates.
+
+Each deployment in the Worker's Deployments tab is listed against its commit, which answers "is the live site
 current with `main`".
 
 To check the build locally: `bash scripts/build_pages.sh`, then serve `frontend/dist`.
