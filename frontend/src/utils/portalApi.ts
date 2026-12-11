@@ -39,7 +39,7 @@ export interface TeLogGap { t_s: number | null; receipt_unix_s: number | null; n
 export interface TemperatureLog { run_id: string | null; experiment_id: string; n_rows: number; rows: TeLogRow[]; gaps?: TeLogGap[]; note: string }
 
 export const portalApi = {
-  list: (p: { q?: string; source?: string; status?: string } = {}) => {
+  list: (p: { q?: string; source?: string; status?: string; study?: string; review?: string } = {}) => {
     const qs = new URLSearchParams(Object.entries(p).filter(([, v]) => v) as [string, string][]).toString();
     return call<{ runs: PortalRow[]; total: number }>('GET', `/runs${qs ? `?${qs}` : ''}`);
   },

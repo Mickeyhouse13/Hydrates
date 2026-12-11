@@ -41,6 +41,7 @@ from . import labspec_watch
 from . import raman_peaks
 from .capillaries import router as capillaries_router
 from .studies import router as studies_router
+from .run_review import router as run_review_router
 from .onset import router as onset_router
 from .reactor_map_api import router as reactor_map_router
 from .kinetics_runs_api import router as kinetics_runs_router
@@ -240,6 +241,7 @@ app.include_router(labspec_watch.router)
 app.include_router(raman_peaks.router)
 app.include_router(capillaries_router)
 app.include_router(studies_router)
+app.include_router(run_review_router)
 app.include_router(onset_router)
 app.include_router(reactor_map_router)
 app.include_router(kinetics_runs_router)
