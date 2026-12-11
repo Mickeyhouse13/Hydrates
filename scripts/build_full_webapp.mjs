@@ -6,10 +6,11 @@
  * into this static copy: cloud must show offline until a separate secure,
  * authorized, read-only laboratory telemetry bridge is validated.
  */
+import { fileURLToPath } from 'node:url';
 import { cpSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
-const root = resolve(dirname(new URL(import.meta.url).pathname), '..');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'frontend/dist');
 const dest = join(dist, 'engineering');
 if (!existsSync(join(dist,'index.html'))) throw new Error('Full React app has not been built. Run npm --prefix frontend run build first.');

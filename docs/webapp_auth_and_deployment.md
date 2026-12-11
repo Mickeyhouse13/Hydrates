@@ -25,33 +25,40 @@ By default (no `MH100_API_KEY`, no accounts) the app is open, as on a single iso
 - The signed-in user is stored with each new run event (created, checklist, started, paused, resumed, finished, steps, notes), review note, review flag, chart note and plan-tracking change. The portal timeline, the notes list and the run package (`run/notes.json`, `run/plan_tracking.json`) show it. Older records have no user. Legacy experiment events and protocol-run notes are blocked for Viewers but do not store a user.
 - Five failed sign-ins for a name within a minute are refused for the next minute.
 
-## Vercel production deployment (reproducibility, 2026-11-19)
+## Cloudflare Pages deployment (offline cloud preview, from 2026-12-11)
 
-Every prior release of the offline cloud preview (alias `https://mh100-reactor-viewer.vercel.app/`,
-Vercel project `prj_zdwE3rdkS3G8wiLVGvzoD19H4DDF`) was pushed **manually** from a developer's machine,
-because Vercel's GitHub App integration returns `repo_not_found` against this private repo. That means
-a push to `main` never implied the live site had actually updated, and there was no record of which
-commit was live.
+The offline cloud preview (the full React portal on `/`, the engineering CAD portal on `/engineering/`) is
+hosted on **Cloudflare Pages**, built by Cloudflare from this repository whenever `main` changes. It replaced
+the Vercel deployment (`https://mh100-reactor-viewer.vercel.app/`), whose GitHub integration could not see
+this private repo and whose token-based workflow never ran. The build runs on Cloudflare, not in GitHub
+Actions, so it uses no Actions minutes.
 
-`/.github/workflows/vercel-deploy.yml` fixes this with a **token-based** deploy (the Vercel CLI
-authenticated by an API token, not the git-app integration) that runs on every push to `main` and
-deploys exactly what `vercel.json`'s `buildCommand` specifies -- the same build verified locally and in
-`full-experimental-webapp.yml`. The job is skipped (not failed) until its secrets exist, so it is safe to
-have merged before setup is complete.
+What is deployed is static: no instrument backend and no control path. `functions/api/[[path]].js` and
+`functions/ws/[[path]].js` answer every `/api/*` and `/ws/*` request with 404, so the portal shows its offline
+preview, as before.
 
-**One-time setup (repo owner only -- do this outside of chat with Claude, since it needs your Vercel
-account token):**
-1. `npm install --global vercel` and `vercel login` on your own machine.
-2. From the repo root, `vercel link` and choose the existing `mh100-reactor-viewer` project (do not
-   create a new one). This writes `.vercel/project.json` locally (already gitignored).
-3. Read `orgId` and `projectId` out of `.vercel/project.json`.
-4. Create an access token at https://vercel.com/account/tokens.
-5. Add three GitHub repo secrets -- via the GitHub web UI (Settings -> Secrets and variables -> Actions)
-   or `gh secret set NAME --repo <owner>/<repo>` from your own terminal:
-   - `VERCEL_TOKEN` (the token from step 4)
-   - `VERCEL_ORG_ID` (`orgId` from step 3)
-   - `VERCEL_PROJECT_ID` (`projectId` from step 3)
+**One-time setup (repo owner, in the Cloudflare dashboard; it needs your Cloudflare and GitHub sign-in):**
+1. Workers & Pages -> Create -> Pages -> Connect to Git. Authorise Cloudflare's GitHub app for this
+   repository only, and pick it.
+2. Build settings:
+   - Production branch: `main`
+   - Framework preset: None
+   - Build command: `bash scripts/build_pages.sh`
+   - Build output directory: `frontend/dist`
+   - Root directory: (leave empty: the repository root, where `functions/` is)
+3. Environment variables (Production and Preview):
+   - `NODE_VERSION` = `22`
+   - `SKIP_DEPENDENCY_INSTALL` = `1` (the build script installs the frontend itself; this stops the builder
+     trying to install the Python project from `pyproject.toml`)
+4. Save and deploy. The site is at `https://<project-name>.pages.dev/`.
+5. **Access.** A Pages site is public by default. The Vercel deployment was signed-in only; to keep that,
+   put the site behind Cloudflare Access (Zero Trust -> Access -> Applications -> Self-hosted, for
+   `<project-name>.pages.dev`, with an allow policy for your team's emails). Pages' own setting
+   (Settings -> General -> Access policy) covers preview deployments only, not the production URL.
+6. Builds for branches other than `main` become preview deployments. To build `main` only: Settings ->
+   Builds & deployments -> Preview deployments -> None.
 
-Once all three secrets exist, every push to `main` deploys automatically and the job summary records the
-deployed URL against the commit SHA, so "is the live site current with `main`" becomes answerable from
-the Actions history instead of asked and guessed at.
+Each deployment in the Pages dashboard is listed against its commit SHA, which answers "is the live site
+current with `main`".
+
+To check the build locally: `bash scripts/build_pages.sh`, then serve `frontend/dist`.

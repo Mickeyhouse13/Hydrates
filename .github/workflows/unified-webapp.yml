@@ -6,7 +6,6 @@ on:
     paths:
       - "engineering-portal/**"
       - "scripts/build_unified_portal.mjs"
-      - "vercel.json"
       - "tests/test_revb_portal_contract.py"
       - ".github/workflows/unified-webapp.yml"
   workflow_dispatch:
