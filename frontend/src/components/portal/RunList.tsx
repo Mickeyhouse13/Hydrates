@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActionIcon, Badge, Button, Card, Group, Select, Stack, Text, TextInput, Textarea, Modal } from '@mantine/core';
 import { IconCamera, IconDownload, IconPlayerPlay, IconPlayerStop, IconSearch, IconTrash, IconWaveSine, IconPhoto } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
-import { post, del } from '../../utils/api';
+import { get, post, del } from '../../utils/api';
 import { portalApi } from '../../utils/portalApi';
 import type { PortalRow } from '../../types/portal';
 import { fmtTs, SOURCE_COLOR, STATUS_COLOR } from './format';
@@ -20,6 +20,13 @@ export function RunList({ selectedKey, highlight, onRows, refreshToken }: Props)
   const [q, setQ] = useState('');
   const [source, setSource] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [study, setStudy] = useState<string | null>(null);
+  const [review, setReview] = useState<string | null>(null);
+  const [studies, setStudies] = useState<{ id: string; title: string }[]>([]);
+  useEffect(() => {
+    get<{ studies?: { id: string; title: string }[] }>('/api/studies')
+      .then((d) => setStudies(Array.isArray(d?.studies) ? d.studies : [])).catch(() => setStudies([]));
+  }, []);
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');
   const [operator, setOperator] = useState('');
@@ -29,9 +36,9 @@ export function RunList({ selectedKey, highlight, onRows, refreshToken }: Props)
   const [captureError, setCaptureError] = useState(false);
 
   const load = useCallback(async () => {
-    const r = await portalApi.list({ q: q.trim(), source: source ?? '', status: status ?? '' });
+    const r = await portalApi.list({ q: q.trim(), source: source ?? '', status: status ?? '', study: study ?? '', review: review ?? '' });
     if (r.ok) { setRows(r.data.runs); setError(null); onRows(r.data.runs); } else setError(r.error.error);
-  }, [q, source, status, onRows]);
+  }, [q, source, status, study, review, onRows]);
 
   useEffect(() => { const id = setTimeout(() => void load(), q ? 200 : 0); return () => clearTimeout(id); }, [load, q, refreshToken]);
 
@@ -79,6 +86,12 @@ export function RunList({ selectedKey, highlight, onRows, refreshToken }: Props)
         <Select aria-label="Filter by status" placeholder="Any status" clearable value={status} onChange={setStatus} data-testid="filter-status"
           data={['not_started', 'running', 'paused', 'ended', 'interrupted', 'created', 'recording', 'stopped', 'failed'].map((v) => ({ value: v, label: v.replace('_', ' ') }))} />
       </Group>
+      <Group grow>
+        <Select aria-label="Filter by study" placeholder="Any study" clearable value={study} onChange={setStudy} data-testid="filter-study"
+          data={[{ value: 'none', label: 'No study (exploratory)' }, ...studies.map((s) => ({ value: s.id, label: `${s.id}: ${s.title}` }))]} />
+        <Select aria-label="Filter by review status" placeholder="Any review status" clearable value={review} onChange={setReview} data-testid="filter-review"
+          data={[{ value: 'not_reviewed', label: 'Not reviewed' }, { value: 'partly_reviewed', label: 'Partly reviewed' }, { value: 'reviewed', label: 'Reviewed' }]} />
+      </Group>
       {captureMessage && <Text size="sm" c={captureError ? 'red' : 'green'} role="status">{captureMessage}</Text>}
       {error && <Text size="sm" c="red" role="alert">{error}</Text>}
 
@@ -105,6 +118,12 @@ export function RunList({ selectedKey, highlight, onRows, refreshToken }: Props)
                   {row.title}
                 </Text>
                 {row.needs_review && <Badge color="orange" size="xs" data-testid="row-needs-review">Needs review</Badge>}
+                {row.study && <Badge color="indigo" size="xs" variant="light" data-testid="row-study">{row.study.id} · {row.study.group}</Badge>}
+                {row.review_status && row.review_status !== 'not_reviewed' && (
+                  <Badge color={row.review_status === 'reviewed' ? 'green' : 'yellow'} size="xs" variant="light" data-testid="row-review-status">
+                    {row.review_status === 'reviewed' ? 'Reviewed' : 'Partly reviewed'}
+                  </Badge>
+                )}
               </Group>
               <Group gap={6}>
                 {row.run_id ? <Badge size="xs" variant="outline" data-testid="linked-run-id">Run {row.run_id}</Badge> : <Badge size="xs" variant="outline" color="gray">No run ID</Badge>}

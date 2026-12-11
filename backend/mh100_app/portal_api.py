@@ -689,8 +689,11 @@ def _detail(exp, ctx: dict | None) -> dict:
 # ---------------------------------------------------------------------------
 
 @router.get("/runs")
-async def list_records(q: str = "", source: str = "", status: str = ""):
-    """One row per experiment record; lab runs carry their canonical run id, legacy records carry none."""
+async def list_records(q: str = "", source: str = "", status: str = "", study: str = "", review: str = ""):
+    """One row per experiment record; lab runs carry their canonical run id, legacy records carry none. ``study`` keeps one
+    study's runs (``none`` keeps exploratory runs); ``review`` keeps one review status (not_reviewed, partly_reviewed,
+    reviewed)."""
+    from .run_review import review_status
     q = q.strip().lower()
     ctxs = {c["experiment_id"]: c for c in _st().list_run_contexts() if c.get("experiment_id")}
     rows = []
@@ -705,6 +708,12 @@ async def list_records(q: str = "", source: str = "", status: str = ""):
             continue
         if status and status != row_status:
             continue
+        st = ((ctx or {}).get("meta") or {}).get("study")
+        if study and (st or {}).get("id", "none") != study:
+            continue
+        rstatus = review_status(exp, ctx)
+        if review and review != rstatus:
+            continue
         ann = _st().list_annotations(exp.id)
         tm = ctx["template_snapshot"]["template"] if ctx else None
         rows.append({
@@ -714,7 +723,8 @@ async def list_records(q: str = "", source: str = "", status: str = ""):
             "source_mode": row_source, "source_revision": ctx["source_revision"] if ctx else None,
             "source_label": run_control.SOURCE_LABELS.get(row_source, f"Legacy ({exp.mode.value})"),
             "status": row_status, "legacy": ctx is None, "evidence": _evidence_counts(exp.id),
-            "needs_review": any(a["kind"] == "flag" and a["resolved_utc"] is None for a in ann)})
+            "needs_review": any(a["kind"] == "flag" and a["resolved_utc"] is None for a in ann),
+            "study": {"id": st["id"], "group": st["group"]} if st else None, "review_status": rstatus})
     return {"runs": rows, "total": len(rows)}
 
 

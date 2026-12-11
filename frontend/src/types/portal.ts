@@ -16,6 +16,10 @@ export interface PortalRow {
   legacy: boolean;
   evidence: { images: number; raman: number };
   needs_review: boolean;
+  /** the study and group the run belongs to; null for an exploratory or legacy record */
+  study?: { id: string; group: string } | null;
+  /** whether every outcome of the run has a Run Review verdict */
+  review_status?: 'not_reviewed' | 'partly_reviewed' | 'reviewed';
 }
 
 export interface Annotation {
