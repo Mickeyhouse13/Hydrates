@@ -18,7 +18,7 @@ describe('FormationKinetics', () => {
 
 describe('ReactorMap', () => {
   it('runs the 2-D simulation and shows the hydrate saturation range', async () => {
-    renderWithMantine(<ReactorMap />);
+    renderWithMantine(<MemoryRouter><ReactorMap /></MemoryRouter>);
     expect(screen.getByText('Reactor Map')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/Final hydrate saturation range/)).toBeInTheDocument(), { timeout: 20000 });
     expect(screen.getByText(/0\.49 next to the cooling fluid/)).toBeInTheDocument();

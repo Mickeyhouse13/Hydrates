@@ -11,10 +11,28 @@ from . import portal_api as pa
 from .channels import CHANNELS
 from .evidence_api import _fail, _run_or_404
 from .evidence_import import ImportError_
+from .run_names import serial_of
+from .stage_geometry import AXIS_REFERENCE
 
 router = APIRouter(prefix="/api/portal")
 
 LOCATION_KINDS = ("viewing_window", "raman_spot", "sensor")
+
+
+def run_geometry(rev: dict | None) -> dict:
+    """The stage geometry of the revision the run used: as stored with the run, or measured now from the stage files when they are
+    still exactly that revision. Never the geometry of a different revision."""
+    if not rev:
+        return {"available": False, "reason": "This run did not use a stage configuration, so it has no stage geometry.", "features": []}
+    if (rev.get("geometry") or {}).get("available"):
+        return {**rev["geometry"], "source": "stored with the run when it was created"}
+    from .stage_api import current_revision
+    now = current_revision()
+    if now["id"] == rev.get("id"):
+        return {**now["geometry"], "source": f"measured now from the stage files, which are still revision {rev['id']}"}
+    return {"available": False, "features": [], "current_revision": now["id"],
+            "reason": f"The stage files have changed since this run (the run used {rev.get('id')}; the files are now {now['id']}), and the run "
+                      "did not store its geometry, so no geometry is drawn rather than the wrong revision's."}
 
 
 def _f(body: dict, name: str, *, required: bool = False, positive: bool = False) -> float | None:
@@ -34,15 +52,20 @@ def _f(body: dict, name: str, *, required: bool = False, positive: bool = False)
 
 def view(row: dict, superseded: set[int]) -> dict:
     return {"id": row["id"], "supersedes": row["supersedes"], "superseded": row["id"] in superseded, "created_utc": row["created_utc"],
-            "actor": row["actor"], **row["payload"]}
+            "actor": row["actor"], **row["payload"], "on_axis": row["payload"].get("reference") == AXIS_REFERENCE}
 
 
 def map_record(exp, ctx) -> dict:
     rows = pa._st().list_reactor_locations(exp.id)
     sup = {r["supersedes"] for r in rows if r["supersedes"]}
-    return {"run_id": ctx["run_id"] if ctx else None,
-            "stage_revision": (ctx["meta"].get("stage_revision") if ctx else None),
-            "coordinates": "operator-entered positions in mm; each entry states its own reference point. Not surveyed.",
+    rev = ctx["meta"].get("stage_revision") if ctx else None
+    geo = run_geometry(rev)
+    return {"run_id": ctx["run_id"] if ctx else None, "run_serial": serial_of(ctx) if ctx else None,
+            "stage_revision": ({k: v for k, v in rev.items() if k not in ("files", "geometry")} if rev else None),
+            "geometry": geo, "axis_reference": AXIS_REFERENCE,
+            "coordinates": (f"One axis: {geo['axis']}. Operator-entered positions measured from the {AXIS_REFERENCE} are drawn on it; "
+                            "positions measured from another reference are listed but not drawn.") if geo.get("available")
+                           else "operator-entered positions in mm; each entry states its own reference point. Not surveyed.",
             "locations": [view(r, sup) for r in rows]}
 
 
@@ -64,7 +87,7 @@ async def add_location(key: str, body: dict = Body(...)):
         label = str(body.get("label") or "").strip()[:80]
         if not label:
             raise ImportError_("invalid_location", "A label is required (for example 'window A' or 'Raman spot 1').", 422)
-        reference = str(body.get("reference") or "").strip()[:200]
+        reference = AXIS_REFERENCE if body.get("on_stage_axis") else str(body.get("reference") or "").strip()[:200]
         if not reference:
             raise ImportError_("reference_required", "State the reference point the position is measured from (for example 'inlet end of the channel').", 422)
         p = {"kind": kind, "label": label, "reference": reference, "x_mm": _f(body, "x_mm", required=True), "y_mm": _f(body, "y_mm"),

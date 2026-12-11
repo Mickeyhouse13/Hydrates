@@ -120,8 +120,16 @@ export interface StageRevisionRef { id: string; label: string; status: string; n
 export type LocationKind = 'viewing_window' | 'raman_spot' | 'sensor';
 export interface ReactorLocation { id: number; supersedes: number | null; superseded: boolean; created_utc: string; actor: string | null; kind: LocationKind; label: string;
   reference: string; x_mm: number; y_mm: number | null; uncertainty_mm: number | null; origin: string; width_mm?: number | null; height_mm?: number | null;
-  spot_um?: number | null; channel?: string; evidence_id: string | null; open_link: string | null; note: string | null; stage_revision: string | null }
-export interface ReactorMapRecord { run_id: string | null; stage_revision: StageRevisionRef | null; coordinates: string; locations: ReactorLocation[] }
+  spot_um?: number | null; channel?: string; evidence_id: string | null; open_link: string | null; note: string | null; stage_revision: string | null;
+  /** measured from the stage axis datum, so it is drawn on the map's one axis */
+  on_axis?: boolean }
+/** A stage part measured from the revision's CAD file: a span along the capillary, or a point (a probe lying across it). */
+export interface StageFeature { id: string; label: string; kind: 'cooled_length' | 'capillary' | 'fitting' | 'temperature_probe' | string; file: string;
+  file_sha256: string | null; origin: string; from_mm?: number; to_mm?: number; length_mm?: number; at_mm?: number; extent_mm?: number }
+export interface StageGeometry { available: boolean; reason?: string; source?: string; axis?: string; axis_reference?: string; features: StageFeature[];
+  note?: string; current_revision?: string }
+export interface ReactorMapRecord { run_id: string | null; run_serial?: string | null; stage_revision: StageRevisionRef | null; geometry?: StageGeometry;
+  axis_reference?: string; coordinates: string; locations: ReactorLocation[] }
 
 export interface KineticsFitInput { analysis_id: number; run_id: string | null; interval: { t_from_s: number | null; t_to_s: number | null }; time_origin: unknown;
   source_mode: string | null; pressure_mean_bar: number; subcooling_k: number; subcooling_basis: string; rate_um_s: number; rate_sigma_total_um_s: number | null;
