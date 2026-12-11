@@ -121,6 +121,7 @@ class DeviceTab(ttk.Frame):
     stop_action = None
     stop_check = None  # readback that shows the stop took effect
     stop_expect = ""
+    on_light = None  # set by the app: refreshes the sidebar lights
 
     def __init__(self, parent, simulator=None):
         super().__init__(parent, padding=10)
@@ -148,7 +149,11 @@ class DeviceTab(ttk.Frame):
         self.connect_button = ttk.Button(bar, text="Connect", command=self.toggle_connection)
         self.connect_button.pack(side="left")
         self.status = tk.StringVar(value="Disconnected")
-        ttk.Label(bar, textvariable=self.status).pack(side="left", padx=10)
+        self.light = tk.Label(bar, text=LIGHT, font=("Segoe UI", 12))
+        self.light.pack(side="left", padx=(10, 0))
+        ttk.Label(bar, textvariable=self.status).pack(side="left", padx=(4, 10))
+        self.status.trace_add("write", lambda *_: self._show_light())
+        self._show_light()
         self.logging = tk.BooleanVar()
         ttk.Checkbutton(bar, text="Log to CSV", variable=self.logging).pack(side="right")
 
@@ -171,6 +176,16 @@ class DeviceTab(ttk.Frame):
         self.rowconfigure(2, weight=1)
         self._set_enabled(False)
         self.after(100, self._drain)
+
+    @property
+    def connected(self) -> bool:
+        return self.status.get().startswith("Connected")
+
+    def _show_light(self) -> None:
+        """Green while the instrument is connected, red otherwise."""
+        self.light.configure(foreground=GREEN if self.connected else RED)
+        if self.on_light:
+            self.on_light()
 
     # Widgets
     def group(self, parent, title: str):
@@ -922,6 +937,7 @@ class MasterTab(ttk.Frame):
 
 
 CONTROL_KEYS = ("master", "temperature", "pump", "flow", "purge")
+LIGHT, GREEN, RED = "\u25cf", "#2f9e44", "#e03131"  # the connection light beside each instrument
 # Sidebar: (group, ((key, label), ...)). Keys starting with "/" are dashboard pages.
 # The web app's Rev B Stage Files page is left out on purpose: it is design documentation
 # (docs/revb/STAGE_FILES.md), not something the bench operator needs.
@@ -934,7 +950,7 @@ NAVIGATION = (
     ("Analysis", (("/hydrate", "Hydrate Growth"), ("/formation", "Formation Kinetics"),
                   ("/reactor-map", "Reactor Map"), ("/kinetics", "Kinetics & Figure Studio"),
                   ("/comparison", "Method Comparison"))),
-    ("System", (("/setup", "Instrument Setup"), ("/stage", "Rev B Stage Files"), ("/status", "System Status"))),
+    ("System", (("/setup", "Instrument Setup"), ("/status", "System Status"))),
 )
 
 
@@ -977,16 +993,29 @@ class App(tk.Tk):
         self.monitor_tab = monitor.MonitorTab(self.content, feed_dir, data_dir, work_dir, self._web_request)
         self.control_pages = dict(zip(CONTROL_KEYS, (self.master_tab, *self.tabs)))
         self.nav: dict = {}
+        self.lights: dict = {}
+        self.device_pages = dict(zip(CONTROL_KEYS[1:], self.tabs))
         self.current = None
         for group, items in NAVIGATION:
             tk.Label(side, text=group.upper(), background="white", foreground="#64748b", anchor="w",
                      font=("Segoe UI", 8, "bold")).pack(fill="x", padx=14, pady=(8, 1))
             for key, label in items:
-                item = tk.Label(side, text=label, background="white", foreground="#1e293b", anchor="w",
+                row = tk.Frame(side, background="white")
+                row.pack(fill="x")
+                item = tk.Label(row, text=label, background="white", foreground="#1e293b", anchor="w",
                                 font=("Segoe UI", 10), padx=14, pady=2, cursor="hand2")
-                item.pack(fill="x")
+                if key in self.device_pages:  # an instrument: its connection light, green when connected, red when not
+                    light = tk.Label(row, text=LIGHT, background="white", font=("Segoe UI", 10), padx=0, cursor="hand2")
+                    light.pack(side="left", padx=(14, 0))
+                    light.bind("<Button-1>", lambda _, key=key: self.show(key))
+                    item.configure(padx=6)
+                    self.lights[key] = light
+                item.pack(side="left", fill="x", expand=True)
                 item.bind("<Button-1>", lambda _, key=key: self.show(key))
                 self.nav[key] = item
+        for tab in self.tabs:
+            tab.on_light = self._update_lights
+        self._update_lights()
         self.show("master")
         self.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -1010,6 +1039,12 @@ class App(tk.Tk):
         for name, item in self.nav.items():
             item.configure(background="#e7f1fb" if name == key else "white",
                            foreground="#1c5d99" if name == key else "#1e293b")
+            if name in self.lights:
+                self.lights[name].configure(background="#e7f1fb" if name == key else "white")
+
+    def _update_lights(self) -> None:
+        for key, light in self.lights.items():
+            light.configure(foreground=GREEN if self.device_pages[key].connected else RED)
 
     def show(self, key: str) -> None:
         """Switch pages. Device sessions live in the pages and are never reopened by this."""

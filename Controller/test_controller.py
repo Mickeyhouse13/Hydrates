@@ -710,3 +710,25 @@ def ctypes_parent(hwnd):
     get = ctypes.windll.user32.GetParent
     get.argtypes, get.restype = [wintypes.HWND], wintypes.HWND
     return get(hwnd)
+
+
+class ConnectionLights(unittest.TestCase):
+    """Each instrument shows a green light while connected and a red one otherwise, on its page and in the sidebar."""
+
+    def test_lights_follow_the_connection(self):
+        with mock.patch.object(app.monitor.MonitorTab, "navigate"), mock.patch.object(app.monitor.MonitorTab, "_poll_requests"):
+            window = app.App(simulate=True)
+        try:
+            window.withdraw()
+            self.assertEqual(set(window.lights), {"temperature", "pump", "flow", "purge"})        # every instrument, nothing else
+            self.assertNotIn("/stage", window.nav)                                                 # stage files stay in the repository
+            temp = window.device_pages["temperature"]
+            colour = lambda w: str(w.cget("foreground"))
+            self.assertEqual((colour(temp.light), colour(window.lights["temperature"])), (app.RED, app.RED))
+            temp.status.set("Connected: TE Technology TC-36-25")
+            self.assertEqual((colour(temp.light), colour(window.lights["temperature"])), (app.GREEN, app.GREEN))
+            self.assertEqual(colour(window.lights["flow"]), app.RED)                                # each light is its own instrument's
+            temp.status.set("Not connected: retrying in 5 s")
+            self.assertEqual((colour(temp.light), colour(window.lights["temperature"])), (app.RED, app.RED))
+        finally:
+            window.destroy()
