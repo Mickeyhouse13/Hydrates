@@ -31,7 +31,7 @@ The offline cloud preview (the full React portal on `/`, the engineering CAD por
 Cloudflare **Worker `hydrates`** (`https://hydrates.niwamanyanoah13.workers.dev/`), built by Cloudflare from
 this repository whenever `main` changes. It replaced the Vercel deployment
 (`https://mh100-reactor-viewer.vercel.app/`), whose GitHub integration could not see this private repo and
-whose token-based workflow never ran. The build runs on Cloudflare, not in GitHub Actions, so it uses no
+whose token-based workflow never ran. The Vercel project was deleted on 2026-12-11. The build runs on Cloudflare, not in GitHub Actions, so it uses no
 Actions minutes.
 
 What is deployed is static: no instrument backend and no control path.

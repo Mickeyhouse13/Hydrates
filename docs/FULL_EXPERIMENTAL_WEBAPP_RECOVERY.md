@@ -1,5 +1,7 @@
 # MH-100 recovery record — full experimental portal is primary
 
+> **Status update, 2026-12-11:** the Vercel deployment described here has been retired. The Vercel project `mh100-reactor-viewer` was deleted, so `https://mh100-reactor-viewer.vercel.app/` no longer exists. The cloud preview is now the Cloudflare Worker `hydrates` (`https://hydrates.niwamanyanoah13.workers.dev/`, behind Cloudflare Access), built and deployed by Cloudflare from `main`; see `docs/webapp_auth_and_deployment.md`. The rest of this record is kept as written on its date.
+
 Decision: https://mh100-reactor-viewer.vercel.app/ must display the original React experimental portal, not a reduced simulation-only engineering page. The Rev B design viewer remains at /engineering/ on the same site. GitHub main is the authoritative source.
 
 Original source recovered: frontend/src/App.tsx, frontend/src/pages/Experiments.tsx, frontend/src/pages/ProtocolExplorer.tsx, frontend/src/pages/LiveImaging.tsx, frontend/src/pages/Raman.tsx, frontend/src/pages/ThermalPressure.tsx, frontend/src/pages/KineticsStudio.tsx, backend/mh100_app/api.py and backend/mh100_app/protocol_api.py. This includes experiment create/start/stop/export, experimental template progression, operator confirmations and evidence capture, video, Raman, thermal/pressure, hydrodynamics, and diagnostics. None of those sources was deleted.
