@@ -934,7 +934,7 @@ NAVIGATION = (
     ("Analysis", (("/hydrate", "Hydrate Growth"), ("/formation", "Formation Kinetics"),
                   ("/reactor-map", "Reactor Map"), ("/kinetics", "Kinetics & Figure Studio"),
                   ("/comparison", "Method Comparison"))),
-    ("System", (("/setup", "Instrument Setup"), ("/status", "System Status"))),
+    ("System", (("/setup", "Instrument Setup"), ("/stage", "Rev B Stage Files"), ("/status", "System Status"))),
 )
 
 

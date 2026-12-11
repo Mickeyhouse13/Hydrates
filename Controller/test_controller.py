@@ -634,12 +634,7 @@ class ProbePorts(unittest.TestCase):
 class DashboardStaysInsideTheWindow(unittest.TestCase):
     """The dashboard is part of the Lab Controller's one window: its Edge view never shows as a window or taskbar button."""
 
-    def test_edge_starts_hidden(self):
-        info = monitor.hidden_startup()
-        self.assertTrue(info.dwFlags & monitor.subprocess.STARTF_USESHOWWINDOW)
-        self.assertEqual(info.wShowWindow, monitor.SW_HIDE)
-
-    def test_hide_windows_hides_a_real_top_level_window(self):
+    def test_taskbar_button_is_removed_but_the_window_stays_shown(self):
         import os
         import tkinter as tk
         root = tk.Tk()
@@ -648,8 +643,12 @@ class DashboardStaysInsideTheWindow(unittest.TestCase):
             root.update()
             frame = ctypes_parent(root.winfo_id())
             self.assertTrue(monitor.user32.IsWindowVisible(frame))
-            self.assertGreaterEqual(monitor.hide_windows(monitor.owned_by(os.getpid())), 1)
-            self.assertFalse(monitor.user32.IsWindowVisible(frame))
+            self.assertIsNotNone(monitor.taskbar().obj.value)                    # the Windows taskbar interface is available
+            with mock.patch.object(monitor.Taskbar, "remove") as remove:
+                self.assertGreaterEqual(monitor.hide_windows(monitor.owned_by(os.getpid())), 1)
+            self.assertIn(frame, [c.args[0] for c in remove.call_args_list])
+            monitor.taskbar().remove(frame)                                          # the real call works on a real window
+            self.assertTrue(monitor.user32.IsWindowVisible(frame))               # never hidden: Edge must keep drawing
         finally:
             root.destroy()
 
@@ -677,7 +676,7 @@ class DashboardStaysInsideTheWindow(unittest.TestCase):
                         mock.patch.object(monitor.user32, "SetParent"), mock.patch.object(monitor.user32, "ShowWindow") as show, \
                         mock.patch.object(tab, "_fit"), mock.patch.object(tab, "after"):
                     tab._embed(777)
-                show.assert_called_once_with(777, monitor.SW_SHOW)                     # shown only once it is a child of the tab
+                show.assert_not_called()                                              # Edge's window is never hidden or re-shown
         finally:
             root.destroy()
 

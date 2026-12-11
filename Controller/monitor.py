@@ -131,12 +131,47 @@ def find_window(match, parent=None) -> int | None:
 SW_HIDE, SW_SHOW = 0, 5
 
 
-def hidden_startup() -> subprocess.STARTUPINFO:
-    """Ask the started program to create its first window hidden, so it gets no taskbar button."""
-    info = subprocess.STARTUPINFO()
-    info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    info.wShowWindow = SW_HIDE
-    return info
+class _GUID(ctypes.Structure):
+    _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
+
+    @classmethod
+    def parse(cls, text: str) -> "_GUID":
+        h = text.strip("{}").replace("-", "")
+        return cls(int(h[:8], 16), int(h[8:12], 16), int(h[12:16], 16), (ctypes.c_ubyte * 8)(*bytes.fromhex(h[16:])))
+
+
+class Taskbar:
+    """ITaskbarList: removes a window's taskbar button without hiding the window. Hiding Edge's window instead stops Edge
+    from drawing the page once it is shown inside the tab, so the window stays shown (parked off-screen) and only its
+    button is taken away."""
+
+    def __init__(self):
+        self.obj = ctypes.c_void_p()
+        ole32 = ctypes.WinDLL("ole32")
+        ole32.CoInitialize(None)
+        ole32.CoCreateInstance(ctypes.byref(_GUID.parse("56FDF344-FD6D-11d0-958A-006097C9A090")), None, 1,
+                               ctypes.byref(_GUID.parse("56FDF342-FD6D-11d0-958A-006097C9A090")), ctypes.byref(self.obj))
+        if self.obj:
+            self._call(3, ctypes.HRESULT)  # HrInit
+
+    def _call(self, index: int, restype, *args):
+        vtable = ctypes.cast(ctypes.cast(self.obj, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+        proto = ctypes.WINFUNCTYPE(restype, ctypes.c_void_p, *[a[0] for a in args])
+        return proto(vtable[index])(self.obj, *[a[1] for a in args])
+
+    def remove(self, hwnd: int) -> None:
+        if self.obj:
+            self._call(5, ctypes.HRESULT, (wintypes.HWND, hwnd))  # DeleteTab
+
+
+_taskbar: Taskbar | None = None
+
+
+def taskbar() -> Taskbar:
+    global _taskbar
+    if _taskbar is None:
+        _taskbar = Taskbar()
+    return _taskbar
 
 
 def in_job(job) -> "callable":
@@ -168,12 +203,13 @@ def owned_by(pid: int):
 
 
 def hide_windows(mine) -> int:
-    """Hide every visible top-level window that `mine` matches; a hidden window has no taskbar button. Returns how many."""
+    """Take the taskbar button away from every visible top-level window that `mine` matches. The windows stay shown
+    (Edge's is parked off-screen), so Edge keeps drawing. Returns how many."""
     hidden = []
 
     def visit(hwnd, _):
         if mine(hwnd) and user32.IsWindowVisible(hwnd):
-            user32.ShowWindow(hwnd, SW_HIDE)
+            taskbar().remove(hwnd)
             hidden.append(hwnd)
         return True
 
@@ -295,8 +331,7 @@ class MonitorTab(ttk.Frame):
             str(edge), f"--app={self.url}{self.path}?embedded=1", f"--user-data-dir={self.work_dir / 'edge-view'}",
             # a view only: never sign the Windows account into this profile or sync into it
             "--disable-sync", "--disable-features=msImplicitSignin",
-            "--no-first-run", "--no-default-browser-check", "--window-position=-32000,-32000"],
-            startupinfo=hidden_startup())
+            "--no-first-run", "--no-default-browser-check", "--window-position=-32000,-32000"])
         self._await_window(400)
 
     def _await_window(self, tries: int) -> None:
@@ -318,7 +353,6 @@ class MonitorTab(ttk.Frame):
         style = (style & ~0x80CF0000) | 0x40000000  # drop popup/caption/border, add WS_CHILD
         user32.SetWindowLongW(hwnd, -16, ctypes.c_long(style).value)
         user32.SetParent(hwnd, self.view.winfo_id())
-        user32.ShowWindow(hwnd, SW_SHOW)  # it was kept hidden while loading; as a child it shows only inside this tab
         self.hwnd = hwnd
         self.message.set(self.build_note)
         self._fit()
