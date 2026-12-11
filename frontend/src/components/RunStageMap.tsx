@@ -1,26 +1,48 @@
-/** Reactor Map for a saved run: the exact stage revision the run used, and where the viewing window, Raman spot and sensors were,
- *  each linked to saved evidence. Positions are operator-entered (not surveyed), each against a stated reference point. */
+/** Reactor Map for a saved run. It opens on the stage revision the run actually used and draws that revision's measured parts on ONE
+ *  axis along the capillary (0 = upstream edge of the cooled block, flow to the right): the cooled length, the capillary, its fittings
+ *  and the block temperature probe, each measured from the revision's own CAD file. The run's microscope field of view, Raman spots and
+ *  other sensors are operator-entered; those measured from the same datum are drawn on the axis, others are listed but not drawn.
+ *  A marker linked to saved evidence opens it when clicked. */
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Group, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core';
-import { Link } from 'react-router-dom';
+import { Alert, Badge, Button, Card, Checkbox, Group, NativeSelect, NumberInput, Stack, Text, TextInput } from '@mantine/core';
+import { Link, useNavigate } from 'react-router-dom';
 import { portalApi } from '../utils/portalApi';
-import type { LocationKind, PortalEvidence, ReactorMapRecord } from '../types/portal';
+import type { LocationKind, PortalEvidence, ReactorLocation, ReactorMapRecord, StageFeature } from '../types/portal';
 
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : `r-${Date.now()}-${Math.random()}`);
-const KIND: Record<LocationKind, string> = { viewing_window: 'Viewing window', raman_spot: 'Raman spot', sensor: 'Sensor' };
+const KIND: Record<LocationKind, string> = { viewing_window: 'Microscope field of view', raman_spot: 'Raman spot', sensor: 'Sensor' };
 const COLOR: Record<LocationKind, string> = { viewing_window: '#1c7ed6', raman_spot: '#e8590c', sensor: '#2b8a3e' };
+const W = 760, L = 40, R = 20;
+
+function axisRange(features: StageFeature[], locs: ReactorLocation[]): [number, number] {
+  const v = [0, 1, ...features.flatMap((f) => [f.from_mm, f.to_mm, f.at_mm].filter((x): x is number => x != null)),
+    ...locs.flatMap((l) => [l.x_mm - (l.width_mm ?? 0) / 2, l.x_mm + (l.width_mm ?? 0) / 2])];
+  const lo = Math.min(...v), hi = Math.max(...v);
+  const pad = (hi - lo) * 0.03 || 1;
+  return [lo - pad, hi + pad];
+}
+
+function ticks(lo: number, hi: number): number[] {
+  const step = [1, 2, 5, 10, 20, 25, 50, 100].find((s) => (hi - lo) / s <= 10) ?? 200;
+  const out: number[] = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) out.push(t);
+  return out;
+}
 
 export function RunStageMap({ runKey }: { runKey: string | null }) {
+  const navigate = useNavigate();
   const [rec, setRec] = useState<ReactorMapRecord | null>(null);
   const [evidence, setEvidence] = useState<PortalEvidence[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [kind, setKind] = useState<LocationKind>('viewing_window');
   const [label, setLabel] = useState('');
+  const [onAxis, setOnAxis] = useState(true);
   const [ref, setRef] = useState('');
   const [x, setX] = useState<number | string>('');
   const [w, setW] = useState<number | string>('');
   const [chan, setChan] = useState('');
-  const [ev, setEv] = useState<string | null>(null);
+  const [ev, setEv] = useState<string>('');
+  const [picked, setPicked] = useState<number | null>(null);
 
   const reload = useCallback(() => {
     if (!runKey) return;
@@ -29,15 +51,24 @@ export function RunStageMap({ runKey }: { runKey: string | null }) {
   }, [runKey]);
   useEffect(() => { reload(); }, [reload]);
 
-  if (!runKey) return <Alert color="gray" variant="light" data-testid="run-map-none">Open a saved run to record its stage layout. Locations are saved with the run, not on this page.</Alert>;
+  if (!runKey) return <Alert color="gray" variant="light" data-testid="run-map-none">Open a saved run to see its stage. The map opens on the stage revision that run used; locations are saved with the run, not on this page.</Alert>;
+  const geo = rec?.geometry;
+  const features = geo?.available ? geo.features : [];
   const shown = (rec?.locations ?? []).filter((l) => !l.superseded);
-  const xs = shown.map((l) => l.x_mm);
-  const lo = Math.min(0, ...xs), hi = Math.max(1, ...xs);
-  const px = (v: number) => 20 + ((v - lo) / (hi - lo || 1)) * 560;
+  const drawn = shown.filter((l) => l.on_axis && geo?.available);
+  const listed = shown.filter((l) => !(l.on_axis && geo?.available));
+  const [lo, hi] = axisRange(features, drawn);
+  const px = (v: number) => L + ((v - lo) / (hi - lo)) * (W - L - R);
+  const span = (id: string) => features.find((f) => f.id === id);
+  const cooled = span('cooled_length'), cap = span('capillary');
+  const axisY = 70;
+  const open = (l: ReactorLocation) => { if (l.open_link) navigate(l.open_link); else setPicked(l.id); };
+  const useAxis = onAxis && !!geo?.available;
 
   const save = async () => {
     setErr(null);
-    const body: Record<string, unknown> = { request_id: rid(), kind, label, reference: ref, x_mm: x === '' ? null : Number(x), evidence_id: ev ?? undefined };
+    const body: Record<string, unknown> = { request_id: rid(), kind, label, x_mm: x === '' ? null : Number(x), evidence_id: ev || undefined };
+    if (useAxis) body.on_stage_axis = true; else body.reference = ref;
     if (kind === 'viewing_window' && w !== '') body.width_mm = Number(w);
     if (kind === 'sensor') body.channel = chan;
     const r = await portalApi.addLocation(runKey, body);
@@ -47,31 +78,73 @@ export function RunStageMap({ runKey }: { runKey: string | null }) {
   return (
     <Card withBorder p="sm" data-testid="run-map">
       <Stack gap="sm">
-        <Group justify="space-between"><Text fw={600} size="sm">Stage layout for this run</Text><Badge variant="light" color="blue">saved with run</Badge></Group>
+        <Group justify="space-between">
+          <Text fw={600} size="sm">Stage of this run{rec?.run_serial ? ` · ${rec.run_serial}` : ''}</Text>
+          <Badge variant="light" color="blue">the revision the run used</Badge>
+        </Group>
         {rec?.stage_revision
-          ? <Text size="xs" data-testid="run-map-revision">Stage revision {rec.stage_revision.label} · {rec.stage_revision.id} · {rec.stage_revision.n_files} files · {rec.stage_revision.status} (identifies the files used; does not certify the physical stage)</Text>
+          ? <Text size="xs" data-testid="run-map-revision">Stage revision {rec.stage_revision.label} · {rec.stage_revision.id} · {rec.stage_revision.n_files} files · {rec.stage_revision.status}{geo?.source ? ` · geometry ${geo.source}` : ''}</Text>
           : <Text size="xs" c="dimmed" data-testid="run-map-revision">This run did not use a stage configuration, so no stage revision is recorded.</Text>}
-        <svg viewBox="0 0 600 70" width="100%" role="img" aria-label="Positions along the stage" data-testid="run-map-svg">
-          <line x1="20" y1="35" x2="580" y2="35" stroke="#868e96" strokeWidth="2" />
-          {shown.map((l) => <circle key={l.id} data-testid={`run-map-mark-${l.kind}`} cx={px(l.x_mm)} cy={35} r={6} fill={COLOR[l.kind]}><title>{`${l.label} (${KIND[l.kind]}) ${l.x_mm} mm`}</title></circle>)}
-        </svg>
-        <Text size="xs" c="dimmed">{rec?.coordinates}</Text>
+        {geo && !geo.available && rec?.stage_revision && <Alert color="yellow" variant="light" p="xs" data-testid="run-map-no-geometry">{geo.reason}</Alert>}
+        {geo?.available && (
+          <svg viewBox={`0 0 ${W} 150`} width="100%" role="img" aria-label="Stage parts and run locations on one axis along the capillary" data-testid="run-map-svg">
+            {features.filter((f) => f.kind === 'fitting' && f.from_mm != null).map((f) => (
+              <rect key={f.id} data-testid={`run-map-part-${f.id}`} x={px(f.from_mm!)} y={axisY - 9} width={px(f.to_mm!) - px(f.from_mm!)} height={18} fill="#dee2e6" stroke="#adb5bd">
+                <title>{`${f.label}: ${f.from_mm} to ${f.to_mm} mm (${f.file})`}</title></rect>
+            ))}
+            {cooled && <rect data-testid="run-map-part-cooled_length" x={px(cooled.from_mm!)} y={axisY - 16} width={px(cooled.to_mm!) - px(cooled.from_mm!)} height={32} fill="#d0ebff" stroke="#74c0fc">
+              <title>{`${cooled.label}: ${cooled.from_mm} to ${cooled.to_mm} mm, ${cooled.length_mm} mm long (${cooled.file})`}</title></rect>}
+            {cap && <line data-testid="run-map-part-capillary" x1={px(cap.from_mm!)} x2={px(cap.to_mm!)} y1={axisY} y2={axisY} stroke="#495057" strokeWidth={3}>
+              <title>{`${cap.label}: ${cap.from_mm} to ${cap.to_mm} mm (${cap.file})`}</title></line>}
+            {features.filter((f) => f.kind === 'temperature_probe' && f.at_mm != null).map((f) => (
+              <g key={f.id} data-testid={`run-map-part-${f.id}`}>
+                <path d={`M${px(f.at_mm!)},${axisY + 18} l-6,10 h12 z`} fill="#c92a2a"><title>{`${f.label}: at ${f.at_mm} mm (${f.file})`}</title></path>
+                <text x={px(f.at_mm!)} y={axisY + 42} fontSize={10} textAnchor="middle" fill="#c92a2a">block probe</text>
+              </g>
+            ))}
+            {cooled && <text x={(px(cooled.from_mm!) + px(cooled.to_mm!)) / 2} y={axisY - 22} fontSize={10} textAnchor="middle" fill="#1971c2">cooled length {cooled.length_mm} mm</text>}
+            {drawn.map((l) => {
+              const cx = px(l.x_mm), sel = picked === l.id, link = !!l.open_link;
+              const common = { 'data-testid': `run-map-mark-${l.kind}`, onClick: () => open(l), style: { cursor: 'pointer' }, role: 'button',
+                'aria-label': `${l.label}${link ? ': open linked evidence' : ''}`, stroke: sel ? '#000' : link ? '#fff' : 'none', strokeWidth: 2 };
+              const tip = <title>{`${l.label} (${KIND[l.kind]}) at ${l.x_mm} mm${l.uncertainty_mm ? ` ±${l.uncertainty_mm}` : ''}${link ? ' · click to open the linked evidence' : ' · no evidence linked'}`}</title>;
+              if (l.kind === 'viewing_window') {
+                const half = (l.width_mm ?? 0) / 2;
+                const x0 = px(l.x_mm - half), x1 = Math.max(px(l.x_mm + half), x0 + 4);
+                return <rect key={l.id} {...common} x={x0} y={axisY - 30} width={x1 - x0} height={60} fill={COLOR[l.kind]} fillOpacity={0.25}>{tip}</rect>;
+              }
+              if (l.kind === 'raman_spot') return <circle key={l.id} {...common} cx={cx} cy={axisY} r={7} fill={COLOR[l.kind]}>{tip}</circle>;
+              return <path key={l.id} {...common} d={`M${cx},${axisY - 18} l-7,-12 h14 z`} fill={COLOR[l.kind]}>{tip}</path>;
+            })}
+            <line x1={L} x2={W - R} y1={128} y2={128} stroke="#adb5bd" />
+            {ticks(lo, hi).map((t) => (
+              <g key={t}><line x1={px(t)} x2={px(t)} y1={128} y2={132} stroke="#adb5bd" />
+                <text x={px(t)} y={144} fontSize={10} textAnchor="middle" fill="#495057">{t}</text></g>
+            ))}
+            <text x={W - R} y={120} fontSize={10} textAnchor="end" fill="#495057">mm from the {geo.axis_reference} · flow →</text>
+          </svg>
+        )}
+        <Text size="xs" c="dimmed" data-testid="run-map-axis">{rec?.coordinates}</Text>
+        {geo?.available && geo.note && <Text size="xs" c="dimmed">{geo.note}</Text>}
         {err && <Alert color="red" variant="light" data-testid="run-map-error">{err}</Alert>}
-        {shown.map((l) => (
-          <Text key={l.id} size="xs" data-testid="run-map-location">
-            <b>{KIND[l.kind]}</b> {l.label}: {l.x_mm} mm from {l.reference}{l.uncertainty_mm ? ` ±${l.uncertainty_mm}` : ''}{l.channel ? ` · channel ${l.channel}` : ''}{l.spot_um ? ` · spot ${l.spot_um} µm` : ''}
+        {[...drawn, ...listed].map((l) => (
+          <Text key={l.id} size="xs" data-testid="run-map-location" fw={picked === l.id ? 700 : undefined}>
+            <b>{KIND[l.kind]}</b> {l.label}: {l.x_mm} mm from {l.reference}{l.uncertainty_mm ? ` ±${l.uncertainty_mm}` : ''}{l.width_mm ? ` · ${l.width_mm} mm wide` : ''}{l.channel ? ` · channel ${l.channel}` : ''}{l.spot_um ? ` · spot ${l.spot_um} µm` : ''}
+            {geo?.available && !(l.on_axis) ? ' · not drawn: measured from another reference' : ''}
             {l.open_link ? <> · <Link to={l.open_link}>open linked evidence</Link></> : ' · no evidence linked'}
           </Text>
         ))}
         <Group align="end" gap="xs" wrap="wrap">
-          <Select label="Kind" size="xs" w={140} value={kind} onChange={(v) => setKind((v as LocationKind) ?? 'viewing_window')} data={Object.entries(KIND).map(([value, l]) => ({ value, label: l }))} />
+          <NativeSelect label="Kind" size="xs" w={190} data-testid="loc-kind" value={kind} onChange={(e) => setKind(e.currentTarget.value as LocationKind)} data={Object.entries(KIND).map(([value, l]) => ({ value, label: l }))} />
           <TextInput label="Label" size="xs" data-testid="loc-label" value={label} onChange={(e) => setLabel(e.currentTarget.value)} />
-          <TextInput label="Measured from" size="xs" data-testid="loc-ref" value={ref} onChange={(e) => setRef(e.currentTarget.value)} />
+          {geo?.available && <Checkbox size="xs" mb={6} data-testid="loc-on-axis" checked={onAxis} onChange={(e) => setOnAxis(e.currentTarget.checked)} label={`Measured from the ${geo.axis_reference}`} />}
+          {!useAxis && <TextInput label="Measured from" size="xs" data-testid="loc-ref" value={ref} onChange={(e) => setRef(e.currentTarget.value)} />}
           <NumberInput label="Position (mm)" size="xs" w={110} data-testid="loc-x" value={x} onChange={setX} />
           {kind === 'viewing_window' && <NumberInput label="Width (mm)" size="xs" w={100} value={w} onChange={setW} min={0} />}
           {kind === 'sensor' && <TextInput label="Channel id" size="xs" w={140} value={chan} onChange={(e) => setChan(e.currentTarget.value)} />}
-          <Select label="Link evidence" size="xs" w={190} clearable value={ev} onChange={setEv} data={evidence.map((e) => ({ value: e.id, label: e.original_filename ?? e.file }))} />
-          <Button size="xs" data-testid="loc-save" disabled={!label || !ref || x === ''} onClick={() => void save()}>Save location</Button>
+          <NativeSelect label="Link evidence" size="xs" w={190} data-testid="loc-evidence" value={ev} onChange={(e) => setEv(e.currentTarget.value)}
+            data={[{ value: '', label: 'None' }, ...evidence.map((e) => ({ value: e.id, label: e.original_filename ?? e.file }))]} />
+          <Button size="xs" data-testid="loc-save" disabled={!label || (!useAxis && !ref) || x === ''} onClick={() => void save()}>Save location</Button>
         </Group>
       </Stack>
     </Card>

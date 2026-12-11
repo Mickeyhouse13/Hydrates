@@ -1,6 +1,6 @@
-/** Reactor Map — 2-D axisymmetric heat conduction + local hydrate kinetics in a sand-packed
- * reactor (geometry of Yin et al. 2018). SIMULATED, coarse, qualitative: shows why hydrate
- * saturation becomes heterogeneous (high at the cooled wall, low at the centre). */
+/** Reactor Map. Opens on the stage of the current run: the stage revision that run used, its measured parts on one axis, and the
+ * run's field of view, Raman spots and probes with clickable evidence. Below it, a separate reference model: 2-D axisymmetric heat
+ * conduction + local hydrate kinetics in a sand-packed reactor (geometry of Yin et al. 2018). SIMULATED, coarse, qualitative. */
 import { useEffect, useMemo, useState } from 'react';
 import { Stack, Title, Text, Card, Group, Badge, NumberInput, SegmentedControl, Slider, Alert, Grid, Loader, Button } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
@@ -52,12 +52,12 @@ export function ReactorMap({ runKey = null }: { runKey?: string | null }) {
 
   return (
     <Stack gap="md">
-      <Group justify="space-between">
-        <Title order={2}>Reactor Map</Title>
+      <Title order={2}>Reactor Map</Title>
+      <RunStageMap runKey={runKey} />
+      <Group justify="space-between" data-testid="reactor-reference-model">
+        <Title order={4}>Reference model: simulated sand reactor (separate from the run record above)</Title>
         <Badge color="orange" variant="light">SIMULATED · coarse 2-D model</Badge>
       </Group>
-      <RunStageMap runKey={runKey} />
-      <Title order={4}>Simulated sand-reactor model (separate from the run record above)</Title>
       <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="Qualitative only">
         18 × 32 axisymmetric grid of the 102 mm × 120 mm Yin et al. (2018) sand reactor during Step F1 (cooling from 288 K to 274.5 K).
         Uniform pressure, wall-cooled boundaries, local kinetics. It will not reproduce the paper's TOUGH+Hydrate fields exactly; it shows the

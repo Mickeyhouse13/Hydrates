@@ -67,3 +67,50 @@ async def test_bad_locations_are_refused_and_nothing_saved(client, bus, patch):
     r = await client.post(loc(rid), json=body)
     assert r.status_code in (400, 404, 422), r.text
     assert (await client.get(f"/api/portal/runs/{rid}/reactor-map")).json()["locations"] == []
+
+
+# -- the run's actual stage revision, measured on one axis ---------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_map_opens_on_the_runs_revision_measured_from_its_own_files_on_one_axis(client, bus):
+    rid, rev = await stage_run(client)
+    m = (await client.get(f"/api/portal/runs/{rid}/reactor-map")).json()
+    g = m["geometry"]
+    assert g["available"] and g["source"].startswith("stored with the run") and m["stage_revision"]["id"] == rev["id"]
+    assert "files" not in m["stage_revision"] and m["run_serial"].startswith("MH100-")
+    f = {x["id"]: x for x in g["features"]}
+    cooled, cap, probe = f["cooled_length"], f["capillary"], f["block_probe"]
+    assert cooled["from_mm"] == 0 and cooled["length_mm"] > 0                      # axis zero is the upstream edge of the cooled block
+    assert cap["from_mm"] < 0 < cooled["to_mm"] < cap["to_mm"]                     # the capillary runs through the cooled length
+    assert f["inlet_fitting"]["to_mm"] <= cap["from_mm"] + 15 and f["outlet_fitting"]["from_mm"] >= cooled["to_mm"]   # flow inlet -> outlet
+    assert cooled["from_mm"] < probe["at_mm"] < cooled["to_mm"]                   # the block probe sits inside the cooled length
+    files = {e["path"]: e["sha256"] for e in rev["files"]}
+    assert all(x["file_sha256"] == files[x["file"]] for x in g["features"])        # each feature names the exact file it came from
+    on = (await client.post(loc(rid), json={"request_id": "fov", "kind": "viewing_window", "label": "10x field of view", "on_stage_axis": True,
+                                            "x_mm": 18, "width_mm": 2.2})).json()["location"]
+    off = (await client.post(loc(rid), json={"request_id": "o", "kind": "raman_spot", "label": "spot", "reference": "tape mark", "x_mm": 3})).json()["location"]
+    assert on["on_axis"] is True and on["reference"] == m["axis_reference"] and off["on_axis"] is False
+    assert "listed but not drawn" in (await client.get(f"/api/portal/runs/{rid}/reactor-map")).json()["coordinates"]
+
+
+@pytest.mark.asyncio
+async def test_a_run_without_stored_geometry_never_gets_another_revisions(client, bus, monkeypatch):
+    from mh100_app import reactor_map_api as rm
+    from mh100_app import stage_api
+    now = stage_api.current_revision()
+    old = {k: v for k, v in now.items() if k != "geometry"}
+    assert rm.run_geometry(old)["source"].startswith("measured now")             # same files: measured from them now
+    g = rm.run_geometry({**old, "id": "revb-000000000000"})
+    assert g["available"] is False and "revb-000000000000" in g["reason"] and g["features"] == []
+    assert rm.run_geometry(None)["available"] is False
+
+
+def test_stl_reader_handles_binary_and_ascii(tmp_path):
+    import struct
+    from mh100_app.stage_geometry import stl_bbox
+    a = tmp_path / "a.stl"
+    a.write_text("solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 5 1 0\nvertex 0 2 3\nendloop\nendfacet\nendsolid t\n")
+    assert stl_bbox(a) == ([0, 0, 0], [5, 2, 3])
+    b = tmp_path / "b.stl"
+    b.write_bytes(b"\0" * 80 + struct.pack("<I", 1) + struct.pack("<12fH", 0, 0, 1, -1, 0, 0, 4, 0, 0, 0, 7, 2, 0))
+    assert stl_bbox(b) == ([-1, 0, 0], [4, 7, 2])

@@ -89,7 +89,7 @@ describe('HydrateGrowth', () => {
 
 describe('ReactorMap', () => {
   it('re-runs the simulation only when asked, with the inputs that were set', async () => {
-    renderWithMantine(<ReactorMap />);
+    renderWithMantine(<MemoryRouter><ReactorMap /></MemoryRouter>);
     const range = () => screen.getByText(/Final hydrate saturation range/).textContent;
     await waitFor(() => expect(screen.getByText(/Final hydrate saturation range/)).toBeInTheDocument(), { timeout: 20000 });
     const first = range();

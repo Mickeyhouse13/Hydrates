@@ -66,8 +66,11 @@ def current_revision() -> dict:
         digest = hashlib.sha256((_STAGE / p).read_bytes()).hexdigest()
         entries.append({"path": p, "sha256": digest, "bytes": (_STAGE / p).stat().st_size})
         top.update(p.encode() + b"\0" + digest.encode() + b"\n")
+    from .stage_geometry import measure
     rev = {"id": "revb-" + top.hexdigest()[:12], "label": "Rev B (KIMBLE stack)", "status": "PLANNING_ONLY",
-           "manifest_sha256": top.hexdigest(), "n_files": len(entries), "files": entries}
+           "manifest_sha256": top.hexdigest(), "n_files": len(entries), "files": entries,
+           # measured from these same files, so a run that stores the revision keeps the geometry it was drawn with
+           "geometry": measure(_STAGE, {e["path"]: e["sha256"] for e in entries})}
     _REV_CACHE.update(sig=sig, rev=rev)
     return rev
 
