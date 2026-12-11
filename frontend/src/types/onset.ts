@@ -91,3 +91,22 @@ export interface StatsResult {
   cnt_trend: Record<string, { n_bins: number; slope_k: number; intercept: number; r2: number; note: string; sigma_eff_j_m2?: number }>;
   notes: string[];
 }
+
+/** GET /api/kinetics/reviewed-comparison: induction-time statistics from Run Review verdicts only. */
+export interface ReviewedRun {
+  run_id: string; name: string | null; verdict: 'onset_confirmed' | 'no_onset'; reason: string; reviewed_by: string | null; reviewed_utc: string;
+  induction_s: number | null; induction_bracket_s: [number, number] | null; bracket_width_s: number | null; observed_without_onset_s: number | null;
+  hold_subcooling_k: number | null; pressure_bar: number | null; pressure_source: string | null; capillary: string | null; cycle: number | null;
+  study: string | null; study_group: string | null; evidence_links: { kind: string; id?: string; t?: number }[]; t_enter_utc: string | null;
+  induction_note: string | null;
+}
+export interface ReviewedGroup extends StatsGroup {
+  pressure_bin_bar: [number, number] | null; pressure_range_bar: [number, number] | null; factors: Record<string, string> | null;
+  runs: ReviewedRun[]; bracket_width_s: { max: number; median: number } | null;
+  thermal_history: { hold_subcooling_k: [number, number] | null; n_lower_bound: number };
+}
+export interface ReviewedComparisonResult extends Omit<StatsResult, 'groups' | 'excluded' | 'log_rank'> {
+  groups: ReviewedGroup[]; pressure_bin_bar: number | null; outcome: string; study: string | null; source: string; n_reviewed_used: number;
+  log_rank: (LogRankTest & { pressure_bin_bar: [number, number] | null })[];
+  excluded: { run_id: string; reason: string; name?: string | null; study?: string | null; verdict?: string | null }[];
+}

@@ -575,10 +575,27 @@ def _cnt_trend(points: list[dict], gas: str | None) -> dict | None:
     return out
 
 
+GROUP_FACTORS = ("gas", "coating", "capillary", "cycle")
+
+
+def _factor(r: dict, f: str) -> str:
+    if f == "gas":
+        return r.get("gas") or "gas not recorded"
+    if f == "coating":
+        return r["coating"]
+    if f == "capillary":
+        return r.get("capillary") or "capillary not recorded"
+    return f"cycle {r.get('cycle') or 1}"
+
+
 def induction_statistics(rows: list[dict], gas: str | None = "CO2", group_by: str = "coating", subcooling_bin_k: float | None = 1.0,
-                         include: str = "auto") -> dict:
+                         include: str = "auto", pressure_bin_bar: float | None = None) -> dict:
     """Survival statistics of induction times by group. Events are interval-censored onsets [bracket start, onset spectrum];
-    runs without hydrate are right-censored at their last spectrum. A rejected onset is a censored run, not a dropped one."""
+    runs without hydrate are right-censored at their last spectrum. A rejected onset is a censored run, not a dropped one.
+
+    ``group_by`` is ``coating``, ``coating_cycle``, or a comma list of GROUP_FACTORS. Runs are further split by hold subcooling
+    (``subcooling_bin_k``) and, when given, by pressure (``pressure_bin_bar``), so groups compared with each other share the
+    same driving force and pressure."""
     from mh100.calculations import survival as sv
     from mh100.calculations.equilibrium import gas_key
     from .physics import induction_planning_summary
@@ -592,21 +609,29 @@ def induction_statistics(rows: list[dict], gas: str | None = "CO2", group_by: st
                else None)
         (excluded.append({"run_id": r["run_id"], "reason": why}) if why else use.append(r))
     binw = subcooling_bin_k if subcooling_bin_k and subcooling_bin_k > 0 else None
+    pbw = pressure_bin_bar if pressure_bin_bar and pressure_bin_bar > 0 else None
+    factors = [f for f in group_by.split(",") if f in GROUP_FACTORS] if group_by not in ("coating", "coating_cycle") else None
 
     def gkey(r):
-        name = r["coating"]
-        if group_by == "coating_cycle":
-            name += " · " + ("first use" if (r.get("cycle") or 1) <= 1 else "reused")
+        if factors:
+            name = " · ".join(_factor(r, f) for f in factors)
+        else:
+            name = r["coating"]
+            if group_by == "coating_cycle":
+                name += " · " + ("first use" if (r.get("cycle") or 1) <= 1 else "reused")
         dt = r.get("hold_subcooling_k")
         b = (math.floor(dt / binw) * binw if dt is not None else None) if binw else None
-        return name, b
+        p = r.get("pressure_bar")
+        pb = (math.floor(p / pbw) * pbw if p is not None else None) if pbw else None
+        return name, b, pb
 
     groups: dict[tuple, list[dict]] = {}
     for r in use:
         groups.setdefault(gkey(r), []).append(r)
     order = {c: i for i, c in enumerate(KM_ORDER)}
     out_groups, guards, cnt_pts = [], [], {}
-    for (name, b), rs in sorted(groups.items(), key=lambda kv: (kv[0][1] is None, kv[0][1] or 0, order.get(kv[0][0].split(" · ")[0], 9), kv[0][0])):
+    for (name, b, pb), rs in sorted(groups.items(), key=lambda kv: (kv[0][1] is None, kv[0][1] or 0, kv[0][2] is None, kv[0][2] or 0,
+                                                                   order.get(kv[0][0].split(" · ")[0], 9), kv[0][0])):
         ev = [tuple(r["induction_bracket_s"]) for r in rs if r["found"] and r.get("induction_bracket_s")]
         cens = [r["observed_without_onset_s"] for r in rs if not r["found"] and r.get("observed_without_onset_s") is not None]
         times = [(lo + hi) / 2 for lo, hi in ev] + cens
@@ -624,7 +649,13 @@ def induction_statistics(rows: list[dict], gas: str | None = "CO2", group_by: st
                  "j_a_m2_s": ex["lambda"] / a, "j_a_ci": [x / a for x in ex["lambda_ci"]]}
         dts = [r["hold_subcooling_k"] for r in rs if r.get("hold_subcooling_k") is not None]
         plan = induction_planning_summary(ex["mean_s"]) if ex.get("mean_s") else {"available": False}
-        g = {"group": name, "coating": name.split(" · ")[0], "subcooling_bin_k": [b, b + binw] if b is not None else None,
+        ps = [r["pressure_bar"] for r in rs if r.get("pressure_bar") is not None]
+        coatings = {r["coating"] for r in rs}
+        g = {"group": name, "coating": coatings.pop() if len(coatings) == 1 else name.split(" · ")[0],
+             "subcooling_bin_k": [b, b + binw] if b is not None else None,
+             "pressure_bin_bar": [pb, pb + pbw] if pb is not None else None,
+             "pressure_range_bar": [min(ps), max(ps)] if ps else None,
+             "factors": {f: _factor(rs[0], f) for f in factors} if factors else None,
              "n": len(rs), "events": len(ev), "censored": len(cens), "run_ids": [r["run_id"] for r in rs],
              "km": {"steps": [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in st.items()} for st in km["steps"]],
                     "censored_times": km["censored_times"], "median_s": km["median"], "median_ci_s": km["median_ci"],
@@ -644,10 +675,12 @@ def induction_statistics(rows: list[dict], gas: str | None = "CO2", group_by: st
         if ex["lambda"] is not None and dts:
             t_eq = float(np.median([r["t_eq_c"] for r in rs if r.get("t_eq_c") is not None] or [float("nan")])) + 273.15
             cnt_pts.setdefault(name, []).append({"rate": ex["lambda"], "dt": float(np.median(dts)), "t_eq_k": t_eq if math.isfinite(t_eq) else None})
-    # log-rank: groups compared at the same driving force (within one subcooling bin)
+    # log-rank: groups compared at the same driving force and pressure (within one subcooling bin and one pressure bin)
     tests = []
-    for b in sorted({g["subcooling_bin_k"][0] if g["subcooling_bin_k"] else None for g in out_groups}, key=lambda x: (x is None, x or 0)):
-        same = [g for g in out_groups if (g["subcooling_bin_k"][0] if g["subcooling_bin_k"] else None) == b and g["n"] > 0]
+    lo_of = lambda v: v[0] if v else None
+    cells = {(lo_of(g["subcooling_bin_k"]), lo_of(g["pressure_bin_bar"])) for g in out_groups}
+    for b, pb in sorted(cells, key=lambda x: (x[0] is None, x[0] or 0, x[1] is None, x[1] or 0)):
+        same = [g for g in out_groups if (lo_of(g["subcooling_bin_k"]), lo_of(g["pressure_bin_bar"])) == (b, pb) and g["n"] > 0]
         if len(same) < 2:
             continue
 
@@ -664,13 +697,14 @@ def induction_statistics(rows: list[dict], gas: str | None = "CO2", group_by: st
                 for k in range(i + 1, len(same)):
                     pr = sv.log_rank({same[i]["group"]: data(same[i]), same[k]["group"]: data(same[k])})
                     pairs.append({"groups": [same[i]["group"], same[k]["group"]], "chi2": pr["chi2"], "p": pr["p"]})
-        tests.append({"subcooling_bin_k": [b, b + binw] if b is not None else None, **overall, "pairwise": pairs})
+        tests.append({"subcooling_bin_k": [b, b + binw] if b is not None else None,
+                      "pressure_bin_bar": [pb, pb + pbw] if pb is not None else None, **overall, "pairwise": pairs})
     gases = {gas_key(r.get("gas")) for r in use}
     if len(gases) > 1:
         guards.append("runs with different gases are mixed; choose one gas")
     if binw is None and len({g["subcooling_range_k"] and round(g["subcooling_range_k"][0]) for g in out_groups}) > 1:
         guards.append("no subcooling binning: groups held at different subcooling are compared directly")
-    return {"gas": want, "group_by": group_by, "subcooling_bin_k": binw, "include": include, "method": METHOD,
+    return {"gas": want, "group_by": group_by, "subcooling_bin_k": binw, "pressure_bin_bar": pbw, "include": include, "method": METHOD,
             "groups": out_groups, "log_rank": tests, "guards": guards, "excluded": excluded,
             "cnt_trend": {n: t for n, pts in cnt_pts.items() if (t := _cnt_trend(pts, want))},
             "notes": ["Onsets are interval-censored between the last spectrum without hydrate and the first with it; the Kaplan-Meier "

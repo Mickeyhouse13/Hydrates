@@ -17,7 +17,7 @@ const ci = (a: (number | null)[] | undefined, f: (v: number) => string) =>
 const label = (g: StatsGroup) => g.group + (g.subcooling_bin_k ? ` · ΔT ${g.subcooling_bin_k[0]}–${g.subcooling_bin_k[1]} K` : '');
 
 /** Kaplan-Meier step curves: one line per group, a light band for the 95 % interval, + ticks for censored runs. */
-function KmPlot({ groups }: { groups: StatsGroup[] }) {
+export function KmPlot({ groups }: { groups: StatsGroup[] }) {
   const all = groups.flatMap((g) => [...g.km.steps.map((s) => s.t), ...g.km.censored_times]);
   if (all.length === 0) return null;
   const xmax = Math.max(...all) / 60 * 1.05 || 1;

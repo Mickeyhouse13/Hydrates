@@ -3,12 +3,13 @@ import { screen, waitFor } from '@testing-library/react';
 import { FormationKinetics } from '../pages/FormationKinetics';
 import { ReactorMap } from '../pages/ReactorMap';
 import { renderWithMantine } from './helpers';
+import { MemoryRouter } from 'react-router-dom';
 
 describe('FormationKinetics', () => {
   it('renders charts, labels output as simulated and states the model limits', () => {
-    renderWithMantine(<FormationKinetics />);
+    renderWithMantine(<MemoryRouter><FormationKinetics /></MemoryRouter>);
     expect(screen.getByText('Formation Kinetics')).toBeInTheDocument();
-    expect(screen.getByText(/SIMULATED/)).toBeInTheDocument();
+    expect(screen.getByTestId('reference-models')).toHaveTextContent(/Reference Models.*SIMULATED/);
     expect(screen.getByText(/not a prediction for MH-100/i)).toBeInTheDocument();
     expect(screen.getAllByRole('img').length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText(/CH4 mass-balance check/)).toBeInTheDocument();
