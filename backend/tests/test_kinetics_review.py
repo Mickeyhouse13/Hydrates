@@ -22,7 +22,7 @@ def cold(exp, ctx):
 
 
 async def _runs(client, watch, monkeypatch):
-    monkeypatch.setattr(on, "_pressure", lambda exp, ctx: {"bar_abs": 26.5, "source": "measured upstream pressure", "n": 10})
+    monkeypatch.setattr(on, "_pressure", lambda exp, ctx: {"bar_abs": 26.5, "source": "measured upstream pressure", "n": 10, "verified": True})
     monkeypatch.setattr(rp, "_temperature_series", cold)
     await save_source(client, SIM)
     await client.post("/api/capillaries", json={"id": "SBA15-01", "coating": "SBA-15"})
@@ -95,7 +95,7 @@ async def test_pressure_bins_keep_unmatched_runs_apart(client, watch, monkeypatc
     for rid in (a, b):
         await _verdict(client, rid, "onset_confirmed")
     pressures = {}
-    monkeypatch.setattr(on, "_pressure", lambda exp, ctx: {"bar_abs": pressures.get((ctx or {}).get("run_id"), 26.5), "source": "m", "n": 1})
+    monkeypatch.setattr(on, "_pressure", lambda exp, ctx: {"bar_abs": pressures.get((ctx or {}).get("run_id"), 26.5), "source": "m", "n": 1, "verified": True})
     pressures[b] = 31.0
     out = (await client.get("/api/kinetics/reviewed-comparison", params={"group_by": "gas"})).json()
     assert sorted(tuple(g["pressure_bin_bar"]) for g in out["groups"]) == [(26.0, 28.0), (30.0, 32.0)]

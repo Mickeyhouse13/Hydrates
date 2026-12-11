@@ -96,22 +96,41 @@ describe('Hydrate onset', () => {
     expect(seen.at(-1)).toBe('raman/s5.csv');
   });
 
-  it('says censored when there is no onset, and reports the review the operator makes', async () => {
+  it('says censored when there is no onset, and a rejected or undecidable run is inconclusive, never censored', async () => {
     const censored = result({ auto: { method: 'raman-onset-v1', found: false }, tracks: [{ ...track, onset: undefined }],
-      final: { source: 'automatic', found: false, censored: true, censored_at_utc: new Date(T0 * 1000).toISOString(), observed_without_onset_s: 3600 } });
-    const rejected = result({ review: { action: 'reject', utc: '2026-12-09T10:00:00Z', actor: 'erfan', note: 'ice' },
-      reviews: [{ action: 'reject', utc: '2026-12-09T10:00:00Z', actor: 'erfan', note: 'ice' }],
-      final: { source: 'operator', action: 'reject', by: 'erfan', found: false, censored: true, observed_without_onset_s: 3600 } });
-    const calls = stub({ '/review': rejected, '/api/onset/runs/r1': censored });
+      final: { source: 'automatic', found: false, censored: true, outcome: 'censored', censored_at_utc: new Date(T0 * 1000).toISOString(), observed_without_onset_s: 3600 } });
+    const inconclusive = result({ auto: { method: 'raman-onset-v1', found: false }, tracks: [{ ...track, onset: undefined }],
+      review: { action: 'inconclusive', utc: '2026-12-09T10:00:00Z', actor: 'erfan', note: 'frost on the window' },
+      reviews: [{ action: 'inconclusive', utc: '2026-12-09T10:00:00Z', actor: 'erfan', note: 'frost on the window' }],
+      final: { source: 'operator', action: 'inconclusive', by: 'erfan', found: false, censored: false, outcome: 'inconclusive',
+        inconclusive_reason: 'the reviewer marked the evidence inconclusive' } });
+    const calls = stub({ '/review': inconclusive, '/api/onset/runs/r1': censored });
     at('/raman-microscope?run=r1', <OnsetCard />);
-    await waitFor(() => expect(screen.getByTestId('onset-status')).toHaveTextContent('No hydrate detected · censored'));
+    await waitFor(() => expect(screen.getByTestId('onset-status')).toHaveTextContent('No hydrate detected · censored (not reviewed)'));
     expect(screen.getByTestId('onset-induction')).toHaveTextContent('> 1:00:00');
     expect(screen.getByTestId('onset-confirm')).toBeDisabled();
-    fireEvent.change(screen.getByTestId('onset-note'), { target: { value: 'ice' } });
-    fireEvent.click(screen.getByTestId('onset-reject'));
-    await waitFor(() => expect(screen.getByTestId('onset-status')).toHaveTextContent('Rejected by erfan'));
-    expect(calls.find((c) => c.url.includes('/review'))?.body).toEqual({ action: 'reject', note: 'ice' });
-    expect(screen.getByTestId('onset-history')).toHaveTextContent('erfan: reject (“ice”)');
+    expect(screen.getByTestId('onset-reject')).toBeDisabled();                        // nothing to reject
+    expect(screen.getByTestId('onset-inconclusive')).toBeDisabled();                  // needs a reason
+    expect(screen.getByTestId('onset-no-onset')).toBeDisabled();                      // needs the last usable observation
+    fireEvent.change(screen.getByTestId('onset-note'), { target: { value: 'frost on the window' } });
+    fireEvent.click(screen.getByTestId('onset-inconclusive'));
+    await waitFor(() => expect(screen.getByTestId('onset-status')).toHaveTextContent('Inconclusive (erfan)'));
+    expect(calls.find((c) => c.url.includes('/review'))?.body).toEqual({ action: 'inconclusive', note: 'frost on the window' });
+    expect(screen.getByTestId('onset-time')).toHaveTextContent('inconclusive');
+    expect(screen.getByTestId('onset-history')).toHaveTextContent('erfan: inconclusive (“frost on the window”)');
+  });
+
+  it('labels pressure-derived values as a planning estimate when reactor pressure is not verified', async () => {
+    const planning = result({ conditions: { ...result({}).conditions, measured: false,
+        planning_only_reasons: ['pressure is not verified absolute reactor pressure: no reactor pressure was recorded with this run'] },
+      final: { ...result({}).final, induction_s: undefined, subcooling_k: undefined,
+        planning_estimate: { induction_s: 600, subcooling_k: 3.1, pressure_bar: 26.5, pressure_source: 'declared', why_not_measured: ['x'] } } });
+    stub({ '/api/onset/runs/r1': planning });
+    at('/raman-microscope?run=r1', <OnsetCard />);
+    await waitFor(() => expect(screen.getByTestId('onset-planning-only')).toHaveTextContent('no reactor pressure was recorded'));
+    expect(screen.getByTestId('onset-subcooling')).toHaveTextContent('PLANNING ESTIMATE');
+    expect(screen.getByTestId('onset-subcooling')).toHaveTextContent('≈ 3.10 K');
+    expect(screen.getByTestId('onset-induction')).toHaveTextContent('PLANNING ESTIMATE');
   });
 
   it('lists LabSpec settings changes and marks them on the plot, with a threshold per settings segment', async () => {

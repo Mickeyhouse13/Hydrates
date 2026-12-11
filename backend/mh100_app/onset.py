@@ -21,8 +21,15 @@ first spectra of the track (flagged). Onset: the first spectrum whose indicator 
 next PERSIST spectra of that indicator in the track. The true onset lies between the last spectrum without the signature and
 that one: the "bracket", reported as is (interval-censored), which is what induction-time statistics need.
 
-A run with no onset is CENSORED at its last spectrum. Operator reviews (confirm / reject / set) are kept with who and when and
-are never overwritten by a recomputation."""
+Without a review, a run with no automatic onset is CENSORED at its last spectrum (automatic, unreviewed). Operator reviews
+(confirm / set / reject / no_onset / inconclusive) are kept with who and when and are never overwritten by a recomputation.
+Rejecting a candidate is not a verified no-onset interval: a rejected run is INCONCLUSIVE unless the review also names the last
+usable observation, through which no onset was seen; only then is it censored, there.
+
+Measured vs planning: equilibrium, the induction clock and subcooling are MEASURED only with verified absolute reactor pressure
+(a recorded pressure on an absolute basis) and a defined temperature basis. A pressure declared in the run's template still
+gives an estimate, kept apart under ``planning_estimate`` and never used for measured subcooling, induction statistics or
+pressure-conditioned comparisons. An optical or Raman onset can be reviewed with those channels missing."""
 from __future__ import annotations
 
 import json
@@ -265,31 +272,42 @@ def analyse_track(rows: list[dict], t_enter: float | None) -> dict:
 # -- conditions: stability zone, subcooling, confinement ---------------------------------------------------------------
 
 def _pressure(exp, ctx) -> dict:
-    """The run's pressure [bar abs] for the equilibrium: measured upstream pressure (median over the run), else the pressure
-    the run declared in its template."""
+    """The run's pressure [bar abs] for the equilibrium. ``verified`` only for recorded reactor pressure on a declared absolute
+    basis (median over the run); otherwise the pressure the run declared in its template, for planning only. ISCO pump pressure
+    is its own channel and is never used here."""
+    from .source_config import equilibrium_gate
     t = pa._telemetry(exp, ctx)
+    gate = equilibrium_gate(t.get("pressure_basis") or "unknown")
     vals: list[float] = []
-    if t.get("available"):
+    if t.get("available") and gate["usable"]:
         lab = t.get("source_mode") == "LAB_CONTROLLER"
         for s in t["samples"]:
-            v = ((s.get("channels") or {}).get("p_up_bar") or {}).get("value") if lab else (
-                s.get("upstream_pressure_bar") if t.get("pressure_basis") == "absolute" else None)
+            v = ((s.get("channels") or {}).get("p_up_bar") or {}).get("value") if lab else s.get("upstream_pressure_bar")
             if isinstance(v, (int, float)) and math.isfinite(v) and v > 0:
                 vals.append(float(v))
     if vals:
-        return {"bar_abs": statistics.median(vals), "source": "measured upstream pressure (median over the run)", "n": len(vals)}
+        return {"bar_abs": statistics.median(vals), "source": "measured reactor pressure, upstream, absolute (median over the run)",
+                "n": len(vals), "verified": True, "basis": "measured", "reason": None}
+    why = ("no reactor pressure was recorded with this run" if gate["usable"] or not t.get("available")
+           else gate["reason"].rstrip("."))
     p = ((ctx or {}).get("template_snapshot") or {}).get("params", {}).get("pressure_bar")
     if isinstance(p, (int, float)) and p > 0:
-        return {"bar_abs": float(p), "source": "declared in the run's template (not measured)", "n": 0}
-    return {"bar_abs": None, "source": "no measured or declared pressure", "n": 0}
+        return {"bar_abs": float(p), "source": "declared in the run's template (not measured): planning estimate only", "n": 0,
+                "verified": False, "basis": "declared", "reason": why}
+    return {"bar_abs": None, "source": "no measured or declared pressure", "n": 0, "verified": False, "basis": None, "reason": why}
 
 
-def _conditions(exp, ctx, temps: list[tuple[float, float]]) -> dict:
+def _conditions(exp, ctx, temps: list[tuple[float, float]], temperature_label: str | None = None) -> dict:
     from .physics import equilibrium_key, t_eq_c
     from .front_conditions import run_gas
     gas = run_gas(exp, ctx)
     p = _pressure(exp, ctx)
-    out = {"gas": equilibrium_key(gas), "gas_recorded": gas or None, "pressure": p, "t_eq_c": None, "t_enter": None, "reasons": []}
+    basis = bool(temps) and bool(temperature_label)
+    measured_why = [r for r, bad in ((f"pressure is not verified absolute reactor pressure: {p.get('reason') or 'not recorded'}", not p.get("verified")),
+                                     ("the run has no defined temperature basis", not basis)) if bad]
+    out = {"gas": equilibrium_key(gas), "gas_recorded": gas or None, "pressure": p, "t_eq_c": None, "t_enter": None, "reasons": [],
+           "temperature_basis": temperature_label if basis else None,
+           "measured": not measured_why, "planning_only_reasons": measured_why}
     if equilibrium_key(gas) is None:
         out["reasons"].append(f"no hydrate equilibrium curve for {gas}")
         return out
@@ -345,7 +363,7 @@ def run_onset(key: str) -> dict | None:
         return None
     tr = rp.run_tracking(key, include_series=True)
     temps = tr.get("temperature_series") or []
-    cond = _conditions(exp, ctx, temps)
+    cond = _conditions(exp, ctx, temps, (tr.get("temperature") or {}).get("label"))
     t_enter = cond.get("t_enter")
     groups: dict[str, tuple[str, list[dict]]] = {}
     for r in tr["rows"]:
@@ -391,7 +409,7 @@ def run_onset(key: str) -> dict | None:
     reviews = _reviews(exp)
     review = reviews[-1] if reviews and reviews[-1].get("action") != "clear" else None
     final = _final(auto, review, tr["rows"])
-    _timing(final, cond, temps, last_t, confinement)
+    _timing(final, cond, temps, final.pop("_censor_t", last_t), confinement)
     return {"run_id": (ctx or {}).get("run_id"), "experiment_id": exp.id, "name": (ctx or {}).get("name") or exp.title,
             "capillary": {**{k: cap.get(k) for k in ("registry_id", "label", "coating", "coating_name", "pore_size_nm", "cycle",
                                                      "inner_diameter_um", "length_mm")},
@@ -406,35 +424,62 @@ def run_onset(key: str) -> dict | None:
 
 
 def _final(auto: dict, review: dict | None, rows: list[dict]) -> dict:
-    """The onset the run is reported with: the operator's review when there is one, else the automatic result."""
+    """The onset the run is reported with: the operator's review when there is one, else the automatic result. ``outcome`` is
+    onset, censored or inconclusive; a censored result carries the time it is censored at in ``_censor_t`` (popped by the caller)."""
     if review is None:
         if auto["found"]:
-            return {"source": "automatic", "found": True, "t": auto["t"], "bracket_from_t": auto["bracket_from_t"],
-                    "evidence_id": auto["evidence_id"], "confidence": auto["confidence"]}
-        return {"source": "automatic", "found": False}
-    base = {"source": "operator", "action": review["action"], "by": review.get("actor"), "at": review.get("utc"), "note": review.get("note")}
-    if review["action"] == "reject":
-        return {**base, "found": False}
+            return {"source": "automatic", "found": True, "outcome": "onset", "reviewed": False, "t": auto["t"],
+                    "bracket_from_t": auto["bracket_from_t"], "evidence_id": auto["evidence_id"], "confidence": auto["confidence"]}
+        return {"source": "automatic", "found": False, "outcome": "censored", "reviewed": False,
+                "censor_basis": "last spectrum of the run (automatic, not reviewed)"}
+    base = {"source": "operator", "action": review["action"], "by": review.get("actor"), "at": review.get("utc"), "note": review.get("note"),
+            "reviewed": True}
+    if review["action"] in ("reject", "no_onset", "inconclusive"):
+        through = review.get("last_usable_t")
+        if review["action"] != "inconclusive" and through is not None:
+            return {**base, "found": False, "outcome": "censored", "_censor_t": through,
+                    "last_usable_evidence_id": review.get("last_usable_evidence_id"),
+                    "censor_basis": "no onset through the last usable observation the reviewer named"}
+        why = ("the candidate was rejected, but no verified no-onset interval was given (name the last usable observation to censor the run)"
+               if review["action"] == "reject" else "the reviewer marked the evidence inconclusive")
+        return {**base, "found": False, "outcome": "inconclusive", "inconclusive_reason": why}
     if review["action"] == "confirm":
         stale = not auto["found"] or auto.get("evidence_id") != review.get("evidence_id")
-        return {**base, "found": True, "t": review.get("t"), "bracket_from_t": review.get("bracket_from_t"),
+        return {**base, "found": True, "outcome": "onset", "t": review.get("t"), "bracket_from_t": review.get("bracket_from_t"),
                 "evidence_id": review.get("evidence_id"), "confidence": "confirmed",
                 **({"stale": "the automatic result has changed since this was confirmed"} if stale else {})}
     # set: the operator names the first spectrum showing hydrate; the bracket starts at the run's spectrum just before it
     times = sorted((r["acquired_unix_s"], r["evidence_id"]) for r in rows if r.get("acquired_unix_s") is not None)
     t = review.get("t")
     prev = max((tt for tt, _ in times if tt < t), default=None) if t is not None else None
-    return {**base, "found": True, "t": t, "bracket_from_t": prev, "evidence_id": review.get("evidence_id"), "confidence": "operator set"}
+    return {**base, "found": True, "outcome": "onset", "t": t, "bracket_from_t": prev, "evidence_id": review.get("evidence_id"),
+            "confidence": "operator set"}
+
+
+DERIVED = ("hold_subcooling_k", "induction_s", "induction_bracket_s", "induction_note", "subcooling_k", "subcooling_vs_pore_k",
+           "observed_without_onset_s")
 
 
 def _timing(final: dict, cond: dict, temps, last_t: float | None, confinement: dict | None) -> None:
-    """Induction time (from entering the stability zone) and subcooling at onset, added to the final result in place."""
+    """Induction time (from entering the stability zone) and subcooling at onset, added to the final result in place. Measured
+    only on verified absolute reactor pressure and a defined temperature basis; otherwise moved to ``planning_estimate``."""
+    _timing_raw(final, cond, temps, last_t, confinement)
+    if cond.get("measured", True):
+        return
+    est = {k: final.pop(k) for k in DERIVED if k in final}
+    if est:
+        final["planning_estimate"] = {**est, "pressure_bar": cond["pressure"]["bar_abs"], "pressure_source": cond["pressure"]["source"],
+                                      "why_not_measured": cond.get("planning_only_reasons") or []}
+
+
+def _timing_raw(final: dict, cond: dict, temps, last_t: float | None, confinement: dict | None) -> None:
     t_enter, teq = cond.get("t_enter"), cond.get("t_eq_c")
+    final.setdefault("outcome", "onset" if final.get("found") else "censored")
     final["utc"] = _iso(final.get("t"))
     final["bracket_from_utc"] = _iso(final.get("bracket_from_t"))
     if t_enter is not None and teq is not None:
         end = final.get("t") if final.get("found") else last_t
-        held = [teq - v for t, v in temps if t >= t_enter and (end is None or t <= end)]
+        held = [] if final["outcome"] == "inconclusive" else [teq - v for t, v in temps if t >= t_enter and (end is None or t <= end)]
         if held:
             final["hold_subcooling_k"] = _r(float(np.median(held)), 2)
     if final.get("found"):
@@ -452,6 +497,8 @@ def _timing(final: dict, cond: dict, temps, last_t: float | None, confinement: d
             final["subcooling_k"] = _r(teq - temp, 2)
             if confinement:
                 final["subcooling_vs_pore_k"] = _r(teq - confinement["shift_k"] - temp, 2)
+        final["censored"] = False
+    elif final["outcome"] == "inconclusive":
         final["censored"] = False
     else:
         final["censored"] = True
@@ -475,8 +522,8 @@ async def review_onset(key: str, body: dict = Body(...)):
     if exp is None:
         return pa._not_found(key)
     action = body.get("action")
-    if action not in ("confirm", "reject", "set", "clear"):
-        return pa._err("invalid_review", "action must be confirm, reject, set or clear.", 422)
+    if action not in ("confirm", "reject", "set", "no_onset", "inconclusive", "clear"):
+        return pa._err("invalid_review", "action must be confirm, reject, set, no_onset, inconclusive or clear.", 422)
     rec = {"action": action, "utc": datetime.now(timezone.utc).isoformat(), "actor": current_actor(),
            "note": (str(body.get("note") or "").strip()[:1000]) or None, "method": METHOD}
     if action == "confirm":
@@ -493,6 +540,19 @@ async def review_onset(key: str, body: dict = Body(...)):
         if ms is None:
             return pa._err("no_time", "That spectrum has no acquisition time.", 422)
         rec.update({"evidence_id": ev["id"], "t": ms / 1000})
+    if action in ("reject", "no_onset"):
+        through = body.get("last_usable_evidence_id")
+        if through:
+            ev = next((e for e in pa._evidence(exp.id) if e["id"] == through), None)
+            ms = pa._parse_ms(ev.get("acquired_utc")) if ev else None
+            if ev is None or ms is None:
+                return pa._err("evidence_not_found", "Name a spectrum or frame of this run, with an acquisition time, as the last usable observation.", 422)
+            rec.update({"last_usable_evidence_id": ev["id"], "last_usable_t": ms / 1000})
+        elif action == "no_onset":
+            return pa._err("last_usable_required", "A verified no-onset interval needs the last usable observation (frost, a gap or unusable "
+                           "spectra may end it before the last spectrum). Without one, mark the run inconclusive.", 422)
+    if action in ("no_onset", "inconclusive") and not rec["note"]:
+        return pa._err("reason_required", "Give the reason for this review.", 422)
     reviews = _reviews(exp)
     reviews.append(rec)
     p = _review_path(exp)
@@ -514,6 +574,9 @@ def _compare_rows() -> list[dict]:
                      "capillary": o["capillary"].get("registry_id") or o["capillary"].get("label"), "cycle": o["capillary"].get("cycle"),
                      "gas": o["conditions"]["gas"], "pressure_bar": _r(o["conditions"]["pressure"]["bar_abs"], 2),
                      "pressure_source": o["conditions"]["pressure"]["source"], "t_eq_c": _r(o["conditions"]["t_eq_c"], 2),
+                     "pressure_verified": bool(o["conditions"]["pressure"].get("verified")), "measured": o["conditions"].get("measured", False),
+                     "planning_only_reasons": o["conditions"].get("planning_only_reasons") or [], "outcome": f.get("outcome"),
+                     "inconclusive_reason": f.get("inconclusive_reason"), "planning_estimate": f.get("planning_estimate"),
                      "found": f.get("found"), "source": f.get("source"), "confidence": f.get("confidence"), "censored": f.get("censored"),
                      "onset_utc": f.get("utc"), "induction_s": f.get("induction_s"), "induction_bracket_s": f.get("induction_bracket_s"),
                      "observed_without_onset_s": f.get("observed_without_onset_s"), "subcooling_k": f.get("subcooling_k"),
@@ -603,6 +666,10 @@ def induction_statistics(rows: list[dict], gas: str | None = "CO2", group_by: st
     want = gas_key(gas) if gas else None
     for r in rows:
         why = (f"gas is {r.get('gas') or 'not recorded'}, not {want}" if want and gas_key(r.get("gas")) != want
+               else f"review outcome inconclusive: {r.get('inconclusive_reason') or r.get('reason') or 'no verified outcome'}"
+               if r.get("outcome") == "inconclusive"
+               else "measured subcooling unavailable (planning estimate only): " + "; ".join(r.get("planning_only_reasons") or [])
+               if r.get("measured") is False
                else "no operator review" if include == "reviewed" and not r.get("review")
                else "the run never entered the stability zone, or its temperature is unknown"
                if not (r["found"] and r.get("induction_bracket_s")) and r.get("observed_without_onset_s") is None
@@ -710,7 +777,10 @@ def induction_statistics(rows: list[dict], gas: str | None = "CO2", group_by: st
             "notes": ["Onsets are interval-censored between the last spectrum without hydrate and the first with it; the Kaplan-Meier "
                       "curve places each at the middle of its bracket, and median_range_s gives the medians with every onset at the "
                       "start and at the end of its bracket.",
-                      "A run whose onset the operator rejected counts as censored (no hydrate seen), not as dropped.",
+                      "A rejected candidate is not a no-onset observation: the run is censored only at the last usable observation the "
+                      "reviewer named, otherwise it is inconclusive and listed as excluded with that reason.",
+                      "Only runs with verified absolute reactor pressure and a defined temperature basis are used; a pressure declared in "
+                      "the template gives a planning estimate only.",
                       "Rates assume independent runs: reusing a capillary without full dissociation carries a memory effect "
                       "(group by coating and cycle to see it)."]}
 

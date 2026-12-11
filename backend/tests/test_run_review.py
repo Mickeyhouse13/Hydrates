@@ -15,7 +15,7 @@ from .test_studies import PLAN
 
 
 async def _run_with_spectra(client, watch, monkeypatch):
-    monkeypatch.setattr(on, "_pressure", lambda exp, ctx: {"bar_abs": 26.5, "source": "measured upstream pressure", "n": 10})
+    monkeypatch.setattr(on, "_pressure", lambda exp, ctx: {"bar_abs": 26.5, "source": "measured upstream pressure", "n": 10, "verified": True})
     await save_source(client, SIM)
     rid = await co2_run(client, "k1", {"id": "cap-1"})
     await client.post("/api/labspec/config", json={"folder": str(watch), "units_cm1_confirmed": True})

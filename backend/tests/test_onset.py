@@ -199,7 +199,7 @@ async def save_all():
 @pytest.mark.asyncio
 async def test_onset_per_site_review_censoring_and_the_coating_comparison(client, watch, monkeypatch):
     # the simulator's own pressure (~50 bar) is above the CO2 curve, so the measured pressure is stood in for the lab's 26.5 bar
-    monkeypatch.setattr(on, "_pressure", lambda exp, ctx: {"bar_abs": 26.5, "source": "measured upstream pressure (median over the run)", "n": 10})
+    monkeypatch.setattr(on, "_pressure", lambda exp, ctx: {"bar_abs": 26.5, "source": "measured upstream pressure (median over the run)", "n": 10, "verified": True})
     await save_source(client, SIM)
     await client.post("/api/capillaries", json={"id": "SBA15-01", "coating": "SBA-15", "pore_size_nm": 7.8})
     rid = await co2_run(client, "k1", {"registry_id": "SBA15-01"})
@@ -216,15 +216,27 @@ async def test_onset_per_site_review_censoring_and_the_coating_comparison(client
     assert o["capillary"]["coating_label"] == "SBA-15" and o["conditions"]["gas"] == "CO2"
     assert o["conditions"]["pressure"]["source"].startswith("measured") and 5.5 < o["conditions"]["t_eq_c"] < 7.0
     assert o["confinement"]["shift_k"] > 0 and "ESTIMATE" in o["confinement"]["basis"]
-    # reviews: confirm keeps the automatic onset; reject makes the run censored; set names another spectrum; clear goes back
+    # reviews: confirm keeps the automatic onset; reject alone makes the run inconclusive (not censored); reject naming the last
+    # usable observation censors it there; set names another spectrum; clear goes back
     c = (await client.post(f"/api/onset/runs/{rid}/review", json={"action": "confirm", "note": "clear 3150 band"})).json()
     assert c["final"]["source"] == "operator" and c["final"]["confidence"] == "confirmed" and "stale" not in c["final"]
     r = (await client.post(f"/api/onset/runs/{rid}/review", json={"action": "reject"})).json()
-    assert r["final"]["found"] is False and r["final"]["censored"] is True and r["auto"]["found"]
+    assert r["final"]["found"] is False and r["final"]["censored"] is False and r["final"]["outcome"] == "inconclusive" and r["auto"]["found"]
+    assert "observed_without_onset_s" not in r["final"] and "no verified no-onset interval" in r["final"]["inconclusive_reason"]
+    site_a = next(t for t in o["tracks"] if t["label"].endswith("Site A"))["indicators"]["oh_ratio"]["series"]
+    through = site_a[3]                                                          # e.g. frost obscured the view after the 4th spectrum
+    rc = (await client.post(f"/api/onset/runs/{rid}/review", json={"action": "reject", "last_usable_evidence_id": through["evidence_id"],
+                                                                    "note": "frost on the window after this spectrum"})).json()
+    assert rc["final"]["outcome"] == "censored" and rc["final"]["censored"] is True
+    assert rc["final"]["censored_at_utc"] < o["last_spectrum_utc"]                # at the last usable observation, not the last spectrum
+    assert (await client.post(f"/api/onset/runs/{rid}/review", json={"action": "no_onset", "note": "x"})).status_code == 422
+    assert (await client.post(f"/api/onset/runs/{rid}/review", json={"action": "inconclusive"})).status_code == 422   # needs a reason
+    inc = (await client.post(f"/api/onset/runs/{rid}/review", json={"action": "inconclusive", "note": "spectra saturated"})).json()
+    assert inc["final"]["outcome"] == "inconclusive"
     other = next(t for t in o["tracks"] if t["label"].endswith("Site B"))["indicators"]["oh_ratio"]["series"][3]["evidence_id"]
     s = (await client.post(f"/api/onset/runs/{rid}/review", json={"action": "set", "evidence_id": other})).json()
     assert s["final"]["evidence_id"] == other and s["final"]["confidence"] == "operator set" and s["final"]["bracket_from_utc"]
-    assert len(s["reviews"]) == 3 and all("actor" in v and v["utc"] for v in s["reviews"])
+    assert len(s["reviews"]) == 5 and all("actor" in v and v["utc"] for v in s["reviews"])
     back = (await client.post(f"/api/onset/runs/{rid}/review", json={"action": "clear"})).json()
     assert back["final"]["source"] == "automatic"
     assert (await client.post(f"/api/onset/runs/{rid}/review", json={"action": "set", "evidence_id": "nope"})).status_code == 422
@@ -282,11 +294,49 @@ def test_induction_statistics_by_coating_with_censoring_and_rates():
     assert {x["group"] for x in cyc["groups"]} == {"bare glass · first use", "bare glass · reused"}
 
 
-def test_pressure_is_the_measured_upstream_median_else_the_declared_one(monkeypatch):
-    lab = {"available": True, "source_mode": "LAB_CONTROLLER", "samples": [{"channels": {"p_up_bar": {"value": v}}} for v in (26.0, 26.5, 27.0, None)]}
+def test_pressure_is_verified_only_when_recorded_on_an_absolute_basis_else_declared_for_planning(monkeypatch):
+    samples = [{"channels": {"p_up_bar": {"value": v}}} for v in (26.0, 26.5, 27.0, None)]
+    lab = {"available": True, "source_mode": "LAB_CONTROLLER", "pressure_basis": "absolute", "samples": samples}
     monkeypatch.setattr(on.pa, "_telemetry", lambda exp, ctx: lab)
-    assert on._pressure(None, {})["bar_abs"] == 26.5
+    m = on._pressure(None, {})
+    assert m["bar_abs"] == 26.5 and m["verified"] is True and m["basis"] == "measured"
+    # the same readings on an unknown basis (the Lab Controller today: no verified reactor-pressure source) are not verified
+    monkeypatch.setattr(on.pa, "_telemetry", lambda exp, ctx: {**lab, "pressure_basis": "unknown"})
+    tpl = {"template_snapshot": {"params": {"pressure_bar": 30}}}
+    d = on._pressure(None, tpl)
+    assert d["bar_abs"] == 30 and d["verified"] is False and d["basis"] == "declared" and "planning" in d["source"]
+    assert "unknown" in d["reason"]
     monkeypatch.setattr(on.pa, "_telemetry", lambda exp, ctx: {"available": False})
-    d = on._pressure(None, {"template_snapshot": {"params": {"pressure_bar": 30}}})
-    assert d["bar_abs"] == 30 and d["source"].startswith("declared")
+    assert on._pressure(None, tpl)["reason"] == "no reactor pressure was recorded with this run"
     assert on._pressure(None, {})["bar_abs"] is None
+
+
+def test_a_declared_pressure_gives_a_planning_estimate_never_measured_subcooling(monkeypatch):
+    monkeypatch.setattr(on, "_pressure", lambda exp, ctx: {"bar_abs": 26.5, "source": "declared", "n": 0, "verified": False,
+                                                          "basis": "declared", "reason": "no reactor pressure was recorded with this run"})
+    monkeypatch.setattr(on, "equilibrium_key", lambda g: "CO2", raising=False)
+    from mh100_app import front_conditions as fc
+    monkeypatch.setattr(fc, "run_gas", lambda exp, ctx: "CO2")
+    temps = [(1000.0 + 60 * i, 10.0 - i) for i in range(12)]                       # cools through T_eq (~6 °C at 26.5 bar)
+    cond = on._conditions(None, None, temps, "Rail temperature")
+    assert cond["measured"] is False and cond["t_eq_c"] is not None
+    assert any("not verified absolute reactor pressure" in r for r in cond["planning_only_reasons"])
+    final = {"source": "automatic", "found": True, "outcome": "onset", "t": temps[-1][0], "bracket_from_t": temps[-2][0]}
+    on._timing(final, cond, temps, None, None)
+    assert "subcooling_k" not in final and "induction_s" not in final and "hold_subcooling_k" not in final
+    pe = final["planning_estimate"]
+    assert pe["subcooling_k"] is not None and pe["induction_s"] is not None and pe["why_not_measured"]
+    # the same run on verified pressure: measured
+    cond2 = {**cond, "measured": True, "planning_only_reasons": []}
+    f2 = {"source": "automatic", "found": True, "outcome": "onset", "t": temps[-1][0], "bracket_from_t": temps[-2][0]}
+    on._timing(f2, cond2, temps, None, None)
+    assert f2["subcooling_k"] == pe["subcooling_k"] and "planning_estimate" not in f2
+    # and without a temperature basis, nothing is measured either
+    assert on._conditions(None, None, temps, None)["measured"] is False
+    # statistics keep such a run out, with the reason
+    row = {"run_id": "p1", "gas": "CO2", "coating": "bare glass", "found": True, "outcome": "onset", "measured": False,
+           "planning_only_reasons": cond["planning_only_reasons"], "induction_bracket_s": None}
+    st = on.induction_statistics([row], gas="CO2")
+    assert st["excluded"][0]["reason"].startswith("measured subcooling unavailable (planning estimate only)")
+    inc = on.induction_statistics([{**row, "measured": True, "outcome": "inconclusive", "inconclusive_reason": "candidate rejected"}], gas="CO2")
+    assert inc["excluded"][0]["reason"] == "review outcome inconclusive: candidate rejected"

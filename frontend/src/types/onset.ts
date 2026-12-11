@@ -34,9 +34,13 @@ export interface Track {
   };
   onset?: TrackOnset;
 }
-export interface Review { action: 'confirm' | 'reject' | 'set' | 'clear'; utc: string; actor: string | null; note: string | null; evidence_id?: string; t?: number }
+export type ReviewAction = 'confirm' | 'reject' | 'set' | 'no_onset' | 'inconclusive' | 'clear';
+export interface Review { action: ReviewAction; utc: string; actor: string | null; note: string | null; evidence_id?: string; t?: number; last_usable_evidence_id?: string; last_usable_t?: number }
+/** Pressure-derived values computed on a declared (unverified) pressure: for planning only, never measured. */
+export interface PlanningEstimate { hold_subcooling_k?: number | null; induction_s?: number | null; induction_bracket_s?: [number | null, number | null]; subcooling_k?: number | null; observed_without_onset_s?: number | null; pressure_bar: number | null; pressure_source: string; why_not_measured: string[] }
 export interface FinalOnset {
-  source: 'automatic' | 'operator'; found: boolean; censored: boolean; action?: string; by?: string | null; at?: string; note?: string | null;
+  source: 'automatic' | 'operator'; found: boolean; censored: boolean; outcome?: 'onset' | 'censored' | 'inconclusive'; reviewed?: boolean;
+  inconclusive_reason?: string; censor_basis?: string; last_usable_evidence_id?: string; planning_estimate?: PlanningEstimate; action?: string; by?: string | null; at?: string; note?: string | null;
   t?: number | null; utc?: string | null; bracket_from_t?: number | null; bracket_from_utc?: string | null; evidence_id?: string | null;
   confidence?: string; stale?: string; induction_s?: number | null; induction_bracket_s?: [number | null, number | null];
   induction_note?: string; temperature_c?: number | null; subcooling_k?: number | null; subcooling_vs_pore_k?: number | null;
@@ -46,7 +50,8 @@ export interface OnsetResult {
   run_id: string | null; experiment_id: string; name: string;
   capillary: { registry_id?: string | null; label?: string | null; coating?: string | null; coating_name?: string | null; pore_size_nm?: number | null; cycle?: number | null; coating_label: string };
   conditions: {
-    gas: string | null; gas_recorded: string | null; pressure: { bar_abs: number | null; source: string; n: number };
+    gas: string | null; gas_recorded: string | null; pressure: { bar_abs: number | null; source: string; n: number; verified?: boolean; reason?: string | null };
+    measured?: boolean; planning_only_reasons?: string[]; temperature_basis?: string | null;
     t_eq_c: number | null; t_enter: number | null; t_enter_utc: string | null; already_inside_at_start?: boolean; reasons: string[]; temperature_label: string | null;
   };
   confinement: { shift_k: number; shift_range_k: [number, number]; t_eq_pore_c: number; basis: string } | null;

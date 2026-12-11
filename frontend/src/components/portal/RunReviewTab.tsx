@@ -15,6 +15,7 @@ import { useAuth } from '../../hooks/auth';
 import { useSpectrumFile } from '../../hooks/useRunEvidence';
 import { SpectrumView } from '../evidence/SpectrumView';
 import { fmtTs } from './format';
+import { EligibilityCard } from './EligibilityCard';
 import { fmtClock, fmtOffset, moments, nearest, step, typicalGap, valueAt } from './reviewLogic';
 import type { ReviewBundle, ReviewLink, ReviewOutcome, Verdict } from '../../types/runReview';
 
@@ -45,8 +46,14 @@ export function RunReviewTab({ recKey }: { recKey: string }) {
 
   if (error) return <Alert color="red" variant="light" data-testid="review-error">Run Review could not be loaded: {error}</Alert>;
   if (!b) return <Group gap="xs"><Loader size="sm" /><Text size="sm" c="dimmed">Loading the run's evidence…</Text></Group>;
+  const reviewed = b.outcomes.reduce((n, o) => n + (o.history?.length ?? 0), 0);
   if (b.axis.from_t === null || b.axis.to_t === null || at === null) {
-    return <Alert color="yellow" variant="light" data-testid="review-empty">This run has no timed telemetry, spectra, frames or events to review yet.</Alert>;
+    return (
+      <Stack gap="md">
+        <Alert color="yellow" variant="light" data-testid="review-empty">This run has no timed telemetry, spectra, frames or events to review yet.</Alert>
+        <EligibilityCard recKey={recKey} />
+      </Stack>
+    );
   }
   return (
     <Stack gap="md" data-testid="run-review">
@@ -66,6 +73,7 @@ export function RunReviewTab({ recKey }: { recKey: string }) {
         <Grid.Col span={{ base: 12, lg: 6 }}><AtCursor b={b} at={at} recKey={recKey} /></Grid.Col>
         <Grid.Col span={{ base: 12, lg: 6 }}>
           <Stack gap="md">
+            <EligibilityCard recKey={recKey} refresh={reviewed} />
             <Suggestion b={b} onAt={setAt} />
             {b.outcomes.map((o) => <OutcomeCard key={o.name} b={b} o={o} at={at} recKey={recKey} onSaved={setB} />)}
           </Stack>
