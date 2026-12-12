@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, Response
 
 from . import front_analysis as fa
 from . import front_conditions as fc
+from . import analysis_eligibility as ae
 from . import portal_api as pa
 
 router = APIRouter(prefix="/api/portal")
@@ -118,6 +119,7 @@ async def list_analyses(key: str):
 def _compare_rows(basis: str, flow: dict, source: str | None = None) -> list[dict]:
     """One row per saved analysis of every run, newest last. Telemetry and evidence are read once per experiment."""
     cache: dict[str, tuple] = {}
+    elig: dict[str, dict] = {}
     rows = []
     for a in pa._st().list_all_front_analyses():
         eid = a["experiment_id"]
@@ -129,8 +131,15 @@ def _compare_rows(basis: str, flow: dict, source: str | None = None) -> list[dic
         if exp is None:
             continue
         key = ctx["run_id"] if ctx else exp.id
-        rows.append(fc.row(a, _conditions(a, exp, ctx, key, ev, tele), key, pa._evidence_link, basis, flow,
-                           (tele or {}).get("source_mode") or (ctx or {}).get("source_mode") or exp.mode.value, source))
+        row = fc.row(a, _conditions(a, exp, ctx, key, ev, tele), key, pa._evidence_link, basis, flow,
+                     (tele or {}).get("source_mode") or (ctx or {}).get("source_mode") or exp.mode.value, source)
+        if eid not in elig:                                           # the shared rule (analysis_eligibility), once per run
+            el = ae.assess(exp, ctx, key)[0]
+            fr = next(i for i in el["analyses"] if i["analysis"] == "front_propagation_rate")
+            elig[eid] = {"rule_version": el["rule_version"], "front_propagation_rate": {k: fr.get(k) for k in ("status", "codes", "analysis_id")},
+                         "front_reasons": [r["text"] for r in fr["reasons"]], "cohort": el["cohort"]["codes"]}
+        row["eligibility"] = {**elig[eid], "judged_analysis": elig[eid]["front_propagation_rate"]["analysis_id"] == a["id"]}
+        rows.append(row)
     return rows
 
 

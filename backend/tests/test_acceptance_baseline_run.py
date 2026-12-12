@@ -25,15 +25,17 @@ async def test_baseline_run_record_review_eligibility_export(client, watch, monk
     # 2. review its evidence in Run Review
     sp = (await client.get(f"/api/run-review/runs/{rid}")).json()["spectra"]
     verdict = {"outcome": "hydrate onset", "verdict": "onset_confirmed", "reason": "3150 band rises at site A and stays",
-               "links": [{"kind": "spectrum", "id": sp[5]["id"]}], "onset_observation": sp[5]["id"]}
+               "links": [{"kind": "spectrum", "id": sp[5]["id"]}], "onset_observation": sp[5]["id"],
+               "last_negative_observation": sp[4]["id"], "detection": "raman", "confidence": "high", "method": "O-H band ratio"}
     assert (await client.post(f"/api/run-review/runs/{rid}/outcomes", json=verdict)).status_code == 200
     # 3. exactly which analyses it qualifies for
     elig = (await client.get(f"/api/portal/runs/{rid}/eligibility")).json()
     names = {i["analysis"] for i in elig["analyses"]}
-    assert names == {"onset_review", "measured_subcooling", "induction_statistics", "pressure_comparison", "front_propagation_rate", "planning_estimate"}
-    assert set(elig["eligible"]) | set(elig["not_eligible"]) == names and not set(elig["eligible"]) & set(elig["not_eligible"])
-    assert {"onset_review", "measured_subcooling", "pressure_comparison"} <= set(elig["eligible"])
-    assert all(i["reasons"] for i in elig["analyses"] if not i["eligible"])           # every "no" says why
+    assert names == {"detectable_onset", "front_propagation_rate", "measured_subcooling", "induction_statistics", "planning_estimate"}
+    parts = [set(elig["eligible"]), set(elig["not_eligible"]), set(elig["needs_review"])]
+    assert set().union(*parts) == names and sum(map(len, parts)) == len(names)
+    assert {"detectable_onset", "measured_subcooling", "induction_statistics"} <= set(elig["eligible"])
+    assert all(i["reasons"] and all(r["code"] and r["text"] for r in i["reasons"]) for i in elig["analyses"] if not i["eligible"])
     # a figure of the run
     fig = await client.post(f"/api/portal/runs/{rid}/figures", json={"request_id": "acc-1", "spec": {
         "title": "Baseline", "series": [{"run": rid, "field": "rail_temperature_c", "offset_s": 0}]}})
@@ -73,10 +75,10 @@ async def test_missing_pressure_and_unusable_evidence_stay_visible_with_reasons(
     empty = await co2_run(client, "empty", {"id": "cap-e"})
     for key, analysis, phrase in ((rid, "measured_subcooling", "no reactor pressure was recorded"),
                                   (rid, "planning_estimate", "no measured or declared pressure"),
-                                  (empty, "onset_review", "no Raman spectra or microscope frames")):
+                                  (empty, "detectable_onset", "no Raman spectra or microscope frames")):
         e = (await client.get(f"/api/portal/runs/{key}/eligibility")).json()
         item = next(i for i in e["analyses"] if i["analysis"] == analysis)
-        assert not item["eligible"] and any(phrase in r for r in item["reasons"]), (key, analysis, item)
+        assert not item["eligible"] and any(phrase in r["text"] for r in item["reasons"]), (key, analysis, item)
     # still listed in the run list and in the statistics' excluded list
     keys = {r["key"] for r in (await client.get("/api/portal/runs")).json()["runs"]}
     assert {rid, empty} <= keys
@@ -91,7 +93,8 @@ async def test_exported_run_reopens_elsewhere_with_the_same_review_evidence_figu
     rid = await _run_with_spectra(client, watch, monkeypatch)
     sp = (await client.get(f"/api/run-review/runs/{rid}")).json()["spectra"]
     verdict = {"outcome": "hydrate onset", "verdict": "no_onset", "reason": "frost obscured the view after this spectrum",
-               "links": [{"kind": "spectrum", "id": sp[3]["id"]}], "last_usable_observation": sp[3]["id"]}
+               "links": [{"kind": "spectrum", "id": sp[3]["id"]}], "last_usable_observation": sp[3]["id"],
+               "confirm_no_onset": True}
     r = await client.post(f"/api/run-review/runs/{rid}/outcomes", json=verdict)
     assert r.status_code == 200, r.text
     fig = (await client.post(f"/api/portal/runs/{rid}/figures", json={"request_id": "re-1", "spec": {

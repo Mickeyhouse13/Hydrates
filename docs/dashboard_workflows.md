@@ -92,9 +92,32 @@ A reopened package is kept apart in `reopened_packages/` in the data folder. It 
 
 **Pressure basis.** Equilibrium, the induction clock and subcooling count as measurements only with verified absolute reactor pressure (recorded with the run on a declared absolute basis) and a defined temperature basis. A pressure declared in the run's template still gives an estimate, shown as **PLANNING ESTIMATE** and never used for measured subcooling, induction statistics or pressure-conditioned comparisons. The Lab Controller has no verified reactor-pressure source yet, so its runs get planning estimates only. ISCO pump pressure is its own channel and is never reactor pressure. An optical or Raman onset can still be reviewed with these channels missing.
 
-**Review outcomes.** Rejecting the automatic candidate is not a verified no-onset interval. A rejected run is **inconclusive** unless the reviewer also names the last usable observation (for example the last spectrum before frost obscured the view, or before later spectra became unusable). Only then is it censored, at that observation, not at the run's last spectrum. **No onset through here** needs that observation and a reason; **Inconclusive** needs a reason. Without any review, a run with no automatic onset is censored at its last spectrum and marked *not reviewed*. Inconclusive runs stay listed in the statistics' excluded list with the reason.
+**Review records (Experimental Portal > run > Run Review).** One timeline with a shared cursor shows the run's telemetry, Raman spectra, microscope frames and events. When they were recorded, it also shows block surface temperature, enclosure humidity and dew point, dry-air purge flow and purge valve events, so fog, frost, lost visibility or a purge-related temperature shift can be seen. Gaps in a channel are shaded. A table states the time basis of each source; a spectrum timed only by its file's arrival is flagged.
 
-**Analysis eligibility** (Experimental Portal > Run Review, and `run/analysis_eligibility.json` in the run package) lists every analysis and whether the run qualifies: onset review, measured subcooling and induction clock, reviewed induction statistics, pressure-conditioned comparisons, front propagation rate, and the planning estimate. Each one it does not qualify for says why: missing or unverified reactor pressure, no temperature basis, no Run Review verdict or an inconclusive or invalid one, no usable evidence (unreadable spectra, or spectra and frames without acquisition times), or too few timed front marks. Nothing is dropped silently.
+Each outcome gets one of four verdicts. Every verdict needs a reason and links to evidence:
+
+| Verdict | Also required |
+|---|---|
+| **Onset confirmed** | The first positive observation; how it was detected (Raman-supported, optical candidate, or a front first seen entering the field of view); confidence; method. Name the last usable **negative** observation when there is one: the onset is kept as the interval between the two. Without one, the lower bound stays unknown. |
+| **No onset through the last usable observation** | That observation, and an explicit confirmation. The run is right-censored there, linked to that evidence. |
+| **Inconclusive** | The category: frost or fog, loss of visibility, missing frames, ambiguous spectra, uncertain timing, or other. |
+| **Invalid** | Which analyses it affects: detectable onset, front propagation rate, measured subcooling. The run stays available for the others. |
+
+**Rejecting an automatic candidate** is its own record (with an optional category such as frost). It is not an outcome: the run is not counted as right-censored until a separate no-onset verdict says so. Records are appended, never edited; each keeps who, when and its revision number. A verdict recorded under the earlier rules stays readable and is shown as **Needs review** with what it lacks. The automatic-onset card on the Raman page keeps its own suggestion review; eligibility and the reviewed kinetics read Run Review verdicts only.
+
+**Analysis eligibility** is one backend rule (`eligibility-2`). The same result appears in Run Review, in the reviewed kinetics comparison, on each front-rate comparison row, and in the run package (`run/analysis_eligibility.json`). Three results are judged independently:
+
+- **Detectable onset.** Needs usable evidence and a verdict under the current rules. Reactor pressure and temperature are not required.
+- **Front propagation rate.** Needs a saved front fit with a compatible pixel calibration, timestamped frames, a capillary axis defined on the frame, and a usable fit interval. It does not need the induction time.
+- **Measured subcooling and matched-condition kinetics.** Needs:
+  - verified absolute reactor pressure;
+  - a temperature labelled by where it is measured;
+  - both channels covering the analysis window without a gap (losing valid pressure inside the window is caught);
+  - a gas-specific equilibrium model, whose identifier and version are recorded.
+
+**Reviewed induction statistics** need a detectable onset, a protocol-defined time zero and measured subcooling. Time zero follows the study plan's rule: stability-zone entry, the start of a named step, or run start. Where time zero is unavailable, the evidence is kept and the reason is shown. **Planning estimates** carry declared pressure and modelled values with their provenance.
+
+Each result has a status (**eligible**, **not eligible** or **needs review**), reason codes with a plain explanation, and links to the evidence; click a link to move the review cursor there. Study results default to completed, reviewed runs from experimental sources. Simulated runs stay labelled; tick **Include simulated runs** in Formation Kinetics to use them for testing. Being ready to record (Run Control) is a separate check. Nothing is dropped silently.
 
 ### Run Analysis: hydrate front propagation
 
