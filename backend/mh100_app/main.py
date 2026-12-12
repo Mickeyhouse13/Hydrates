@@ -20,10 +20,12 @@ from __future__ import annotations
 import logging
 import os
 import pathlib
+import threading
 
 from fastapi import FastAPI, Body, Request
 from fastapi.middleware.cors import CORSMiddleware
 from .spa import SPAStaticFiles
+from mh100 import _lazy
 from fastapi.responses import JSONResponse
 
 from . import __version__, data_home
@@ -271,6 +273,9 @@ async def startup():
     labspec_watch.start()      # reads LabSpec's auto-save folder once one is set on Raman & Microscope; idle until then
     await bus.start()
     logger.info("MH-100 app started — mode=%s, version=%s", MODE.value, __version__)
+    # The scientific libraries (CoolProp, pandas, scipy, matplotlib) are imported on first use so the app answers within
+    # ~2 s of starting; load them now in the background so the first calculation does not wait for them either.
+    threading.Thread(target=_lazy.warm, name="warm-libraries", daemon=True).start()
 
 
 @app.on_event("shutdown")

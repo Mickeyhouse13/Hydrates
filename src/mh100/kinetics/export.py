@@ -7,9 +7,9 @@ from __future__ import annotations
 import csv
 import io
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+from mh100._lazy import lazy
+
+plt = lazy("matplotlib.pyplot")  # the Agg backend is chosen on first use
 
 SUPPORTED_FORMATS = ("csv", "svg", "png", "pdf", "json")
 

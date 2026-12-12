@@ -970,7 +970,8 @@ class ConnectionsTab(ttk.Frame):
         top.pack(fill="x")
         ttk.Label(top, text="Update Connections", font=("Segoe UI", 14, "bold")).pack(side="left")
         ttk.Button(top, text="Update all connections", command=self.update_all).pack(side="right")
-        ttk.Label(self, text="Connects every instrument that is not connected and restarts the dashboard if it is not running. "
+        ttk.Label(self, text="Connects every instrument that is not connected, starts the dashboard if it is not running, and "
+                             "restarts it when its code or pages were updated (never while a run is recording). "
                              "Connecting only reads: no setpoint, output or valve is changed.",
                   foreground="#64748b", wraplength=760).pack(fill="x", pady=(4, 10))
         table = ttk.Frame(self)
@@ -1005,12 +1006,7 @@ class ConnectionsTab(ttk.Frame):
             else:
                 tab.connect()                       # cancels a pending retry and tries now
                 done.append(f"{tab.title}: connecting")
-        state = self.dashboard.state()
-        if state in ("failed", "stopped"):
-            self.dashboard.open()
-            done.append("Dashboard: starting")
-        else:
-            done.append(f"Dashboard: {self.STATE_TEXT[state].lower().rstrip('…')}")
+        done.append(f"Dashboard: {self.dashboard.refresh()}")
         self.result.set(f"Updated {datetime.now():%H:%M:%S}. " + "; ".join(done) + ".")
         return done
 
@@ -1185,11 +1181,9 @@ def main() -> None:
     ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
     app = App(simulate=simulate)
     app.state("zoomed")
-    for tab in app.tabs:
-        tab.connect()  # connecting only reads; a missing instrument is retried until it appears
-    # The dashboard takes several seconds to start (web app imports, then Edge). Start it now, out of sight,
-    # so Overview and the other monitor pages are ready by the time they are opened.
-    app.after(300, app.monitor_tab.open)
+    # Launch is one press of System > Update Connections: every instrument is connected (connecting only reads; a missing
+    # one is retried until it appears) and the dashboard is started out of sight, so its pages are ready when opened.
+    app.after(300, app.connections_tab.update_all)
     app.mainloop()
 
 

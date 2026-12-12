@@ -23,7 +23,9 @@ numerically independent.
 from __future__ import annotations
 
 import numpy as np
-from scipy.optimize import curve_fit
+from mh100._lazy import lazy_attr
+
+curve_fit = lazy_attr("scipy.optimize", "curve_fit")
 
 MH100_FIT_LABEL = ("MH-100-specific empirical power-law fit (v = K * dT^n), estimated only from "
                     "MH-100 measurements -- independent of Chen 2017's fitted apparatus constants.")

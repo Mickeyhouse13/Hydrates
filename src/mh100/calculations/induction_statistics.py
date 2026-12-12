@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import math
 
-from scipy import special, stats
+from mh100._lazy import lazy
+
+special, stats = lazy("scipy.special"), lazy("scipy.stats")
 
 
 def exponential_mean_ci(d_events: int, t_total: float, alpha: float = 0.05) -> tuple[float, float, float]:

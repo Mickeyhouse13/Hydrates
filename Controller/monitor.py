@@ -13,6 +13,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.request
 import tkinter as tk
 from ctypes import wintypes
 from pathlib import Path
@@ -100,6 +101,12 @@ def dashboard_is_current(frontend: Path = FRONTEND) -> bool:
     inputs += [p for folder in ("src", "public") for p in (frontend / folder).rglob("*")
                if not ("test" in p.relative_to(frontend).parts or ".test." in p.name)]  # tests are not part of the pages
     return all(p.stat().st_mtime <= built for p in inputs if p.is_file())
+
+
+def code_changed_since(when: float, repo: Path = REPO) -> bool:
+    """True when any of the web app's Python files changed after `when` (a running web app keeps the code it started with)."""
+    return any(p.stat().st_mtime > when for folder in (repo / "backend" / "mh100_app", repo / "src" / "mh100")
+               for p in folder.rglob("*.py"))
 
 
 def npm() -> str | None:
@@ -238,6 +245,7 @@ class MonitorTab(ttk.Frame):
         self.server_ready = False    # the web app answered on its port
         self.edge: Path | None = None
         self.started = 0.0           # when the current start began (time.monotonic), for the elapsed time shown
+        self.code_time = 0.0         # wall time the running web app read its code
         self.failed = ""           # why the last start failed, until the next start
         self.build_note = ""  # shown above the dashboard when its pages could not be brought up to date
         self.message = tk.StringVar()
@@ -278,6 +286,43 @@ class MonitorTab(ttk.Frame):
         if self._timer or self.builder:
             return "starting"
         return "failed" if self.failed else "stopped"
+
+    def run_recording(self) -> bool | None:
+        """True when the web app has a run running or paused (a restart would interrupt it); None when it cannot tell."""
+        request = urllib.request.Request(self.url + "/api/lab-runs/active")
+        if os.environ.get("MH100_API_KEY"):
+            request.add_header("X-API-Key", os.environ["MH100_API_KEY"])
+        try:
+            with urllib.request.urlopen(request, timeout=2) as reply:
+                run = json.loads(reply.read()).get("run")
+        except (OSError, ValueError):
+            return None
+        return bool(run and run.get("status") in ("running", "paused"))
+
+    def refresh(self) -> str:
+        """Update Connections: bring the dashboard fully up to date and on screen. Starts the web app when it is not
+        running; restarts it when its code or pages changed since it started (never while a run is recording); reopens
+        a view that closed. Returns what was done."""
+        if self._timer or self.builder:
+            return "starting"
+        if not (self.server_alive() and self.server_ready):
+            self._start(show=True)
+            return "starting"
+        stale = [what for what, yes in (("code", code_changed_since(self.code_time)), ("pages", not dashboard_is_current())) if yes]
+        if stale:
+            recording = self.run_recording()
+            if recording is False:
+                self._start(show=True)
+                return f"restarting with the updated {' and '.join(stale)}"
+            why = "a run is recording" if recording else "could not check for a recording run"
+            note = f"running; updated {' and '.join(stale)} wait for a restart ({why})"
+        else:
+            note = "running, up to date"
+        if not (self.hwnd and user32.IsWindow(self.hwnd)):
+            self.hwnd = None
+            self._launch_browser()
+            note += "; view reopened"
+        return note
 
     def server_alive(self) -> bool:
         return self.server is not None and self.server.poll() is None
@@ -351,6 +396,7 @@ class MonitorTab(ttk.Frame):
             return self.message.set(self.failed)
         port = free_port()
         self.url = f"http://127.0.0.1:{port}"
+        self.code_time = time.time()
         with open(self.work_dir / "monitor.log", "w") as log:
             self.server = self._spawn(
                 [str(Path(sys.executable).with_name("python.exe")), "-m", "uvicorn", "mh100_app.main:app",

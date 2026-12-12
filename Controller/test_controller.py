@@ -6,6 +6,7 @@ import importlib.machinery
 import importlib.util
 import queue
 import tempfile
+import os
 import time
 import unittest
 from pathlib import Path
@@ -748,19 +749,12 @@ class UpdateConnections(unittest.TestCase):
             temp, pump, flow, purge = window.tabs
             temp.status.set("Connected: TE Technology TC-36-25")                           # already up: left alone
             with mock.patch.object(app.DeviceTab, "connect") as connect, \
-                    mock.patch.object(window.monitor_tab, "state", return_value="failed"), \
-                    mock.patch.object(window.monitor_tab, "open") as open_dashboard:
+                    mock.patch.object(window.monitor_tab, "refresh", return_value="starting") as refresh:
                 window.show("connections")
             self.assertEqual(connect.call_count, 3)                                          # pump, flow and purge: not temperature
-            open_dashboard.assert_called_once()
+            refresh.assert_called_once()                                                     # the dashboard is brought up too
             self.assertIn("Temperature controller: already connected", window.connections_tab.result.get())
             self.assertIn("Dashboard: starting", window.connections_tab.result.get())
-            with mock.patch.object(app.DeviceTab, "connect") as connect, \
-                    mock.patch.object(window.monitor_tab, "state", return_value="running"), \
-                    mock.patch.object(window.monitor_tab, "open") as open_dashboard:
-                done = window.connections_tab.update_all()
-            open_dashboard.assert_not_called()                                               # a running dashboard is not restarted
-            self.assertIn("Dashboard: running", done)
         finally:
             window.destroy()
 
@@ -772,7 +766,7 @@ class UpdateConnections(unittest.TestCase):
             window.withdraw()
             for tab in window.tabs:
                 tab.disconnect()
-            with mock.patch.object(window.monitor_tab, "state", return_value="running"):
+            with mock.patch.object(window.monitor_tab, "refresh", return_value="running, up to date"):
                 window.show("connections")
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline and not all(t.connected for t in window.tabs):
@@ -839,6 +833,46 @@ class DashboardStart(unittest.TestCase):
                 tab.server = None
         finally:
             root.destroy()
+
+    def test_refresh_restarts_for_updates_but_never_during_a_recording(self):
+        import tkinter as tk
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                tab = self._tab(root, d)
+                tab.server, tab.server_ready, tab.hwnd = mock.Mock(**{"poll.return_value": None}), True, 1
+                with mock.patch.object(monitor.user32, "IsWindow", return_value=True), \
+                        mock.patch.object(monitor, "dashboard_is_current", return_value=True), \
+                        mock.patch.object(tab, "_start") as start, mock.patch.object(tab, "_launch_browser"):
+                    with mock.patch.object(monitor, "code_changed_since", return_value=False):
+                        self.assertEqual(tab.refresh(), "running, up to date")
+                    with mock.patch.object(monitor, "code_changed_since", return_value=True):
+                        with mock.patch.object(tab, "run_recording", return_value=True):
+                            self.assertIn("a run is recording", tab.refresh())
+                        with mock.patch.object(tab, "run_recording", return_value=None):
+                            self.assertIn("could not check", tab.refresh())
+                        start.assert_not_called()                                 # never restarted mid-run or unsure
+                        with mock.patch.object(tab, "run_recording", return_value=False):
+                            self.assertEqual(tab.refresh(), "restarting with the updated code")
+                        start.assert_called_once_with(show=True)
+                tab.server = None
+                with mock.patch.object(tab, "_start") as start:
+                    self.assertEqual(tab.refresh(), "starting")                  # not running: started
+                start.assert_called_once_with(show=True)
+        finally:
+            root.destroy()
+
+    def test_code_changes_are_seen(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            (repo / "backend" / "mh100_app").mkdir(parents=True)
+            (repo / "src" / "mh100").mkdir(parents=True)
+            (repo / "src" / "mh100" / "a.py").write_text("x")
+            when = time.time() + 1
+            self.assertFalse(monitor.code_changed_since(when, repo))
+            os.utime(repo / "src" / "mh100" / "a.py", (when + 5, when + 5))
+            self.assertTrue(monitor.code_changed_since(when, repo))
 
     def test_test_files_do_not_make_the_pages_stale(self):
         with tempfile.TemporaryDirectory() as d:
