@@ -8,6 +8,7 @@ import {
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { protocolApi } from '../utils/api';
 import type { ComparisonRow } from '../types';
+import { CompareMyRuns } from '../components/comparison/CompareMyRuns';
 
 export function MethodComparison() {
   const [pressureBar, setPressureBar] = useState(60.8);
@@ -35,7 +36,18 @@ export function MethodComparison() {
 
   return (
     <Stack gap="md">
-      <Title order={3}>Experimental Method Comparison</Title>
+      <Title order={3}>Method Comparison</Title>
+      <Card withBorder>
+        <Group justify="space-between" mb="xs">
+          <Title order={4}>Compare My Runs: uncoated vs coated capillaries</Title>
+          <Badge color="green" variant="light">MEASURED · reviewed runs</Badge>
+        </Group>
+        <CompareMyRuns />
+      </Card>
+      <Group justify="space-between" mt="md">
+        <Title order={4}>Literature reference: Chen et al. (2017)</Title>
+        <Badge color="orange" variant="light">REFERENCE</Badge>
+      </Group>
       <Text size="sm" c="dimmed">
         Chen, Pinho &amp; Hartman (2017) published conditions beside the MH-100 capillary at the same
         pressure and subcooling. Rows marked "published only" or "published vs design-target" are not

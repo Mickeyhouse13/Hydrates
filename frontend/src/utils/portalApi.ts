@@ -1,5 +1,5 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
-import type { RunCoverage, FigureEvents } from '../types/portal';
+import type { RunCoverage, FigureEvents, CohortSummary } from '../types/portal';
 import type { Eligibility } from '../types/eligibility';
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
   EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation, KineticsFit, FigureSpec, RenderedFigure, SavedFigure, ResidenceEstimate } from '../types/portal';
@@ -40,9 +40,9 @@ export interface TeLogGap { t_s: number | null; receipt_unix_s: number | null; n
 export interface TemperatureLog { run_id: string | null; experiment_id: string; n_rows: number; rows: TeLogRow[]; gaps?: TeLogGap[]; note: string }
 
 export const portalApi = {
-  list: (p: { q?: string; source?: string; status?: string; study?: string; review?: string } = {}) => {
+  list: (p: { q?: string; source?: string; status?: string; study?: string; review?: string; capillary?: string; coating?: string; cycle?: string; eligibility?: string } = {}) => {
     const qs = new URLSearchParams(Object.entries(p).filter(([, v]) => v) as [string, string][]).toString();
-    return call<{ runs: PortalRow[]; total: number }>('GET', `/runs${qs ? `?${qs}` : ''}`);
+    return call<{ runs: PortalRow[]; total: number; summary?: CohortSummary }>('GET', `/runs${qs ? `?${qs}` : ''}`);
   },
   record: (key: string) => call<{ record: PortalRecord }>('GET', `/runs/${encodeURIComponent(key)}`),
   telemetry: (key: string, offset = 0, limit = 500) => call<PortalTelemetry>('GET', `/runs/${encodeURIComponent(key)}/telemetry?offset=${offset}&limit=${limit}`),

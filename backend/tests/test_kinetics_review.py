@@ -102,3 +102,56 @@ async def test_pressure_bins_keep_unmatched_runs_apart(client, watch, monkeypatc
     out = (await client.get("/api/kinetics/reviewed-comparison", params={"group_by": "gas", **SIMS})).json()
     assert sorted(tuple(g["pressure_bin_bar"]) for g in out["groups"]) == [(26.0, 28.0), (30.0, 32.0)]
     assert out["log_rank"] == []                     # never compared across pressures
+
+
+@pytest.mark.asyncio
+async def test_capillaries_counted_intervals_kept_in_csv_and_coated_against_uncoated(client, watch, monkeypatch):
+    import csv as _csv
+    import io as _io
+    a, b, c, d = await _runs(client, watch, monkeypatch)
+    sp = await _verdict(client, a, "onset_confirmed")
+    await _verdict(client, b, "no_onset")
+    await _verdict(client, c, "onset_confirmed")
+    out = (await client.get("/api/kinetics/reviewed-comparison", params={**SIMS, "group_by": "coating", "subcooling_bin_k": 0, "pressure_bin_bar": 0})).json()
+    glass = next(g for g in out["groups"] if g["coating"] == "bare glass")
+    assert glass["n"] == 2 and glass["n_capillaries"] == 1 and glass["repeated_capillaries"] == ["GL-01"]
+    assert any("related observations" in x for x in out["guards"])
+    assert "middle of its interval" in out["km_note"] and out["matching"]["measured"]
+    # the export keeps the onset interval (from, to) and lists every excluded run with its reason
+    text = (await client.get("/api/kinetics/reviewed-comparison.csv", params={**SIMS, "subcooling_bin_k": 0, "pressure_bin_bar": 0})).text
+    rows = list(_csv.DictReader(_io.StringIO(text.split("\n", 1)[1])))
+    ra = next(r for r in rows if r["run_id"] == a)
+    assert float(ra["onset_from_s"]) < float(ra["onset_to_s"]) and ra["verdict"] == "onset_confirmed" and ra["review_revision"] == "1"
+    assert next(r for r in rows if r["run_id"] == b)["censored_at_s"]
+    rd = next(r for r in rows if r["run_id"] == d)
+    assert rd["group"] == "excluded" and rd["excluded_reason"] and "NOT_REVIEWED" in rd["reason_codes"]
+    # Compare My Runs: uncoated (bare glass) against coated, with counts of runs and capillaries and the exclusions
+    m = (await client.get("/api/kinetics/compare-my-runs", params={**SIMS, "subcooling_tolerance_k": 0, "pressure_tolerance_bar": 0})).json()
+    by = {g["class"]: g for g in m["groups"]}
+    assert by["uncoated"]["n_runs"] == 2 and by["uncoated"]["n_capillaries"] == 1
+    assert by["uncoated"]["onset"]["events"] == 1 and by["uncoated"]["onset"]["censored"] == 1
+    assert by["coated"]["n_runs"] == 1 and by["coated"]["coatings"] == ["SBA-15"]
+    assert any(e["run_id"] == d and e["result"] == "detectable onset" for e in m["excluded"])
+    assert m["eligibility_rule"] == "eligibility-2" and m["tolerances"] == {"subcooling_k": 0, "pressure_bar": 0}
+    # by default (no simulated runs) these simulated runs are all left out, each with its reason
+    m0 = (await client.get("/api/kinetics/compare-my-runs")).json()
+    assert m0["groups"] == [] and {e["run_id"] for e in m0["excluded"]} >= {a, b, c, d}
+
+
+@pytest.mark.asyncio
+async def test_portal_filters_by_capillary_coating_and_cycle_and_shows_the_same_eligibility(client, watch, monkeypatch):
+    a, b, c, d = await _runs(client, watch, monkeypatch)
+    await _verdict(client, a, "onset_confirmed")
+    rows = (await client.get("/api/portal/runs", params={"capillary": "GL-01"})).json()["runs"]
+    assert {r["key"] for r in rows} == {b, c}
+    assert {r["key"] for r in (await client.get("/api/portal/runs", params={"coating": "SBA-15"})).json()["runs"]} == {a, d}
+    second = (await client.get("/api/portal/runs", params={"capillary": "GL-01", "cycle": "2"})).json()["runs"]
+    assert [r["key"] for r in second] == [c] and second[0]["capillary"] == {"id": "GL-01", "coating": "bare glass", "cycle": 2, "kind": "capillary"}
+    out = (await client.get("/api/portal/runs", params={"eligibility": "true"})).json()
+    row = next(r for r in out["runs"] if r["key"] == a)
+    full = (await client.get(f"/api/portal/runs/{a}/eligibility")).json()
+    for k in ("detectable_onset", "front_propagation_rate", "measured_subcooling"):            # the same verdict as Run Review
+        item = next(i for i in full["analyses"] if i["analysis"] == k)
+        assert row["eligibility"]["results"][k]["status"] == item["status"] and row["eligibility"]["results"][k]["codes"] == item["codes"]
+    assert row["eligibility"]["simulated"] and not row["eligibility"]["cohort"] and "SIMULATED_SOURCE" in row["eligibility"]["cohort_codes"]
+    assert out["summary"]["capillaries"] == 2 and out["summary"]["runs"] == 4 and out["summary"]["in_cohort"] == 0

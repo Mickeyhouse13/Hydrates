@@ -697,11 +697,16 @@ def _detail(exp, ctx: dict | None) -> dict:
 # ---------------------------------------------------------------------------
 
 @router.get("/runs")
-async def list_records(q: str = "", source: str = "", status: str = "", study: str = "", review: str = ""):
+async def list_records(q: str = "", source: str = "", status: str = "", study: str = "", review: str = "", capillary: str = "",
+                       coating: str = "", cycle: str = "", eligibility: bool = False):
     """One row per experiment record; lab runs carry their canonical run id, legacy records carry none. ``study`` keeps one
     study's runs (``none`` keeps exploratory runs); ``review`` keeps one review status (not_reviewed, partly_reviewed,
-    reviewed)."""
+    reviewed, needs_review); ``capillary``, ``coating`` (its label, e.g. 'bare glass') and ``cycle`` keep runs on that
+    capillary, coating or reuse cycle. With ``eligibility`` each row carries the status of each result under the shared rule
+    (analysis_eligibility), and the reply a cohort summary."""
     from .run_review import review_status
+    from .capillaries import coating_label
+    from . import analysis_eligibility as ae
     q = q.strip().lower()
     all_ctx = _st().list_run_contexts()
     ctxs = {c["experiment_id"]: c for c in all_ctx if c.get("experiment_id")}
@@ -724,6 +729,22 @@ async def list_records(q: str = "", source: str = "", status: str = "", study: s
         rstatus = review_status(exp, ctx)
         if review and review != rstatus:
             continue
+        cap = ((ctx or {}).get("meta") or {}).get("capillary") or {}
+        cap_id = cap.get("registry_id") or cap.get("label") or None
+        cap_row = {"id": cap_id, "coating": coating_label(cap), "cycle": cap.get("cycle"), "kind": cap.get("kind")}
+        if capillary and capillary != (cap_id or "none"):
+            continue
+        if coating and coating != cap_row["coating"]:
+            continue
+        if cycle and str(cap_row["cycle"] or "none") != cycle:
+            continue
+        elig = None
+        if eligibility:
+            e = ae.assess(exp, ctx, ctx["run_id"] if ctx else exp.id)[0]
+            elig = {"rule_version": e["rule_version"], "cohort": e["cohort"]["included"], "cohort_codes": e["cohort"]["codes"],
+                    "simulated": e["source"]["simulated"],
+                    "results": {i["analysis"]: {"status": i["status"], "codes": i["codes"], "first_reason": i["reasons"][0]["text"] if i["reasons"] else None}
+                                for i in e["analyses"] if i["analysis"] in ae.OUTCOMES}}
         ann = _st().list_annotations(exp.id)
         tm = ctx["template_snapshot"]["template"] if ctx else None
         rows.append({
@@ -734,8 +755,16 @@ async def list_records(q: str = "", source: str = "", status: str = "", study: s
             "source_label": run_control.SOURCE_LABELS.get(row_source, f"Legacy ({exp.mode.value})"),
             "status": row_status, "legacy": ctx is None, "evidence": _evidence_counts(exp.id),
             "needs_review": any(a["kind"] == "flag" and a["resolved_utc"] is None for a in ann),
-            "study": {"id": st["id"], "group": st["group"]} if st else None, "review_status": rstatus})
-    return {"runs": rows, "total": len(rows)}
+            "study": {"id": st["id"], "group": st["group"]} if st else None, "review_status": rstatus,
+            "capillary": cap_row, **({"eligibility": elig} if eligibility else {})})
+    out = {"runs": rows, "total": len(rows)}
+    if eligibility:
+        caps = {r["capillary"]["id"] or f"unrecorded:{r['key']}" for r in rows}
+        out["summary"] = {"rule_version": ae.RULE_VERSION, "runs": len(rows), "capillaries": len(caps),
+                          "in_cohort": sum(1 for r in rows if r["eligibility"]["cohort"]),
+                          "results": {k: {st: sum(1 for r in rows if r["eligibility"]["results"][k]["status"] == st)
+                                          for st in ("eligible", "not_eligible", "needs_review")} for k in ae.OUTCOMES}}
+    return out
 
 
 @router.get("/runs/{key}")

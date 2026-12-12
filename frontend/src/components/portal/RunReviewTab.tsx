@@ -45,7 +45,9 @@ export function RunReviewTab({ recKey }: { recKey: string }) {
   }, [recKey]);
 
   const fromUrl = Number(params.get('at'));
-  const at = b ? (Number.isFinite(fromUrl) && fromUrl > 0 ? fromUrl : b.automatic?.t ?? b.axis.from_t) : null;
+  const focus = params.get('focus');                     // an evidence id (spectrum, frame or event) to start at, e.g. from an eligibility reason
+  const focusT = b && focus ? [...b.spectra, ...b.frames].find((x) => x.id === focus)?.t ?? b.events.find((x) => x.id === focus)?.t ?? null : null;
+  const at = b ? (Number.isFinite(fromUrl) && fromUrl > 0 ? fromUrl : focusT ?? b.automatic?.t ?? b.axis.from_t) : null;
   const setAt = (t: number) => { const p = new URLSearchParams(params); p.set('at', t.toFixed(3)); setParams(p, { replace: true }); };
 
   if (error) return <Alert color="red" variant="light" data-testid="review-error">Run Review could not be loaded: {error}</Alert>;

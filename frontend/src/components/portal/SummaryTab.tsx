@@ -1,5 +1,8 @@
 import { Alert, Badge, Card, Code, Grid, Group, List, Stack, Text, Title } from '@mantine/core';
+import { useNavigate } from 'react-router-dom';
 import type { PortalRecord } from '../../types/portal';
+import type { EvidenceRef } from '../../types/eligibility';
+import { EligibilityCard } from './EligibilityCard';
 import { fmtDuration, fmtTs, STATUS_COLOR } from './format';
 
 function Row({ label, value, testid }: { label: string; value: React.ReactNode; testid?: string }) {
@@ -19,8 +22,12 @@ export function SummaryTab({ rec }: { rec: PortalRecord }) {
   const s = rec.summary;
   const cal = Object.entries(s.calibration ?? {});
   const rs = s.review_summary;
+  const nav = useNavigate();
+  const key = rec.key;
+  const toEvidence = (r: EvidenceRef) => nav(r.kind === 'moment' ? `/experiments/${key}?tab=review&at=${r.t}` : `/experiments/${key}?tab=review&focus=${encodeURIComponent(r.id ?? "")}`);
   return (
     <Stack gap="md" data-testid="summary-tab">
+      {key && <EligibilityCard recKey={key} onEvidence={toEvidence} />}
       {rec.review.needs_review && (
         <Alert color="orange" variant="light" title="Needs review" data-testid="needs-review">
           {rec.review.open_flags} open flag{rec.review.open_flags === 1 ? '' : 's'}: {rec.annotations.filter((a) => a.open).map((a) => a.text).join(' · ')}

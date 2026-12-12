@@ -61,18 +61,25 @@ export function ReviewedComparison() {
       {data && (
         <>
           <Text size="sm" data-testid="rc-summary">
-            {used} reviewed run{used === 1 ? '' : 's'} entered {withData.length} group{withData.length === 1 ? '' : 's'}; {data.excluded.length} left out (listed below).
+            {used} reviewed run{used === 1 ? '' : 's'}{data.n_capillaries != null ? ` on ${data.n_capillaries} capillar${data.n_capillaries === 1 ? 'y' : 'ies'}` : ''} entered {withData.length} group{withData.length === 1 ? '' : 's'}; {data.excluded.length} left out (listed below).
             {' '}Source: {data.source}, outcome “{data.outcome}”. Cohort: {data.cohort_rule ?? 'reviewed runs'}; eligibility rule {data.eligibility_rule ?? '—'}.
           </Text>
+          {data.matching && (
+            <Text size="xs" c="dimmed" data-testid="rc-matching">
+              Matched by declared criteria ({data.matching.declared.join('; ')}) and measured conditions ({data.matching.measured.join('; ')}).
+              {' '}<Anchor size="xs" href={`/api/kinetics/reviewed-comparison.csv?${new URLSearchParams({ gas, group_by: groupBy, subcooling_bin_k: String(bin), pressure_bin_bar: String(pbin), study, include_simulated: String(sims) })}`}
+                data-testid="rc-csv">Export CSV (onset intervals kept as from/to)</Anchor>
+            </Text>
+          )}
           {withData.length === 0 ? (
             <Text size="sm" c="dimmed" data-testid="rc-empty">No run has a reviewed onset or a reviewed no-onset for this gas yet. Record verdicts on each run's Run Review tab.</Text>
           ) : (
             <>
               <KmPlot groups={withData} />
-              <Text size="xs" c="dimmed">Solid: Kaplan–Meier estimate (each reviewed onset at the middle of its bracket). Dashed: 95 % interval. +: reviewed no onset (censored at the last usable observation).</Text>
+              <Text size="xs" c="dimmed" data-testid="rc-km-note"><b>Approximation:</b> {data.km_note ?? 'the Kaplan–Meier curve places each reviewed onset at the middle of its interval.'} Solid: Kaplan–Meier estimate. Dashed: 95 % interval. +: reviewed no onset (censored at the last usable observation).</Text>
               <Table fz="xs" withTableBorder striped data-testid="rc-table">
                 <Table.Thead><Table.Tr>
-                  <Table.Th>group</Table.Th><Table.Th>runs</Table.Th><Table.Th>onsets</Table.Th><Table.Th>censored</Table.Th>
+                  <Table.Th>group</Table.Th><Table.Th>runs</Table.Th><Table.Th>capillaries</Table.Th><Table.Th>onsets</Table.Th><Table.Th>censored</Table.Th>
                   <Table.Th>pressure</Table.Th><Table.Th>hold ΔT</Table.Th><Table.Th>KM median [95 %]</Table.Th>
                   <Table.Th>median if onsets at bracket start / end</Table.Th><Table.Th>widest bracket</Table.Th><Table.Th>mean 1/λ [95 %]</Table.Th><Table.Th>Weibull k</Table.Th>
                 </Table.Tr></Table.Thead>
@@ -86,7 +93,9 @@ export function ReviewedComparison() {
                             <Text size="xs" fw={600} c="blue">{open === id ? '▾' : '▸'} {id}</Text>
                           </UnstyledButton>
                         </Table.Td>
-                        <Table.Td>{g.n}</Table.Td><Table.Td data-testid="rc-events">{g.events}</Table.Td><Table.Td data-testid="rc-censored">{g.censored}</Table.Td>
+                        <Table.Td>{g.n}</Table.Td>
+                        <Table.Td data-testid="rc-capillaries">{g.n_capillaries ?? '—'}{g.repeated_capillaries?.length ? ` (repeat: ${g.repeated_capillaries.join(', ')})` : ''}</Table.Td>
+                        <Table.Td data-testid="rc-events">{g.events}</Table.Td><Table.Td data-testid="rc-censored">{g.censored}</Table.Td>
                         <Table.Td>{range(g.pressure_range_bar, 'bar')}</Table.Td>
                         <Table.Td>{range(g.thermal_history.hold_subcooling_k, 'K', 2)}{g.thermal_history.n_lower_bound ? ` (${g.thermal_history.n_lower_bound} lower bound)` : ''}</Table.Td>
                         <Table.Td>{g.km.median_s != null ? `${fmtDuration(g.km.median_s)}${ci(g.km.median_ci_s)}` : 'not reached'}</Table.Td>

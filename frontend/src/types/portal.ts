@@ -1,6 +1,6 @@
 /** Experimental Portal (Step 3): shapes returned by /api/portal. */
 
-export type PortalSource = 'SIMULATION' | 'CSV_IMPORT' | 'LEGACY';
+export type PortalSource = 'SIMULATION' | 'CSV_IMPORT' | 'LAB_CONTROLLER' | 'LEGACY';
 
 export interface PortalRow {
   key: string;                       // canonical run id, or the experiment id for a legacy record
@@ -21,7 +21,21 @@ export interface PortalRow {
   /** the study and group the run belongs to; null for an exploratory or legacy record */
   study?: { id: string; group: string } | null;
   /** whether every outcome of the run has a Run Review verdict */
-  review_status?: 'not_reviewed' | 'partly_reviewed' | 'reviewed';
+  review_status?: 'not_reviewed' | 'partly_reviewed' | 'reviewed' | 'needs_review';
+  /** the run's capillary as recorded at creation: registry id, coating label and reuse cycle */
+  capillary?: { id: string | null; coating: string; cycle: number | null; kind: string | null };
+  /** each result's status under the shared eligibility rule (only when the list is asked for it) */
+  eligibility?: RowEligibility;
+}
+
+export type OutcomeKey = 'detectable_onset' | 'front_propagation_rate' | 'measured_subcooling';
+export interface RowEligibility {
+  rule_version: string; cohort: boolean; cohort_codes: string[]; simulated: boolean;
+  results: Record<OutcomeKey, { status: 'eligible' | 'not_eligible' | 'needs_review'; codes: string[]; first_reason: string | null }>;
+}
+export interface CohortSummary {
+  rule_version: string; runs: number; capillaries: number; in_cohort: number;
+  results: Record<OutcomeKey, { eligible: number; not_eligible: number; needs_review: number }>;
 }
 
 export interface Annotation {

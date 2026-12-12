@@ -119,6 +119,27 @@ Each outcome gets one of four verdicts. Every verdict needs a reason and links t
 
 Each result has a status (**eligible**, **not eligible** or **needs review**), reason codes with a plain explanation, and links to the evidence; click a link to move the review cursor there. Study results default to completed, reviewed runs from experimental sources. Simulated runs stay labelled; tick **Include simulated runs** in Formation Kinetics to use them for testing. Being ready to record (Run Control) is a separate check. Nothing is dropped silently.
 
+### Study cohorts: Portal, Formation Kinetics and Compare My Runs
+
+**Experimental Portal.** The run list filters by study, review status (including **Needs review**), capillary, coating and reuse cycle. Each run shows:
+- its capillary, coating and cycle;
+- the status of each result under the shared rule (onset, front rate, subcooling): hover for the reason code and text, click to open Run Review.
+
+A line above the list counts the runs, the distinct capillaries, how many are in the study cohort, and how many are eligible for each result. The run summary shows the full eligibility card; clicking a reason's evidence opens Run Review with the cursor on it.
+
+**Run Control.** A finished run links straight to its Run Review ("Review this run").
+
+**Formation Kinetics.** The reviewed induction-time comparison stays the first view. Each group shows runs and distinct capillaries. A capillary used more than once is named, and a guard says its cycles are related observations, so tests and fitted rates are exploratory. The Kaplan–Meier curve is labelled as an approximation (each onset at the middle of its interval). **Export CSV** writes every run with its onset interval as from/to, the censor time for no-onset runs, the review revision, and every excluded run with its reason and codes. The matching line lists the declared criteria (gas, group factors, study) and the measured ones (subcooling and pressure bins).
+
+**Method Comparison > Compare My Runs.** Uncoated (bare glass) against coated capillaries. For each group it shows:
+- runs and distinct capillaries;
+- reviewed onsets and censored runs;
+- the Kaplan–Meier median in each matched subcooling and pressure cell;
+- the mean front rate of the eligible fits;
+- the hold subcooling and pressure the group was held at.
+
+Set the subcooling and pressure tolerances that count as matched. Every run left out is listed with the result it was left out of and why. The Chen et al. (2017) comparison stays below as a literature reference.
+
 ### Run Analysis: hydrate front propagation
 
 **Hydrate Growth > Run Analysis** measures how fast the front moved from the front marks saved on a run's images (Live Imaging, above). Choose the run; every saved front mark is listed in acquisition order and can be included or left out. Review the **candidate onset** (it sets time zero; without one, time zero is the first included frame). The plot shows position along the capillary axis against elapsed time, the fitted line over the chosen interval, and the residuals. The axis is the image x axis unless you click two points along the capillary.
