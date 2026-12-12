@@ -18,6 +18,18 @@ from .test_run_review import _run_with_spectra
 from .test_run_control import SIM, save_source
 
 
+async def _figure(client, rid, request_id):
+    """A figure of the run's rail temperature, once the simulated run has recorded samples (on a fast machine it may not have yet)."""
+    import asyncio
+    for _ in range(100):
+        r = await client.post(f"/api/portal/runs/{rid}/figures", json={"request_id": request_id, "spec": {
+            "title": "Baseline", "series": [{"run": rid, "field": "rail_temperature_c", "offset_s": 0}]}})
+        if r.status_code != 409:
+            return r
+        await asyncio.sleep(0.1)
+    return r
+
+
 @pytest.mark.asyncio
 async def test_baseline_run_record_review_eligibility_export(client, watch, monkeypatch):
     # 1. record a baseline run with Raman evidence (verified absolute reactor pressure stood in for the lab's)
@@ -37,8 +49,7 @@ async def test_baseline_run_record_review_eligibility_export(client, watch, monk
     assert {"detectable_onset", "measured_subcooling", "induction_statistics"} <= set(elig["eligible"])
     assert all(i["reasons"] and all(r["code"] and r["text"] for r in i["reasons"]) for i in elig["analyses"] if not i["eligible"])
     # a figure of the run
-    fig = await client.post(f"/api/portal/runs/{rid}/figures", json={"request_id": "acc-1", "spec": {
-        "title": "Baseline", "series": [{"run": rid, "field": "rail_temperature_c", "offset_s": 0}]}})
+    fig = await _figure(client, rid, "acc-1")
     assert fig.status_code in (200, 201), fig.text
     fid = fig.json()["figure"]["id"]
     # 4. export
@@ -97,8 +108,7 @@ async def test_exported_run_reopens_elsewhere_with_the_same_review_evidence_figu
                "confirm_no_onset": True}
     r = await client.post(f"/api/run-review/runs/{rid}/outcomes", json=verdict)
     assert r.status_code == 200, r.text
-    fig = (await client.post(f"/api/portal/runs/{rid}/figures", json={"request_id": "re-1", "spec": {
-        "title": "Baseline", "series": [{"run": rid, "field": "rail_temperature_c", "offset_s": 0}]}})).json()["figure"]
+    fig = (await _figure(client, rid, "re-1")).json()["figure"]
     live_elig = (await client.get(f"/api/portal/runs/{rid}/eligibility")).json()
     live_onset = (await client.get(f"/api/onset/runs/{rid}")).json()
     assert (await client.post(f"/api/lab-runs/{rid}/finish", json={"final_notes": "baseline"})).status_code == 200
