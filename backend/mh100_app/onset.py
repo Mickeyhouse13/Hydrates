@@ -276,18 +276,16 @@ def _pressure(exp, ctx) -> dict:
     basis (median over the run); otherwise the pressure the run declared in its template, for planning only. ISCO pump pressure
     is its own channel and is never used here."""
     from .source_config import equilibrium_gate
+    from .run_review import channel_points
     t = pa._telemetry(exp, ctx)
     gate = equilibrium_gate(t.get("pressure_basis") or "unknown")
-    vals: list[float] = []
+    pts: list[tuple[float, float]] = []
     if t.get("available") and gate["usable"]:
-        lab = t.get("source_mode") == "LAB_CONTROLLER"
-        for s in t["samples"]:
-            v = ((s.get("channels") or {}).get("p_up_bar") or {}).get("value") if lab else s.get("upstream_pressure_bar")
-            if isinstance(v, (int, float)) and math.isfinite(v) and v > 0:
-                vals.append(float(v))
-    if vals:
-        return {"bar_abs": statistics.median(vals), "source": "measured reactor pressure, upstream, absolute (median over the run)",
-                "n": len(vals), "verified": True, "basis": "measured", "reason": None}
+        ch = "p_up_bar" if t.get("source_mode") == "LAB_CONTROLLER" else "upstream_pressure_bar"
+        pts = [(w, v) for w, v in channel_points(exp, ctx, ch, t) if math.isfinite(v) and v > 0]
+    if pts:
+        return {"bar_abs": statistics.median(v for _, v in pts), "source": "measured reactor pressure, upstream, absolute (median over the run)",
+                "n": len(pts), "verified": True, "basis": "measured", "reason": None, "points": pts}
     why = ("no reactor pressure was recorded with this run" if gate["usable"] or not t.get("available")
            else gate["reason"].rstrip("."))
     p = ((ctx or {}).get("template_snapshot") or {}).get("params", {}).get("pressure_bar")
@@ -357,7 +355,7 @@ def _reviews(exp) -> list[dict]:
 
 # -- the run --------------------------------------------------------------------------------------------------------
 
-def run_onset(key: str) -> dict | None:
+def run_onset(key: str, keep_points: bool = False) -> dict | None:
     exp, ctx = pa._resolve(key)
     if exp is None:
         return None
@@ -415,7 +413,9 @@ def run_onset(key: str) -> dict | None:
                                                      "inner_diameter_um", "length_mm")},
                           "coating_label": coating_label(cap),
                           "water_length_mm": ((ctx or {}).get("meta") or {}).get("water_length_mm") or cap.get("length_mm")},
-            "conditions": {**cond, "t_enter_utc": _iso(cond.get("t_enter")), "temperature_label": tr["temperature"]["label"]},
+            "conditions": {**cond, "t_enter_utc": _iso(cond.get("t_enter")), "temperature_label": tr["temperature"]["label"],
+                           "pressure": cond["pressure"] if keep_points else
+                           {k: v for k, v in cond["pressure"].items() if k != "points"}},
             "confinement": confinement, "auto": auto, "review": review, "reviews": reviews, "final": final, "tracks": tracks,
             "settings_changes": changes,
             "thresholds": {"z_on": Z_ON, "persist": PERSIST, "min_baseline": MIN_BASELINE, "oh_floor_rel": OH_FLOOR_REL,

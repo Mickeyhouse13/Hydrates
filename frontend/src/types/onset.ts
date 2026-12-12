@@ -113,5 +113,6 @@ export interface ReviewedGroup extends StatsGroup {
 export interface ReviewedComparisonResult extends Omit<StatsResult, 'groups' | 'excluded' | 'log_rank'> {
   groups: ReviewedGroup[]; pressure_bin_bar: number | null; outcome: string; study: string | null; source: string; n_reviewed_used: number;
   log_rank: (LogRankTest & { pressure_bin_bar: [number, number] | null })[];
-  excluded: { run_id: string; reason: string; name?: string | null; study?: string | null; verdict?: string | null }[];
+  excluded: { run_id: string; reason: string; name?: string | null; study?: string | null; verdict?: string | null; codes?: string[]; simulated?: boolean }[];
+  eligibility_rule?: string; include_simulated?: boolean; cohort_rule?: string;
 }

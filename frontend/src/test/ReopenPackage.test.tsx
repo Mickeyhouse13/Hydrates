@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ReopenPackage } from '../pages/ReopenPackage';
 import { packagesApi } from '../utils/packagesApi';
 import type { ReopenedPackage } from '../types/packages';
+import { eligibilityFixture } from './eligibilityFixture';
 
 vi.mock('../utils/packagesApi', () => ({ packagesApi: { list: vi.fn(), get: vi.fn(), reopen: vi.fn(), fileUrl: (id: string, p: string) => `/api/packages/${id}/file?path=${p}` } }));
 
@@ -15,10 +16,7 @@ const P: ReopenedPackage = {
   integrity: { status: 'verified', evidence_files_checked: 9, run_files: 12 }, run,
   review: { verdicts: [{ outcome: 'hydrate onset', verdict: 'no_onset', reason: 'frost obscured the view after 10:20', actor: 'erfan', utc: '2026-12-11T17:00:00Z' }], onset_reviews: [] },
   onset: { final: { outcome: 'censored', found: false, censored_at_utc: '2026-12-11T10:20:00Z' } },
-  eligibility: { run_id: 'r1', experiment_id: 'e1', key: 'r1', eligible: ['onset_review'], not_eligible: ['measured_subcooling'], onset_outcome: 'censored', note: '',
-    evidence: { spectra: 8, frames: 0, usable_spectra: 8, usable_frames: 0, unreadable_spectra: [], spectra_without_time: [], frames_without_time: [], front_marks_timed: 0 },
-    analyses: [{ analysis: 'onset_review', label: 'Onset review', eligible: true, reasons: [] },
-      { analysis: 'measured_subcooling', label: 'Measured subcooling', eligible: false, reasons: ['pressure is not verified absolute reactor pressure'] }] },
+  eligibility: eligibilityFixture(),
   evidence: [{ path: 'evidence/raman/s1.csv', kind: 'raman', evidence_id: 'raman/s1.csv', acquired_utc: '2026-12-11T10:00:00Z', sha256: 'a'.repeat(64), observations: [] }],
   figures: [{ id: 3, title: 'Baseline temperature', created_utc: null, actor: null, data_file: 'run/figures/figure_3_data.csv', data_sha256: 'b'.repeat(64),
     series: [{ label: 'rail', run_id: 'r1', unit: '°C', t_aligned_s: [0, 10, 20], values: [5, 4, 3] }] }],

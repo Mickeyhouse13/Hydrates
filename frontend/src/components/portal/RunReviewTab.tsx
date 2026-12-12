@@ -6,7 +6,7 @@
  * appended, never edited; the automatic onset is shown as a suggestion and is never changed by a review. */
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Anchor, Badge, Button, Card, Grid, Group, Loader, NativeSelect, Radio, Stack, Table, Text, Textarea, Title,
+  Alert, Anchor, Badge, Button, Card, Checkbox, Grid, Group, Loader, NativeSelect, Radio, Stack, Table, Text, Textarea, TextInput, Title,
 } from '@mantine/core';
 import { useSearchParams } from 'react-router-dom';
 import { get, postChecked } from '../../utils/api';
@@ -17,12 +17,16 @@ import { SpectrumView } from '../evidence/SpectrumView';
 import { fmtTs } from './format';
 import { EligibilityCard } from './EligibilityCard';
 import { fmtClock, fmtOffset, moments, nearest, step, typicalGap, valueAt } from './reviewLogic';
-import type { ReviewBundle, ReviewLink, ReviewOutcome, Verdict } from '../../types/runReview';
+import type { ReviewAction, ReviewBundle, ReviewLink, ReviewOutcome, Series } from '../../types/runReview';
+import type { EvidenceRef } from '../../types/eligibility';
 
-const VERDICT_COLOR: Record<Verdict, string> = { onset_confirmed: 'green', no_onset: 'blue', inconclusive: 'yellow', invalid: 'red' };
-const STATUS_TEXT = { not_reviewed: 'Not reviewed', partly_reviewed: 'Partly reviewed', reviewed: 'Reviewed' } as const;
+const VERDICT_COLOR: Record<ReviewAction, string> = { onset_confirmed: 'green', no_onset: 'blue', inconclusive: 'yellow', invalid: 'red', candidate_rejected: 'gray' };
+const STATUS_TEXT = { not_reviewed: 'Not reviewed', partly_reviewed: 'Partly reviewed', reviewed: 'Reviewed', needs_review: 'Needs review' } as const;
+const STATUS_COLOR = { not_reviewed: 'gray', partly_reviewed: 'yellow', reviewed: 'green', needs_review: 'orange' } as const;
 const W = 900, L = 70, R = 14;
-const TEMP = '#2563eb', PRESS = '#0f766e', SPEC = '#7c3aed', FRAME = '#ea580c', EVENT = '#475569', CURSOR = '#dc2626', GRID = '#e2e8f0', INK = '#64748b';
+const TEMP = '#2563eb', PRESS = '#0f766e', SPEC = '#7c3aed', FRAME = '#ea580c', EVENT = '#475569', PURGE = '#0891b2', CURSOR = '#dc2626', GRID = '#e2e8f0', INK = '#64748b', GAP = '#fde68a';
+const EXTRA_COLOR: Record<string, string> = { block_temperature: '#4f46e5', humidity: '#0891b2', dew_point: '#9333ea', purge_flow: '#ca8a04' };
+const label = (m: Record<string, string> | undefined, k: string | null | undefined) => (k ? m?.[k] ?? k.replace(/_/g, ' ') : '');
 
 export function RunReviewTab({ recKey }: { recKey: string }) {
   const [b, setB] = useState<ReviewBundle | null>(null);
@@ -47,6 +51,10 @@ export function RunReviewTab({ recKey }: { recKey: string }) {
   if (error) return <Alert color="red" variant="light" data-testid="review-error">Run Review could not be loaded: {error}</Alert>;
   if (!b) return <Group gap="xs"><Loader size="sm" /><Text size="sm" c="dimmed">Loading the run's evidence…</Text></Group>;
   const reviewed = b.outcomes.reduce((n, o) => n + (o.history?.length ?? 0), 0);
+  const toEvidence = (r: EvidenceRef) => {
+    const t = r.kind === 'moment' ? r.t : [...b.spectra, ...b.frames].find((x) => x.id === r.id)?.t ?? b.events.find((x) => x.id === r.id)?.t;
+    if (typeof t === 'number') setAt(t);
+  };
   if (b.axis.from_t === null || b.axis.to_t === null || at === null) {
     return (
       <Stack gap="md">
@@ -58,7 +66,7 @@ export function RunReviewTab({ recKey }: { recKey: string }) {
   return (
     <Stack gap="md" data-testid="run-review">
       <Group gap="xs">
-        <Badge color={b.review_status === 'reviewed' ? 'green' : b.review_status === 'partly_reviewed' ? 'yellow' : 'gray'} data-testid="review-status">
+        <Badge color={STATUS_COLOR[b.review_status] ?? 'gray'} data-testid="review-status">
           {STATUS_TEXT[b.review_status]}
         </Badge>
         {b.study ? <Badge variant="light" color="indigo" data-testid="review-study">{b.study.id} · {b.study.group}</Badge>
@@ -68,12 +76,13 @@ export function RunReviewTab({ recKey }: { recKey: string }) {
         <Timeline b={b} at={at} onAt={setAt} />
         <Text size="xs" c="dimmed" mt={4}>{b.axis.clock} Click the chart or a marker to move the cursor; ←/→ step between observations.</Text>
         <Untimed b={b} />
+        <Sources b={b} />
       </Card>
       <Grid gap="md">
         <Grid.Col span={{ base: 12, lg: 6 }}><AtCursor b={b} at={at} recKey={recKey} /></Grid.Col>
         <Grid.Col span={{ base: 12, lg: 6 }}>
           <Stack gap="md">
-            <EligibilityCard recKey={recKey} refresh={reviewed} />
+            <EligibilityCard recKey={recKey} refresh={reviewed} onEvidence={toEvidence} />
             <Suggestion b={b} onAt={setAt} />
             {b.outcomes.map((o) => <OutcomeCard key={o.name} b={b} o={o} at={at} recKey={recKey} onSaved={setB} />)}
           </Stack>
@@ -91,11 +100,16 @@ function Timeline({ b, at, onAt }: { b: ReviewBundle; at: number; onAt: (t: numb
   const tOf = (px: number) => t0 + ((px - L) / (W - L - R)) * (t1 - t0);
   const ms = useMemo(() => moments(b), [b]);
   const press = b.series.pressure.points.length > 0;
-  const panels = [{ key: 'temperature', s: b.series.temperature, color: TEMP, h: 110 }, ...(press ? [{ key: 'pressure', s: b.series.pressure, color: PRESS, h: 70 }] : [])];
+  const panels: { key: string; s: Series; color: string; h: number }[] = [
+    { key: 'temperature', s: b.series.temperature, color: TEMP, h: 110 }, ...(press ? [{ key: 'pressure', s: b.series.pressure, color: PRESS, h: 70 }] : []),
+    ...(b.series.extra ?? []).map((x) => ({ key: x.key, s: x as Series, color: EXTRA_COLOR[x.key] ?? INK, h: 50 })),
+  ];
+  const purge = b.events.filter((e) => e.category === 'purge');
   const lanes: { key: string; label: string; color: string; items: { id: string; t: number }[] }[] = [
     { key: 'spectra', label: 'Spectra', color: SPEC, items: b.spectra.filter((s) => s.t !== null) as { id: string; t: number }[] },
     { key: 'frames', label: 'Frames', color: FRAME, items: b.frames.filter((s) => s.t !== null) as { id: string; t: number }[] },
-    { key: 'events', label: 'Events', color: EVENT, items: b.events },
+    ...(purge.length ? [{ key: 'purge', label: 'Purge', color: PURGE, items: purge }] : []),
+    { key: 'events', label: 'Events', color: EVENT, items: b.events.filter((e) => e.category !== 'purge') },
   ];
   let y = 6;
   const layout = panels.map((p) => { const top = y; y += p.h + 10; return { ...p, top }; });
@@ -120,10 +134,16 @@ function Timeline({ b, at, onAt }: { b: ReviewBundle; at: number; onAt: (t: numb
         const vs = p.s.points.map(([, v]) => v);
         const lo = vs.length ? Math.min(...vs) : 0, hi = vs.length ? Math.max(...vs) : 1, pad = (hi - lo) * 0.1 || 0.5;
         const yv = (v: number) => p.top + p.h - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * p.h;
-        const d = p.s.points.map(([t, v], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)},${yv(v).toFixed(1)}`).join('');
+        const gapStarts = new Set((p.s.gaps ?? []).map(([a]) => a));
+        const d = p.s.points.map(([t, v], i) => `${i && !gapStarts.has(p.s.points[i - 1][0]) ? 'L' : 'M'}${x(t).toFixed(1)},${yv(v).toFixed(1)}`).join('');
         return (
           <g key={p.key} data-testid={`review-panel-${p.key}`}>
             <rect x={L} y={p.top} width={W - L - R} height={p.h} fill="none" stroke={GRID} />
+            {(p.s.gaps ?? []).map(([a, z]) => (
+              <rect key={a} x={x(a)} y={p.top} width={Math.max(x(z) - x(a), 1)} height={p.h} fill={GAP} opacity={0.5} data-testid="review-gap">
+                <title>{`No valid ${p.s.label ?? p.key} reading from ${fmtClock(a)} to ${fmtClock(z)} UTC`}</title>
+              </rect>
+            ))}
             <text x={L - 6} y={p.top + 10} fontSize={10} textAnchor="end" fill={INK}>{(hi + pad).toFixed(1)}</text>
             <text x={L - 6} y={p.top + p.h} fontSize={10} textAnchor="end" fill={INK}>{(lo - pad).toFixed(1)}</text>
             <text x={L + 4} y={p.top + 11} fontSize={10} fill={INK}>{p.s.label ?? p.key} ({p.s.unit})</text>
@@ -174,6 +194,22 @@ function Untimed({ b }: { b: ReviewBundle }) {
   );
 }
 
+/** The time basis of each evidence source, so a reviewer knows what each mark on the axis means. */
+function Sources({ b }: { b: ReviewBundle }) {
+  if (!b.sources?.length) return null;
+  return (
+    <Table fz="xs" verticalSpacing={1} mt={6} data-testid="review-sources">
+      <Table.Thead><Table.Tr><Table.Th>Source</Table.Th><Table.Th>Time basis</Table.Th></Table.Tr></Table.Thead>
+      <Table.Tbody>
+        {b.sources.map((s) => (
+          <Table.Tr key={s.source}><Table.Td>{s.label}</Table.Td>
+            <Table.Td>{s.bases.length ? s.bases.map((x) => `${x.basis} (${x.n})`).join(' · ') : 'none recorded'}{s.gaps ? ` · ${s.gaps} gap${s.gaps === 1 ? '' : 's'} shaded` : ''}</Table.Td></Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  );
+}
+
 function AtCursor({ b, at, recKey }: { b: ReviewBundle; at: number; recKey: string }) {
   const temp = valueAt(b.series.temperature.points, at, typicalGap(b.series.temperature.points));
   const press = valueAt(b.series.pressure.points, at, typicalGap(b.series.pressure.points));
@@ -190,6 +226,10 @@ function AtCursor({ b, at, recKey }: { b: ReviewBundle; at: number; recKey: stri
             <Table.Td data-testid="cursor-temperature">{temp ? `${temp.value.toFixed(2)} °C (${fmtOffset(temp.dt)})` : 'no reading at this time'}</Table.Td></Table.Tr>
           <Table.Tr><Table.Td c="dimmed">Reactor pressure</Table.Td>
             <Table.Td data-testid="cursor-pressure">{press ? `${press.value.toFixed(2)} bar (${fmtOffset(press.dt)})` : b.series.pressure.points.length ? 'no reading at this time' : 'not recorded'}</Table.Td></Table.Tr>
+          {(b.series.extra ?? []).map((xs) => {
+            const v = valueAt(xs.points, at, typicalGap(xs.points));
+            return <Table.Tr key={xs.key}><Table.Td c="dimmed">{xs.label}</Table.Td><Table.Td data-testid={`cursor-${xs.key}`}>{v ? `${v.value.toFixed(2)} ${xs.unit} (${fmtOffset(v.dt)})` : 'no reading at this time'}</Table.Td></Table.Tr>;
+          })}
           <Table.Tr><Table.Td c="dimmed">Nearest spectrum</Table.Td>
             <Table.Td data-testid="cursor-spectrum">{sp ? `${sp.item.id} (${fmtOffset(sp.dt)})${sp.item.arrival_time_only ? ' · timed by file arrival only' : ''}` : 'none'}</Table.Td></Table.Tr>
           <Table.Tr><Table.Td c="dimmed">Nearest frame</Table.Td>
@@ -230,58 +270,127 @@ function linkText(l: ReviewLink, b: ReviewBundle): string {
 
 function OutcomeCard({ b, o, at, recKey, onSaved }: { b: ReviewBundle; o: ReviewOutcome; at: number; recKey: string; onSaved: (b: ReviewBundle) => void }) {
   const { canWrite } = useAuth();
-  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [verdict, setVerdict] = useState<ReviewAction | null>(null);
   const [reason, setReason] = useState('');
   const [links, setLinks] = useState<ReviewLink[]>([]);
   const [placed, setPlaced] = useState<string>('');
+  const [negative, setNegative] = useState<string>('');
+  const [detection, setDetection] = useState('');
+  const [confidence, setConfidence] = useState('');
+  const [method, setMethod] = useState('');
+  const [category, setCategory] = useState('');
+  const [affects, setAffects] = useState<string[]>([]);
+  const [confirmNo, setConfirmNo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ch = b.choices;
   const observations = [...b.spectra.map((s) => ({ ...s, kind: 'spectrum' as const })), ...b.frames.map((f) => ({ ...f, kind: 'frame' as const }))]
     .filter((x) => x.t !== null).sort((p, q) => p.t! - q.t!);
   const sp = nearest(b.spectra, at), fr = nearest(b.frames, at), ev = nearest(b.events, at);
   const add = (l: ReviewLink) => setLinks((cur) => (cur.some((c) => c.kind === l.kind && c.id === l.id && c.t === l.t) ? cur : [...cur, l]));
-  const needsPlace = verdict === 'onset_confirmed' || verdict === 'no_onset';
   const atObs = nearest(observations, at)?.item.id ?? '';
+  const place = placed || atObs;
+  const placeT = observations.find((x) => x.id === place)?.t ?? null;
+  const obsOptions = (filter?: (t: number) => boolean) => observations.filter((x) => !filter || filter(x.t!))
+    .map((x) => ({ value: x.id, label: `${x.kind} ${x.id} · ${fmtClock(x.t!)}${x.arrival_time_only ? ' (arrival time)' : ''}` }));
+  const missing: string[] = [];
+  if (!verdict) missing.push('a verdict');
+  if (!reason.trim()) missing.push('a reason');
+  if (links.length === 0 && verdict !== 'onset_confirmed' && verdict !== 'no_onset' && verdict !== 'candidate_rejected') missing.push('a link to the evidence');
+  if (verdict === 'onset_confirmed' && (!detection || !confidence || !method.trim())) missing.push('how it was detected, the confidence and the method');
+  if (verdict === 'no_onset' && !confirmNo) missing.push('the explicit confirmation');
+  if (verdict === 'inconclusive' && !category) missing.push('what made it inconclusive');
+  if (verdict === 'invalid' && affects.length === 0) missing.push('the analyses it affects');
+  const reset = () => { setVerdict(null); setReason(''); setLinks([]); setPlaced(''); setNegative(''); setDetection(''); setConfidence(''); setMethod(''); setCategory(''); setAffects([]); setConfirmNo(false); };
   const save = async () => {
     setBusy(true); setError(null);
     try {
       const body: Record<string, unknown> = { outcome: o.name, verdict, reason, links };
-      if (verdict === 'onset_confirmed') body.onset_observation = placed || atObs;
-      if (verdict === 'no_onset') body.last_usable_observation = placed || atObs;
+      if (verdict === 'onset_confirmed') Object.assign(body, { onset_observation: place, last_negative_observation: negative || null, detection, confidence, method });
+      if (verdict === 'no_onset') Object.assign(body, { last_usable_observation: place, confirm_no_onset: confirmNo });
+      if (verdict === 'inconclusive') body.category = category;
+      if (verdict === 'invalid') body.affects = affects;
+      if (verdict === 'candidate_rejected') Object.assign(body, { candidate_observation: place, category: category || null });
       const r = await postChecked<ReviewBundle>(`/api/run-review/runs/${encodeURIComponent(recKey)}/outcomes`, body);
-      onSaved(r); setVerdict(null); setReason(''); setLinks([]); setPlaced('');
+      onSaved(r); reset();
     } catch (e) { setError((e as Error).message); }
     setBusy(false);
   };
   const cur = o.current;
+  const actions = { ...b.verdicts, ...(b.actions ?? {}) } as Record<ReviewAction, string>;
   return (
     <Card withBorder data-testid={`outcome-${o.name}`}>
       <Group justify="space-between" mb={4}>
         <Title order={5}>Outcome: {o.name}</Title>
-        {cur ? <Badge color={VERDICT_COLOR[cur.verdict]} data-testid="outcome-current">{b.verdicts[cur.verdict]}</Badge>
+        {cur ? <Badge color={(o.needs_review?.length ? 'orange' : VERDICT_COLOR[cur.verdict])} data-testid="outcome-current">{actions[cur.verdict]}{o.needs_review?.length ? ' · needs review' : ''}</Badge>
           : <Badge color="gray" variant="light" data-testid="outcome-current">not reviewed</Badge>}
       </Group>
       {cur && (
         <Stack gap={2} mb="xs">
-          <Text size="xs">“{cur.reason}” · {cur.actor ?? 'reviewer'}, {fmtTs(cur.utc)}</Text>
-          {cur.bracket && <Text size="xs">Onset between {cur.bracket.from_utc ? fmtTs(cur.bracket.from_utc) : 'the start'} and {cur.bracket.to_utc ? fmtTs(cur.bracket.to_utc) : '—'} ({cur.bracket.note}).</Text>}
-          {cur.censored_at && <Text size="xs">Censored at {cur.censored_at.utc ? fmtTs(cur.censored_at.utc) : '—'}: no onset through the last usable observation.</Text>}
+          <Text size="xs">“{cur.reason}” · {cur.actor ?? 'reviewer'}, {fmtTs(cur.utc)}{cur.revision ? ` · revision ${cur.revision}` : ''}</Text>
+          {cur.detection && <Text size="xs">{label(ch?.detection, cur.detection)} · {label(ch?.confidence, cur.confidence)} confidence · method: {cur.method}</Text>}
+          {cur.bracket && <Text size="xs" data-testid="outcome-bracket">Onset between {cur.bracket.from_utc ? fmtTs(cur.bracket.from_utc) : 'an unknown lower bound'} and {cur.bracket.to_utc ? fmtTs(cur.bracket.to_utc) : '—'} ({cur.bracket.note}).</Text>}
+          {cur.censored_at && <Text size="xs">Censored at {cur.censored_at.utc ? fmtTs(cur.censored_at.utc) : '—'}{cur.censored_at.evidence ? ` (${cur.censored_at.evidence.kind} ${cur.censored_at.evidence.id})` : ''}: no onset through the last usable observation.</Text>}
+          {cur.category && <Text size="xs">Category: {label(ch?.inconclusive, cur.category)}</Text>}
+          {cur.affects && <Text size="xs">Affects: {cur.affects.map((x) => label(ch?.affects, x)).join(', ')}</Text>}
           {(cur.onset_observation?.arrival_time_only || cur.last_usable_observation?.arrival_time_only) && <Text size="xs" c="orange">Placed by a file's arrival time, not its acquisition time.</Text>}
           <Text size="xs" c="dimmed">Evidence: {cur.links.map((l) => linkText(l, b)).join(' · ')}</Text>
         </Stack>
       )}
+      {o.needs_review && o.needs_review.length > 0 && (
+        <Alert color="orange" variant="light" p="xs" mb="xs" data-testid="outcome-needs-review">
+          <Text size="xs">Needs review: recorded under earlier review rules and lacks {o.needs_review.join('; ')}. The record stays as it was; record a new verdict to complete it.</Text>
+        </Alert>
+      )}
+      {o.rejections && o.rejections.length > 0 && (
+        <Text size="xs" c="dimmed" mb={4} data-testid="outcome-rejections">
+          Rejected automatic candidate{o.rejections.length > 1 ? 's' : ''}: {o.rejections.map((r) => `${r.candidate_observation?.id ?? ''} (${r.category ? label(ch?.inconclusive, r.category) + ': ' : ''}${r.reason})`).join(' · ')}.
+          {!cur && ' A rejected candidate is not an outcome: record a verdict before the run counts as censored.'}
+        </Text>
+      )}
+      {o.restrictions && (!cur || cur.verdict !== 'invalid') && (
+        <Text size="xs" c="red.8" mb={4}>Invalid for {o.restrictions.affects.map((x) => label(ch?.affects, x)).join(', ')}: {o.restrictions.record.reason}</Text>
+      )}
       <Text size="xs" c="dimmed" mb={6}>Requires: {o.evidence.map((e) => e.replace('_', ' ')).join(', ')}</Text>
       {canWrite && (
         <Stack gap="xs">
-          <Radio.Group value={verdict ?? ''} onChange={(v) => setVerdict(v as Verdict)} label={cur ? 'New verdict (the current one stays in the history)' : 'Verdict'}>
+          <Radio.Group value={verdict ?? ''} onChange={(v) => setVerdict(v as ReviewAction)} label={cur ? 'New review record (the current one stays in the history)' : 'Review record'}>
             <Stack gap={4} mt={4}>
-              {(Object.keys(b.verdicts) as Verdict[]).map((v) => <Radio key={v} value={v} label={b.verdicts[v]} data-testid={`verdict-${v}`} />)}
+              {(Object.keys(actions) as ReviewAction[]).map((v) => <Radio key={v} value={v} label={actions[v]} data-testid={`verdict-${v}`} />)}
             </Stack>
           </Radio.Group>
-          {needsPlace && (
-            <NativeSelect label={verdict === 'onset_confirmed' ? 'First observation showing it' : 'Last usable observation'} data-testid="verdict-place"
-              value={placed || atObs} onChange={(e) => setPlaced(e.currentTarget.value)}
-              data={observations.map((x) => ({ value: x.id, label: `${x.kind} ${x.id} · ${fmtClock(x.t!)}${x.arrival_time_only ? ' (arrival time)' : ''}` }))} />
+          {(verdict === 'onset_confirmed' || verdict === 'no_onset' || verdict === 'candidate_rejected') && (
+            <NativeSelect label={verdict === 'onset_confirmed' ? 'First positive observation' : verdict === 'no_onset' ? 'Last usable observation' : 'The rejected candidate'}
+              data-testid="verdict-place" value={place} onChange={(e) => setPlaced(e.currentTarget.value)} data={obsOptions()} />
+          )}
+          {verdict === 'onset_confirmed' && (
+            <>
+              <NativeSelect label="Last usable negative observation (leave empty when unknown: the lower bound then stays unknown)" data-testid="verdict-negative"
+                value={negative} onChange={(e) => setNegative(e.currentTarget.value)}
+                data={[{ value: '', label: '— unknown —' }, ...obsOptions((t) => placeT !== null && t < placeT)]} />
+              <NativeSelect label="Detected by" data-testid="verdict-detection" value={detection} onChange={(e) => setDetection(e.currentTarget.value)}
+                data={[{ value: '', label: 'choose…' }, ...Object.entries(ch?.detection ?? {}).map(([value, l]) => ({ value, label: l }))]} />
+              <Group grow>
+                <NativeSelect label="Confidence" data-testid="verdict-confidence" value={confidence} onChange={(e) => setConfidence(e.currentTarget.value)}
+                  data={[{ value: '', label: 'choose…' }, ...Object.entries(ch?.confidence ?? {}).map(([value, l]) => ({ value, label: l }))]} />
+                <TextInput label="Method" placeholder="e.g. O-H band ratio rises and stays" data-testid="verdict-method" value={method} onChange={(e) => setMethod(e.currentTarget.value)} />
+              </Group>
+            </>
+          )}
+          {verdict === 'no_onset' && (
+            <Checkbox size="xs" checked={confirmNo} onChange={(e) => setConfirmNo(e.currentTarget.checked)} data-testid="verdict-confirm-no-onset"
+              label="I confirm no onset was seen through this last usable observation (the run is right-censored there)" />
+          )}
+          {(verdict === 'inconclusive' || verdict === 'candidate_rejected') && (
+            <NativeSelect label={verdict === 'inconclusive' ? 'What made it inconclusive' : 'Why the candidate is rejected (optional)'} data-testid="verdict-category"
+              value={category} onChange={(e) => setCategory(e.currentTarget.value)}
+              data={[{ value: '', label: 'choose…' }, ...Object.entries(ch?.inconclusive ?? {}).map(([value, l]) => ({ value, label: l }))]} />
+          )}
+          {verdict === 'candidate_rejected' && <Text size="xs" c="dimmed">Rejecting a candidate is its own record. The run is not right-censored until a separate no-onset verdict says so.</Text>}
+          {verdict === 'invalid' && (
+            <Checkbox.Group label="Invalid for (the run stays available for the others)" value={affects} onChange={setAffects} data-testid="verdict-affects">
+              <Stack gap={2} mt={4}>{Object.entries(ch?.affects ?? {}).map(([value, l]) => <Checkbox key={value} size="xs" value={value} label={l} />)}</Stack>
+            </Checkbox.Group>
           )}
           <Textarea label="Reason" autosize minRows={2} value={reason} onChange={(e) => setReason(e.currentTarget.value)} data-testid="verdict-reason" />
           <Group gap={6}>
@@ -300,17 +409,13 @@ function OutcomeCard({ b, o, at, recKey, onSaved }: { b: ReviewBundle; o: Review
             </Group>
           )}
           {error && <Alert color="red" variant="light" p="xs" data-testid="verdict-error"><Text size="xs">{error}</Text></Alert>}
-          <Button size="compact-sm" onClick={save} loading={busy} disabled={!verdict || !reason.trim() || links.length === 0} data-testid="verdict-save">
-            Record verdict
-          </Button>
-          {(!verdict || !reason.trim() || links.length === 0) && (
-            <Text size="xs" c="dimmed">A verdict needs a reason and at least one link to the evidence it rests on.</Text>
-          )}
+          <Button size="compact-sm" onClick={save} loading={busy} disabled={missing.length > 0} data-testid="verdict-save">Record</Button>
+          {missing.length > 0 && <Text size="xs" c="dimmed">Still needed: {missing.join(', ')}. The placing observations are linked automatically.</Text>}
         </Stack>
       )}
       {o.history.length > 1 && (
         <Text size="xs" c="dimmed" mt="xs" data-testid="outcome-history">
-          History: {o.history.map((h) => `${fmtTs(h.utc)} ${b.verdicts[h.verdict]}`).join(' → ')}
+          History: {o.history.map((h) => `r${h.revision ?? '?'} ${fmtTs(h.utc)} ${actions[h.verdict] ?? h.verdict} (${h.actor ?? 'reviewer'})`).join(' → ')}
         </Text>
       )}
     </Card>
