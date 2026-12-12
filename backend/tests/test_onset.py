@@ -295,11 +295,13 @@ def test_induction_statistics_by_coating_with_censoring_and_rates():
 
 
 def test_pressure_is_verified_only_when_recorded_on_an_absolute_basis_else_declared_for_planning(monkeypatch):
-    samples = [{"channels": {"p_up_bar": {"value": v}}} for v in (26.0, 26.5, 27.0, None)]
+    samples = [{"source_timestamp_utc": f"2026-12-09T00:00:0{i}+00:00", "channels": {"p_up_bar": {"value": v, "quality": q}}}
+               for i, (v, q) in enumerate(((26.0, "ok"), (26.5, "ok"), (27.0, "ok"), (None, "missing"), (99.0, "stale")))]
     lab = {"available": True, "source_mode": "LAB_CONTROLLER", "pressure_basis": "absolute", "samples": samples}
     monkeypatch.setattr(on.pa, "_telemetry", lambda exp, ctx: lab)
     m = on._pressure(None, {})
-    assert m["bar_abs"] == 26.5 and m["verified"] is True and m["basis"] == "measured"
+    assert m["bar_abs"] == 26.5 and m["verified"] is True and m["basis"] == "measured"       # a stale reading is not used
+    assert [v for _, v in m["points"]] == [26.0, 26.5, 27.0]
     # the same readings on an unknown basis (the Lab Controller today: no verified reactor-pressure source) are not verified
     monkeypatch.setattr(on.pa, "_telemetry", lambda exp, ctx: {**lab, "pressure_basis": "unknown"})
     tpl = {"template_snapshot": {"params": {"pressure_bar": 30}}}

@@ -944,7 +944,8 @@ LIGHT, GREEN, RED = "\u25cf", "#2f9e44", "#e03131"  # the connection light besid
 NAVIGATION = (
     ("Monitor", (("/", "Overview"), ("/pt-trajectory", "P–T Trajectory"), ("/thermal", "Thermal & Pressure"),
                  ("/thermal/humidity", "Stage Humidity"), ("/hydrodynamics", "Hydrodynamics"), ("/raman-microscope", "Raman & Microscope"))),
-    ("Experiment", (("/protocols", "Protocols & Run Control"), ("/experiments", "Experimental Portal"))),
+    ("Experiment", (("/protocols", "Protocols & Run Control"), ("/experiments", "Experimental Portal"),
+                    ("/packages", "Reopen Run Package"))),
     ("Control", tuple(zip(CONTROL_KEYS, ("Master Control", "Temperature Controller", "Syringe Pump", "Flow Meter",
                                          "Stage Purge")))),
     ("Analysis", (("/hydrate", "Hydrate Growth"), ("/formation", "Formation Kinetics"),

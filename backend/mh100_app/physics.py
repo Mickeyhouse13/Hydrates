@@ -243,3 +243,15 @@ def classify_raman(x, y, resolution_cm1: float | None = None) -> dict:
             "limitations": ["reference positions from Chen, Pinho & Hartman 2017 (532 nm, 1800 gr/mm)",
                             "2915 (hydrate) and 2916 (gas) bands are 1 cm-1 apart: only the 2904 large-cavity band discriminates",
                             "no dissolved-methane band is used", "classification is an inference, not a direct measurement"]}
+
+
+EQUILIBRIUM_MODEL_REVISION = 1          # raise when the curve data or the model behind t_eq_c changes
+
+
+def equilibrium_model(gas: str | None) -> dict | None:
+    """The gas-specific hydrate equilibrium model behind t_eq_c, with an identifier and version to record with a result."""
+    key = equilibrium_key(gas)
+    if key is None:
+        return None
+    return {"gas": key, "id": f"{key}-water-LHV-Klauda-Sandler-P2F", "version": f"{key.lower()}-eq-r{EQUILIBRIUM_MODEL_REVISION}",
+            "reference": equilibrium_reference(gas)}

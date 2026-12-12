@@ -22,6 +22,13 @@ const BUNDLE: ReviewBundle = {
     bracket_from_utc: new Date((T0 + 180) * 1000).toISOString(), confidence: 'single indicator', flags: [] },
   outcomes: [{ name: 'hydrate onset', evidence: ['raman_spectra'], current: null, history: [] }],
   verdicts: { onset_confirmed: 'Onset confirmed', no_onset: 'No onset through the last usable observation', inconclusive: 'Inconclusive', invalid: 'Invalid for this outcome' },
+  actions: { candidate_rejected: 'Automatic candidate rejected (not an outcome)' },
+  choices: { detection: { raman: 'Raman-supported detection', optical_candidate: 'Optical candidate', front_entered_fov: 'Front entered the field of view' },
+    confidence: { high: 'High', moderate: 'Moderate', low: 'Low' },
+    inconclusive: { frost_or_fog: 'Frost or fog on the view', ambiguous_spectra: 'Ambiguous spectra' },
+    affects: { detectable_onset: 'Detectable onset', front_propagation_rate: 'Front propagation rate', measured_subcooling: 'Measured subcooling' } },
+  sources: [{ source: 'telemetry', label: 'Telemetry', bases: [{ basis: 'Lab Controller host read time (UTC) of each reading', n: 61 }], gaps: 1 },
+    { source: 'spectra', label: 'Raman spectra', bases: [{ basis: 'labspec_acquired', n: 2 }, { basis: 'file arrival time only', n: 1 }] }],
   review_status: 'not_reviewed',
 };
 
@@ -102,12 +109,57 @@ describe('Run Review tab', () => {
     fireEvent.click(screen.getByTestId('link-moment'));
     expect(screen.getByTestId('verdict-links')).toHaveTextContent('spectrum raman/s3.csv');
     expect(screen.getByTestId('verdict-place')).toHaveValue('raman/s3.csv');          // defaults to the observation at the cursor
+    expect(screen.getByTestId('verdict-save')).toBeDisabled();                       // how it was detected, confidence and method
+    fireEvent.change(screen.getByTestId('verdict-detection'), { target: { value: 'raman' } });
+    fireEvent.change(screen.getByTestId('verdict-confidence'), { target: { value: 'high' } });
+    fireEvent.change(screen.getByTestId('verdict-method'), { target: { value: 'O-H band ratio' } });
+    fireEvent.change(screen.getByTestId('verdict-negative'), { target: { value: 'raman/s1.csv' } });
+    expect(screen.getByTestId('verdict-negative').querySelectorAll('option')).toHaveLength(2);   // unknown, or an earlier observation
     fireEvent.click(screen.getByTestId('verdict-save'));
     await waitFor(() => expect(screen.getByTestId('outcome-current')).toHaveTextContent('Onset confirmed'));
     const sent = JSON.parse(String(calls.find((c) => c.init?.method === 'POST')!.init!.body));
     expect(sent).toEqual({ outcome: 'hydrate onset', verdict: 'onset_confirmed', reason: 'band rises and stays', onset_observation: 'raman/s3.csv',
+      last_negative_observation: 'raman/s1.csv', detection: 'raman', confidence: 'high', method: 'O-H band ratio',
       links: [{ kind: 'spectrum', id: 'raman/s3.csv' }, { kind: 'moment', t: T0 + 180, label: 'telemetry' }] });
     expect(screen.getByTestId('review-status')).toHaveTextContent('Reviewed');
+  });
+
+  it('no onset needs an explicit confirmation; a rejected candidate is its own record and needs no link', async () => {
+    const calls = stub(BUNDLE);
+    page(T0 + 300);
+    await screen.findByTestId('review-timeline');
+    fireEvent.click(screen.getByTestId('verdict-no_onset'));
+    fireEvent.change(screen.getByTestId('verdict-reason'), { target: { value: 'nothing through s5' } });
+    expect(screen.getByTestId('verdict-save')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('verdict-confirm-no-onset'));
+    expect(screen.getByTestId('verdict-save')).toBeEnabled();                        // the last usable observation is linked for us
+    fireEvent.click(screen.getByTestId('verdict-candidate_rejected'));
+    fireEvent.change(screen.getByTestId('verdict-category'), { target: { value: 'frost_or_fog' } });
+    fireEvent.change(screen.getByTestId('verdict-reason'), { target: { value: 'frost on the window' } });
+    fireEvent.click(screen.getByTestId('verdict-save'));
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'POST')).toBe(true));
+    const sent = JSON.parse(String(calls.find((c) => c.init?.method === 'POST')!.init!.body));
+    expect(sent).toMatchObject({ verdict: 'candidate_rejected', candidate_observation: 'raman/s5.csv', category: 'frost_or_fog' });
+  });
+
+  it('shows humidity, purge flow and block temperature with gaps, the time basis of each source, and legacy records as needs review', async () => {
+    const legacy = { outcome: 'hydrate onset', verdict: 'onset_confirmed' as const, reason: 'old', links: [], utc: new Date(T0 * 1000).toISOString(), actor: 'op', study: null };
+    stub({ ...BUNDLE, review_status: 'needs_review',
+      series: { ...BUNDLE.series, temperature: { ...BUNDLE.series.temperature, gaps: [[T0 + 200, T0 + 400]] },
+        extra: [{ key: 'humidity', channel: 'enclosure_rh_pct', label: 'Enclosure relative humidity', unit: '%', points: [[T0, 20], [T0 + 300, 35]], gaps: [] },
+          { key: 'purge_flow', channel: 'purge_slpm', label: 'Dry-air purge flow', unit: 'SLPM', points: [[T0, 0], [T0 + 300, 1.2]], gaps: [] }] },
+      events: [...BUNDLE.events, { id: 'run:2', t: T0 + 120, utc: '', kind: 'purge_command', label: 'purge command', category: 'purge' }],
+      outcomes: [{ ...BUNDLE.outcomes[0], current: legacy, history: [legacy], needs_review: ['how the onset was detected'] }] });
+    page(T0 + 300);
+    await screen.findByTestId('review-timeline');
+    expect(screen.getByTestId('review-panel-humidity')).toHaveTextContent('Enclosure relative humidity (%)');
+    expect(screen.getByTestId('review-panel-purge_flow')).toBeInTheDocument();
+    expect(screen.getByTestId('review-lane-purge')).toHaveAttribute('data-count', '1');
+    expect(screen.getAllByTestId('review-gap')).toHaveLength(1);
+    expect(screen.getByTestId('cursor-humidity')).toHaveTextContent('35.00 %');
+    expect(screen.getByTestId('review-sources')).toHaveTextContent('file arrival time only (1)');
+    expect(screen.getByTestId('review-status')).toHaveTextContent('Needs review');
+    expect(screen.getByTestId('outcome-needs-review')).toHaveTextContent('how the onset was detected');
   });
 
   it('a run with nothing timed says so', async () => {
