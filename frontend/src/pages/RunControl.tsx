@@ -626,6 +626,11 @@ function RunLog({ run }: { run: LabRun }) {
               Experimental Portal record <IconExternalLink size={12} style={{ verticalAlign: 'middle' }} />
             </Anchor>
           ) : <Text size="sm" c="dimmed">No portal record</Text>}
+          {run.experiment_id && (
+            <Anchor component={Link} to={`/experiments/${run.run_id}?tab=review`} size="sm" fw={run.status === 'ended' ? 700 : undefined} data-testid="open-run-review">
+              {run.status === 'ended' ? 'Review this run (Run Review)' : 'Run Review'}
+            </Anchor>
+          )}
           <Anchor href={`/api/protocols/runs/${run.run_id}/export/summary`} target="_blank" size="sm">Summary</Anchor>
           <Anchor href={`/api/protocols/runs/${run.run_id}/export/json`} target="_blank" size="sm">JSON</Anchor>
         </Group>

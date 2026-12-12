@@ -109,10 +109,12 @@ export interface ReviewedGroup extends StatsGroup {
   pressure_bin_bar: [number, number] | null; pressure_range_bar: [number, number] | null; factors: Record<string, string> | null;
   runs: ReviewedRun[]; bracket_width_s: { max: number; median: number } | null;
   thermal_history: { hold_subcooling_k: [number, number] | null; n_lower_bound: number };
+  n_capillaries?: number; repeated_capillaries?: string[];
 }
 export interface ReviewedComparisonResult extends Omit<StatsResult, 'groups' | 'excluded' | 'log_rank'> {
   groups: ReviewedGroup[]; pressure_bin_bar: number | null; outcome: string; study: string | null; source: string; n_reviewed_used: number;
   log_rank: (LogRankTest & { pressure_bin_bar: [number, number] | null })[];
   excluded: { run_id: string; reason: string; name?: string | null; study?: string | null; verdict?: string | null; codes?: string[]; simulated?: boolean }[];
   eligibility_rule?: string; include_simulated?: boolean; cohort_rule?: string;
+  n_capillaries?: number; matching?: { declared: string[]; measured: string[] }; km_note?: string;
 }
