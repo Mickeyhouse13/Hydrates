@@ -40,7 +40,7 @@ class _Sim(Transport):
 class SimTemperatureController(_Sim):
     def __init__(self):
         super().__init__()
-        values = {"temperature": 2000, "power": 0, "desired": 2000, "alarms": 0, "input2": 0,
+        values = {"temperature": 2000, "power": 0, "desired": 2000, "alarms": 0, "input2": 2030,
                   "set_type": 0, "control_type": 1, "output": 0, "setpoint": 2000,
                   "band": 250, "integral": 500, "derivative": 0, "units": 1}
         self.reg = {tc.READ[name]: value for name, value in values.items()}

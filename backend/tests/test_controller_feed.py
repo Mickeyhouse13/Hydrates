@@ -75,7 +75,8 @@ async def test_all_three_feeds_reach_the_web_channels(tmp_path):
     assert (out[CH_RATE].value, out[CH_VOLUME].value, out[CH_STATE].value) == (-5.0, -2.0, 2.0)
     assert (out["te_output_on"].value, out["pump_infuse_rate_set_ul_min"].value) == (0.0, 250.0)  # zeros are readings
     assert out[CH_FLOW].value == -0.064 and out[CH_RECEIVED].value == out[CH_RATE].source_unix_s
-    assert all(s.quality == Quality.OK for s in out.values())
+    assert out["capillary_wall_c"].quality != Quality.OK and out["capillary_wall_c"].value is None   # no probe column: missing
+    assert all(s.quality == Quality.OK for ch, s in out.items() if ch != "capillary_wall_c")
 
 
 @pytest.mark.asyncio

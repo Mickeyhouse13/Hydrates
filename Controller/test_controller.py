@@ -887,3 +887,20 @@ class DashboardStart(unittest.TestCase):
             self.assertTrue(monitor.dashboard_is_current(fe))
             (fe / "src" / "App.tsx").write_text("y")
             self.assertFalse(monitor.dashboard_is_current(fe))
+
+
+class CapillaryProbe(unittest.TestCase):
+    """The TE controller's input 2 carries the capillary-wall probe: recorded when a probe reports, missing otherwise."""
+
+    def row(self, input2, alarms="none"):
+        return feed.temperature_row({"units": "°C", "alarms": alarms, "temperature": 4.0, "setpoint": 4.0, "output_on": True,
+                                     "power_pct": 31.2, "input2": input2})
+
+    def test_probe_reading_is_recorded(self):
+        self.assertEqual(self.row(4.31)["capillary_wall_c"], 4.31)
+
+    def test_open_or_implausible_input_is_missing_never_a_value(self):
+        self.assertIsNone(self.row(4.31, alarms="open sensor 2")["capillary_wall_c"])
+        self.assertIsNone(self.row(-273.0)["capillary_wall_c"])
+        self.assertIsNone(self.row(None)["capillary_wall_c"])
+        self.assertEqual(self.row(4.31, alarms="open sensor 2")["te_control_temp_c"], 4.0)   # the stage reading is unaffected

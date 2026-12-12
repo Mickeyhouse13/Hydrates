@@ -29,6 +29,25 @@ class Scenario:
         self.dp_model_mbar = v["dP_total_mbar"]
         self.bubble_freq = v["bubble_freq_Hz"]
 
+    # The stage as a plant the controller drives: tau_plant * dT/dt = (T_free - T) - G * I. The closed loop is faster than the
+    # plant (tau_rail_s), so the current starts high and falls to the holding current: the drive a real loop would show.
+    tau_plant_s, gain_k_per_a = 120.0, -17.33
+
+    def tec_current_a(self, t):
+        rail = self.rail_c(t)
+        d_rail_dt = -(rail - self.setpoint_c) / self.tau_rail_s
+        return (self.tau_plant_s * d_rail_dt - (self.rail_start_c - rail)) / self.gain_k_per_a
+
+    # Capillary-wall probe at the viewing spot (controller input 2): the rail plus a steady offset, plus the warming of the
+    # hydrate's heat of formation while the front grows (rises over ~8 s, fades over ~3 min). Amplitude 0.08 K: within the
+    # 0.1-1 K the design thermal model gives for the 3.9 mW upper-bound heat (thermal_network.fluid_rail_offset).
+    wall_offset_k, release_k = 0.3, 0.08
+
+    def capillary_wall_c(self, t):
+        x = t - self.t_induction_s
+        bump = self.release_k * (1 - math.exp(-x / 8.0)) * math.exp(-x / 180.0) if x > 0 else 0.0
+        return self.rail_c(t) + self.wall_offset_k + bump
+
     def rail_c(self, t):
         return self.setpoint_c + (self.rail_start_c - self.setpoint_c) * math.exp(-t / self.tau_rail_s)
 
@@ -49,7 +68,7 @@ class Scenario:
 class SimSensors(SensorAdapter):
     id, name, kind, data_kind = "sim-sensors", "Simulated sensor bus", "sensor", Kind.SIMULATED
     channels = ("p_up_bar", "p_down_bar", "dp_mbar", "t_rail_c", "t_rail_setpoint_c", "t_hot_c", "t_coolant_in_c", "tec_current_a",
-                "q_ch4_sccm", "q_h2o_ul_min", "purge_slpm", "enclosure_dewpoint_c")
+                "capillary_wall_c", "q_ch4_sccm", "q_h2o_ul_min", "purge_slpm", "enclosure_dewpoint_c")
 
     def __init__(self, scenario: Scenario):
         super().__init__()
@@ -66,7 +85,8 @@ class SimSensors(SensorAdapter):
         rail = s.rail_c(t) + r.normal(0, 0.02)
         vals = {"p_up_bar": p_up, "p_down_bar": p_up - dp / 1000.0 + r.normal(0, 0.02), "dp_mbar": dp, "t_rail_c": rail,
                 "t_rail_setpoint_c": s.setpoint_c, "t_hot_c": 24.0 + 3.0 * (1 - math.exp(-t / s.tau_rail_s)) + r.normal(0, 0.05),
-                "t_coolant_in_c": 20.0 + r.normal(0, 0.05), "tec_current_a": 0.9 * (1 - math.exp(-t / 10.0)) + r.normal(0, 0.01),
+                "t_coolant_in_c": 20.0 + r.normal(0, 0.05), "tec_current_a": s.tec_current_a(t) + r.normal(0, 0.01),
+                "capillary_wall_c": s.capillary_wall_c(t) + r.normal(0, 0.004),
                 "q_ch4_sccm": s.q_ch4_sccm * (1 + r.normal(0, 0.01)), "q_h2o_ul_min": s.q_h2o_ul_min * (1 + 0.02 * math.sin(2 * math.pi * t / 7.0)),
                 "purge_slpm": 0.2 + r.normal(0, 0.002), "enclosure_dewpoint_c": -25.0 + r.normal(0, 0.2)}
         self.last_update_s = t

@@ -1,5 +1,5 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
-import type { RunCoverage, FigureEvents, CohortSummary } from '../types/portal';
+import type { RunCoverage, FigureEvents, CohortSummary, HeatRelease, ThermalCombined, ThermalIdentification } from '../types/portal';
 import type { Eligibility } from '../types/eligibility';
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
   EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation, KineticsFit, FigureSpec, RenderedFigure, SavedFigure, ResidenceEstimate } from '../types/portal';
@@ -47,6 +47,9 @@ export const portalApi = {
   record: (key: string) => call<{ record: PortalRecord }>('GET', `/runs/${encodeURIComponent(key)}`),
   telemetry: (key: string, offset = 0, limit = 500) => call<PortalTelemetry>('GET', `/runs/${encodeURIComponent(key)}/telemetry?offset=${offset}&limit=${limit}`),
   coverage: (key: string) => call<RunCoverage>('GET', `/runs/${encodeURIComponent(key)}/coverage`),
+  thermalId: (key: string) => call<ThermalIdentification>('GET', `/runs/${encodeURIComponent(key)}/thermal-identification`),
+  thermalCombined: (includeSimulated: boolean) => call<ThermalCombined>('GET', `/thermal-identification?include_simulated=${includeSimulated}`),
+  heatRelease: (key: string) => call<HeatRelease>('GET', `/runs/${encodeURIComponent(key)}/heat-release`),
   temperatureLog: (key: string) => call<TemperatureLog>('GET', `/runs/${encodeURIComponent(key)}/temperature-log`),
   evidence: (key: string) => call<{ evidence: PortalEvidence[] }>('GET', `/runs/${encodeURIComponent(key)}/evidence`),
   timeline: (key: string) => call<{ timeline: TimelineItem[] }>('GET', `/runs/${encodeURIComponent(key)}/timeline`),

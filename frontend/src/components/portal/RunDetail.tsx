@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { monitorLink } from '../../utils/monitor';
 import { portalApi } from '../../utils/portalApi';
 import type { PortalRecord } from '../../types/portal';
+import { StageThermalTab } from './StageThermalTab';
 import { SummaryTab } from './SummaryTab';
 import { TelemetryTab } from './TelemetryTab';
 import { EvidenceTab } from './EvidenceTab';
@@ -12,7 +13,7 @@ import { LogNotesTab } from './LogNotesTab';
 import { RunReviewTab } from './RunReviewTab';
 import { SOURCE_COLOR, STATUS_COLOR } from './format';
 
-const TABS = ['summary', 'review', 'telemetry', 'evidence', 'log'] as const;
+const TABS = ['summary', 'review', 'telemetry', 'evidence', 'thermal', 'log'] as const;
 const RECORD_REFRESH_MS = 5000;
 type Tab = typeof TABS[number];
 
@@ -100,12 +101,14 @@ export function RunDetail({ recKey, onChanged }: { recKey: string; onChanged?: (
           <Tabs.Tab value="review" data-testid="tab-review">Run Review</Tabs.Tab>
           <Tabs.Tab value="telemetry" data-testid="tab-telemetry">Telemetry</Tabs.Tab>
           <Tabs.Tab value="evidence" data-testid="tab-evidence" rightSection={(rec.evidence_counts.images + rec.evidence_counts.raman) > 0 ? <Badge size="xs" circle>{rec.evidence_counts.images + rec.evidence_counts.raman}</Badge> : null}>Evidence</Tabs.Tab>
+          <Tabs.Tab value="thermal" data-testid="tab-thermal">Stage thermal</Tabs.Tab>
           <Tabs.Tab value="log" data-testid="tab-log">Log &amp; Notes</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="summary" pt="md"><SummaryTab rec={rec} /></Tabs.Panel>
         <Tabs.Panel value="review" pt="md"><RunReviewTab key={rec.key} recKey={rec.key} /></Tabs.Panel>
         <Tabs.Panel value="telemetry" pt="md"><TelemetryTab key={`${rec.key}-${version}`} recKey={rec.key} live={recording} /></Tabs.Panel>
         <Tabs.Panel value="evidence" pt="md"><EvidenceTab key={rec.key} recKey={rec.key} /></Tabs.Panel>
+        <Tabs.Panel value="thermal" pt="md"><StageThermalTab key={rec.key} recKey={rec.key} /></Tabs.Panel>
         <Tabs.Panel value="log" pt="md"><LogNotesTab recKey={rec.key} rec={rec} version={version} onChanged={changed} /></Tabs.Panel>
       </Tabs>
     </Stack>

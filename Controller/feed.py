@@ -47,7 +47,10 @@ def temperature_row(data: dict) -> dict | None:
     return {"te_control_temp_c": None if "open sensor 1" in alarms else data["temperature"],
             "te_setpoint_c": data["setpoint"], "te_output_on": int(data["output_on"]),
             "te_output_power_pct": round(data["power_pct"], 2), "te_alarm_count": 0 if alarms == "none"
-            else len(alarms.split(", "))}
+            else len(alarms.split(", ")),
+            # input 2: the capillary-wall probe when one is fitted; an open input is reported missing, never as a value
+            "capillary_wall_c": None if "open sensor 2" in alarms or not isinstance(data.get("input2"), (int, float))
+            or not -50 < data["input2"] < 80 else data["input2"]}
 
 
 def pump_row(data: dict) -> dict:

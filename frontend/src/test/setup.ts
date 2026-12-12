@@ -32,7 +32,7 @@ if (typeof HTMLCanvasElement !== 'undefined') {
     clearRect: () => {}, fillRect: () => {}, strokeRect: () => {},
     beginPath: () => {}, closePath: () => {}, moveTo: () => {}, lineTo: () => {},
     stroke: () => {}, fill: () => {}, arc: () => {}, save: () => {}, restore: () => {},
-    translate: () => {}, scale: () => {}, rect: () => {}, clip: () => {},
+    translate: () => {}, rotate: () => {}, scale: () => {}, rect: () => {}, clip: () => {},
     measureText: () => ({ width: 0 }), fillText: () => {}, strokeText: () => {}, setLineDash: () => {}, createLinearGradient: () => ({ addColorStop: () => {} }),
   });
 }

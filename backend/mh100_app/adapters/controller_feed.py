@@ -31,7 +31,7 @@ CONFLICTS = ("MH100_LIVE_PHD_PORT", "MH100_LIVE_BRONKHORST_PORT", "MH100_LIVE_TE
              "MH100_LIVE_TE_LOG_PATH")
 STALE_AFTER_S = 10.0
 TAIL_BYTES = 4096
-TE_STATE_CHANNELS = ("te_output_on", "te_output_power_pct", "te_alarm_count")
+TE_STATE_CHANNELS = ("te_output_on", "te_output_power_pct", "te_alarm_count", "capillary_wall_c")
 CH_RATE_SET = "pump_infuse_rate_set_ul_min"
 PURGE_CHANNELS = ("stage_block_surface_c", "stage_surface_2_c", "stage_surface_3_c", "enclosure_air_c",
                   "enclosure_rh_pct", "enclosure_dewpoint_c", "enclosure_frostpoint_c", "room_air_c", "room_rh_pct",

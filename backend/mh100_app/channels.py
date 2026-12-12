@@ -36,6 +36,11 @@ CHANNELS: dict[str, ChannelDef] = {c.id: c for c in [
     ChannelDef(id="te_alarm_count", label="TE active alarms", unit="-", kind=Kind.MEASURED, description="number of alarms the controller reports"),
     ChannelDef(id="pump_infuse_rate_set_ul_min", label="Pump configured infuse rate", unit="µL/min", kind=Kind.MEASURED,
                description="setting read back from the pump; not the current rate and not a flow measurement"),
+    ChannelDef(id="capillary_wall_c", label="Capillary wall temperature (probe at the viewing spot)", unit="°C", kind=Kind.MEASURED,
+               description="Thermistor on the capillary's outer wall at the observation zone, read by the TE controller's input 2. "
+                           "Used for heat-release onset: hydrate formation warms it by about 0.1-1 K (design model). Missing "
+                           "when no probe is fitted (the controller reports sensor 2 open).",
+               uncertainty_note="Probe placement and contact are recorded per run; absolute accuracy uncalibrated, only changes are used."),
     ChannelDef(id="tec_current_a", label="TEC current", unit="A", kind=Kind.MEASURED, description="controller read-back"),
     ChannelDef(id="q_ch4_sccm", label="Methane flow", unit="sccm (0 °C, 1 atm)", kind=Kind.MEASURED,
                description="Methane flow (sccm at STP). SOURCE UNCONFIRMED: no verified instrument feeds this channel yet; the earlier assumption that an ISCO 65DM syringe pump supplies it is NOT supported (the lab's ISCO is a CO₂ feed pump)."),
