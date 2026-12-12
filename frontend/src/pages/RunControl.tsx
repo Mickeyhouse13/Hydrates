@@ -34,6 +34,14 @@ interface Props {
   frames: TelemetryFrame[];
 }
 
+/** A protocol parameter as a reader would write it: 'pressure_bar' 26.5 -> 'Pressure 26.5 bar'. */
+const UNIT_SUFFIX: [string, string][] = [['_bar', 'bar'], ['_k', 'K'], ['_c', '°C'], ['_min', 'min'], ['_s', 's'], ['_mm', 'mm'], ['_um', 'µm'], ['_ul_min', 'µL/min'], ['_sccm', 'sccm']];
+function paramText(k: string, v: unknown): string {
+  const hit = [...UNIT_SUFFIX].sort((a, b) => b[0].length - a[0].length).find(([suf]) => k.endsWith(suf));
+  const name = (hit ? k.slice(0, -hit[0].length) : k).replace(/_/g, ' ');
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${String(v)}${hit ? ` ${hit[1]}` : ''}`;
+}
+
 const STATUS_COLOR: Record<string, string> = { not_started: 'gray', running: 'green', paused: 'orange', ended: 'blue', interrupted: 'red' };
 const EVIDENCE_LABEL: Record<string, string> = {
   microscope_observation: 'Microscope observation', raman_confirmation: 'Raman confirmation', video_analysis: 'Video / front-tracking analysis',
@@ -206,7 +214,7 @@ function RunSummaryCard({ run }: { run: LabRun }) {
           <Table.Tr><Table.Td c="dimmed">Gas / liquid</Table.Td><Table.Td>{run.meta.gas || '—'} / {run.meta.liquid || '—'}</Table.Td></Table.Tr>
           <Table.Tr><Table.Td c="dimmed">Capillary / stage</Table.Td><Table.Td>{cap?.kind ? `${cap.kind}: ` : ''}{cap?.label || '—'}</Table.Td></Table.Tr>
           {run.meta.stage_revision && <Table.Tr><Table.Td c="dimmed">Stage revision</Table.Td><Table.Td data-testid="run-stage-revision">{run.meta.stage_revision.id} — {run.meta.stage_revision.label}</Table.Td></Table.Tr>}
-          <Table.Tr><Table.Td c="dimmed">Conditions</Table.Td><Table.Td>{Object.entries(run.template_params).map(([k, v]) => `${k} = ${v}`).join(', ') || 'template defaults'}</Table.Td></Table.Tr>
+          <Table.Tr><Table.Td c="dimmed">Conditions</Table.Td><Table.Td>{Object.entries(run.template_params).map(([k, v]) => paramText(k, v)).join(' · ') || 'template defaults'}</Table.Td></Table.Tr>
           <Table.Tr><Table.Td c="dimmed">Experiment record</Table.Td><Table.Td data-testid="run-experiment-id">{run.experiment_id ?? '—'}</Table.Td></Table.Tr>
         </Table.Tbody>
       </Table>

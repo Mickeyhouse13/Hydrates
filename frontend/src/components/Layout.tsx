@@ -14,6 +14,7 @@ import {
 } from '@mantine/core';
 import {
   IconActivity,
+  IconScale,
   IconChartLine,
   IconDroplet,
   IconFlask,
@@ -69,6 +70,7 @@ const NAV_GROUPS = [
       { to: '/formation', label: 'Formation Kinetics', icon: IconFlame },
       { to: '/reactor-map', label: 'Reactor Map', icon: IconGridDots },
       { to: '/kinetics', label: 'Kinetics & Figure Studio', icon: IconMathFunction },
+      { to: '/comparison', label: 'Method Comparison', icon: IconScale },
     ],
   },
   {
@@ -129,7 +131,7 @@ export function Layout({ mode, connected, transport, source }: Props) {
               />
               <div>
                 <Title order={4}>MH-100 Lab Monitor</Title>
-                <Text size="xs" c="dimmed">Methane-hydrate capillary microreactor</Text>
+                <Text size="xs" c="dimmed">Gas-hydrate capillary microreactor (CH₄, CO₂)</Text>
               </div>
             </Group>
             {authRequired && role && (

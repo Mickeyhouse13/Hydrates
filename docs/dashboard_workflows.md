@@ -164,6 +164,7 @@ Real-data acceptance of the Raman import, the pixel-scale calibration and known-
 |---|---|---|
 | **Instrument Setup** | Select simulated or imported data, assign channel names and units, check timestamp alignment, and load available calibration records. Save the configuration with the run. | A versioned configuration showing how each signal was acquired or imported. |
 | **Rev B Stage Files** | Open the stage assembly, drawings, and part files. Check revision and inspection status, then attach the exact revision used to the run. | A traceable link between the experiment and the physical assembly revision. |
+| **Update Connections** (Lab Controller, System group) | Bring everything online in one click: opening the page connects every instrument that is not connected (connecting only reads; no setpoint, output or valve changes) and restarts the dashboard if it is not running. A table then follows each connection live. | One light per instrument and for the dashboard, with status and port. |
 | **System Status** | Check whether telemetry is connected and fresh, confirm camera and file-import status, and inspect recent errors or gaps. | Connection status, last-update timestamps, and diagnostic history. |
 
 ## P-T Trajectory screen, step by step

@@ -1,5 +1,6 @@
 /** Overview dashboard — key indicators at a glance. The Lab Controller bench gets its own layout (BenchOverview);
  * simulation and imported data keep the rail-temperature / pressure view below. */
+import { channelLabel } from '../constants/channels';
 import { Grid, Card, Title, Text, Group, Stack, Badge, Anchor } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { SampleDisplay } from '../components/SampleDisplay';
@@ -172,7 +173,7 @@ function SourceOverview({ frames: allFrames, run: ctxRun, source, transport }: P
               <Grid.Col key={ch} span={{ base: 6, sm: 4, md: 2 }}>
                 <SampleDisplay
                   sample={sample}
-                  label={ch.replace(/_/g, ' ')}
+                  label={channelLabel(ch)}
                 />
               </Grid.Col>
             );

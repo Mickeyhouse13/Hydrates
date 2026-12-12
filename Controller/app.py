@@ -951,8 +951,81 @@ NAVIGATION = (
     ("Analysis", (("/hydrate", "Hydrate Growth"), ("/formation", "Formation Kinetics"),
                   ("/reactor-map", "Reactor Map"), ("/kinetics", "Kinetics & Figure Studio"),
                   ("/comparison", "Method Comparison"))),
-    ("System", (("/setup", "Instrument Setup"), ("/status", "System Status"))),
+    ("System", (("connections", "Update Connections"), ("/setup", "Instrument Setup"), ("/status", "System Status"))),
 )
+
+
+class ConnectionsTab(ttk.Frame):
+    """System > Update Connections: one click brings everything online. Every instrument that is not connected is
+    connected now (connecting only reads: no setpoint or output is changed), any pending retry is replaced by an
+    immediate attempt, and the dashboard's web app and view are started again if they are not running. Opening the
+    page does the same. The table then follows each connection live."""
+    title = "Update Connections"
+    STATE_TEXT = {"running": "Running", "starting": "Starting…", "failed": "Not running", "stopped": "Not running"}
+
+    def __init__(self, parent, devices, dashboard):
+        super().__init__(parent, padding=12)
+        self.devices, self.dashboard = devices, dashboard
+        top = ttk.Frame(self)
+        top.pack(fill="x")
+        ttk.Label(top, text="Update Connections", font=("Segoe UI", 14, "bold")).pack(side="left")
+        ttk.Button(top, text="Update all connections", command=self.update_all).pack(side="right")
+        ttk.Label(self, text="Connects every instrument that is not connected and restarts the dashboard if it is not running. "
+                             "Connecting only reads: no setpoint, output or valve is changed.",
+                  foreground="#64748b", wraplength=760).pack(fill="x", pady=(4, 10))
+        table = ttk.Frame(self)
+        table.pack(fill="x")
+        for col, head in enumerate(("", "Connection", "Status", "Port")):
+            ttk.Label(table, text=head, font=("Segoe UI", 9, "bold")).grid(row=0, column=col, sticky="w", padx=6, pady=2)
+        self.rows = []
+        for i, tab in enumerate(devices, start=1):
+            light = tk.Label(table, text=LIGHT, font=("Segoe UI", 11))
+            light.grid(row=i, column=0, padx=6)
+            ttk.Label(table, text=tab.title).grid(row=i, column=1, sticky="w", padx=6)
+            ttk.Label(table, textvariable=tab.status, width=56).grid(row=i, column=2, sticky="w", padx=6)
+            port = ttk.Label(table, text="")
+            port.grid(row=i, column=3, sticky="w", padx=6)
+            self.rows.append((tab, light, port))
+        n = len(devices) + 1
+        self.web_light = tk.Label(table, text=LIGHT, font=("Segoe UI", 11))
+        self.web_light.grid(row=n, column=0, padx=6)
+        ttk.Label(table, text="Dashboard (web app)").grid(row=n, column=1, sticky="w", padx=6)
+        self.web_status = ttk.Label(table, text="", width=56)
+        self.web_status.grid(row=n, column=2, sticky="w", padx=6)
+        self.result = tk.StringVar()
+        ttk.Label(self, textvariable=self.result, foreground="#1e293b", wraplength=760).pack(fill="x", pady=(10, 0))
+        self.refresh()
+
+    def update_all(self) -> list[str]:
+        """Bring every connection up; returns what was done, also shown on the page."""
+        done = []
+        for tab in self.devices:
+            if tab.connected:
+                done.append(f"{tab.title}: already connected")
+            else:
+                tab.connect()                       # cancels a pending retry and tries now
+                done.append(f"{tab.title}: connecting")
+        state = self.dashboard.state()
+        if state in ("failed", "stopped"):
+            self.dashboard.open()
+            done.append("Dashboard: starting")
+        else:
+            done.append(f"Dashboard: {self.STATE_TEXT[state].lower().rstrip('…')}")
+        self.result.set(f"Updated {datetime.now():%H:%M:%S}. " + "; ".join(done) + ".")
+        return done
+
+    def refresh(self) -> None:
+        self.paint()
+        self.after(500, self.refresh)
+
+    def paint(self) -> None:
+        for tab, light, port in self.rows:
+            light.configure(foreground=GREEN if tab.connected else RED)
+            port.configure(text="simulated" if tab.simulator else (tab.port.get() or "auto"))
+        state = self.dashboard.state()
+        self.web_light.configure(foreground=GREEN if state == "running" else "#f08c00" if state == "starting" else RED)
+        why = f": {self.dashboard.failed}" if state == "failed" else ""
+        self.web_status.configure(text=self.STATE_TEXT[state] + why + (f" at {self.dashboard.url}" if state == "running" else ""))
 
 
 class App(tk.Tk):
@@ -992,7 +1065,8 @@ class App(tk.Tk):
         # Own folder per mode: a shared Edge profile would make the second Edge hand its window to the first.
         work_dir = LOG_DIR / ("monitor-sim" if simulate else "monitor")
         self.monitor_tab = monitor.MonitorTab(self.content, feed_dir, data_dir, work_dir, self._web_request)
-        self.control_pages = dict(zip(CONTROL_KEYS, (self.master_tab, *self.tabs)))
+        self.connections_tab = ConnectionsTab(self.content, self.tabs, self.monitor_tab)
+        self.control_pages = {**dict(zip(CONTROL_KEYS, (self.master_tab, *self.tabs))), "connections": self.connections_tab}
         self.nav: dict = {}
         self.lights: dict = {}
         self.device_pages = dict(zip(CONTROL_KEYS[1:], self.tabs))
@@ -1056,6 +1130,8 @@ class App(tk.Tk):
             page.pack(fill="both", expand=True)
             self.current = page
         self._highlight(key)
+        if page is self.connections_tab:                 # opening the page is the click that brings everything online
+            self.connections_tab.update_all()
         if page is self.monitor_tab:
             self.monitor_tab.navigate(key)
 

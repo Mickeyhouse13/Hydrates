@@ -15,8 +15,15 @@ function Row({ label, value, testid }: { label: string; value: React.ReactNode; 
   );
 }
 
+/** Keys already shown in their own rows (run, protocol, capillary card): not repeated under Conditions. */
+const SHOWN_ELSEWHERE = new Set(['run_id', 'run_serial', 'protocol', 'protocol_version', 'capillary']);
 const kv = (o: Record<string, unknown> | undefined | null) =>
-  o && Object.keys(o).length ? Object.entries(o).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join('; ') : '';
+  o && Object.keys(o).length
+    ? Object.entries(o)
+        .filter(([k, v]) => !SHOWN_ELSEWHERE.has(k) && v !== null && v !== undefined && v !== '')
+        .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
+        .join('; ')
+    : '';
 
 export function SummaryTab({ rec }: { rec: PortalRecord }) {
   const s = rec.summary;
