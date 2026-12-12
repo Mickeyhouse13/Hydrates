@@ -10,8 +10,10 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
-from scipy import ndimage as ndi
-from scipy.spatial import ConvexHull
+from mh100._lazy import lazy, lazy_attr
+
+ndi = lazy("scipy.ndimage")
+ConvexHull = lazy_attr("scipy.spatial", "ConvexHull")
 
 from .metadata import Calibration, FrameMeta, Quantity, Report
 

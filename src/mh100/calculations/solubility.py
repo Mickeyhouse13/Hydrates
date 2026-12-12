@@ -13,9 +13,11 @@ import functools
 import math
 import pathlib
 
-import CoolProp.CoolProp as CP
 import numpy as np
-import pandas as pd
+
+from mh100._lazy import lazy
+
+CP, pd = lazy("CoolProp.CoolProp"), lazy("pandas")
 
 R = 8.314462618
 DATA = pathlib.Path(__file__).resolve().parents[3] / "config" / "validation" / "boettger2016_solubility.csv"

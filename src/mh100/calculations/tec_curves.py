@@ -17,7 +17,9 @@ import pathlib
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.optimize import least_squares
+from mh100._lazy import lazy_attr
+
+least_squares = lazy_attr("scipy.optimize", "least_squares")
 
 DIR = pathlib.Path(__file__).resolve().parents[3] / "config" / "tec_curves"
 MODULES = ("CP50141", "CP35147", "CP20151")

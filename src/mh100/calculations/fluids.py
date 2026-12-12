@@ -4,7 +4,9 @@ Pressures are ABSOLUTE Pa. Standard reference: 273.15 K, 101325 Pa (0 degC, 1 at
 convention used by the README example; many MFCs use 20 degC or 25 degC -- set explicitly.
 CoolProp's pure-methane EOS does NOT predict hydrate equilibrium and neglects water-methane mixing.
 """
-import CoolProp.CoolProp as CP
+from mh100._lazy import lazy
+
+CP = lazy("CoolProp.CoolProp")
 
 T_STD = 273.15
 P_STD = 101325.0

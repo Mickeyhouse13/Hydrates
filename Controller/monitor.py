@@ -13,6 +13,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.request
 import tkinter as tk
 from ctypes import wintypes
 from pathlib import Path
@@ -97,8 +98,15 @@ def dashboard_is_current(frontend: Path = FRONTEND) -> bool:
         return False
     built = index.stat().st_mtime
     inputs = [frontend / name for name in BUILD_INPUTS]
-    inputs += [p for folder in ("src", "public") for p in (frontend / folder).rglob("*")]
+    inputs += [p for folder in ("src", "public") for p in (frontend / folder).rglob("*")
+               if not ("test" in p.relative_to(frontend).parts or ".test." in p.name)]  # tests are not part of the pages
     return all(p.stat().st_mtime <= built for p in inputs if p.is_file())
+
+
+def code_changed_since(when: float, repo: Path = REPO) -> bool:
+    """True when any of the web app's Python files changed after `when` (a running web app keeps the code it started with)."""
+    return any(p.stat().st_mtime > when for folder in (repo / "backend" / "mh100_app", repo / "src" / "mh100")
+               for p in folder.rglob("*.py"))
 
 
 def npm() -> str | None:
@@ -233,6 +241,12 @@ class MonitorTab(ttk.Frame):
         self._request_seq = self._read_request().get("seq")
         self.job = self.server = self.browser = self.hwnd = self._timer = self.builder = None
         self.url = ""
+        self.wanted = False          # a dashboard page has been asked for: show the view as soon as the server answers
+        self.server_ready = False    # the web app answered on its port
+        self.edge: Path | None = None
+        self.started = 0.0           # when the current start began (time.monotonic), for the elapsed time shown
+        self.code_time = 0.0         # wall time the running web app read its code
+        self.failed = ""           # why the last start failed, until the next start
         self.build_note = ""  # shown above the dashboard when its pages could not be brought up to date
         self.message = tk.StringVar()
         self.notice = ttk.Label(self, textvariable=self.message, padding=6)
@@ -265,53 +279,138 @@ class MonitorTab(ttk.Frame):
                 self.on_request(request)
         self.after(400, self._poll_requests)
 
+    def state(self) -> str:
+        """running, starting, failed or stopped: for the Update Connections page."""
+        if self.server_alive() and self.server_ready:
+            return "running"
+        if self._timer or self.builder:
+            return "starting"
+        return "failed" if self.failed else "stopped"
+
+    def run_recording(self) -> bool | None:
+        """True when the web app has a run running or paused (a restart would interrupt it); None when it cannot tell."""
+        request = urllib.request.Request(self.url + "/api/lab-runs/active")
+        if os.environ.get("MH100_API_KEY"):
+            request.add_header("X-API-Key", os.environ["MH100_API_KEY"])
+        try:
+            with urllib.request.urlopen(request, timeout=2) as reply:
+                run = json.loads(reply.read()).get("run")
+        except (OSError, ValueError):
+            return None
+        return bool(run and run.get("status") in ("running", "paused"))
+
+    def refresh(self) -> str:
+        """Update Connections: bring the dashboard fully up to date and on screen. Starts the web app when it is not
+        running; restarts it when its code or pages changed since it started (never while a run is recording); reopens
+        a view that closed. Returns what was done."""
+        if self._timer or self.builder:
+            return "starting"
+        if not (self.server_alive() and self.server_ready):
+            self._start(show=True)
+            return "starting"
+        stale = [what for what, yes in (("code", code_changed_since(self.code_time)), ("pages", not dashboard_is_current())) if yes]
+        if stale:
+            recording = self.run_recording()
+            if recording is False:
+                self._start(show=True)
+                return f"restarting with the updated {' and '.join(stale)}"
+            why = "a run is recording" if recording else "could not check for a recording run"
+            note = f"running; updated {' and '.join(stale)} wait for a restart ({why})"
+        else:
+            note = "running, up to date"
+        if not (self.hwnd and user32.IsWindow(self.hwnd)):
+            self.hwnd = None
+            self._launch_browser()
+            note += "; view reopened"
+        return note
+
+    def server_alive(self) -> bool:
+        return self.server is not None and self.server.poll() is None
+
     def open(self) -> None:
-        """Start the web app and its view; does nothing while both are alive."""
-        if self._timer or (self.hwnd and user32.IsWindow(self.hwnd) and self.server.poll() is None):
+        """Show the dashboard: start whatever is not running. A view that closed is reopened on the running web app; the
+        web app is restarted only when it is no longer running."""
+        self.wanted = True
+        if self._timer:                                       # still starting: the view follows as soon as it answers
+            self._starting_message()
             return
+        if self.server_alive() and self.server_ready:
+            if not (self.hwnd and user32.IsWindow(self.hwnd)):
+                self.hwnd = None
+                self._launch_browser()
+            return
+        self._start(show=True)
+
+    def _start(self, show: bool) -> None:
         self.close()
+        self.wanted = show
+        self.failed = self.build_note = ""
+        self.started = time.monotonic()
         edge = next((p for p in EDGE_PATHS if p.is_file()), None)
         if edge is None:
-            return self.message.set("Microsoft Edge was not found.")
+            self.failed = "Microsoft Edge was not found."
+            return self.message.set(self.failed)
+        self.edge = edge
         self.work_dir.mkdir(parents=True, exist_ok=True)
         self.job = new_job()
         if not dashboard_is_current():
             command = npm()
             if command:
-                self.message.set("Updating the dashboard to the current version\u2026")
+                # The pages are rebuilt while the web app loads (its imports take several seconds): the web app reads the
+                # pages from disk on each request, and the view opens only once both are done.
                 # npm runs `node`, which the desktop icon's environment may not have on its PATH
                 env = {**os.environ, "PATH": str(Path(command).parent) + os.pathsep + os.environ.get("PATH", "")}
                 with open(self.work_dir / "build.log", "w") as log:
                     self.builder = self._spawn([command, "run", "build"], cwd=str(FRONTEND), stdout=log, stderr=log,
                                                env=env, creationflags=subprocess.CREATE_NO_WINDOW)
-                self._timer = self.after(500, self._await_build, edge, 1200)
-                return
-            self.build_note = "The dashboard may be out of date: Node.js was not found to rebuild it."
+            else:
+                self.build_note = "The dashboard may be out of date: Node.js was not found to rebuild it."
+        if self.builder and not (FRONTEND / "dist" / "index.html").is_file():
+            self._starting_message()                             # never built: the web app needs the first build
+            self._timer = self.after(500, self._await_build, edge, 1200)
+            return
         self._start_server(edge)
 
-    def _await_build(self, edge: Path, tries: int) -> None:
-        self._timer = None
-        if self.builder.poll() is None and tries:
-            self._timer = self.after(500, self._await_build, edge, tries - 1)
-            return
+    def _build_finished(self) -> bool:
+        """True once no rebuild is running; notes a failed rebuild."""
+        if self.builder is None:
+            return True
+        if self.builder.poll() is None:
+            return False
         if self.builder.poll() != 0 or not dashboard_is_current():
             self.build_note = f"The dashboard may be out of date: rebuilding it failed. See {self.work_dir / 'build.log'}"
         self.builder = None
+        return True
+
+    def _await_build(self, edge: Path, tries: int) -> None:
+        self._timer = None
+        if not self._build_finished() and tries:
+            self._starting_message()
+            self._timer = self.after(500, self._await_build, edge, tries - 1)
+            return
         self._start_server(edge)
 
     def _start_server(self, edge: Path) -> None:
         if not (FRONTEND / "dist" / "index.html").is_file():
-            return self.message.set(f"The dashboard is not built and could not be built. See {self.work_dir / 'build.log'}")
+            self.failed = f"The dashboard is not built and could not be built. See {self.work_dir / 'build.log'}"
+            return self.message.set(self.failed)
         port = free_port()
         self.url = f"http://127.0.0.1:{port}"
+        self.code_time = time.time()
         with open(self.work_dir / "monitor.log", "w") as log:
             self.server = self._spawn(
                 [str(Path(sys.executable).with_name("python.exe")), "-m", "uvicorn", "mh100_app.main:app",
                  "--app-dir", str(REPO / "backend"), "--host", "127.0.0.1", "--port", str(port)],
                 env=server_env(self.feed_dir, self.data_dir), stdout=log, stderr=log,
                 creationflags=subprocess.CREATE_NO_WINDOW)
-        self.message.set("Starting the dashboard…")
-        self._await_server(port, edge, 150)
+        self._starting_message()
+        self._await_server(port, edge, 300)
+
+    def _starting_message(self) -> None:
+        if self.wanted:
+            what = "Updating the dashboard pages" if self.builder else "Starting the dashboard"
+            self.message.set(f"{what}… {time.monotonic() - self.started:.0f} s"
+                             " (once per session: later pages open at once)")
 
     def _spawn(self, command, **options) -> subprocess.Popen:
         process = subprocess.Popen(command, **options)
@@ -321,14 +420,28 @@ class MonitorTab(ttk.Frame):
     def _await_server(self, port: int, edge: Path, tries: int) -> None:
         self._timer = None
         if self.server.poll() is not None or not tries:
-            return self.message.set(f"The web app did not start. See {self.work_dir / 'monitor.log'}")
+            self.failed = f"The web app did not start. See {self.work_dir / 'monitor.log'}"
+            return self.message.set(self.failed + " Use System > Update Connections to try again.")
         try:
             socket.create_connection(("127.0.0.1", port), 0.05).close()
         except OSError:
+            self._starting_message()
             self._timer = self.after(200, self._await_server, port, edge, tries - 1)
             return
+        if not self._build_finished():                          # answering, but the pages are still being rebuilt
+            self._starting_message()
+            self._timer = self.after(300, self._await_server, port, edge, tries)
+            return
+        self.server_ready = True
+        if self.wanted:
+            self._launch_browser()
+        else:
+            self.message.set("")
+
+    def _launch_browser(self) -> None:
+        self.message.set("Opening the dashboard view…")
         self.browser = self._spawn([
-            str(edge), f"--app={self.url}{self.path}?embedded=1", f"--user-data-dir={self.work_dir / 'edge-view'}",
+            str(self.edge), f"--app={self.url}{self.path}?embedded=1", f"--user-data-dir={self.work_dir / 'edge-view'}",
             # a view only: never sign the Windows account into this profile or sync into it
             "--disable-sync", "--disable-features=msImplicitSignin",
             "--no-first-run", "--no-default-browser-check", "--window-position=-32000,-32000"])
@@ -346,7 +459,7 @@ class MonitorTab(ttk.Frame):
         elif tries:
             self._timer = self.after(50, self._await_window, tries - 1)
         else:
-            self.message.set(f"Could not place the view in this tab. The dashboard is at {self.url}")
+            self.message.set(f"Could not place the view in this tab. The dashboard is at {self.url}. Use System > Update Connections to try again.")
 
     def _embed(self, hwnd: int) -> None:
         style = user32.GetWindowLongW(hwnd, -16) & 0xFFFFFFFF
@@ -387,3 +500,4 @@ class MonitorTab(ttk.Frame):
         if self.server:
             self.server.wait(5)
         self.job = self.server = self.browser = self.hwnd = self._timer = self.builder = None
+        self.server_ready = False

@@ -14,7 +14,9 @@ import functools
 import pathlib
 
 import numpy as np
-import pandas as pd
+from mh100._lazy import lazy
+
+pd = lazy("pandas")
 
 DATA = pathlib.Path(__file__).resolve().parents[3] / "config" / "validation" / "yasuda2016_ift.csv"
 T_REF = 278.15
@@ -26,17 +28,25 @@ def data() -> pd.DataFrame:
 
 
 @functools.lru_cache(maxsize=1)
+def _columns():
+    """The data as plain arrays (read without pandas: the design study needs the fit at import, and pandas takes ~1 s to load)."""
+    rows = [line.split(",") for line in DATA.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")]
+    return {name: np.array([float(r[i]) for r in rows[1:]]) for i, name in enumerate(rows[0])}
+
+
+@functools.lru_cache(maxsize=1)
 def fit():
-    d = data()
-    X = np.c_[np.ones(len(d)), d.P_kPa / 1e3, d.T_K - T_REF]
-    w = 1.0 / d.u95_N_m.to_numpy() ** 2
+    d = _columns()
+    sig = d["sigma_N_m"]
+    X = np.c_[np.ones(len(sig)), d["P_kPa"] / 1e3, d["T_K"] - T_REF]
+    w = 1.0 / d["u95_N_m"] ** 2
     XtW = X.T * w
     A = XtW @ X
-    beta = np.linalg.solve(A, XtW @ d.sigma_N_m.to_numpy())
-    r = d.sigma_N_m.to_numpy() - X @ beta
-    s2 = (w * r**2).sum() / (len(d) - 3)
+    beta = np.linalg.solve(A, XtW @ sig)
+    r = sig - X @ beta
+    s2 = (w * r**2).sum() / (len(sig) - 3)
     cov = np.linalg.inv(A) * s2
-    return {"beta": beta, "cov": cov, "rms": float(np.sqrt((r**2).mean())), "max_abs": float(np.abs(r).max()), "n": len(d)}
+    return {"beta": beta, "cov": cov, "rms": float(np.sqrt((r**2).mean())), "max_abs": float(np.abs(r).max()), "n": len(sig)}
 
 
 def sigma(p_pa: float, t_k: float) -> float:

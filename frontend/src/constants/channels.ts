@@ -57,6 +57,13 @@ export const CHANNEL_UNITS: Record<string, string> = {
 
 /** te_control_temp_c: the TC-36-25's MP-2444 thermistor in the copper cold block. Never shown as rail temperature
  * (t_rail_c is reserved for a verified rail measurement). Matches the label in backend/mh100_app/channels.py. */
+/** Short display names of the channels shown as tiles (the full labels are in backend/mh100_app/channels.py). */
+export const CHANNEL_SHORT_LABELS: Record<string, string> = {
+  t_rail_c: 'Rail temperature', p_up_bar: 'Upstream pressure', p_down_bar: 'Downstream pressure', dp_mbar: 'Differential pressure',
+  q_ch4_sccm: 'Methane flow', q_h2o_ul_min: 'Water flow', te_control_temp_c: 'Cold-block temperature', t_eq_c: 'Equilibrium temperature (model)',
+};
+export const channelLabel = (id: string) => CHANNEL_SHORT_LABELS[id] ?? id.replace(/_/g, ' ');
+
 export const COLD_BLOCK_LABEL = 'Copper cold-block temperature (TE MP-2444)';
 export const COLD_BLOCK_SHORT = 'Cold block (MP-2444)';
 export const COLD_BLOCK_NOTE = 'The MP-2444 thermistor sits in the copper cold block; it is not the rail temperature.';

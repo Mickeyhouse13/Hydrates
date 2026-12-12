@@ -10,7 +10,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.optimize import curve_fit
+from mh100._lazy import lazy_attr
+
+curve_fit = lazy_attr("scipy.optimize", "curve_fit")
 
 GAS_CM1 = 2916.0
 HYDRATE_LARGE_CM1 = 2904.0

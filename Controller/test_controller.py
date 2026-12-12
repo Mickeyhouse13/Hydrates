@@ -6,6 +6,7 @@ import importlib.machinery
 import importlib.util
 import queue
 import tempfile
+import os
 import time
 import unittest
 from pathlib import Path
@@ -732,3 +733,157 @@ class ConnectionLights(unittest.TestCase):
             self.assertEqual((colour(temp.light), colour(window.lights["temperature"])), (app.RED, app.RED))
         finally:
             window.destroy()
+
+
+class UpdateConnections(unittest.TestCase):
+    """System > Update Connections: opening it (or its button) connects every instrument that is not connected and starts
+    the dashboard again when it is not running. Connecting only reads."""
+
+    def test_opening_the_page_connects_what_is_down_and_restarts_a_stopped_dashboard(self):
+        with mock.patch.object(app.monitor.MonitorTab, "navigate"), mock.patch.object(app.monitor.MonitorTab, "_poll_requests"):
+            window = app.App(simulate=True)
+        try:
+            window.withdraw()
+            self.assertIn("connections", window.nav)                                       # listed under System
+            self.assertEqual([k for k, _ in dict(app.NAVIGATION)["System"]][0], "connections")
+            temp, pump, flow, purge = window.tabs
+            temp.status.set("Connected: TE Technology TC-36-25")                           # already up: left alone
+            with mock.patch.object(app.DeviceTab, "connect") as connect, \
+                    mock.patch.object(window.monitor_tab, "refresh", return_value="starting") as refresh:
+                window.show("connections")
+            self.assertEqual(connect.call_count, 3)                                          # pump, flow and purge: not temperature
+            refresh.assert_called_once()                                                     # the dashboard is brought up too
+            self.assertIn("Temperature controller: already connected", window.connections_tab.result.get())
+            self.assertIn("Dashboard: starting", window.connections_tab.result.get())
+        finally:
+            window.destroy()
+
+    def test_simulated_instruments_come_online(self):
+        with mock.patch.object(app.monitor.MonitorTab, "navigate"), mock.patch.object(app.monitor.MonitorTab, "_poll_requests"), \
+                mock.patch.object(app.monitor.MonitorTab, "open"):
+            window = app.App(simulate=True)
+        try:
+            window.withdraw()
+            for tab in window.tabs:
+                tab.disconnect()
+            with mock.patch.object(window.monitor_tab, "refresh", return_value="running, up to date"):
+                window.show("connections")
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline and not all(t.connected for t in window.tabs):
+                window.update()
+                time.sleep(0.02)
+            self.assertTrue(all(t.connected for t in window.tabs), [t.status.get() for t in window.tabs])
+            with mock.patch.object(window.monitor_tab, "state", return_value="running"):
+                window.connections_tab.paint()
+            self.assertEqual({str(light.cget("foreground")) for _, light, _ in window.connections_tab.rows}, {app.GREEN})
+        finally:
+            for tab in window.tabs:
+                tab.disconnect()
+            window.destroy()
+
+
+class DashboardStart(unittest.TestCase):
+    """The web app starts once per session; a view that closed reopens on it, and pages being rebuilt do not hold up the
+    web app's own start."""
+
+    def _tab(self, root, d):
+        return monitor.MonitorTab(root, Path(d), Path(d), Path(d))
+
+    def test_a_closed_view_reopens_on_the_running_web_app(self):
+        import tkinter as tk
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                tab = self._tab(root, d)
+                tab.server, tab.server_ready, tab.hwnd = mock.Mock(**{"poll.return_value": None}), True, None
+                with mock.patch.object(tab, "_launch_browser") as launch, mock.patch.object(tab, "_start") as start:
+                    tab.open()
+                launch.assert_called_once()
+                start.assert_not_called()                                    # the web app is not restarted
+                self.assertEqual(tab.state(), "running")
+                tab.server.poll.return_value = 1                             # the web app ended
+                with mock.patch.object(tab, "_launch_browser"), mock.patch.object(tab, "_start") as start:
+                    tab.open()
+                start.assert_called_once_with(show=True)
+                tab.server = None
+        finally:
+            root.destroy()
+
+    def test_the_view_waits_for_a_rebuild_and_shows_the_time_spent(self):
+        import tkinter as tk
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                tab = self._tab(root, d)
+                tab.server, tab.wanted, tab.started = mock.Mock(**{"poll.return_value": None}), True, time.monotonic() - 4
+                tab.builder = mock.Mock(**{"poll.return_value": None})
+                with mock.patch.object(monitor.socket, "create_connection"), mock.patch.object(tab, "after", return_value="t") as later, \
+                        mock.patch.object(tab, "_launch_browser") as launch:
+                    tab._await_server(1234, Path("edge.exe"), 5)
+                    launch.assert_not_called()                               # answering, but pages still building
+                    self.assertEqual(later.call_args.args[2:], (1234, Path("edge.exe"), 5))
+                    self.assertRegex(tab.message.get(), r"Updating the dashboard pages… [45] s")
+                    tab.builder.poll.return_value = 0
+                    with mock.patch.object(monitor, "dashboard_is_current", return_value=True):
+                        tab._await_server(1234, Path("edge.exe"), 5)
+                    launch.assert_called_once()
+                self.assertTrue(tab.server_ready)
+                tab.server = None
+        finally:
+            root.destroy()
+
+    def test_refresh_restarts_for_updates_but_never_during_a_recording(self):
+        import tkinter as tk
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                tab = self._tab(root, d)
+                tab.server, tab.server_ready, tab.hwnd = mock.Mock(**{"poll.return_value": None}), True, 1
+                with mock.patch.object(monitor.user32, "IsWindow", return_value=True), \
+                        mock.patch.object(monitor, "dashboard_is_current", return_value=True), \
+                        mock.patch.object(tab, "_start") as start, mock.patch.object(tab, "_launch_browser"):
+                    with mock.patch.object(monitor, "code_changed_since", return_value=False):
+                        self.assertEqual(tab.refresh(), "running, up to date")
+                    with mock.patch.object(monitor, "code_changed_since", return_value=True):
+                        with mock.patch.object(tab, "run_recording", return_value=True):
+                            self.assertIn("a run is recording", tab.refresh())
+                        with mock.patch.object(tab, "run_recording", return_value=None):
+                            self.assertIn("could not check", tab.refresh())
+                        start.assert_not_called()                                 # never restarted mid-run or unsure
+                        with mock.patch.object(tab, "run_recording", return_value=False):
+                            self.assertEqual(tab.refresh(), "restarting with the updated code")
+                        start.assert_called_once_with(show=True)
+                tab.server = None
+                with mock.patch.object(tab, "_start") as start:
+                    self.assertEqual(tab.refresh(), "starting")                  # not running: started
+                start.assert_called_once_with(show=True)
+        finally:
+            root.destroy()
+
+    def test_code_changes_are_seen(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            (repo / "backend" / "mh100_app").mkdir(parents=True)
+            (repo / "src" / "mh100").mkdir(parents=True)
+            (repo / "src" / "mh100" / "a.py").write_text("x")
+            when = time.time() + 1
+            self.assertFalse(monitor.code_changed_since(when, repo))
+            os.utime(repo / "src" / "mh100" / "a.py", (when + 5, when + 5))
+            self.assertTrue(monitor.code_changed_since(when, repo))
+
+    def test_test_files_do_not_make_the_pages_stale(self):
+        with tempfile.TemporaryDirectory() as d:
+            fe = Path(d)
+            (fe / "dist").mkdir()
+            (fe / "src" / "test").mkdir(parents=True)
+            (fe / "src" / "App.tsx").write_text("x")
+            (fe / "dist" / "index.html").write_text("x")
+            time.sleep(0.05)
+            (fe / "src" / "test" / "App.test.tsx").write_text("x")
+            (fe / "src" / "x.test.ts").write_text("x")
+            self.assertTrue(monitor.dashboard_is_current(fe))
+            (fe / "src" / "App.tsx").write_text("y")
+            self.assertFalse(monitor.dashboard_is_current(fe))
