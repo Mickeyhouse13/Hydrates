@@ -799,6 +799,38 @@ async def get_telemetry(key: str, offset: int = Query(0, ge=0), limit: int = Que
     return _telemetry_page(exp, ctx, offset, limit, chart_points)
 
 
+@router.get("/runs/{key}/thermal-identification")
+async def run_thermal_identification(key: str):
+    """Step metrics, plant model and heat-leak line of the cooling stage, from what this run recorded (thermal_id.py)."""
+    from . import run_series, thermal_id
+    exp, _ = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    return thermal_id.identify(run_series.load(key))
+
+
+@router.get("/runs/{key}/heat-release")
+async def run_heat_release(key: str):
+    """Hydrate onset from the capillary-wall probe's warming during settled holds (heat_release.py)."""
+    from . import heat_release, run_series
+    exp, _ = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    return heat_release.analyse(run_series.load(key))
+
+
+@router.get("/thermal-identification")
+async def all_thermal_identification(include_simulated: bool = False):
+    """Thermal identification over every recorded run (each step of every run), combined. Simulated runs only on request."""
+    from . import thermal_id
+    keys = [c["run_id"] for c in _st().list_run_contexts()
+            if c.get("started_utc") and (include_simulated or c.get("source_mode") != "SIMULATION")]
+    out = thermal_id.identify_runs(keys)
+    out["runs"] = [{k: r.get(k) for k in ("run_id", "available", "simulated", "channels", "step_summary", "plant", "reason")} | {"n_steps": len(r.get("steps") or [])}
+                   for r in out["runs"]]
+    return {**out, "include_simulated": include_simulated}
+
+
 @router.get("/runs/{key}/coverage")
 async def get_coverage(key: str):
     """Per-channel coverage of a saved run: valid readings, first and last valid reading, and every gap with its times."""

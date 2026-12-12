@@ -322,3 +322,41 @@ export interface RunCoverage {
   started_unix?: number | null; duration_s?: number; n_samples?: number; median_interval_s?: number | null; gap_threshold_s?: number;
   frame_gaps: CoverageGap[]; channels: ChannelCoverage[];
 }
+/** Thermal identification of the cooling stage (backend thermal_id.py). Drive is in the controller's units (% or A). */
+export interface ThermalStep {
+  setpoint_c: number; start_c: number; step_k: number; duration_s: number; at_s: number; dead_time_s: number | null; t63_s: number | null;
+  rise_10_90_s: number | null; overshoot_pct: number; settling_band_k: number; settling_s: number | null; steady_error_k: number | null;
+  steady_drive: number | null; settled: boolean;
+}
+export interface PlantFit {
+  usable: boolean; reason?: string | null; tau_s?: number; gain_k_per_unit?: number; t_free_c?: number; delay_s?: number; r2?: number;
+  n_points?: number; sample_interval_s?: number; drive_explained_by_temperature?: number; tau_rel_se?: number | null; note?: string;
+}
+export interface HeatLeak {
+  usable: boolean; reason?: string; n_setpoints: number; points?: { setpoint_c: number; drive: number }[]; drive_per_k?: number; zero_drive_c?: number | null;
+}
+export interface ThermalIdentification {
+  run_id: string | null; source_mode: string | null; available: boolean; reason?: string | null; simulated?: boolean;
+  channels?: { temperature: string; setpoint: string; drive: string | null; drive_unit: string | null }; sensor_note?: string;
+  noise_k?: number; n_samples?: number; steps?: ThermalStep[]; step_summary?: Record<string, number | null>; plant?: PlantFit; heat_leak?: HeatLeak;
+  design_comparison?: { available: boolean; note: string };
+}
+export interface ThermalCombined {
+  n_runs: number; n_with_data: number; n_steps: number; include_simulated: boolean; heat_leak: HeatLeak | null;
+  combined: { plant_tau_s: number | null; plant_gain: number | null; t_free_c: number | null; delay_s: number | null; n_plant_fits: number;
+    t63_s: number | null; settling_s: number | null; overshoot_pct: number | null };
+}
+
+/** Heat-release onset from the capillary-wall probe (backend heat_release.py). */
+export interface HeatEvent {
+  onset_s: number; after_hold_start_s: number; alarm_s: number; peak_k: number; peak_s: number; snr: number; end_s: number; ended: boolean; area_k_s: number;
+}
+export interface HeatHold {
+  from_s: number; to_s: number; baseline_s: number; analysed: boolean; reason?: string; baseline_k?: number; noise_k?: number;
+  detection_limit_k?: number; event?: HeatEvent | null;
+}
+export interface HeatRelease {
+  run_id: string | null; available: boolean; reason?: string | null; probe_channel: string; simulated?: boolean; reference_channel?: string;
+  n_samples?: number; holds?: HeatHold[]; n_holds?: number; n_analysed?: number; onset_s?: number | null; first_event?: HeatEvent | null;
+  n_events?: number; detection_limit_k?: number | null; series?: [number, number][]; method?: string; heat_note?: string;
+}

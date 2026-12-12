@@ -16,6 +16,7 @@ export const CHANNEL_UNITS: Record<string, string> = {
   te_output_on: '-',
   te_output_power_pct: '%',
   te_alarm_count: '-',
+  capillary_wall_c: '°C',
   pump_infuse_rate_set_ul_min: 'µL/min',
   tec_current_a: 'A',
   q_ch4_sccm: 'sccm (0 °C, 1 atm)',

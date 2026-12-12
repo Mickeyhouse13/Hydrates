@@ -158,6 +158,34 @@ Subcooling is calculated only when the run's pressure basis is declared **absolu
 
 Real-data acceptance of the Raman import, the pixel-scale calibration and known-speed recovery is tracked in `docs/commissioning/STEP8_LAB_DATA_ACCEPTANCE.md` (all checks Pending until the lab files exist).
 
+### Stage thermal: thermal identification and heat-release onset
+
+The Experimental Portal's **Stage thermal** tab works only from what the run recorded; it never commands an instrument.
+
+**Thermal identification.** Every setpoint change in a recording is a step test of the temperature loop. For each step the tab
+gives dead time, t63, 10-90 % rise, overshoot, settling time (to ±0.1 K or 3 noise widths) and steady error. Where the
+controller's drive was recorded (output power %, or TEC current), it fits the stage as a plant,
+`tau dT/dt = (T_free - T) + K u(t - delay)`, and reports tau, the gain per unit of drive, the free-running temperature and the
+delay, with R². Holds at two or more setpoints give the heat-leak line: holding drive per kelvin below the free-running
+temperature. The sensor is the controller's own cold-block thermistor, so these numbers describe the stage, not the fluid.
+Drive stays in the controller's units: converting to watts needs the module's characteristics, which are not recorded.
+**All recorded runs** gives medians over every run (simulated runs only when switched on).
+
+**Heat-release onset.** Hydrate formation is exothermic. The design thermal model puts the fluid's warming at about 0.1 K
+(paste contact) to 1 K (dry contact) for the 3.9 mW upper-bound heat. The controller cannot show this: it holds the cold
+block, and its output changes in steps of 0.2 % of full power. A thermistor on the capillary's outer wall at the viewing
+spot can, read by the TE controller's **input 2** (0.01 K resolution) and recorded as *Capillary wall temperature*. The tab
+tracks wall minus cold block during settled holds only, so setpoint changes are never mistaken for heat. A CUSUM test on the
+excess over the hold's baseline flags the event. The onset is where the excursion began, also given as time into the hold.
+Peak warming, signal-to-noise and the warming integral (K·s) are reported. A hold with no event reports its detection
+limit (3 noise widths). The integral becomes heat only after the probe's conductance is calibrated, for example with a
+known heater pulse.
+
+**Fitting the probe:** a small bead thermistor of the type input 2 is configured for, bonded to the capillary at the
+observation zone with a thin layer of thermal paste, its leads strain-relieved. When nothing is fitted the controller
+reports sensor 2 open and the channel is recorded as missing, never as a value. The probe has not been fitted or tested on
+the rig yet: the detector has been verified on simulated records only.
+
 ## System
 
 | Section | What the lab user does | What the section produces |
