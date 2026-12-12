@@ -61,6 +61,24 @@ instrument; saved frames and spectra open with the camera and spectrometer disco
 
 **Accepted LabSpec export.** A plain-text file with two numeric columns, Raman shift in cm⁻¹ then intensity, separated by tab, semicolon, comma or spaces, decimal point only. Optional `#` / `;` header lines (`key = value`) are kept as instrument metadata, unparsed. Optional single column-name row such as `Raman shift (cm-1)<TAB>Intensity (counts)`. Without the unit row the preview says units are not stated and saving needs the operator's confirmation. Rejected with a message and no record: non-numeric or non-finite values, a row with other than two columns, an axis that is not strictly monotonic, units other than cm⁻¹, fewer than 5 or more than 200,000 points, binary files, files over 5 MB.
 
+### Reopen a run on another computer
+
+**Experiment > Reopen Run Package** (also in the Lab Controller menu) opens a run package downloaded from the Experimental Portal on another computer, for example the Lab Controller at home. Choose the `.zip`.
+
+**Checks on opening:**
+- Every evidence file is checked against the package's SHA-256 manifest.
+- A package that was changed after export is refused, and the refusal names the file that changed.
+- Reopening the same package again shows the copy already reopened.
+
+**What the reopened run shows, read-only and exactly as exported:**
+- the Run Review verdicts and onset reviews;
+- the onset result;
+- the analysis eligibility;
+- every evidence file, which opens as exported;
+- each saved figure, drawn from the data file exported with it.
+
+A reopened package is kept apart in `reopened_packages/` in the data folder. It is never added to this computer's run list or lab record, and nothing in it can be reviewed or changed there: review the run where it was recorded.
+
 ## Analysis & models
 
 | Section | What the lab user does | What the section produces |
@@ -69,6 +87,37 @@ instrument; saved frames and spectra open with the camera and spectrometer disco
 | **Formation Kinetics** | Choose runs or intervals with usable measurements. Define the response variable and time origin, fit the selected model, and inspect residuals and parameter uncertainty. | Fitted parameters, uncertainty, and a record of the data and assumptions used. |
 | **Reactor Map** | Open the configuration used in the run. Locate the viewing window, Raman spot, and sensor positions. Link observations to those locations. | A spatial record showing where each measurement was taken. |
 | **Kinetics & Figure Studio** | Select runs and outputs, align their time origins, set axes and legends, and assemble comparison figures. Export figures with the plotted data. | Reproducible figures and the underlying data for meetings or manuscripts. |
+
+### Onset review outcomes, measured vs planning, and analysis eligibility
+
+**Pressure basis.** Equilibrium, the induction clock and subcooling count as measurements only with verified absolute reactor pressure (recorded with the run on a declared absolute basis) and a defined temperature basis. A pressure declared in the run's template still gives an estimate, shown as **PLANNING ESTIMATE** and never used for measured subcooling, induction statistics or pressure-conditioned comparisons. The Lab Controller has no verified reactor-pressure source yet, so its runs get planning estimates only. ISCO pump pressure is its own channel and is never reactor pressure. An optical or Raman onset can still be reviewed with these channels missing.
+
+**Review records (Experimental Portal > run > Run Review).** One timeline with a shared cursor shows the run's telemetry, Raman spectra, microscope frames and events. When they were recorded, it also shows block surface temperature, enclosure humidity and dew point, dry-air purge flow and purge valve events, so fog, frost, lost visibility or a purge-related temperature shift can be seen. Gaps in a channel are shaded. A table states the time basis of each source; a spectrum timed only by its file's arrival is flagged.
+
+Each outcome gets one of four verdicts. Every verdict needs a reason and links to evidence:
+
+| Verdict | Also required |
+|---|---|
+| **Onset confirmed** | The first positive observation; how it was detected (Raman-supported, optical candidate, or a front first seen entering the field of view); confidence; method. Name the last usable **negative** observation when there is one: the onset is kept as the interval between the two. Without one, the lower bound stays unknown. |
+| **No onset through the last usable observation** | That observation, and an explicit confirmation. The run is right-censored there, linked to that evidence. |
+| **Inconclusive** | The category: frost or fog, loss of visibility, missing frames, ambiguous spectra, uncertain timing, or other. |
+| **Invalid** | Which analyses it affects: detectable onset, front propagation rate, measured subcooling. The run stays available for the others. |
+
+**Rejecting an automatic candidate** is its own record (with an optional category such as frost). It is not an outcome: the run is not counted as right-censored until a separate no-onset verdict says so. Records are appended, never edited; each keeps who, when and its revision number. A verdict recorded under the earlier rules stays readable and is shown as **Needs review** with what it lacks. The automatic-onset card on the Raman page keeps its own suggestion review; eligibility and the reviewed kinetics read Run Review verdicts only.
+
+**Analysis eligibility** is one backend rule (`eligibility-2`). The same result appears in Run Review, in the reviewed kinetics comparison, on each front-rate comparison row, and in the run package (`run/analysis_eligibility.json`). Three results are judged independently:
+
+- **Detectable onset.** Needs usable evidence and a verdict under the current rules. Reactor pressure and temperature are not required.
+- **Front propagation rate.** Needs a saved front fit with a compatible pixel calibration, timestamped frames, a capillary axis defined on the frame, and a usable fit interval. It does not need the induction time.
+- **Measured subcooling and matched-condition kinetics.** Needs:
+  - verified absolute reactor pressure;
+  - a temperature labelled by where it is measured;
+  - both channels covering the analysis window without a gap (losing valid pressure inside the window is caught);
+  - a gas-specific equilibrium model, whose identifier and version are recorded.
+
+**Reviewed induction statistics** need a detectable onset, a protocol-defined time zero and measured subcooling. Time zero follows the study plan's rule: stability-zone entry, the start of a named step, or run start. Where time zero is unavailable, the evidence is kept and the reason is shown. **Planning estimates** carry declared pressure and modelled values with their provenance.
+
+Each result has a status (**eligible**, **not eligible** or **needs review**), reason codes with a plain explanation, and links to the evidence; click a link to move the review cursor there. Study results default to completed, reviewed runs from experimental sources. Simulated runs stay labelled; tick **Include simulated runs** in Formation Kinetics to use them for testing. Being ready to record (Run Control) is a separate check. Nothing is dropped silently.
 
 ### Run Analysis: hydrate front propagation
 

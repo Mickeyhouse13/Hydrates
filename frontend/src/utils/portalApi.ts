@@ -1,5 +1,6 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
 import type { RunCoverage, FigureEvents } from '../types/portal';
+import type { Eligibility } from '../types/eligibility';
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
   EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation, KineticsFit, FigureSpec, RenderedFigure, SavedFigure, ResidenceEstimate } from '../types/portal';
 
@@ -83,6 +84,7 @@ export const portalApi = {
   figures: (key: string) => call<{ figures: SavedFigure[] }>('GET', `/runs/${encodeURIComponent(key)}/figures`),
   reopenFigure: (key: string, id: number) => call<{ figure: SavedFigure; rendered: RenderedFigure | null; matches_saved?: boolean; error?: string }>('GET', `/runs/${encodeURIComponent(key)}/figures/${id}`),
   figureDataUrl: (key: string, id: number) => `${BASE}/api/portal/runs/${encodeURIComponent(key)}/figures/${id}/data.csv`,
+  eligibility: (key: string) => call<Eligibility>('GET', `/runs/${encodeURIComponent(key)}/eligibility`),
   residenceEstimates: (key: string) => call<{ estimates: ResidenceEstimate[] }>('GET', `/runs/${encodeURIComponent(key)}/residence-estimates`),
   addResidenceEstimate: (key: string, body: Record<string, unknown>) =>
     call<{ estimate: ResidenceEstimate; duplicate: boolean }>('POST', `/runs/${encodeURIComponent(key)}/residence-estimates`, body),

@@ -1185,6 +1185,13 @@ def package_extras(eid: str) -> dict[str, bytes]:
     rm = _rm.map_record(exp, ctx)
     if rm["locations"]:
         add("run/reactor_map.json", "reactor_map", json.dumps(rm, indent=2, default=str).encode())
+    from . import analysis_eligibility as _ae
+    from . import onset as _on
+    elig = _ae.run_eligibility(run_key)
+    add("run/analysis_eligibility.json", "analysis_eligibility", json.dumps(elig, indent=2, default=str).encode())
+    if ev:
+        add("run/onset.json", "onset_result", json.dumps({k: v for k, v in _on.run_onset(run_key).items() if k != "tracks"},
+                                                         indent=2, default=str).encode())
     obs_all = [o for e in ev for o in e["observations"]]
     if obs_all:
         add("run/evidence_observations.json", "evidence_observations", json.dumps(obs_all, indent=2, default=str).encode())
@@ -1215,6 +1222,8 @@ def package_extras(eid: str) -> dict[str, bytes]:
         "monitoring_annotations": [{"id": a["id"], **a["monitor"]} for a in ann if a.get("monitor")],
         "front_propagation_analyses": [_fa.summary(a) | {"conditions": conds[a["id"]]} for a in analyses],
         "evidence_observations": [{k: o[k] for k in ("id", "evidence_id", "kind", "status", "created_utc", "actor")} for o in obs_all],
+        "analysis_eligibility": [{k: i[k] for k in ("analysis", "status", "eligible", "codes", "reasons")} for i in elig["analyses"]],
+        "eligibility_rule": elig["rule_version"],
         "review_summary": detail["summary"]["review_summary"], "needs_review": detail["review"]["needs_review"],
         "included_artifacts": included, "missing_artifacts": missing,
         "hardware_commands_issued": False,

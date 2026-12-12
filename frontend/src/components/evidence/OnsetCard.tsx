@@ -9,7 +9,7 @@ import { get, postChecked } from '../../utils/api';
 import { useAuth } from '../../hooks/auth';
 import { fmtDuration, fmtTs } from '../portal/format';
 import { fmt } from './peakMetrics';
-import type { OnsetResult, SettingChange, Track } from '../../types/onset';
+import type { OnsetResult, SettingChange, Track, ReviewAction } from '../../types/onset';
 
 const SETTING_LABEL: Record<string, string> = {
   objective: 'objective', grating: 'grating', laser: 'laser', hole_um: 'hole (µm)', range_cm1: 'range (cm⁻¹)', dark_correction: 'dark correction',
@@ -113,6 +113,7 @@ export function OnsetCard({ refreshKey = 0, onOnset }: { refreshKey?: number; on
   const [loaded, setLoaded] = useState<{ key: string; data: OnsetResult | null; error: string | null } | null>(null);
   const [trackKey, setTrackKey] = useState<string | null>(null);
   const [setId, setSetId] = useState<string | null>(null);
+  const [lastUsable, setLastUsable] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [reviewErr, setReviewErr] = useState<string | null>(null);
@@ -134,12 +135,13 @@ export function OnsetCard({ refreshKey = 0, onOnset }: { refreshKey?: number; on
   const track = ohTracks.find((t) => t.key === trackKey) ?? ohTracks.find((t) => t.onset?.indicator === 'oh_ratio') ?? ohTracks[0] ?? null;
 
   if (!runKey) return null;
-  const review = async (action: 'confirm' | 'reject' | 'set' | 'clear') => {
+  const review = async (action: ReviewAction) => {
     setBusy(true); setReviewErr(null);
     try {
       const d = await postChecked<OnsetResult>(`/api/onset/runs/${encodeURIComponent(runKey)}/review`,
-        { action, note: note.trim() || undefined, ...(action === 'set' ? { evidence_id: setId } : {}) });
-      setLoaded({ key: runKey, data: d, error: null }); setNote(''); setSetId(null);
+        { action, note: note.trim() || undefined, ...(action === 'set' ? { evidence_id: setId } : {}),
+          ...((action === 'reject' || action === 'no_onset') && lastUsable ? { last_usable_evidence_id: lastUsable } : {}) });
+      setLoaded({ key: runKey, data: d, error: null }); setNote(''); setSetId(null); setLastUsable(null);
     } catch (e) { setReviewErr((e as Error).message); }
     setBusy(false);
   };
@@ -148,7 +150,9 @@ export function OnsetCard({ refreshKey = 0, onOnset }: { refreshKey?: number; on
   const status = !f ? null : f.found
     ? { color: f.source === 'operator' ? 'green' : f.confidence === 'corroborated' ? 'blue' : 'yellow',
         text: f.source === 'operator' ? `Onset ${f.confidence === 'confirmed' ? 'confirmed' : 'set'} by ${f.by || 'operator'}` : `Onset · ${f.confidence}` }
-    : { color: 'gray', text: f.source === 'operator' ? `Rejected by ${f.by || 'operator'} · censored` : 'No hydrate detected · censored' };
+    : f.outcome === 'inconclusive' ? { color: 'yellow', text: `Inconclusive (${f.by || 'operator'})` }
+    : { color: 'gray', text: f.source === 'operator' ? `No onset through the last usable observation (${f.by || 'operator'}) · censored` : 'No hydrate detected · censored (not reviewed)' };
+  const pe = f?.planning_estimate;
   const allSpectra = (data?.tracks ?? []).flatMap((t) => [
     ...t.indicators.oh_ratio.series.map((p) => ({ id: p.evidence_id, t: p.t, where: t.label })),
     ...t.indicators.co2.series.map((p) => ({ id: p.evidence_id, t: p.t, where: t.label })),
@@ -165,13 +169,25 @@ export function OnsetCard({ refreshKey = 0, onOnset }: { refreshKey?: number; on
       {data && f && c && cap && data.tracks.length > 0 && (
         <Stack gap="sm">
           <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
-            <Stat testId="onset-time" label="Onset" value={f.found ? fmtTs(f.utc ?? null) : 'none'}
-              sub={f.found ? (f.bracket_from_utc ? `after ${fmtTs(f.bracket_from_utc)}` : undefined) : `censored at ${fmtTs(f.censored_at_utc ?? null)}`} />
-            <Stat testId="onset-induction" label="Induction time (from T ≤ T_eq)"
-              value={f.found ? (f.induction_s != null ? fmtDuration(f.induction_s) : '—') : (f.observed_without_onset_s != null ? `> ${fmtDuration(f.observed_without_onset_s)}` : '—')}
-              sub={f.found ? (bracketText(f.induction_bracket_s) ?? f.induction_note) : 'observed without onset (right-censored)'} />
-            <Stat testId="onset-subcooling" label="Subcooling at onset (bulk)" value={f.subcooling_k != null ? `${fmt(f.subcooling_k, 2)} K` : '—'}
-              sub={f.temperature_c != null ? `${fmt(f.temperature_c, 2)} °C vs T_eq ${fmt(c.t_eq_c, 2)} °C` : undefined} />
+            <Stat testId="onset-time" label="Onset" value={f.found ? fmtTs(f.utc ?? null) : f.outcome === 'inconclusive' ? 'inconclusive' : 'none'}
+              sub={f.found ? (f.bracket_from_utc ? `after ${fmtTs(f.bracket_from_utc)}` : undefined)
+                : f.outcome === 'inconclusive' ? f.inconclusive_reason : `censored at ${fmtTs(f.censored_at_utc ?? null)}`} />
+            {pe ? (
+              <Stat testId="onset-induction" label="Induction time — PLANNING ESTIMATE"
+                value={pe.induction_s != null ? `≈ ${fmtDuration(pe.induction_s)}` : pe.observed_without_onset_s != null ? `> ${fmtDuration(pe.observed_without_onset_s)}` : '—'}
+                sub="declared pressure, not measured: not used in statistics" />
+            ) : (
+              <Stat testId="onset-induction" label="Induction time (from T ≤ T_eq)"
+                value={f.found ? (f.induction_s != null ? fmtDuration(f.induction_s) : '—') : (f.observed_without_onset_s != null ? `> ${fmtDuration(f.observed_without_onset_s)}` : '—')}
+                sub={f.found ? (bracketText(f.induction_bracket_s) ?? f.induction_note) : f.outcome === 'inconclusive' ? 'no verified outcome' : 'observed without onset (right-censored)'} />
+            )}
+            {pe ? (
+              <Stat testId="onset-subcooling" label="Subcooling — PLANNING ESTIMATE" value={pe.subcooling_k != null ? `≈ ${fmt(pe.subcooling_k, 2)} K` : '—'}
+                sub="no measured subcooling without verified reactor pressure" />
+            ) : (
+              <Stat testId="onset-subcooling" label="Subcooling at onset (bulk)" value={f.subcooling_k != null ? `${fmt(f.subcooling_k, 2)} K` : '—'}
+                sub={f.temperature_c != null ? `${fmt(f.temperature_c, 2)} °C vs T_eq ${fmt(c.t_eq_c, 2)} °C` : undefined} />
+            )}
             <Stat testId="onset-capillary" label="Capillary" value={cap.coating_label}
               sub={[cap.registry_id ?? cap.label, cap.cycle ? `use ${cap.cycle}` : null, cap.pore_size_nm ? `${cap.pore_size_nm} nm pores` : null].filter(Boolean).join(' · ') || undefined} />
           </SimpleGrid>
@@ -180,6 +196,12 @@ export function OnsetCard({ refreshKey = 0, onOnset }: { refreshKey?: number; on
             {c.t_eq_c != null ? ` · T_eq ${fmt(c.t_eq_c, 2)} °C (model curve)` : ''}{c.t_enter_utc ? ` · entered the stability zone ${fmtTs(c.t_enter_utc)}` : ''}.
             {c.reasons.length > 0 ? ` No induction time or subcooling: ${c.reasons.join('; ')}.` : ''}
           </Text>
+          {c.measured === false && (
+            <Alert color="orange" variant="light" p="xs" data-testid="onset-planning-only">
+              <Text size="xs">Equilibrium, induction clock and subcooling here are a planning estimate, not measurements: {(c.planning_only_reasons ?? []).join('; ')}.
+                The onset itself can still be reviewed. ISCO pump pressure is not reactor pressure.</Text>
+            </Alert>
+          )}
           {data.confinement && (
             <Text size="xs" data-testid="onset-confinement">
               Pore confinement ({cap.pore_size_nm} nm): T_eq inside the pores is ESTIMATED {fmt(data.confinement.shift_k, 1)} K lower
@@ -243,7 +265,10 @@ export function OnsetCard({ refreshKey = 0, onOnset }: { refreshKey?: number; on
             <Group gap="xs" align="flex-end">
               <TextInput size="xs" w={260} placeholder="note (what you saw)" value={note} onChange={(e) => setNote(e.currentTarget.value)} data-testid="onset-note" />
               <Button size="compact-sm" color="green" variant="light" disabled={!canWrite || busy || !data.auto.found} onClick={() => review('confirm')} data-testid="onset-confirm">Confirm automatic onset</Button>
-              <Button size="compact-sm" color="red" variant="light" disabled={!canWrite || busy} onClick={() => review('reject')} data-testid="onset-reject">No hydrate</Button>
+              <Button size="compact-sm" color="red" variant="light" disabled={!canWrite || busy || !data.auto.found} onClick={() => review('reject')} data-testid="onset-reject"
+                title="Rejects the automatic candidate. Without a last usable observation the run becomes inconclusive, not censored.">Reject candidate</Button>
+              <Button size="compact-sm" color="yellow" variant="light" disabled={!canWrite || busy || !note.trim()} onClick={() => review('inconclusive')} data-testid="onset-inconclusive"
+                title="The evidence cannot decide it (give the reason in the note)">Inconclusive</Button>
               {data.review && <Button size="compact-sm" variant="default" disabled={!canWrite || busy} onClick={() => review('clear')} data-testid="onset-clear">Back to automatic</Button>}
             </Group>
             <Group gap="xs" align="flex-end">
@@ -251,6 +276,13 @@ export function OnsetCard({ refreshKey = 0, onOnset }: { refreshKey?: number; on
                 data={allSpectra.map((s) => ({ value: s.id, label: `${s.t ? fmtTs(new Date(s.t * 1000).toISOString()) : '—'} · ${s.where}` }))} />
               <Button size="compact-sm" variant="light" disabled={!canWrite || busy || !setId} onClick={() => review('set')} data-testid="onset-set">Set onset here</Button>
             </Group>
+            <Group gap="xs" align="flex-end">
+              <Select size="xs" w={420} placeholder="last usable observation (e.g. before frost or unusable spectra)" searchable clearable value={lastUsable} onChange={setLastUsable} data-testid="onset-last-usable"
+                data={allSpectra.map((s) => ({ value: s.id, label: `${s.t ? fmtTs(new Date(s.t * 1000).toISOString()) : '—'} · ${s.where}` }))} />
+              <Button size="compact-sm" color="blue" variant="light" disabled={!canWrite || busy || !lastUsable || !note.trim()} onClick={() => review('no_onset')} data-testid="onset-no-onset"
+                title="No onset through this observation: the run is censored here, not at its last spectrum">No onset through here</Button>
+            </Group>
+            <Text size="xs" c="dimmed">Rejecting a candidate is not the same as no onset: a run is censored only through the last usable observation you name; otherwise it is inconclusive.</Text>
             {reviewErr && <Text size="xs" c="red">{reviewErr}</Text>}
             {data.reviews.length > 0 && (
               <Text size="xs" c="dimmed" data-testid="onset-history">

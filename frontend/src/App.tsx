@@ -28,6 +28,7 @@ import { KineticsStudio } from './pages/KineticsStudio';
 import { StageFiles } from './pages/StageFiles';
 import { FormationKinetics } from './pages/FormationKinetics';
 import { ReactorMap } from './pages/ReactorMap';
+import { ReopenPackage } from './pages/ReopenPackage';
 import { PTTrajectory } from './pages/PTTrajectory';
 import { NotFound } from './pages/NotFound';
 import { EmbeddedShell } from './components/lab/EmbeddedShell';
@@ -83,6 +84,7 @@ export default function App() {
             <Route path="/thermal/humidity" element={<LabStageHumidity run={runCtx.run} />} />
             <Route path="/experiments" element={<Experiments />} />
             <Route path="/experiments/:key" element={<Experiments />} />
+            <Route path="/packages" element={<ReopenPackage />} />
             <Route path="/protocols" element={<RunControl ctx={runCtx} source={source} frames={legacyFrames} mode={mode} />} />
             <Route path="/comparison" element={<MethodComparison />} />
             <Route path="/kinetics" element={<KineticsStudio runKey={runCtx.run?.run_id ?? null} />} />

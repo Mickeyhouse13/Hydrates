@@ -22,6 +22,7 @@ export function ReviewedComparison() {
   const [bin, setBin] = useState<number>(1);
   const [pbin, setPbin] = useState<number>(2);
   const [study, setStudy] = useState('');
+  const [sims, setSims] = useState(false);
   const [studies, setStudies] = useState<{ id: string; title: string }[]>([]);
   const [data, setData] = useState<ReviewedComparisonResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,11 +34,11 @@ export function ReviewedComparison() {
   useEffect(() => {
     if (!groupBy) return;
     let alive = true;
-    get<ReviewedComparisonResult>('/api/kinetics/reviewed-comparison', { gas, group_by: groupBy, subcooling_bin_k: bin, pressure_bin_bar: pbin, study })
+    get<ReviewedComparisonResult>('/api/kinetics/reviewed-comparison', { gas, group_by: groupBy, subcooling_bin_k: bin, pressure_bin_bar: pbin, study, include_simulated: String(sims) })
       .then((d) => { if (!alive) return; const ok = Array.isArray(d?.groups) && Array.isArray(d?.excluded); setData(ok ? d : null); setError(ok ? null : 'unexpected reply'); })
       .catch((e: Error) => { if (alive) setError(e.message); });
     return () => { alive = false; };
-  }, [gas, groupBy, bin, pbin, study]);
+  }, [gas, groupBy, bin, pbin, study, sims]);
   const withData = (data?.groups ?? []).filter((g) => g.n > 0);
   const used = withData.reduce((s, g) => s + g.n, 0);
   return (
@@ -52,6 +53,7 @@ export function ReviewedComparison() {
         <NumberInput label="Pressure bin (bar, 0 = none)" size="xs" w={170} min={0} max={50} step={0.5} value={pbin} onChange={(v) => setPbin(Number(v) || 0)} />
         <NativeSelect label="Study" size="xs" w={200} value={study} onChange={(e) => setStudy(e.currentTarget.value)} data-testid="rc-study"
           data={[{ value: '', label: 'All runs' }, { value: 'none', label: 'No study (exploratory)' }, ...studies.map((s) => ({ value: s.id, label: s.id }))]} />
+        <Checkbox size="xs" label="Include simulated runs (labelled, for testing)" checked={sims} onChange={(e) => setSims(e.currentTarget.checked)} data-testid="rc-simulated" />
       </Group>
       {!groupBy && <Text size="sm" c="orange">Choose at least one factor to group by.</Text>}
       {error && <Alert color="red" variant="light" data-testid="rc-error">The reviewed comparison could not be computed ({error}).</Alert>}
@@ -60,7 +62,7 @@ export function ReviewedComparison() {
         <>
           <Text size="sm" data-testid="rc-summary">
             {used} reviewed run{used === 1 ? '' : 's'} entered {withData.length} group{withData.length === 1 ? '' : 's'}; {data.excluded.length} left out (listed below).
-            {' '}Source: {data.source}, outcome “{data.outcome}”.
+            {' '}Source: {data.source}, outcome “{data.outcome}”. Cohort: {data.cohort_rule ?? 'reviewed runs'}; eligibility rule {data.eligibility_rule ?? '—'}.
           </Text>
           {withData.length === 0 ? (
             <Text size="sm" c="dimmed" data-testid="rc-empty">No run has a reviewed onset or a reviewed no-onset for this gas yet. Record verdicts on each run's Run Review tab.</Text>

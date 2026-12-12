@@ -22,6 +22,7 @@ import {
   IconWaveSine,
   IconSnowflake, IconTemperature,
   IconListCheck,
+  IconFileZip,
   IconMathFunction,
   IconCube,
   IconFlame,
@@ -58,6 +59,7 @@ const NAV_GROUPS = [
     items: [
       { to: '/protocols', label: 'Protocols & Run Control', icon: IconListCheck },
       { to: '/experiments', label: 'Experimental Portal', icon: IconChartLine },
+      { to: '/packages', label: 'Reopen Run Package', icon: IconFileZip },
     ],
   },
   {
