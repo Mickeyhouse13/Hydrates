@@ -56,6 +56,7 @@ async def test_all_three_feeds_reach_the_web_channels(tmp_path):
     now_qpc = time.perf_counter()
     write(tmp_path, "purge", feed.purge_row, {**PURGE, "host_qpc_s": now_qpc, "acq_qpc_s": now_qpc - 0.25,
                                               "clock_unc_ms": 3.0})
+    write(tmp_path, "interlock", feed.interlock_row, {"running": True, "armed": True, "tripped": False, "alarms": ["frost"]})
     out = {}
     members = controller_feed_members({"MH100_LIVE_CONTROLLER_FEED": str(tmp_path)})
     for member in members:
@@ -73,6 +74,7 @@ async def test_all_three_feeds_reach_the_web_channels(tmp_path):
     assert again["stage_block_surface_c"].repeat is True and again["stage_block_surface_c"].latency_s is None
     assert (out[CH_CONTROL].value, out[CH_SETPOINT].value) == (-2.0, -7.0)
     assert (out[CH_RATE].value, out[CH_VOLUME].value, out[CH_STATE].value) == (-5.0, -2.0, 2.0)
+    assert [out[f"interlock_{k}"].value for k in ("armed", "tripped", "alarm_count")] == [1.0, 0.0, 1.0]
     assert (out["te_output_on"].value, out["pump_infuse_rate_set_ul_min"].value) == (0.0, 250.0)  # zeros are readings
     assert out[CH_FLOW].value == -0.064 and out[CH_RECEIVED].value == out[CH_RATE].source_unix_s
     assert out["capillary_wall_c"].quality != Quality.OK and out["capillary_wall_c"].value is None   # no probe column: missing
