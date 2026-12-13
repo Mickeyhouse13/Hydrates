@@ -29,6 +29,7 @@ Staying connected:
 | `serialport.py` | serial I/O and USB-ID port discovery |
 | `app.py` | the window: grouped sidebar, Master Control and one control page per device |
 | `interlock.py` | the software safety interlock: rules, latching trips and their stops |
+| `cycling.py` | automated nucleation cycling, simulated instruments only; `python cycling.py 200` runs 200 simulated cycles in about a minute |
 | `keep_running.pyw` | runs `app.py` and restarts it after an unexpected exit |
 | `simulators.py` | fake devices |
 | `feed.py` | writes `logs/feed/*.csv` and `*.json` while connected; the local telemetry interface |
@@ -83,10 +84,15 @@ stops instruments when a limit is crossed.
 - Run **Proof test** before relying on it: it trips for real and shows whether each stop was confirmed.
 - Turning the TE output off lets the stage warm, which melts hydrate and releases gas. Make sure that gas has a path out.
 
+Nucleation Cycling (Control > Nucleation Cycling): cools to a target, waits for hydrate to form, melts it, and repeats, to
+collect many induction times. **It runs only with `--sim`.** On the real controller its Start button is disabled, and no
+setting changes that. What is missing before a real run, and how to read the numbers: `docs/nucleation_cycling.md`.
+
 Running a driver file directly prints one read-only snapshot.
 
 - Connecting only reads. Actions that change temperature or move fluid ask for confirmation.
-- Closing the app does **not** stop the pump, the temperature output or the stage purge.
+- Closing the app does **not** stop the pump, the temperature output or the stage purge. (A simulated cycling run is the
+  exception: closing ends it with the output off.)
 - The red buttons and the Safety Interlock are software stops, not hardware protection.
 - The USB serial numbers in each driver's `USB_KEY` are specific to this bench.
 

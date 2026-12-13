@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import random
 import struct
 import time
 
@@ -60,6 +61,66 @@ class SimTemperatureController(_Sim):
             value = self.reg[command]
         data = f"{value & 0xFFFFFFFF:08x}"
         return f"*{data}{tc.checksum(data)}^".encode()
+
+
+class SimThermalStage(SimTemperatureController):
+    """The TE controller on a stage that behaves: the block follows the setpoint, and drifts to the room with the output off.
+    The capillary-wall probe (input 2) reads a little above it. Below t_eq_c hydrate forms at random, at a constant rate
+    (mean waiting time nucleation_mean_s), and warms the probe for a few minutes; above it, it melts. Formation is not possible
+    again until the block has been above t_eq_c for melt_needed_s.
+
+    virtual=True: time is the attribute `now`, moved by the caller; otherwise the real clock."""
+    ROOM_C = 22.0
+    OFFSET_K, RELEASE_K, RISE_S, FADE_S, NOISE_K = 0.3, 0.07, 8.0, 180.0, 0.004
+
+    def __init__(self, virtual: bool = False, seed: int | None = None, nucleation_mean_s: float = 60.0, t_eq_c: float = 8.0,
+                 tau_s: float = 12.0, melt_needed_s: float = 10.0):
+        super().__init__()
+        self.virtual, self.now = virtual, 0.0
+        self.rng = random.Random(seed)
+        self.mean_s, self.t_eq_c, self.tau_s, self.melt_needed_s = nucleation_mean_s, t_eq_c, tau_s, melt_needed_s
+        self.block_c = self.ROOM_C
+        self.hydrate_at: float | None = None   # when it formed
+        self.due: float | None = None          # when it will
+        self.melting_since: float | None = None
+        self.formed: list[float] = []          # every true formation time, for checking a detector
+        self.last_s = self._time()
+
+    def _time(self) -> float:
+        return self.now if self.virtual else time.monotonic()
+
+    def _advance(self) -> None:
+        now = self._time()
+        dt, self.last_s = now - self.last_s, now
+        on = self.reg[tc.READ["output"]] == 1
+        setpoint = self.reg[tc.READ["setpoint"]] / 100
+        self.block_c += ((setpoint if on else self.ROOM_C) - self.block_c) * (1 - math.exp(-dt / (self.tau_s if on else 60.0)))
+        if self.block_c > self.t_eq_c:
+            self.due = None
+            self.melting_since = now if self.melting_since is None else self.melting_since
+            if now - self.melting_since >= self.melt_needed_s:
+                self.hydrate_at = None
+        else:
+            self.melting_since = None
+            if self.hydrate_at is None and self.due is None:
+                self.due = now + self.rng.expovariate(1.0 / self.mean_s)
+            if self.due is not None and now >= self.due:
+                self.hydrate_at, self.due = self.due, None
+                self.formed.append(self.hydrate_at)
+        warming = 0.0
+        if self.hydrate_at is not None:
+            age = now - self.hydrate_at
+            warming = self.RELEASE_K * (1 - math.exp(-age / self.RISE_S)) * math.exp(-age / self.FADE_S)
+        noise = lambda: self.rng.gauss(0.0, self.NOISE_K)
+        power = (setpoint - self.ROOM_C) * 2.0 + (setpoint - self.block_c) * 10.0 if on else 0.0
+        self.reg.update({tc.READ["temperature"]: round((self.block_c + noise()) * 100),
+                         tc.READ["input2"]: round((self.block_c + self.OFFSET_K + warming + noise()) * 100),
+                         tc.READ["power"]: round(max(-100.0, min(100.0, power)) * 5.11)})
+
+    def reply(self, line: str) -> bytes:
+        if line[3:5] == tc.READ["temperature"]:   # the first register of every reading
+            self._advance()
+        return super().reply(line)
 
 
 class SimSyringePump(_Sim):

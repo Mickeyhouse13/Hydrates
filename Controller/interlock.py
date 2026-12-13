@@ -476,10 +476,10 @@ class Interlock:
 
 
 class Runner(threading.Thread):
-    """Evaluates the interlock twice a second, on its own thread."""
+    """Calls tick() twice a second, on its own thread: for the interlock, and for the cycler (cycling.py)."""
 
-    def __init__(self, interlock: Interlock):
-        super().__init__(daemon=True, name="interlock")
+    def __init__(self, interlock):
+        super().__init__(daemon=True, name=type(interlock).__name__)
         self.interlock = interlock
         self.quit = threading.Event()
 

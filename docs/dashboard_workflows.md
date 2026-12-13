@@ -194,6 +194,13 @@ trip, stop, reset and limit change while a run records becomes a run event in th
 limits and reset are in the Lab Controller window only. Rules and limitations: `Controller/README.md`. Verified on
 simulated instruments only.
 
+### Nucleation cycling (simulation only)
+
+The Lab Controller can cool, wait for hydrate, melt and repeat on simulated instruments. While a run records, each cycle's
+outcome becomes a run event, and the run's **Stage thermal** tab shows the survival curve, the mean and median waiting time
+with 95 % intervals, the Weibull shape, and warnings when the numbers should not be trusted. The card appears only for runs
+that have cycles. Method and limitations: `docs/nucleation_cycling.md`.
+
 ## System
 
 | Section | What the lab user does | What the section produces |

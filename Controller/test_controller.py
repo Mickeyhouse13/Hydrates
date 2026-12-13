@@ -14,6 +14,7 @@ from unittest import mock
 
 import app
 import commands as cmds
+import cycling
 import flow_meter as fm
 import interlock
 import monitor
@@ -22,7 +23,7 @@ from flow_meter import FlowMeter
 from serialport import DeviceError
 import feed
 import stage_purge as sp
-from simulators import SimFlowMeter, SimStagePurge, SimSyringePump, SimTemperatureController
+from simulators import SimFlowMeter, SimStagePurge, SimSyringePump, SimTemperatureController, SimThermalStage
 from syringe_pump import SyringePump
 from temp_controller import TemperatureController
 
@@ -671,6 +672,7 @@ class InterlockGui(unittest.TestCase):
         window = app.App(simulate=True)
         window.withdraw()
         temp, pump, flow, _ = window.tabs
+        temp.simulator = SimTemperatureController   # its readings stay where the test puts them
         page = window.interlock_tab
 
         def wait(condition, what, seconds=12):
@@ -729,6 +731,228 @@ class InterlockGui(unittest.TestCase):
         events = (Path(folder.name) / "feed-sim" / "interlock_events.jsonl").read_text(encoding="utf-8")
         for kind in ("armed", "trip", "stop_confirmed", "trip_reset", "disarmed"):
             self.assertIn(f'"kind": "{kind}"', events)
+
+
+class CyclingRules(unittest.TestCase):
+    """The cycler against the simulated stage, through the real driver, on a virtual clock."""
+    FAST = dict(settle_s=10, baseline_s=30, grow_s=5, melt_s=20, max_hold_s=300, step_timeout_s=200)
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.stage = SimThermalStage(virtual=True, seed=3, nucleation_mean_s=200.0)
+        self.device = TemperatureController(self.stage)
+        self.queue, self.events, self.linked = [], [], True
+        self.guard = interlock.Interlock(clock=lambda: self.stage.now)
+        self.guard.stops["temperature"] = lambda: self.put(lambda: self.device.set_output(False))
+        self.cycler = self.make()
+        self.run_s(2)
+
+    def put(self, *actions):
+        if self.linked:
+            self.queue += actions
+        return self.linked
+
+    def make(self, simulated=True):
+        c = cycling.Cycler(self.guard, simulated, self.folder, self.events.append, clock=lambda: self.stage.now)
+        c.send_setpoint = lambda t, on: self.put(lambda: self.device.set_temperature(t), *([lambda: self.device.set_output(True)] if on else []))
+        c.send_off = lambda: self.put(lambda: self.device.set_output(False))
+        return c
+
+    def run_s(self, seconds, until=None):
+        for _ in range(int(seconds)):
+            self.stage.now += 1
+            if self.linked:
+                while self.queue:
+                    self.queue.pop(0)()
+                data = self.device.read()
+                self.guard.observe("temperature", data)
+                self.cycler.observe(data)
+            self.guard.tick()
+            self.cycler.tick()
+            if until and until():
+                return
+        if until:
+            self.fail("not reached")
+
+    def start(self, **program):
+        self.assertEqual(self.guard.arm(), "")
+        self.assertEqual(self.cycler.start(cycling.Program(**{**self.FAST, **program})), "")
+
+    def output_on(self):
+        return self.device.read()["output_on"]
+
+    def assert_safe(self, phase, why):
+        status = self.cycler.status()
+        self.assertEqual((status["phase"], status["output_off"]), (phase, "confirmed"), status)
+        self.assertIn(why, status["message"])
+        self.assertFalse(self.output_on())
+        self.assertFalse((self.folder / "active.json").exists())
+
+    def test_it_never_starts_on_real_instruments(self):
+        self.assertEqual(self.guard.arm(), "")
+        real = self.make(simulated=False)
+        self.assertIn("simulated instruments only", real.start(cycling.Program()))
+        self.run_s(5)
+        self.assertEqual(real.phase, "idle")
+        self.assertFalse(self.output_on())
+
+    def test_it_refuses_without_the_interlock_a_probe_or_a_sensible_program(self):
+        self.assertIn("not armed", self.cycler.start(cycling.Program()))
+        self.guard.configure("te_runaway", "alarm", 2.0)
+        self.guard.arm()
+        self.assertIn("te_runaway", self.cycler.start(cycling.Program()))
+        self.guard.configure("te_runaway", "trip", 2.0)
+        for wrong, why in (({"target_c": 9.0}, "below the equilibrium"), ({"melt_c": 8.5}, "at least 1 K"), ({"cycles": 2.5}, "whole"),
+                           ({"max_hold_s": float("nan")}, "must be"), ({"target_c": -14.0}, "cold limit")):
+            self.assertIn(why, self.cycler.start(cycling.Program(**wrong)))
+        self.cycler.last = (self.stage.now, {**self.cycler.last[1], "alarms": "open sensor 2"})
+        self.assertIn("no capillary-wall probe", self.cycler.start(cycling.Program()))
+        self.assertFalse(self.output_on())
+
+    def test_a_program_finishes_with_the_output_off_and_every_cycle_recorded(self):
+        self.start(cycles=6)
+        self.run_s(6 * 700, until=lambda: not self.cycler.running)
+        self.run_s(5)
+        self.assert_safe("done", "6 cycles")
+        results = [e["data"] for e in self.events if e["kind"] == "result"]
+        self.assertEqual([r["cycle"] for r in results], [1, 2, 3, 4, 5, 6])
+        saved = json.loads(next(self.folder.glob("cycles_*.json")).read_text(encoding="utf-8"))
+        self.assertEqual((len(saved["results"]), saved["simulated"], saved["phase"]), (6, True, "done"))
+
+    def test_each_outcome_matches_when_the_hydrate_really_formed(self):
+        cycler = cycling.simulate(cycling.Program(cycles=60, melt_s=60), SimThermalStage(virtual=True, seed=2, nucleation_mean_s=600.0))
+        n = cycler.status()["n"]
+        self.assertTrue(n["nucleated"] > 30 and n["void"] > 3, n)
+        self.assertTrue(400 < cycler.status()["mean_s"] < 900, cycler.status()["mean_s"])
+
+    def test_formation_during_the_baseline_is_void_not_nothing(self):
+        for formed_at in (-20, 5, 15, 25, 29):
+            w, states = cycling.Watcher(30), []
+            for t in range(400):
+                age = t - formed_at
+                warming = 0.07 * (1 - 2.718 ** (-age / 8)) * 2.718 ** (-age / 180) if age > 0 else 0.0
+                states.append(w.add(t, round(0.3 + warming + 0.004 * ((t * 7) % 5 - 2) / 2, 2)))
+                if states[-1] not in ("baseline", "watching"):
+                    break
+            self.assertEqual(states[-1], "void", formed_at)
+
+    def test_every_way_of_going_wrong_ends_with_the_output_off(self):
+        def trip():
+            self.guard.test()
+
+        def changed():
+            self.put(lambda: self.device.set_temperature(6.0))
+
+        def off_by_hand():
+            self.put(lambda: self.device.set_output(False))
+
+        def probe():
+            self.stage.reg[tc.READ["alarms"]] = 1 << 5
+        for wrong, why in ((trip, "interlock has tripped"), (changed, "changed by something else"), (off_by_hand, "changed by something else"),
+                           (probe, "probe stopped reading"), (lambda: self.guard.disarm(), "not armed")):
+            with self.subTest(why):
+                self.setUp()
+                self.start()
+                self.run_s(25)
+                self.assertTrue(self.output_on())
+                wrong()
+                self.run_s(20)
+                self.assert_safe("aborted", why)
+        self.setUp()
+        self.cycler.send_setpoint = lambda t, on: True
+        self.start()
+        self.run_s(15)
+        self.assert_safe("aborted", "not read back")
+
+    def test_a_lost_link_ends_it_and_the_output_goes_off_when_it_returns(self):
+        self.start()
+        self.run_s(25)
+        self.linked = False
+        self.run_s(12)
+        self.assertEqual(self.cycler.phase, "aborted")
+        self.assertIn("NOT delivered", self.cycler.status()["output_off"])
+        self.linked = True
+        self.assertTrue(self.output_on())
+        self.run_s(8)
+        self.assert_safe("aborted", "")
+
+    def test_after_a_crash_the_next_start_turns_the_output_off(self):
+        self.start()
+        self.run_s(25)
+        self.assertTrue((self.folder / "active.json").exists())
+        self.cycler = self.make()             # the program was killed and started again
+        self.assertFalse(self.cycler.running)
+        self.run_s(5)
+        self.assert_safe("aborted", "ended during a cycling run")
+
+    def test_stop(self):
+        self.start()
+        self.run_s(25)
+        self.cycler.stop()
+        self.run_s(3)
+        self.assert_safe("stopped", "operator")
+
+
+class CyclingGui(unittest.TestCase):
+    def open(self, simulate):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.object(app, "LOG_DIR", Path(folder.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        window = app.App(simulate=simulate)
+        window.withdraw()
+        return window, Path(folder.name)
+
+    def test_the_real_controller_cannot_start_it(self):
+        window, _ = self.open(False)          # nothing is connected: App() alone opens no port
+        try:
+            page = window.control_pages["cycling"]
+            page.refresh()
+            self.assertEqual(str(page.start_button["state"]), "disabled")
+            page.start()
+            self.assertIn("simulated instruments only", page.message.get())
+        finally:
+            window.close()
+
+    def test_start_stop_and_close_on_simulated_instruments(self):
+        window, folder = self.open(True)
+        temp, page = window.tabs[0], window.control_pages["cycling"]
+        sim = SimThermalStage(seed=1)
+        temp.simulator = lambda: sim
+
+        def wait(condition, what):
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                window.update()
+                if condition():
+                    return
+                time.sleep(0.02)
+            self.fail(f"not reached: {what}")
+
+        try:
+            temp.connect()
+            wait(lambda: temp.last, "connected")
+            page.start()
+            self.assertIn("not armed", page.message.get())
+            with mock.patch.object(app.messagebox, "askokcancel", return_value=True):
+                self.assertEqual(window.guard.arm(), "")
+                page.start()
+                wait(lambda: temp.last.get("output_on") and temp.last["setpoint"] == 3.0, "cooling")
+                window.cycler.stop()
+                wait(lambda: window.cycler.status()["output_off"] == "confirmed", "output off")
+                page.start()
+                wait(lambda: temp.last.get("output_on"), "cooling again")
+                window.close()                # closing also turns it off
+        except BaseException:
+            window.close()
+            raise
+        self.assertEqual(sim.reg[tc.READ["output"]], 0)
+        events = (folder / "feed-sim" / "cycling_events.jsonl").read_text(encoding="utf-8")
+        self.assertIn("the Lab Controller was closed", events)
+        self.assertIn('"kind": "output_off"', events)
 
 
 if __name__ == "__main__":

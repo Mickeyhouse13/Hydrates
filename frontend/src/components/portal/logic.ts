@@ -62,6 +62,7 @@ export function describe(i: TimelineItem): { label: string; text: string; color:
     case 'data_gap': return { label: `Data gap: ${s('source')}`, text: `no new reading for over ${s('threshold_s')} s; last ${fmtTs(s('last_reading_utc'))}`, color: 'orange' };
     case 'data_resumed': return { label: `Data resumed: ${s('source')}`, text: d.gap_s !== undefined ? `after ${s('gap_s')} s` : '', color: 'green' };
     default:
+      if (i.kind.startsWith('cycling_')) return { label: `Cycling: ${i.kind.slice(8).replace(/_/g, ' ')}`, text: s('text'), color: i.kind === 'cycling_aborted' ? 'red' : 'teal' };
       if (i.kind.startsWith('interlock_')) return { label: `Interlock ${i.kind.slice(10).replace(/_/g, ' ')}`, text: s('text'), color: 'orange' };
       if (i.kind.startsWith('purge_')) return { label: `Purge ${i.kind.slice(6).replace(/_/g, ' ')}`, text: s('text'), color: 'cyan' }; return { label: i.kind.replace(/_/g, ' '), text: '', color: 'gray' };
   }

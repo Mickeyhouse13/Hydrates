@@ -242,6 +242,6 @@ export function eventLine(e: RunEvent, run: LabRun): { t: string; text: string; 
       : e.kind === 'note' ? String(d.text ?? d.note ?? '')
         : e.kind.startsWith('step') ? String(step ?? d.title ?? '')
           : e.kind === 'interrupted' ? String(d.reason ?? '')
-            : e.kind.startsWith('purge_') || e.kind.startsWith('data_') || e.kind.startsWith('interlock_') ? String(d.text ?? d.source ?? '') : '';
+            : e.kind.startsWith('purge_') || e.kind.startsWith('data_') || e.kind.startsWith('interlock_') || e.kind.startsWith('cycling_') ? String(d.text ?? d.source ?? '') : '';
   return { t, text: KIND_TEXT[e.kind] ?? e.kind.replace(/_/g, ' '), detail };
 }

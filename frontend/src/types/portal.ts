@@ -360,3 +360,14 @@ export interface HeatRelease {
   n_samples?: number; holds?: HeatHold[]; n_holds?: number; n_analysed?: number; onset_s?: number | null; first_event?: HeatEvent | null;
   n_events?: number; detection_limit_k?: number | null; series?: [number, number][]; method?: string; heat_note?: string;
 }
+
+/** Survival statistics of the nucleation cycles in one run (backend nucleation.py). */
+export interface NucleationGroup {
+  program: Record<string, number>; n: { nucleated: number; censored: number; void: number }; simulated: boolean;
+  subcooling_k: number | null; subcooling_note: string; warnings: string[];
+  survival: { steps: { t: number; s: number; lo: number; hi: number }[]; censored_times: number[]; median: number | null; median_ci: (number | null)[] } | null;
+  rate: { mean_s: number | null; mean_ci: (number | null)[] } | null;
+  weibull: { k: number | null; k_ci: (number | null)[] } | null;
+  halves: { p: number | null } | null;
+}
+export interface Nucleation { available: boolean; reason?: string; groups: NucleationGroup[] }
