@@ -4,6 +4,7 @@ While a run records, run_control calls ``on_frame`` after each recorded frame:
 - new lines of the Lab Controller's purge_events.jsonl become run events (commands, first airflow, faults,
   phases), each keeping the board's acquisition time and the Lab Controller's receipt time;
 - new lines of its interlock_events.jsonl become "interlock_..." run events (trips, stops, resets, limit changes);
+- new lines of cycling_events.jsonl become "cycling_..." run events; "cycling_result" keeps each cycle's outcome (nucleation.py);
 - a feed that has produced no new reading for longer than its gap threshold becomes a "data_gap" run event,
   and "data_resumed" when readings return.
 
@@ -27,6 +28,7 @@ logger = logging.getLogger("mh100.run_timing")
 
 EVENTS_FILE = "purge_events.jsonl"
 INTERLOCK_FILE = "interlock_events.jsonl"
+CYCLING_FILE = "cycling_events.jsonl"
 PURGE_KINDS = {
     "host_command": "purge_command",                  # what the operator asked for, as the Lab Controller sent it
     "command": "purge_command_applied",                # the board accepting it (board clock)
@@ -61,7 +63,7 @@ def begin(eid: str) -> dict:
     """Called when a run starts recording. Returns what the "started" event keeps: the run clock's zero."""
     folder = bridge_folder()
     offsets = {}
-    for name in (EVENTS_FILE, INTERLOCK_FILE):
+    for name in (EVENTS_FILE, INTERLOCK_FILE, CYCLING_FILE):
         try:
             offsets[name] = (Path(folder) / name).stat().st_size if folder else 0
         except OSError:
@@ -84,6 +86,8 @@ def on_frame(eid: str, frame: dict, run_id: str, add_event) -> None:
         add_event(purge_run_event(item, run_id))
     for item in _new_lines(st, INTERLOCK_FILE):
         add_event(interlock_run_event(item, run_id))
+    for item in _new_lines(st, CYCLING_FILE):
+        add_event(interlock_run_event(item, run_id, "cycling", "Lab Controller nucleation cycling"))
     for event in _gaps(st, frame, run_id):
         add_event(event)
 
@@ -134,13 +138,15 @@ def purge_run_event(item: dict, run_id: str) -> dict:
             "kind": PURGE_KINDS.get(kind, f"purge_{kind}"), "step_index": None, "detail": detail, "dedupe_key": key}
 
 
-def interlock_run_event(item: dict, run_id: str) -> dict:
-    """One interlock_events.jsonl line as a run event, timed when the interlock decided it."""
+def interlock_run_event(item: dict, run_id: str, prefix: str = "interlock", source: str = "Lab Controller safety interlock") -> dict:
+    """One interlock (or cycling) event line as a run event, timed when the Lab Controller decided it."""
     kind, when = str(item.get("kind") or "event"), item.get("received_wall_unix_s")
-    detail = {"text": item.get("detail"), "source": "Lab Controller safety interlock", "received_utc": _utc(when),
+    detail = {"text": item.get("detail"), "source": source, "received_utc": _utc(when),
               "received_qpc_s": item.get("received_qpc_s"), "time_basis": "host_decision"}
-    return {"run_id": run_id, "ts_utc": _utc(when) or datetime.now(timezone.utc).isoformat(), "kind": f"interlock_{kind}",
-            "step_index": None, "detail": detail, "dedupe_key": f"interlock:{kind}:{item.get('received_qpc_s')}:{item.get('detail')}"}
+    if isinstance(item.get("data"), dict):
+        detail["data"] = item["data"]
+    return {"run_id": run_id, "ts_utc": _utc(when) or datetime.now(timezone.utc).isoformat(), "kind": f"{prefix}_{kind}",
+            "step_index": None, "detail": detail, "dedupe_key": f"{prefix}:{kind}:{item.get('received_qpc_s')}:{item.get('detail')}"}
 
 
 def _feed_name(source: str) -> str:

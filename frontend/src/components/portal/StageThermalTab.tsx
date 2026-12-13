@@ -6,7 +6,7 @@ import { Alert, Badge, Card, Group, Loader, SimpleGrid, Stack, Switch, Table, Te
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { portalApi } from '../../utils/portalApi';
-import type { HeatRelease, ThermalCombined, ThermalIdentification } from '../../types/portal';
+import type { HeatRelease, Nucleation, NucleationGroup, ThermalCombined, ThermalIdentification } from '../../types/portal';
 
 const f = (v: number | null | undefined, d = 1, unit = '') => (v === null || v === undefined ? '—' : `${v.toFixed(d)}${unit}`);
 
@@ -183,9 +183,76 @@ function HeatReleaseCard({ recKey }: { recKey: string }) {
   );
 }
 
+/** Share of cycles with no hydrate yet against time watched: a step curve with its 95 % band. */
+function SurvivalChart({ group }: { group: NucleationGroup }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current, s = group.survival;
+    if (!el || !s || !s.steps.length) return undefined;
+    const end = Math.max(s.steps[s.steps.length - 1].t, ...s.censored_times);
+    const last = s.steps[s.steps.length - 1];
+    const x = [0, ...s.steps.map((p) => p.t), ...(end > last.t ? [end] : [])];
+    const col = (k: 's' | 'lo' | 'hi') => [1, ...s.steps.map((p) => p[k]), ...(end > last.t ? [last[k]] : [])];
+    const stepped = uPlot.paths?.stepped?.({ align: 1 });
+    const opts: uPlot.Options = {
+      width: el.clientWidth || 600, height: 220, scales: { x: { time: false }, y: { range: [0, 1] } },
+      axes: [{ label: 'Time watched (s)' }, { label: 'Share with no hydrate yet' }],
+      series: [{ label: 'Watched (s)' }, { label: 'No hydrate yet', stroke: '#1c7ed6', width: 2, paths: stepped, points: { show: false } },
+        { label: '95 % low', stroke: '#a5c8ea', width: 1, paths: stepped, points: { show: false } },
+        { label: '95 % high', stroke: '#a5c8ea', width: 1, paths: stepped, points: { show: false } }],
+      bands: [{ series: [3, 2], fill: 'rgba(28,126,214,0.12)' }],
+    };
+    const u = new uPlot(opts, [x, col('s'), col('lo'), col('hi')], el);
+    const resize = () => u.setSize({ width: el.clientWidth || 600, height: 220 });
+    window.addEventListener('resize', resize);
+    return () => { window.removeEventListener('resize', resize); u.destroy(); };
+  }, [group]);
+  return <div ref={ref} data-testid="survival-chart" />;
+}
+
+const ci = (v: (number | null)[] | undefined, d = 0) => (v && (v[0] !== null || v[1] !== null) ? `95 %: ${f(v[0], d)} to ${v[1] === null ? 'not reached' : f(v[1], d)}` : undefined);
+
+/** Automated nucleation cycles in this run. Shown only when the run has any. */
+function NucleationCard({ recKey }: { recKey: string }) {
+  const [d, setD] = useState<Nucleation | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void portalApi.nucleation(recKey).then((r) => { if (!alive) return; if (r.ok) setD(r.data); else setErr(r.error.error); });
+    return () => { alive = false; };
+  }, [recKey]);
+  if (err) return <Alert color="red">{err}</Alert>;
+  if (!d?.available) return null;
+  return (
+    <>
+      {d.groups.map((g) => (
+        <Card withBorder key={JSON.stringify(g.program)} data-testid="nucleation">
+          <Group justify="space-between" mb="xs">
+            <Title order={4}>Nucleation cycling at {f(g.program.target_c, 1, ' °C')}</Title>
+            {g.simulated && <Badge color="gray">simulated</Badge>}
+          </Group>
+          <Stack gap="sm">
+            <SimpleGrid cols={{ base: 2, sm: 5 }}>
+              <Stat label="Formed" value={String(g.n.nucleated)} hint={`${g.n.censored} with nothing formed`} />
+              <Stat label="Not counted" value={String(g.n.void)} hint="formed before watching began" />
+              <Stat label="Mean waiting time" value={f(g.rate?.mean_s, 0, ' s')} hint={ci(g.rate?.mean_ci)} />
+              <Stat label="Median waiting time" value={f(g.survival?.median, 0, ' s')} hint={ci(g.survival?.median_ci)} />
+              <Stat label="Weibull shape" value={f(g.weibull?.k, 2)} hint={ci(g.weibull?.k_ci, 2) ?? 'needs 3 formations'} />
+            </SimpleGrid>
+            {g.warnings.map((w) => <Alert key={w} color="orange" p="xs">{w}</Alert>)}
+            {!!g.survival?.steps.length && <SurvivalChart group={g} />}
+            <Text size="xs" c="dimmed">Subcooling {f(g.subcooling_k, 1, ' K')}. {g.subcooling_note} A shape of 1 means a constant nucleation rate, which the mean assumes.</Text>
+          </Stack>
+        </Card>
+      ))}
+    </>
+  );
+}
+
 export function StageThermalTab({ recKey }: { recKey: string }) {
   return (
     <Stack>
+      <NucleationCard recKey={recKey} />
       <HeatReleaseCard recKey={recKey} />
       <ThermalIdCard recKey={recKey} />
       <CombinedCard />

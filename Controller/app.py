@@ -16,6 +16,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 import commands as cmds
+import cycling
 import feed
 import flow_meter
 import interlock
@@ -128,6 +129,7 @@ class DeviceTab(ttk.Frame):
     on_light = None  # set by the app: refreshes the sidebar lights
     interlock: "interlock.Interlock | None" = None  # set by the app, with the name it knows this instrument by
     device_key = ""
+    on_reading = None  # set by the app: also gets every reading, on the worker's thread
 
     def __init__(self, parent, simulator=None):
         super().__init__(parent, padding=10)
@@ -230,12 +232,12 @@ class DeviceTab(ttk.Frame):
     def stop(self) -> None:
         self.send(self.stop_label, self.stop_action, urgent=True, check=self.stop_check, expect=self.stop_expect)
 
-    def interlock_stop(self) -> bool:
-        """Called by the interlock on its own thread: queue this instrument's stop. False when there is no link."""
+    def interlock_stop(self, source: str = "interlock") -> bool:
+        """Called by the interlock or the cycler on another thread: queue this instrument's stop. False when there is no link."""
         worker = self.worker
         if not worker or not worker.is_alive() or not self.connected_now:
             return False
-        worker.submit(f"interlock: {self.stop_label}", self.stop_action, urgent=True)
+        worker.submit(f"{source}: {self.stop_label}", self.stop_action, urgent=True)
         return True
 
     def _guarded(self, action, setpoint_c: float | None = None):
@@ -325,7 +327,11 @@ class DeviceTab(ttk.Frame):
         observe = None
         if self.interlock:
             self.interlock.attach(self.device_key)
-            observe = lambda data, watcher=self.interlock, key=self.device_key: watcher.observe(key, data)
+
+            def observe(data, watcher=self.interlock, key=self.device_key, also=self.on_reading):
+                watcher.observe(key, data)
+                if also:
+                    also(data)
         self.worker = Worker(opener, self.events, observe)
         self.status.set("Connecting…")
         self.connect_button.configure(text="Disconnect")
@@ -489,6 +495,16 @@ class TemperatureTab(DeviceTab):
         self.send("output on", lambda d: d.set_output(True), starts=True,
                   confirm="Enable the thermoelectric output?\nCheck that the heat sink cooling is running.",
                   check=cmds.equals("output_on", True), expect="output on")
+
+    def cycle_setpoint(self, celsius: float, output_on: bool) -> bool:
+        """Called by the cycler on another thread. The interlock can still refuse it when its turn comes."""
+        worker = self.worker
+        if not worker or not worker.is_alive() or not self.connected_now:
+            return False
+        worker.submit(f"cycling: setpoint {celsius:g} °C", self._guarded(lambda d: d.set_temperature(celsius), celsius))
+        if output_on:
+            worker.submit("cycling: output on", self._guarded(lambda d: d.set_output(True)))
+        return True
 
     def set_pid(self) -> None:
         values = [self.number(var, "PID") for var in self.pid]
@@ -1137,6 +1153,94 @@ class InterlockTab(ttk.Frame):
             self.on_state(short, background, foreground)
 
 
+class CyclingTab(ttk.Frame):
+    """Control > Nucleation Cycling: the program, its progress and every cycle's outcome (cycling.py). Simulation only."""
+    title = "Nucleation cycling"
+    PHASES = {"idle": "Not running", "cooling": "Cooling to the target", "holding": "Watching for hydrate", "growing": "Hydrate formed: letting it grow",
+              "melting": "Melting", "done": "Finished", "stopped": "Stopped", "aborted": "ABORTED"}
+
+    def __init__(self, parent, cycler: cycling.Cycler):
+        super().__init__(parent, padding=10)
+        self.cycler, self.shown = cycler, None
+        self.banner = tk.Label(self, anchor="w", justify="left", padx=12, pady=8, font=("Segoe UI", 12, "bold"), wraplength=1000)
+        self.banner.pack(fill="x")
+        if not cycler.simulated:
+            ttk.Label(self, foreground="#9a3412", wraplength=1000, text="Not available: " + cycling.SIMULATION_ONLY
+                      + ". To try it, close this window and start the controller with --sim.").pack(fill="x", pady=(8, 0))
+        body = ttk.Frame(self)
+        body.pack(fill="both", expand=True, pady=8)
+        box = ttk.LabelFrame(body, text="Program", padding=8)
+        box.pack(side="left", fill="y", padx=(0, 8))
+        self.fields = {}
+        for row, (name, (label, default, _, _, unit)) in enumerate(cycling.FIELDS.items()):
+            ttk.Label(box, text=label).grid(row=row, column=0, sticky="w", pady=2)
+            self.fields[name] = tk.StringVar(value=f"{default:g}")
+            ttk.Entry(box, textvariable=self.fields[name], width=8).grid(row=row, column=1, padx=4)
+            ttk.Label(box, text=unit).grid(row=row, column=2, sticky="w")
+        self.start_button = ttk.Button(box, text="Start…", command=self.start)
+        self.start_button.grid(row=len(cycling.FIELDS), column=0, columnspan=3, sticky="ew", pady=(8, 2))
+        red_button(box, "STOP CYCLING", lambda: cycler.stop()).grid(row=len(cycling.FIELDS) + 1, column=0, columnspan=3, sticky="ew")
+        self.message = tk.StringVar()
+        ttk.Label(box, textvariable=self.message, foreground="#9a3412", wraplength=340).grid(
+            row=len(cycling.FIELDS) + 2, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        right = ttk.Frame(body)
+        right.pack(side="left", fill="both", expand=True)
+        self.totals = tk.StringVar()
+        ttk.Label(right, textvariable=self.totals, wraplength=620, justify="left").pack(fill="x", pady=(0, 6))
+        self.table = ttk.Treeview(right, show="headings", columns=("cycle", "outcome", "watched", "peak", "limit"))
+        for column, head, width in (("cycle", "Cycle", 60), ("outcome", "Outcome", 190), ("watched", "Watched before it (s)", 150),
+                                    ("peak", "Peak warming (K)", 130), ("limit", "Smallest detectable (K)", 160)):
+            self.table.heading(column, text=head)
+            self.table.column(column, width=width, anchor="w")
+        self.table.pack(fill="both", expand=True)
+        self.refresh()
+
+    def start(self) -> None:
+        try:
+            values = {name: float(var.get()) for name, var in self.fields.items()}
+        except ValueError:
+            return self.message.set("Enter a number in every field")
+        program = cycling.Program(**values)
+        refused = self.cycler.refusals(program)
+        if refused:
+            return self.message.set("Not started: " + "; ".join(refused))
+        if messagebox.askokcancel(self.title, f"Start {program.cycles:g} cycles between {program.target_c:g} and {program.melt_c:g} °C?\n"
+                                  "This sets the setpoint and turns the TE output on and, at the end, off.", icon="warning", parent=self):
+            problem = self.cycler.start(program)
+            self.message.set(f"Not started: {problem}" if problem else "")
+        return None
+
+    def refresh(self) -> None:
+        s = self.cycler.status()
+        running = self.cycler.running
+        text = self.PHASES[s["phase"]]
+        if running:
+            text = f"Cycle {s['cycle']} of {s['program'].cycles:g}: {text.lower()} ({s['in_phase_s']:.0f} s)"
+        elif s["message"]:
+            text += f": {s['message']}"
+        if s["output_off"]:
+            text += f"\nTE output off: {s['output_off']}"
+        if s["problem"]:
+            text += f"\n{s['problem']}"
+        bad = s["phase"] == "aborted" or bool(s["output_off"] and s["output_off"].startswith("NOT"))
+        self.banner.configure(text=text, background="#c62828" if bad else "#1c7ed6" if running else "#e2e8f0",
+                              foreground="white" if bad or running else "#1e293b")
+        self.start_button.configure(state="disabled" if running or not self.cycler.simulated else "normal")
+        n = s["n"]
+        self.totals.set(f"{n['nucleated']} formed, {n['censored']} with nothing formed, {n['void']} not counted (formed before watching began). "
+                        + (f"About {s['mean_s']:.0f} s of watching per formation. " if s["mean_s"] else "")
+                        + "Record a run to get the survival curve and its uncertainty in the Experimental Portal (Stage thermal).")
+        key = (self.cycler.run_id, len(s["results"]))
+        if key != self.shown:
+            self.shown = key
+            self.table.delete(*self.table.get_children())
+            names = {"nucleated": "formed", "censored": "nothing formed", "void": "not counted"}
+            for r in reversed(s["results"]):
+                self.table.insert("", "end", values=(r["cycle"], names[r["outcome"]], f"{r['watched_s']:.0f}" if r["outcome"] != "void" else "–",
+                                                     "–" if r["peak_k"] is None else f"{r['peak_k']:.3f}", f"{r['detection_limit_k']:.3f}"))
+        self.after(500, self.refresh)
+
+
 CONTROL_KEYS = ("master", "temperature", "pump", "flow", "purge")
 LIGHT, GREEN, RED = "\u25cf", "#2f9e44", "#e03131"  # the connection light beside each instrument
 # Sidebar: (group, ((key, label), ...)). Keys starting with "/" are dashboard pages.
@@ -1148,7 +1252,7 @@ NAVIGATION = (
     ("Experiment", (("/protocols", "Protocols & Run Control"), ("/experiments", "Experimental Portal"),
                     ("/packages", "Reopen Run Package"))),
     ("Control", tuple(zip(CONTROL_KEYS, ("Master Control", "Temperature Controller", "Syringe Pump", "Flow Meter",
-                                         "Stage Purge"))) + (("interlock", "Safety Interlock"),)),
+                                         "Stage Purge"))) + (("interlock", "Safety Interlock"), ("cycling", "Nucleation Cycling"))),
     ("Analysis", (("/hydrate", "Hydrate Growth"), ("/formation", "Formation Kinetics"),
                   ("/reactor-map", "Reactor Map"), ("/kinetics", "Kinetics & Figure Studio"),
                   ("/comparison", "Method Comparison"))),
@@ -1236,7 +1340,7 @@ class App(tk.Tk):
         sims = (None, None, None, None)
         if simulate:
             import simulators
-            sims = (simulators.SimTemperatureController, simulators.SimSyringePump, simulators.SimFlowMeter,
+            sims = (lambda: simulators.SimThermalStage(nucleation_mean_s=300.0), simulators.SimSyringePump, simulators.SimFlowMeter,
                     simulators.SimStagePurge)
         self.geometry(f"{min(self.px(1360), self.winfo_screenwidth())}x{min(self.px(820), self.winfo_screenheight())}")
         self._header()
@@ -1266,6 +1370,15 @@ class App(tk.Tk):
                 self.guard.stops[key] = tab.interlock_stop
         self.interlock_runner = interlock.Runner(self.guard)
         self.interlock_runner.start()
+        # Nucleation cycling: refuses to start unless this is a simulation (cycling.py).
+        temperature = self.tabs[0]
+        self.cycler = cycling.Cycler(self.guard, simulate, LOG_DIR / ("cycling-sim" if simulate else "cycling"),
+                                     feed.Feed(feed_dir / "cycling.csv", None).event)
+        self.cycler.send_setpoint = temperature.cycle_setpoint
+        self.cycler.send_off = lambda: temperature.interlock_stop("cycling")
+        temperature.on_reading = self.cycler.observe
+        self.cycler_runner = interlock.Runner(self.cycler)
+        self.cycler_runner.start()
         self.interlock_tab = InterlockTab(self.content, self.guard, interlock_feed, self._show_interlock)
         # Real runs are recorded in the one lab record (lab_data). Simulated runs stay out of it, in their own folder,
         # so a simulation can run beside the real controller without both recording into the same folder.
@@ -1275,7 +1388,7 @@ class App(tk.Tk):
         self.monitor_tab = monitor.MonitorTab(self.content, feed_dir, data_dir, work_dir, self._web_request)
         self.connections_tab = ConnectionsTab(self.content, self.tabs, self.monitor_tab)
         self.control_pages = {**dict(zip(CONTROL_KEYS, (self.master_tab, *self.tabs))), "connections": self.connections_tab,
-                              "interlock": self.interlock_tab}
+                              "interlock": self.interlock_tab, "cycling": CyclingTab(self.content, self.cycler)}
         self.nav: dict = {}
         self.lights: dict = {}
         self.device_pages = dict(zip(CONTROL_KEYS[1:], self.tabs))
@@ -1365,6 +1478,7 @@ class App(tk.Tk):
                 + "\n".join(t.title for t in running)
                 + ("\n\nThe safety interlock ends with this window." if self.guard.armed else ""), icon="warning"):
             return
+        self.cycler.stop("the Lab Controller was closed")  # queues the output off before the links close
         for tab in self.tabs:
             tab.keep_connected = False  # closing ends the reconnect attempts too
             tab._cancel_retry()
@@ -1374,6 +1488,8 @@ class App(tk.Tk):
         deadline = time.monotonic() + 2
         for worker in workers:
             worker.join(max(0, deadline - time.monotonic()))
+        self.cycler_runner.quit.set()
+        self.cycler_runner.join(2)
         self.interlock_runner.quit.set()
         self.interlock_runner.join(2)
         self.interlock_tab.feed.close()

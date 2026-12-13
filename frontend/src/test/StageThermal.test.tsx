@@ -22,10 +22,16 @@ const NO_PROBE = { run_id: 'r1', available: false, probe_channel: 'capillary_wal
 const COMBINED = { n_runs: 4, n_with_data: 3, n_steps: 7, include_simulated: false, heat_leak: null,
   combined: { plant_tau_s: 118, plant_gain: -17, t_free_c: 20, delay_s: 2, n_plant_fits: 3, t63_s: 26, settling_s: 240, overshoot_pct: 8 } };
 
-function stub(heat: object, urls: string[] = []) {
+const NO_CYCLES = { available: false, reason: 'No nucleation cycles were recorded in this run.', groups: [] };
+const CYCLES = { available: true, groups: [{ program: { target_c: 3, t_eq_c: 8 }, n: { nucleated: 14, censored: 2, void: 9 }, simulated: true, subcooling_k: 5,
+  subcooling_note: 'From the equilibrium temperature the operator entered, and the cold block, not the fluid.', warnings: ['More than half.'],
+  survival: { steps: [{ t: 100, s: 0.8, lo: 0.5, hi: 0.9 }, { t: 600, s: 0.4, lo: 0.2, hi: 0.6 }], censored_times: [1800], median: 600, median_ci: [100, null] },
+  rate: { mean_s: 612.3, mean_ci: [380, 1100] }, weibull: { k: 1.04, k_ci: [0.7, 1.5] }, halves: null }] };
+
+function stub(heat: object, urls: string[] = [], cycles: object = NO_CYCLES) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     const u = String(url); urls.push(u);
-    const body = u.includes('/heat-release') ? heat : u.includes('/runs/') ? ID : COMBINED;
+    const body = u.includes('/nucleation') ? cycles : u.includes('/heat-release') ? heat : u.includes('/runs/') ? ID : COMBINED;
     return { ok: true, status: 200, statusText: '', json: async () => body, text: async () => JSON.stringify(body) } as Response;
   }));
   return urls;
@@ -37,6 +43,7 @@ describe('Stage thermal tab', () => {
     const urls = stub(HEAT_EVENT);
     renderWithMantine(<StageThermalTab recKey="r1" />);
     const ev = await screen.findByTestId('heat-event');
+    expect(screen.queryByTestId('nucleation')).toBeNull();
     expect(ev.textContent).toContain('698.0 s');
     expect(ev.textContent).toContain('523 s into the hold');
     expect(ev.textContent).toContain('0.072 K');
@@ -49,6 +56,14 @@ describe('Stage thermal tab', () => {
     await waitFor(() => expect(screen.getByTestId('thermal-combined').textContent).toContain('3 of 4 runs'));
     fireEvent.click(screen.getByLabelText('Include simulated runs'));
     await waitFor(() => expect(urls.some((u) => u.includes('include_simulated=true'))).toBe(true));
+  });
+
+  it('shows the nucleation statistics only when the run has cycles', async () => {
+    stub(NO_PROBE, [], CYCLES);
+    renderWithMantine(<StageThermalTab recKey="r1" />);
+    const text = (await screen.findByTestId('nucleation')).textContent!;
+    for (const part of ['612 s', '95 %: 380 to 1100', '95 %: 100 to not reached', '1.04', 'simulated', 'More than half.', 'Subcooling 5.0 K']) expect(text).toContain(part);
+    expect(screen.getByTestId('survival-chart')).toBeTruthy();
   });
 
   it('says what is missing when no probe was fitted', async () => {

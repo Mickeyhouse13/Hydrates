@@ -819,6 +819,16 @@ async def run_heat_release(key: str):
     return heat_release.analyse(run_series.load(key))
 
 
+@router.get("/runs/{key}/nucleation")
+async def run_nucleation(key: str):
+    """Survival statistics of the nucleation cycles recorded in this run (nucleation.py)."""
+    from . import nucleation
+    exp, ctx = _resolve(key)
+    if exp is None:
+        return _not_found(key)
+    return nucleation.analyse(_st().list_run_events(ctx["run_id"]) if ctx else [])
+
+
 @router.get("/thermal-identification")
 async def all_thermal_identification(include_simulated: bool = False):
     """Thermal identification over every recorded run (each step of every run), combined. Simulated runs only on request."""
