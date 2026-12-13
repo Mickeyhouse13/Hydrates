@@ -55,9 +55,14 @@ export function describe(i: TimelineItem): { label: string; text: string; color:
     case 'purge_first_airflow': return { label: 'Purge airflow confirmed', text: `${s('text')} · board time ${fmtTs(s('acquired_utc'))}`, color: 'teal' };
     case 'purge_fault': return { label: 'Purge fault', text: s('text'), color: 'red' };
     case 'purge_fault_cleared': return { label: 'Purge fault cleared', text: s('text'), color: 'green' };
+    case 'interlock_trip': return { label: 'Interlock tripped', text: s('text'), color: 'red' };
+    case 'interlock_stop_failed': return { label: 'Interlock stop NOT delivered', text: s('text'), color: 'red' };
+    case 'interlock_stop_confirmed': return { label: 'Interlock stop confirmed', text: s('text'), color: 'green' };
+    case 'interlock_trip_reset': return { label: 'Interlock reset', text: s('text'), color: 'green' };
     case 'data_gap': return { label: `Data gap: ${s('source')}`, text: `no new reading for over ${s('threshold_s')} s; last ${fmtTs(s('last_reading_utc'))}`, color: 'orange' };
     case 'data_resumed': return { label: `Data resumed: ${s('source')}`, text: d.gap_s !== undefined ? `after ${s('gap_s')} s` : '', color: 'green' };
     default:
+      if (i.kind.startsWith('interlock_')) return { label: `Interlock ${i.kind.slice(10).replace(/_/g, ' ')}`, text: s('text'), color: 'orange' };
       if (i.kind.startsWith('purge_')) return { label: `Purge ${i.kind.slice(6).replace(/_/g, ' ')}`, text: s('text'), color: 'cyan' }; return { label: i.kind.replace(/_/g, ' '), text: '', color: 'gray' };
   }
 }

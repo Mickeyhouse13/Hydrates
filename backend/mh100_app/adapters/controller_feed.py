@@ -40,6 +40,9 @@ PURGE_CHANNELS = ("stage_block_surface_c", "stage_surface_2_c", "stage_surface_3
                   "purge_fault_count", "purge_dry", "purge_host_lost")
 
 
+INTERLOCK_CHANNELS = ("interlock_armed", "interlock_tripped", "interlock_alarm_count")
+
+
 def _number(row: dict, key: str) -> float | None:
     try:
         value = float(row.get(key, ""))
@@ -179,4 +182,5 @@ FEED_CHANNELS = {
     "pump": (*PUMP_CHANNELS, CH_RATE_SET),
     "flow": BRONKHORST_CHANNELS,
     "purge": PURGE_CHANNELS,
+    "interlock": INTERLOCK_CHANNELS,   # the Lab Controller's software interlock, reported like an instrument
 }

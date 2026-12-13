@@ -136,8 +136,22 @@ export function stageAttention(history: LabHistory | null, instruments: Instrume
   return items;
 }
 
+/** The Lab Controller's software interlock: a trip, a limit exceeded, or no longer being evaluated. Arming and reset are done there. */
+export function interlockAttention(history: LabHistory | null, instruments: Instruments | null, offline: boolean, saved: boolean): Attention[] {
+  if (offline || (!instruments?.interlock?.identity && history?.last_valid.interlock_armed === undefined)) return [];
+  const ok = (ch: string) => (history?.latest[ch]?.quality === 'ok' ? history.latest[ch]!.value : null);
+  const details = saved ? undefined : instruments?.interlock?.details;
+  const to = '/status', label = 'System Status';
+  const armed = ok('interlock_armed'), alarms = ok('interlock_alarm_count');
+  // Closing the Lab Controller also stops its feed; the instruments' own "not connected" item already says so.
+  if (armed === null) return saved || !instruments?.interlock?.connected ? [] : [{ id: 'interlock-stale', level: 'error', title: 'Safety interlock is not running', detail: 'Nothing is protected: check the Lab Controller window', to, label }];
+  if (ok('interlock_tripped') === 1) return [{ id: 'interlock-trip', level: 'error', title: 'Safety interlock tripped', detail: details?.['First cause'] ?? 'Instruments were stopped', to, label }];
+  if (alarms) return [{ id: 'interlock-alarm', level: 'warning', title: `${alarms} safety limit${alarms > 1 ? 's' : ''} exceeded${armed ? '' : ' (interlock not armed)'}`, detail: details?.['Over a limit'] ?? 'See the Lab Controller', to, label }];
+  return [];
+}
+
 const SOURCES: [keyof Instruments, string][] = [['temperature', 'TE'], ['pump', 'Harvard'], ['flow', 'Bronkhorst']];
-const CHANNEL_OF: Record<keyof Instruments, string> = { temperature: 'te_control_temp_c', pump: 'pump_rate_h2o_ul_min', flow: 'bronkhorst_water_mass_flow', purge: 'stage_min_margin_k' };
+const CHANNEL_OF: Record<keyof Instruments, string> = { temperature: 'te_control_temp_c', pump: 'pump_rate_h2o_ul_min', flow: 'bronkhorst_water_mass_flow', purge: 'stage_min_margin_k', interlock: 'interlock_armed' };
 
 /** Alarm text as the TE controller reports it ("open sensor 2"), or null. */
 export function teAlarms(instruments: Instruments | null): string | null {
@@ -189,7 +203,7 @@ export function attention(history: LabHistory | null, instruments: Instruments |
       }
     }
   }
-  items.push(...stageAttention(history, instruments, offline, saved));
+  items.push(...stageAttention(history, instruments, offline, saved), ...interlockAttention(history, instruments, offline, saved));
   const order = { error: 0, warning: 1, info: 2 };
   return items.sort((a, b) => order[a.level] - order[b.level]);
 }
@@ -211,6 +225,9 @@ const KIND_TEXT: Record<string, string> = {
   purge_command: 'Purge command sent', purge_command_applied: 'Purge controller applied command', purge_first_airflow: 'Purge airflow confirmed',
   purge_fault: 'Purge fault', purge_fault_cleared: 'Purge fault cleared', purge_ready_to_cool: 'Stage ready to cool',
   purge_complete: 'Warm-up purge complete', data_gap: 'Data gap', data_resumed: 'Data resumed',
+  interlock_trip: 'Interlock tripped', interlock_trip_reset: 'Interlock reset', interlock_stop_confirmed: 'Interlock stop confirmed',
+  interlock_stop_failed: 'Interlock stop NOT delivered', interlock_alarm: 'Safety limit exceeded', interlock_alarm_cleared: 'Back inside safety limit',
+  interlock_changed: 'Interlock limit changed', interlock_not_watched: 'Active instrument no longer watched',
 };
 
 /** A persisted run event as one line: time since the run started, what happened, and its detail. */
@@ -225,6 +242,6 @@ export function eventLine(e: RunEvent, run: LabRun): { t: string; text: string; 
       : e.kind === 'note' ? String(d.text ?? d.note ?? '')
         : e.kind.startsWith('step') ? String(step ?? d.title ?? '')
           : e.kind === 'interrupted' ? String(d.reason ?? '')
-            : e.kind.startsWith('purge_') || e.kind.startsWith('data_') ? String(d.text ?? d.source ?? '') : '';
+            : e.kind.startsWith('purge_') || e.kind.startsWith('data_') || e.kind.startsWith('interlock_') ? String(d.text ?? d.source ?? '') : '';
   return { t, text: KIND_TEXT[e.kind] ?? e.kind.replace(/_/g, ' '), detail };
 }

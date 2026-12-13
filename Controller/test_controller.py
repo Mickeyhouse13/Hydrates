@@ -15,6 +15,7 @@ from unittest import mock
 import app
 import commands as cmds
 import flow_meter as fm
+import interlock
 import monitor
 import temp_controller as tc
 from flow_meter import FlowMeter
@@ -403,6 +404,331 @@ class MasterCommandOutcomes(unittest.TestCase):
             self.assertIn("dropped from the queue by stop", queued.detail)
         finally:
             window.close()
+
+
+TEMP = {"temperature": 5.0, "setpoint": 5.0, "power_pct": 20.0, "output_on": True, "alarms": "none", "units": "°C"}
+PUMP = {"running": True, "stalled": False, "state": "infusing"}
+
+
+class InterlockRules(unittest.TestCase):
+    """The interlock on a fake clock with fake instruments: a stop takes effect at the next reading."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.now, self.events, self.sent = 100.0, [], []
+        self.readings = {"temperature": dict(TEMP), "pump": dict(PUMP), "flow": {"setpoint": 1.5}}
+        self.linked = set(self.readings)
+        self.guard = self.make()
+
+    def make(self):
+        guard = interlock.Interlock(self.folder, self.events.append, clock=lambda: self.now)
+        guard.stops = {d: lambda d=d: self.stop(d) for d in self.readings}
+        return guard
+
+    def stop(self, device):
+        if device not in self.linked:
+            return False
+        self.sent.append(device)
+        self.readings[device].update({"temperature": {"output_on": False, "power_pct": 0.0}, "pump": {"running": False},
+                                      "flow": {"setpoint": 0.0}}[device])
+        return True
+
+    def run_s(self, seconds):
+        for _ in range(int(seconds)):
+            self.now += 1
+            for device in self.linked:
+                self.guard.observe(device, dict(self.readings[device]))
+            self.guard.tick()
+
+    def kinds(self):
+        return [e["kind"] for e in self.events]
+
+    def arm(self):
+        self.run_s(2)
+        self.assertEqual(self.guard.arm(), "")
+
+    def test_disarmed_reports_but_never_stops(self):
+        self.assertFalse(self.guard.armed)
+        self.readings["temperature"]["temperature"] = 60.0
+        self.run_s(10)
+        self.assertEqual(self.sent, [])
+        self.assertIn("alarm", self.kinds())
+        self.assertIn("already over a limit", self.guard.arm())
+        self.assertFalse(self.guard.armed)
+
+    def test_a_trip_stops_only_what_the_rule_names_latches_and_needs_a_clean_reset(self):
+        self.arm()
+        self.readings["temperature"]["temperature"] = 60.0
+        self.run_s(2)
+        self.assertEqual(self.sent, [])               # shorter than the rule's delay
+        self.run_s(3)
+        self.assertEqual(self.sent, ["temperature"])
+        self.assertEqual(self.guard.status()["outcomes"], {"temperature": "confirmed"})
+        self.assertIn("interlock tripped", self.guard.refusal("temperature"))
+        self.assertIsNone(self.guard.refusal("pump"))
+        self.assertIn("still present", self.guard.reset())
+        self.readings["temperature"]["temperature"] = 20.0
+        self.run_s(2)
+        self.assertIn("still present", self.guard.reset())   # back inside, but not for long enough
+        self.run_s(5)
+        self.assertTrue(self.guard.status()["tripped"])      # it does not reset itself
+        self.assertEqual(self.guard.reset(), "")
+        self.assertIsNone(self.guard.refusal("temperature"))
+        self.assertEqual(self.sent, ["temperature"])         # and nothing was restarted
+        self.run_s(5)
+        self.assertFalse(self.guard.status()["tripped"])
+
+    def test_one_bad_reading_does_not_trip(self):
+        self.arm()
+        self.readings["temperature"]["temperature"] = 60.0
+        self.run_s(1)
+        self.readings["temperature"]["temperature"] = 5.0
+        self.run_s(10)
+        self.assertEqual(self.sent, [])
+
+    def test_restarted_by_hand_while_latched_is_stopped_again(self):
+        self.arm()
+        self.readings["pump"]["stalled"] = True
+        self.run_s(3)
+        self.assertEqual(self.sent, ["pump"])
+        self.readings["pump"]["running"] = True       # from the pump's own touchscreen
+        self.run_s(2)
+        self.assertEqual(self.sent, ["pump", "pump"])
+        self.assertFalse(self.readings["pump"]["running"])
+
+    def test_a_stall_flag_that_stays_set_can_be_reset_and_does_not_trip_again(self):
+        self.arm()
+        self.readings["pump"]["stalled"] = True
+        self.run_s(3)
+        self.assertEqual(self.guard.reset(), "")
+        self.run_s(5)
+        self.assertFalse(self.guard.status()["tripped"])
+        self.readings["pump"].update(stalled=False, running=True)
+        self.run_s(7)
+        self.readings["pump"]["stalled"] = True       # a new stall trips again
+        self.run_s(2)
+        self.assertTrue(self.guard.status()["tripped"])
+
+    def test_lost_link_trips_and_the_stop_is_delivered_when_it_returns(self):
+        self.arm()
+        self.linked.remove("temperature")
+        self.run_s(14)
+        self.assertTrue(self.guard.status()["tripped"])
+        self.assertIn("NOT delivered", self.guard.status()["outcomes"]["temperature"])
+        self.assertIn("stop_failed", self.kinds())
+        self.assertIn("still present", self.guard.reset())
+        self.linked.add("temperature")
+        self.run_s(8)
+        self.assertEqual(self.sent, ["temperature"])
+        self.assertEqual(self.guard.reset(), "")
+
+    def test_a_lost_link_with_the_output_off_is_not_a_trip(self):
+        self.readings["temperature"]["output_on"] = False
+        self.arm()
+        self.linked.remove("temperature")
+        self.run_s(30)
+        self.assertFalse(self.guard.status()["tripped"])
+
+    def test_disconnecting_on_purpose_is_recorded_not_tripped(self):
+        self.arm()
+        self.linked.remove("pump")
+        self.guard.detach("pump")
+        self.run_s(30)
+        self.assertFalse(self.guard.status()["tripped"])
+        self.assertIn("not_watched", self.kinds())
+
+    def test_disconnecting_after_a_trip_does_not_block_the_reset(self):
+        self.arm()
+        self.readings["temperature"]["temperature"] = 60.0
+        self.run_s(5)
+        self.linked.remove("temperature")
+        self.guard.detach("temperature")
+        self.run_s(2)
+        self.assertEqual(self.guard.reset(), "")
+        self.run_s(5)
+        self.assertFalse(self.guard.status()["tripped"])
+
+    def test_runaway_is_moving_away_at_full_power_not_slow_cooling(self):
+        self.arm()
+        self.readings["temperature"].update(setpoint=-7.0, power_pct=-100.0, temperature=20.0)
+        for _ in range(60):                            # a long cooldown at full power is normal
+            self.readings["temperature"]["temperature"] -= 0.2
+            self.run_s(1)
+        self.run_s(300)                                # so is a plateau
+        self.assertEqual(self.sent, [])
+        for _ in range(40):                            # the hot side is no longer cooled: the block warms at full power
+            self.readings["temperature"]["temperature"] += 0.2
+            self.run_s(1)
+        self.assertEqual(self.sent, ["temperature"])
+        self.assertIn("full power", self.guard.status()["trips"][0]["cause"])
+
+    def test_controller_faults_trip_but_an_unfitted_second_sensor_does_not(self):
+        self.readings["temperature"]["alarms"] = "open sensor 2"
+        self.arm()
+        self.run_s(10)
+        self.assertEqual(self.sent, [])
+        self.readings["temperature"]["alarms"] = "open sensor 1, open sensor 2"
+        self.run_s(4)
+        self.assertEqual(self.sent, ["temperature"])
+
+    def test_missing_sensors_are_reported_as_not_protected_never_ok(self):
+        self.run_s(2)
+        missing = " ".join(self.guard.unprotected())
+        for label in ("Reactor pressure", "Methane", "dew/frost"):
+            self.assertIn(label, missing)
+        self.assertEqual(self.guard.configure("pressure_high", "trip", 60.0), "")
+        self.run_s(2)
+        self.assertIn("Reactor pressure too high: no data", self.guard.unprotected())
+
+    def test_a_fitted_sensor_trips_over_its_limit_and_when_it_goes_silent(self):
+        self.assertEqual(self.guard.configure("gas_high", "trip", 10.0), "")
+        self.readings["gas"] = {"ch4_pct_lel": 2.0}
+        self.linked.add("gas")
+        self.arm()
+        self.run_s(5)
+        self.assertEqual(self.sent, [])
+        self.linked.remove("gas")
+        self.run_s(13)
+        self.assertEqual(sorted(self.sent), ["flow", "pump"])   # not the TE output: warming would release more gas
+        self.assertTrue(self.readings["temperature"]["output_on"])
+
+    def test_a_trip_survives_a_restart_and_the_stop_is_sent_again(self):
+        self.arm()
+        self.linked.clear()
+        self.run_s(14)                                 # tripped on lost links; nothing could be delivered
+        self.assertEqual(self.sent, [])
+        self.guard = self.make()
+        self.assertTrue(self.guard.armed)
+        self.assertIsNotNone(self.guard.refusal("pump"))
+        self.linked.update(("temperature", "pump"))
+        self.run_s(8)
+        self.assertEqual(sorted(self.sent), ["pump", "temperature"])
+
+    def test_unreadable_settings_are_loud_and_not_armed(self):
+        self.arm()
+        for text in ("{broken", "[]", json.dumps({"armed": True, "trips": [], "settings": {"te_high": {"mode": "trip", "limit": 900}}})):
+            (self.folder / "interlock.json").write_text(text, encoding="utf-8")
+            guard = self.make()
+            self.assertFalse(guard.armed)
+            self.assertIn("NOT armed", guard.status()["problem"])
+            self.assertEqual(guard.settings["te_high"]["limit"], 40.0)
+
+    def test_limits_are_checked_and_bound_the_setpoint_when_armed(self):
+        self.assertIn("must be", self.guard.configure("te_high", "trip", 200.0))
+        self.assertIn("enter a limit", self.guard.configure("te_high", "trip", None))
+        self.assertIn("below the warm limit", self.guard.configure("te_low", "trip", 20.0) or self.guard.configure("te_high", "trip", 15.0))
+        self.assertEqual(self.guard.configure("te_low", "trip", -10.0), "")
+        self.assertIsNone(self.guard.refusal("temperature", -12.0))
+        self.arm()
+        self.assertIn("-10 to 40", self.guard.refusal("temperature", -12.0))
+        self.assertIsNone(self.guard.refusal("temperature", -7.0))
+
+    def test_one_broken_rule_does_not_disable_the_others(self):
+        self.arm()
+        self.readings["purge"] = {"margin_k": 3.0}
+        self.linked.add("purge")
+        self.readings["temperature"]["power_pct"] = 95.0
+        self.guard.best_error = (5.0, "broken")        # makes the runaway rule raise
+        self.readings["pump"]["stalled"] = True
+        self.run_s(3)
+        self.assertEqual(self.sent, ["pump"])
+        self.assertIn("full power", self.guard.status()["problem"])
+        self.assertIn("Moving away from setpoint at full power: no data", self.guard.unprotected())
+
+    def test_a_failing_event_file_does_not_stop_the_stop(self):
+        self.arm()
+        self.guard.on_event = mock.Mock(side_effect=OSError("disk full"))
+        self.readings["pump"]["stalled"] = True
+        self.run_s(2)
+        self.assertEqual(self.sent, ["pump"])
+        self.assertIn("disk full", self.guard.status()["problem"])
+
+    def test_proof_test_stops_everything_and_needs_every_confirmation(self):
+        self.assertIn("arm", self.guard.test())
+        self.arm()
+        self.assertEqual(self.guard.test(), "")
+        self.assertIn("not confirmed", self.guard.reset())
+        self.run_s(3)
+        self.assertEqual(sorted(self.sent), ["flow", "pump", "temperature"])
+        self.assertEqual(self.guard.reset(), "")
+
+    def test_a_stopped_evaluation_is_visible(self):
+        self.run_s(1)
+        self.assertTrue(self.guard.status()["running"])
+        self.now += 10
+        self.assertFalse(self.guard.status()["running"])
+
+
+class InterlockGui(unittest.TestCase):
+    def test_it_stops_the_simulated_instruments_even_while_the_window_is_busy(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.object(app, "LOG_DIR", Path(folder.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        window = app.App(simulate=True)
+        window.withdraw()
+        temp, pump, flow, _ = window.tabs
+        page = window.interlock_tab
+
+        def wait(condition, what, seconds=12):
+            deadline = time.monotonic() + seconds
+            while time.monotonic() < deadline:
+                window.update()
+                if condition():
+                    return
+                time.sleep(0.02)
+            self.fail(f"not reached: {what}")
+
+        try:
+            for tab in (temp, pump, flow):
+                tab.connect()
+            wait(lambda: temp.last and pump.last and flow.last, "connected")
+            with mock.patch.object(app.messagebox, "askokcancel", return_value=True):
+                temp.enable_output()
+                pump.run_pump("infuse")
+                wait(lambda: temp.last["output_on"] and pump.last["running"], "running")
+                high = page.rows["te_high"][2]
+                high.set("30")                         # typed but not applied: arming would silently use 40
+                page.arm()
+                self.assertFalse(window.guard.armed)
+                self.assertIn("Cold block too warm", page.message.get())
+                page.apply(interlock.BY_ID["te_high"])
+                page.arm()
+                wait(lambda: window.guard.armed, "armed")
+                self.assertEqual(window.guard.settings["te_high"]["limit"], 30.0)
+                self.assertEqual(window.interlock_light["text"], "Interlock armed")
+                temp.setpoint.set("60")
+                temp.set_setpoint()
+                self.assertIn("NOT sent", temp.log.get("1.0", "end"))      # outside the limits
+                temp.worker.submit("heat", lambda d: d.io.reg.update({tc.READ["temperature"]: 6000}))
+                deadline = time.monotonic() + 10       # the window is frozen: no update() here
+                while time.monotonic() < deadline and window.guard.status()["outcomes"].get("temperature") != "confirmed":
+                    time.sleep(0.05)
+                self.assertEqual(window.guard.status()["outcomes"], {"temperature": "confirmed"})
+                wait(lambda: not temp.last["output_on"], "output off shown")
+                self.assertTrue(pump.last["running"])
+                page.paint()
+                self.assertEqual(window.interlock_light["text"], "Interlock TRIPPED")
+                temp.enable_output()
+                self.assertIn("NOT sent, output on", temp.log.get("1.0", "end"))
+                # a start already waiting in the queue when the trip happens is refused when its turn comes
+                sent = []
+                with self.assertRaises(DeviceError):
+                    temp._guarded(sent.append)(None)
+                self.assertEqual(sent, [])
+                temp.worker.submit("cool", lambda d: d.io.reg.update({tc.READ["temperature"]: 2000}))
+                wait(lambda: page.guard.reset() == "", "reset")
+                page.disarm()
+            wait(lambda: not window.guard.armed and (Path(folder.name) / "feed-sim" / "interlock.csv").exists(), "disarmed")
+        finally:
+            with mock.patch.object(app.messagebox, "askokcancel", return_value=True):
+                window.close()
+        events = (Path(folder.name) / "feed-sim" / "interlock_events.jsonl").read_text(encoding="utf-8")
+        for kind in ("armed", "trip", "stop_confirmed", "trip_reset", "disarmed"):
+            self.assertIn(f'"kind": "{kind}"', events)
 
 
 if __name__ == "__main__":

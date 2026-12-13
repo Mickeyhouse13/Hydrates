@@ -18,12 +18,13 @@ from tkinter import messagebox, ttk
 import commands as cmds
 import feed
 import flow_meter
+import interlock
 import monitor
 import purge_logic
 import stage_purge
 import syringe_pump
 import temp_controller
-from serialport import find_port, list_ports
+from serialport import DeviceError, find_port, list_ports
 
 POLL_SECONDS = 1.0
 RECONNECT_FIRST_S, RECONNECT_MAX_S = 5, 60  # after a dropout, retry after 5 s, then 10, 20, 40, 60, 60...
@@ -34,10 +35,11 @@ LOG_DIR = Path(__file__).with_name("logs")
 class Worker(threading.Thread):
     """Owns one device: runs queued actions and polls it. All serial I/O happens here."""
 
-    def __init__(self, opener, events: queue.Queue):
+    def __init__(self, opener, events: queue.Queue, observe=None):
         super().__init__(daemon=True)
         self.opener = opener
         self.events = events
+        self.observe = observe  # gets every reading on this thread, before the window does
         self.actions: deque = deque()
         self.wake = threading.Event()
         self.quit = threading.Event()
@@ -86,6 +88,8 @@ class Worker(threading.Thread):
                     # when the reply arrived, on the shared performance counter and the wall clock (feed.py)
                     data.setdefault("host_qpc_s", time.perf_counter())
                     data.setdefault("host_wall_unix_s", time.time())
+                    if self.observe:
+                        self.observe(data)
                     self.events.put(("data", data))
                     failures = 0
                 except Exception as error:
@@ -122,6 +126,8 @@ class DeviceTab(ttk.Frame):
     stop_check = None  # readback that shows the stop took effect
     stop_expect = ""
     on_light = None  # set by the app: refreshes the sidebar lights
+    interlock: "interlock.Interlock | None" = None  # set by the app, with the name it knows this instrument by
+    device_key = ""
 
     def __init__(self, parent, simulator=None):
         super().__init__(parent, padding=10)
@@ -132,6 +138,7 @@ class DeviceTab(ttk.Frame):
         self.last: dict = {}
         self._log_file = None
         self._log_writer = None
+        self.connected_now = False  # plain copy of `connected` that other threads may read
         self.log_mirror = None  # set by the master tab
         self.feed: feed.Feed | None = None  # set by the app; read by the web app
         self.keep_connected = False  # True from Connect until Disconnect: a lost link is reopened
@@ -223,10 +230,35 @@ class DeviceTab(ttk.Frame):
     def stop(self) -> None:
         self.send(self.stop_label, self.stop_action, urgent=True, check=self.stop_check, expect=self.stop_expect)
 
-    def send(self, label: str, action, confirm: str = "", urgent: bool = False, check=None, expect: str = "") -> None:
-        """check(reading) -> True once the instrument reads back the requested value; None when it has no readback."""
+    def interlock_stop(self) -> bool:
+        """Called by the interlock on its own thread: queue this instrument's stop. False when there is no link."""
+        worker = self.worker
+        if not worker or not worker.is_alive() or not self.connected_now:
+            return False
+        worker.submit(f"interlock: {self.stop_label}", self.stop_action, urgent=True)
+        return True
+
+    def _guarded(self, action, setpoint_c: float | None = None):
+        """A start is checked again when it is about to be sent: the interlock may have tripped while it waited."""
+        def run(device):
+            refusal = self.interlock.refusal(self.device_key, setpoint_c) if self.interlock else None
+            if refusal:
+                raise DeviceError(refusal)
+            return action(device)
+        return run
+
+    def send(self, label: str, action, confirm: str = "", urgent: bool = False, check=None, expect: str = "",
+             starts: bool = False, setpoint_c: float | None = None) -> bool:
+        """check(reading) -> True once the instrument reads back the requested value; None when it has no readback.
+        starts: this can start or energise the instrument, so the interlock may refuse it."""
         if not self.worker:
             return False
+        if starts:
+            refusal = self.interlock.refusal(self.device_key, setpoint_c) if self.interlock else None
+            if refusal:
+                self.write_log(f"NOT sent, {label}: {refusal}")
+                return False
+            action = self._guarded(action, setpoint_c)
         if confirm and not messagebox.askokcancel(self.title, confirm, icon="warning", parent=self):
             return False
         command = self.commands.sent(label, check, expect)
@@ -265,6 +297,8 @@ class DeviceTab(ttk.Frame):
     def disconnect(self) -> None:
         self.keep_connected = False
         self._cancel_retry()
+        if self.interlock:
+            self.interlock.detach(self.device_key)
         if self.worker:
             self.connect_button.configure(state="disabled")
             self.worker.shutdown()
@@ -288,7 +322,11 @@ class DeviceTab(ttk.Frame):
             port = self.port.get()
             opener = lambda: self.device_class.open(port or None)
         self.events = queue.Queue()
-        self.worker = Worker(opener, self.events)
+        observe = None
+        if self.interlock:
+            self.interlock.attach(self.device_key)
+            observe = lambda data, watcher=self.interlock, key=self.device_key: watcher.observe(key, data)
+        self.worker = Worker(opener, self.events, observe)
         self.status.set("Connecting…")
         self.connect_button.configure(text="Disconnect")
         self.worker.start()
@@ -310,6 +348,7 @@ class DeviceTab(ttk.Frame):
         while not self.events.empty():
             kind, payload = self.events.get()
             if kind == "connected":
+                self.connected_now = True
                 self.status.set(f"Connected: {payload}")
                 self._set_enabled(True)
                 if self._retry_delay != RECONNECT_FIRST_S:
@@ -326,6 +365,7 @@ class DeviceTab(ttk.Frame):
                 self.commands.failed(*payload)
             elif kind == "disconnected":
                 self.commands.disconnected()
+                self.connected_now = False
                 self.worker = None
                 self._set_enabled(False)
                 for var in self.values.values():
@@ -442,11 +482,11 @@ class TemperatureTab(DeviceTab):
         value = self.number(self.setpoint, "setpoint")
         if value is not None:
             self.send(f"setpoint {value:g} °C", lambda d: d.set_temperature(value),
-                      confirm=f"Change the setpoint to {value:g} °C?",
+                      confirm=f"Change the setpoint to {value:g} °C?", starts=True, setpoint_c=value,
                       check=cmds.near("setpoint", value, 0.006), expect=f"setpoint {value:g} °C")
 
     def enable_output(self) -> None:
-        self.send("output on", lambda d: d.set_output(True),
+        self.send("output on", lambda d: d.set_output(True), starts=True,
                   confirm="Enable the thermoelectric output?\nCheck that the heat sink cooling is running.",
                   check=cmds.equals("output_on", True), expect="output on")
 
@@ -530,7 +570,7 @@ class PumpTab(DeviceTab):
     def run_pump(self, direction: str) -> None:
         rate = self.last.get(f"{direction}_rate") or "unknown"
         state = "infusing" if direction == "infuse" else "withdrawing"
-        self.send(direction, lambda d: getattr(d, direction)(),
+        self.send(direction, lambda d: getattr(d, direction)(), starts=True,
                   confirm=f"Start {direction} at {rate}?\nSyringe diameter: {self.last.get('diameter')}",
                   check=cmds.equals("state", state), expect=state)
 
@@ -615,13 +655,14 @@ class FlowTab(DeviceTab):
     def set_setpoint(self) -> None:
         value = self.number(self.setpoint, "setpoint")
         if value is not None:
-            self.send(f"setpoint {value:g}", lambda d: d.set_setpoint(value),
+            self.send(f"setpoint {value:g}", lambda d: d.set_setpoint(value), starts=value != 0,
                       confirm=f"Set the flow setpoint to {value:g} {self.last.get('unit', '')}?",
                       check=cmds.near("setpoint", value, max(abs(value) * 1e-3, 1e-4)), expect=f"setpoint {value:g}")
 
     def set_mode(self) -> None:
         name = self.mode.get()
         self.send(f"control mode: {name}", lambda d: d.set_control_mode(self.modes[name]),
+                  starts=self.modes[name] not in (3, 12),  # closed and setpoint 0 % are always allowed
                   confirm=f"Change the control mode to '{name}'?",
                   check=cmds.equals("control_mode", self.modes[name]), expect=f"control mode {self.modes[name]}")
 
@@ -936,6 +977,166 @@ class MasterTab(ttk.Frame):
         self.log.configure(state="disabled")
 
 
+class InterlockTab(ttk.Frame):
+    """Control > Safety Interlock: the limits, what each rule reads now, arming, and the latched trip with its reset."""
+    title = "Safety interlock"
+    COLORS = {"tripped": ("#c62828", "white"), "stopped": ("#c62828", "white"), "alarm": ("#f08c00", "black"),
+              "armed": ("#2f9e44", "white"), "disarmed": ("#e2e8f0", "#1e293b")}
+
+    def __init__(self, parent, guard: interlock.Interlock, feed_out=None, on_state=None):
+        super().__init__(parent, padding=10)
+        self.guard, self.feed, self.on_state = guard, feed_out, on_state
+        self.banner = tk.Label(self, anchor="w", justify="left", padx=12, pady=8, font=("Segoe UI", 12, "bold"), wraplength=1000)
+        self.banner.pack(fill="x")
+        bar = ttk.Frame(self)
+        bar.pack(fill="x", pady=8)
+        self.arm_button = ttk.Button(bar, text="Arm…", command=self.arm)
+        self.disarm_button = ttk.Button(bar, text="Disarm…", command=self.disarm)
+        self.reset_button = ttk.Button(bar, text="Reset trip", command=self.reset)
+        self.test_button = ttk.Button(bar, text="Proof test…", command=self.test)
+        for button in (self.arm_button, self.disarm_button, self.reset_button, self.test_button):
+            button.pack(side="left", padx=(0, 6))
+        self.message = tk.StringVar()
+        ttk.Label(bar, textvariable=self.message, foreground="#9a3412", wraplength=600).pack(side="left", padx=8)
+
+        table = ttk.Frame(self)
+        table.pack(fill="x")
+        for column, head in enumerate(("Rule", "Now", "State", "Limit", "", "Action", "", "Stops")):
+            ttk.Label(table, text=head, font=("Segoe UI", 9, "bold")).grid(row=0, column=column, sticky="w", padx=4)
+        self.rows = {}
+        for i, rule in enumerate(interlock.RULES):
+            setting = guard.settings[rule.id]
+            ttk.Label(table, text=rule.label).grid(row=2 * i + 1, column=0, sticky="w", padx=4)
+            now, state = ttk.Label(table, width=24), ttk.Label(table, width=14, font=("Segoe UI", 9, "bold"))
+            now.grid(row=2 * i + 1, column=1, sticky="w", padx=4)
+            state.grid(row=2 * i + 1, column=2, sticky="w", padx=4)
+            limit = tk.StringVar(value="" if setting["limit"] is None else f"{setting['limit']:g}")
+            if rule.bounds:
+                ttk.Entry(table, textvariable=limit, width=8).grid(row=2 * i + 1, column=3, padx=4)
+                ttk.Label(table, text=rule.unit).grid(row=2 * i + 1, column=4, sticky="w")
+            mode = tk.StringVar(value=setting["mode"])
+            ttk.Combobox(table, textvariable=mode, values=interlock.MODES, width=7, state="readonly").grid(row=2 * i + 1, column=5, padx=4)
+            ttk.Button(table, text="Apply", width=7, command=lambda rule=rule: self.apply(rule)).grid(row=2 * i + 1, column=6, padx=4)
+            ttk.Label(table, text=", ".join(interlock.STOP_TEXT[d] for d in rule.stops)).grid(row=2 * i + 1, column=7, sticky="w", padx=4)
+            if rule.note:
+                ttk.Label(table, text=rule.note, foreground="#64748b", font=("Segoe UI", 8), wraplength=900).grid(
+                    row=2 * i + 2, column=0, columnspan=8, sticky="w", padx=(16, 4))
+            self.rows[rule.id] = (now, state, limit, mode)
+        ttk.Label(self, foreground="#64748b", wraplength=1000, justify="left", text=(
+            "Software protection only: it cannot act when this PC, this program or an instrument's USB link is down, and closing "
+            "this window ends it. Pressure relief, a pump pressure limit and gas detection must work without it. The starting "
+            "limits are not validated; set them for your experiment before arming. A trip only stops instruments; the stage purge "
+            "is left running.")).pack(fill="x", pady=(10, 0))
+        self.refresh()
+
+    def _say(self, problem: str, done: str) -> None:
+        self.message.set(problem[:1].upper() + problem[1:] if problem else done)
+        self.paint()
+
+    def apply(self, rule) -> None:
+        _, _, limit, mode = self.rows[rule.id]
+        text, value = limit.get().strip(), None
+        if rule.bounds and text:
+            try:
+                value = float(text)
+            except ValueError:
+                value = math.nan
+            if not math.isfinite(value):
+                return self._say(f"{rule.label}: enter a number", "")
+        self._say(self.guard.configure(rule.id, mode.get(), value), f"{rule.label}: saved")
+
+    def unsaved(self) -> list[str]:
+        """Rules whose limit or action was edited here but not applied: arming would use the old value."""
+        out = []
+        for rule in interlock.RULES:
+            setting, (_, _, limit, mode) = self.guard.settings[rule.id], self.rows[rule.id]
+            saved = "" if setting["limit"] is None else f"{setting['limit']:g}"
+            try:
+                same = limit.get().strip() == saved or float(limit.get()) == setting["limit"]
+            except ValueError:
+                same = False
+            if not same or mode.get() != setting["mode"]:
+                out.append(rule.label)
+        return out
+
+    def arm(self) -> None:
+        if self.unsaved():
+            return self._say("not armed, press Apply first for: " + ", ".join(self.unsaved()), "")
+        missing = self.guard.unprotected()
+        text = "Arm the interlock?\nThese rules stop the instruments they name without asking:\n" + "\n".join(
+            f"  {rule.label}" + (f": {s['limit']:g} {rule.unit}" if s["limit"] is not None else "")
+            for rule in interlock.RULES if (s := self.guard.settings[rule.id])["mode"] == "trip")
+        if missing:
+            text += "\n\nNOT protected right now:\n" + "\n".join(missing)
+        if messagebox.askokcancel(self.title, text, icon="warning", parent=self):
+            self._say(self.guard.arm(), "Armed")
+
+    def disarm(self) -> None:
+        if messagebox.askokcancel(self.title, "Disarm the interlock?\nLimits are still shown, but nothing will be stopped.",
+                                  icon="warning", parent=self):
+            self._say(self.guard.disarm(), "Disarmed")
+
+    def reset(self) -> None:
+        self._say(self.guard.reset(), "Reset. Nothing was restarted.")
+
+    def test(self) -> None:
+        if messagebox.askokcancel(self.title, "Proof test: this really stops the TE output, the pump and the flow setpoint.\n"
+                                  "Do not run it during an experiment. Continue?", icon="warning", parent=self):
+            self._say(self.guard.test(), "Proof test tripped: check that every stop is confirmed, then reset")
+
+    def refresh(self) -> None:
+        self.paint()
+        if self.feed:
+            status, kind, text = self.describe()
+            status.update(state_text=text.split("\n")[0], first_cause=status["trips"][0]["cause"] if status["trips"] else None,
+                          alarm_text="; ".join(status["alarms"]) or None, unprotected_text="; ".join(self.guard.unprotected()) or None)
+            try:
+                self.feed.write(status)
+            except OSError as error:
+                self.message.set(f"Web feed: {error}")
+        self.after(1000, self.refresh)
+
+    def describe(self) -> tuple[dict, str, str]:
+        status = self.guard.status()
+        if not status["running"]:
+            kind, text = "stopped", "INTERLOCK NOT RUNNING: nothing is protected"
+        elif status["tripped"]:
+            first = status["trips"][0]
+            kind, text = "tripped", f"TRIPPED {datetime.fromtimestamp(first['unix_s']):%H:%M:%S}: {first['cause']}"
+            for device, outcome in status["outcomes"].items():
+                text += f"\n{interlock.STOP_TEXT[device]}: {outcome}"
+        elif status["alarms"]:
+            kind, text = "alarm", ("Armed" if status["armed"] else "NOT ARMED") + ", over a limit: " + "; ".join(status["alarms"])
+        elif status["armed"]:
+            kind, text = "armed", "Armed"
+        else:
+            kind, text = "disarmed", "Not armed: limits are watched, nothing is stopped"
+        if status["problem"]:
+            text += f"\n{status['problem']}"
+        return status, kind, text
+
+    def paint(self) -> None:
+        status, kind, text = self.describe()
+        background, foreground = self.COLORS[kind]
+        self.banner.configure(text=text, background=background, foreground=foreground)
+        for rule_id, (now, state, _, _) in self.rows.items():
+            rule = status["rules"][rule_id]
+            label, color = (("off", "#64748b") if rule["mode"] == "off" else ("OVER LIMIT", RED) if rule["active"]
+                            else ("not protected", "#b45309") if rule["status"] in (interlock.NO_DATA, interlock.NO_LIMIT)
+                            else ("checking…", "#b45309") if rule["status"] == interlock.VIOLATED else ("ok", GREEN))
+            now.configure(text=rule["value"] or rule["status"])
+            state.configure(text=label, foreground=color)
+        tripped, armed = status["tripped"], status["armed"]
+        self.arm_button.configure(state="disabled" if armed else "normal")
+        self.disarm_button.configure(state="normal" if armed and not tripped else "disabled")
+        self.reset_button.configure(state="normal" if tripped else "disabled")
+        self.test_button.configure(state="normal" if armed and not tripped else "disabled")
+        if self.on_state:
+            short = {"stopped": "Interlock NOT RUNNING", "tripped": "Interlock TRIPPED", "alarm": "Interlock: over a limit",
+                     "armed": "Interlock armed", "disarmed": "Interlock not armed"}[kind]
+            self.on_state(short, background, foreground)
+
+
 CONTROL_KEYS = ("master", "temperature", "pump", "flow", "purge")
 LIGHT, GREEN, RED = "\u25cf", "#2f9e44", "#e03131"  # the connection light beside each instrument
 # Sidebar: (group, ((key, label), ...)). Keys starting with "/" are dashboard pages.
@@ -947,7 +1148,7 @@ NAVIGATION = (
     ("Experiment", (("/protocols", "Protocols & Run Control"), ("/experiments", "Experimental Portal"),
                     ("/packages", "Reopen Run Package"))),
     ("Control", tuple(zip(CONTROL_KEYS, ("Master Control", "Temperature Controller", "Syringe Pump", "Flow Meter",
-                                         "Stage Purge")))),
+                                         "Stage Purge"))) + (("interlock", "Safety Interlock"),)),
     ("Analysis", (("/hydrate", "Hydrate Growth"), ("/formation", "Formation Kinetics"),
                   ("/reactor-map", "Reactor Map"), ("/kinetics", "Kinetics & Figure Studio"),
                   ("/comparison", "Method Comparison"))),
@@ -1055,6 +1256,17 @@ class App(tk.Tk):
                                                    ("flow", feed.flow_row), ("purge", feed.purge_row))):
             tab.feed = feed.Feed(feed_dir / f"{name}.csv", to_row)
         self.tabs[3].feed.describe(probes=self.tabs[3].load_locations())
+        # The interlock keeps its own settings and latched trips per mode: a simulated trip never touches the real one.
+        interlock_feed = feed.Feed(feed_dir / "interlock.csv", feed.interlock_row)
+        interlock_feed.describe(identity="Lab Controller software interlock", port="SIM" if simulate else "")
+        self.guard = interlock.Interlock(LOG_DIR / ("interlock-sim" if simulate else "interlock"), interlock_feed.event)
+        for key, tab in zip(CONTROL_KEYS[1:], self.tabs):
+            tab.interlock, tab.device_key = self.guard, key
+            if key in interlock.SAFE:
+                self.guard.stops[key] = tab.interlock_stop
+        self.interlock_runner = interlock.Runner(self.guard)
+        self.interlock_runner.start()
+        self.interlock_tab = InterlockTab(self.content, self.guard, interlock_feed, self._show_interlock)
         # Real runs are recorded in the one lab record (lab_data). Simulated runs stay out of it, in their own folder,
         # so a simulation can run beside the real controller without both recording into the same folder.
         data_dir = LOG_DIR / "monitor-data-sim" if simulate else monitor.LAB_DATA
@@ -1062,7 +1274,8 @@ class App(tk.Tk):
         work_dir = LOG_DIR / ("monitor-sim" if simulate else "monitor")
         self.monitor_tab = monitor.MonitorTab(self.content, feed_dir, data_dir, work_dir, self._web_request)
         self.connections_tab = ConnectionsTab(self.content, self.tabs, self.monitor_tab)
-        self.control_pages = {**dict(zip(CONTROL_KEYS, (self.master_tab, *self.tabs))), "connections": self.connections_tab}
+        self.control_pages = {**dict(zip(CONTROL_KEYS, (self.master_tab, *self.tabs))), "connections": self.connections_tab,
+                              "interlock": self.interlock_tab}
         self.nav: dict = {}
         self.lights: dict = {}
         self.device_pages = dict(zip(CONTROL_KEYS[1:], self.tabs))
@@ -1104,7 +1317,13 @@ class App(tk.Tk):
                  font=("Segoe UI", 11)).pack(side="left", padx=12)
         tk.Label(bar, text="Local workstation", background="#e7f1fb", foreground="#1c5d99",
                  font=("Segoe UI", 9), padx=8).pack(side="right", padx=14)
+        self.interlock_light = tk.Label(bar, text="", font=("Segoe UI", 9, "bold"), padx=8, cursor="hand2")  # on every page
+        self.interlock_light.pack(side="right")
+        self.interlock_light.bind("<Button-1>", lambda _: self.show("interlock"))
         tk.Frame(self, background="#e2e8f0", height=1).pack(fill="x")
+
+    def _show_interlock(self, text: str, background: str, foreground: str) -> None:
+        self.interlock_light.configure(text=text, background=background, foreground=foreground)
 
     def _highlight(self, key: str) -> None:
         for name, item in self.nav.items():
@@ -1143,7 +1362,8 @@ class App(tk.Tk):
                                                          or t.last.get("valve_cmd") or t.last.get("mode") == "AUTO")]
         if running and not messagebox.askokcancel(
                 "Close", "Hardware is still active and will keep running:\n"
-                + "\n".join(t.title for t in running), icon="warning"):
+                + "\n".join(t.title for t in running)
+                + ("\n\nThe safety interlock ends with this window." if self.guard.armed else ""), icon="warning"):
             return
         for tab in self.tabs:
             tab.keep_connected = False  # closing ends the reconnect attempts too
@@ -1154,6 +1374,9 @@ class App(tk.Tk):
         deadline = time.monotonic() + 2
         for worker in workers:
             worker.join(max(0, deadline - time.monotonic()))
+        self.interlock_runner.quit.set()
+        self.interlock_runner.join(2)
+        self.interlock_tab.feed.close()
         for tab in self.tabs:
             tab.feed.close()
         self.monitor_tab.close()

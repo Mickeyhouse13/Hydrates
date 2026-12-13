@@ -186,6 +186,14 @@ observation zone with a thin layer of thermal paste, its leads strain-relieved. 
 reports sensor 2 open and the channel is recorded as missing, never as a value. The probe has not been fitted or tested on
 the rig yet: the detector has been verified on simulated records only.
 
+### Safety interlock
+
+The Lab Controller's software interlock (Control > Safety Interlock) stops instruments when a limit is crossed. The
+dashboard only shows it: the Overview lists a trip, a limit exceeded, or an interlock that is not running, and every
+trip, stop, reset and limit change while a run records becomes a run event in the Experimental Portal timeline. Arming,
+limits and reset are in the Lab Controller window only. Rules and limitations: `Controller/README.md`. Verified on
+simulated instruments only.
+
 ## System
 
 | Section | What the lab user does | What the section produces |

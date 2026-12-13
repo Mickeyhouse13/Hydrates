@@ -69,6 +69,13 @@ def flow_row(data: dict) -> dict:
             "bronkhorst_temperature_c": data["temperature"]}
 
 
+def interlock_row(status: dict) -> dict:
+    """The software interlock (interlock.py), as if it were an instrument. Blank when it is not being evaluated."""
+    on = status["running"]
+    return {"interlock_armed": int(status["armed"]) if on else None, "interlock_tripped": int(status["tripped"]) if on else None,
+            "interlock_alarm_count": len(status["alarms"]) if on else None}
+
+
 # Text read-backs for the instrument description: label -> key in the driver's reading.
 DETAILS = {
     "temperature": {"Alarms": "alarms", "Setpoint source": "set_type", "Control type": "control_type",
@@ -80,6 +87,8 @@ DETAILS = {
     "purge": {"Mode": "mode", "Auto phase": "phase", "Faults": "fault_text", "Smallest margin set by": "margin_probe",
               "Auto commissioned": "commissioned", "Host link lost": "host_lost",
               "End of warm-up purge needs the operator": "end_warmup_needed"},
+    "interlock": {"State": "state_text", "First cause": "first_cause", "Over a limit": "alarm_text",
+                  "Not protected": "unprotected_text", "Problem": "problem"},
 }
 
 PURGE_MODES = {name: i for i, name in enumerate(purge_logic.MODES)}

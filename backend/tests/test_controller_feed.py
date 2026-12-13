@@ -69,7 +69,7 @@ async def test_all_three_feeds_reach_the_web_channels(tmp_path):
     assert block.acquired_qpc_s == pytest.approx(now_qpc - 0.25) and block.received_qpc_s == pytest.approx(now_qpc)
     assert block.delayed is False and block.device_time_ms == 120000
     assert out[CH_CONTROL].timestamp_basis == "host_receipt"
-    again = await members[-1].read(2.0)  # the same row on the next tick is the same reading
+    again = await next(m for m in members if m.path.stem == "purge").read(2.0)  # the same row on the next tick is the same reading
     assert again["stage_block_surface_c"].repeat is True and again["stage_block_surface_c"].latency_s is None
     assert (out[CH_CONTROL].value, out[CH_SETPOINT].value) == (-2.0, -7.0)
     assert (out[CH_RATE].value, out[CH_VOLUME].value, out[CH_STATE].value) == (-5.0, -2.0, 2.0)

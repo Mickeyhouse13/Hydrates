@@ -28,6 +28,7 @@ Staying connected:
 | `purge_logic.py` | the purge controller's decision logic and dew/frost point maths: the reference model the firmware follows |
 | `serialport.py` | serial I/O and USB-ID port discovery |
 | `app.py` | the window: grouped sidebar, Master Control and one control page per device |
+| `interlock.py` | the software safety interlock: rules, latching trips and their stops |
 | `keep_running.pyw` | runs `app.py` and restarts it after an unexpected exit |
 | `simulators.py` | fake devices |
 | `feed.py` | writes `logs/feed/*.csv` and `*.json` while connected; the local telemetry interface |
@@ -64,11 +65,29 @@ The TE controller keeps its own sensor, setpoint and loop.
   shared Windows performance counter) and `read_seq` (see `feed.py`).
 - Until the board is first plugged in, choose its COM port by hand and fill in `USB_KEY` in `stage_purge.py`.
 
+Safety Interlock (Control > Safety Interlock; its state is at the top right of every page): watches every reading and
+stops instruments when a limit is crossed.
+- **It ships disarmed**: limits are shown and recorded, nothing is stopped. Set the limits for the experiment (the
+  starting values are not validated), then press **Arm**. The choice is kept across restarts, as is a trip.
+- Each rule is `off`, `alarm` (report only) or `trip` (stop the instruments it names). The only thing it ever sends is
+  an instrument's own stop: TE output off, pump stop, flow setpoint 0. It never starts anything or writes a setpoint,
+  and it leaves the stage purge running.
+- A trip latches. Start commands to the stopped instruments are refused, and the stop is repeated until a reading
+  shows it worked. **Reset** is refused while the cause is present and restarts nothing.
+- A rule without a reading says **not protected**, never ok. Reactor pressure and methane have no sensor connected to
+  this program, so those two rules protect nothing today.
+- A lost USB link trips its instrument only if it was last seen running. The stop can only be delivered when the link
+  is back.
+- It runs on this PC, on its own thread. It cannot act when the PC, this program or a USB link is down, so it does not
+  replace pressure relief, a pump pressure limit or gas detection (`docs/MH100_pressure_qualification_gate.md`).
+- Run **Proof test** before relying on it: it trips for real and shows whether each stop was confirmed.
+- Turning the TE output off lets the stage warm, which melts hydrate and releases gas. Make sure that gas has a path out.
+
 Running a driver file directly prints one read-only snapshot.
 
 - Connecting only reads. Actions that change temperature or move fluid ask for confirmation.
 - Closing the app does **not** stop the pump, the temperature output or the stage purge.
-- The red buttons are software stops, not a safety interlock.
+- The red buttons and the Safety Interlock are software stops, not hardware protection.
 - The USB serial numbers in each driver's `USB_KEY` are specific to this bench.
 
 Command sources: [TC-36-25 RS232 manual](https://tetech.com/files/temperature_controller/TC-36-25_RS232_manual.pdf),
