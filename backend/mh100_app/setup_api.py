@@ -257,7 +257,7 @@ async def lab_request(body: dict = Body(...)):
     """Window navigation only (which page to show); nothing here reaches an instrument."""
     folder = bridge_folder()
     page, path = str(body.get("page") or ""), str(body.get("path") or "")
-    if not folder or page not in ("route", "master", "temperature", "pump", "flow", "purge"):
+    if not folder or page not in ("route", "master", "temperature", "pump", "flow", "purge", "interlock"):
         return JSONResponse({"error": "not available"}, status_code=404)
     request_desktop(folder, page, path[:200])
     return {"ok": True}

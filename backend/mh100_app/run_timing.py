@@ -3,6 +3,7 @@
 While a run records, run_control calls ``on_frame`` after each recorded frame:
 - new lines of the Lab Controller's purge_events.jsonl become run events (commands, first airflow, faults,
   phases), each keeping the board's acquisition time and the Lab Controller's receipt time;
+- new lines of its interlock_events.jsonl become "interlock_..." run events (trips, stops, resets, limit changes);
 - a feed that has produced no new reading for longer than its gap threshold becomes a "data_gap" run event,
   and "data_resumed" when readings return.
 
@@ -25,6 +26,7 @@ from .lab_bridge import bridge_folder
 logger = logging.getLogger("mh100.run_timing")
 
 EVENTS_FILE = "purge_events.jsonl"
+INTERLOCK_FILE = "interlock_events.jsonl"
 PURGE_KINDS = {
     "host_command": "purge_command",                  # what the operator asked for, as the Lab Controller sent it
     "command": "purge_command_applied",                # the board accepting it (board clock)
@@ -43,7 +45,7 @@ PURGE_KINDS = {
     "events_lost": "purge_events_lost",
 }
 SOURCE_LABELS = {"temperature": "TE controller", "pump": "Syringe pump", "flow": "Flow meter",
-                 "purge": "Stage purge controller"}
+                 "purge": "Stage purge controller", "interlock": "Safety interlock"}
 
 # Per recording experiment: where the purge event file was read up to, and each feed's reading history.
 _state: dict[str, dict] = {}
@@ -58,14 +60,14 @@ def _utc(unix_s) -> str | None:
 def begin(eid: str) -> dict:
     """Called when a run starts recording. Returns what the "started" event keeps: the run clock's zero."""
     folder = bridge_folder()
-    offset = 0
-    if folder:
+    offsets = {}
+    for name in (EVENTS_FILE, INTERLOCK_FILE):
         try:
-            offset = (Path(folder) / EVENTS_FILE).stat().st_size
+            offsets[name] = (Path(folder) / name).stat().st_size if folder else 0
         except OSError:
-            offset = 0
+            offsets[name] = 0
     started = {"started_qpc_s": clock.qpc_s(), "started_unix_s": time.time()}
-    _state[eid] = {"offset": offset, "feeds": {}, **started}
+    _state[eid] = {"offsets": offsets, "feeds": {}, **started}
     return {**started, "clock": "host performance counter (QueryPerformanceCounter), shared with the Lab Controller"}
 
 
@@ -78,30 +80,32 @@ def on_frame(eid: str, frame: dict, run_id: str, add_event) -> None:
     st = _state.get(eid)
     if st is None:
         return
-    for event in _purge_events(st, run_id):
-        add_event(event)
+    for item in _new_lines(st, EVENTS_FILE):
+        add_event(purge_run_event(item, run_id))
+    for item in _new_lines(st, INTERLOCK_FILE):
+        add_event(interlock_run_event(item, run_id))
     for event in _gaps(st, frame, run_id):
         add_event(event)
 
 
-def _purge_events(st: dict, run_id: str) -> list[dict]:
+def _new_lines(st: dict, name: str) -> list[dict]:
     folder = bridge_folder()
     if not folder:
         return []
-    path = Path(folder) / EVENTS_FILE
+    path, start = Path(folder) / name, st["offsets"][name]
     try:
         size = path.stat().st_size
     except OSError:
         return []
-    if size < st["offset"]:          # the file was replaced: read it from the start
-        st["offset"] = 0
-    if size == st["offset"]:
+    if size < start:                 # the file was replaced: read it from the start
+        start = 0
+    if size == start:
         return []
     with open(path, "rb") as f:
-        f.seek(st["offset"])
-        chunk = f.read(size - st["offset"])
+        f.seek(start)
+        chunk = f.read(size - start)
     end_at = chunk.rfind(b"\n") + 1  # only complete lines; a partial last line is read next time
-    st["offset"] += end_at
+    st["offsets"][name] = start + end_at
     out = []
     for line in chunk[:end_at].decode("utf-8", "replace").splitlines():
         try:
@@ -109,7 +113,7 @@ def _purge_events(st: dict, run_id: str) -> list[dict]:
         except ValueError:
             continue
         if isinstance(item, dict):
-            out.append(purge_run_event(item, run_id))
+            out.append(item)
     return out
 
 
@@ -128,6 +132,15 @@ def purge_run_event(item: dict, run_id: str) -> dict:
            else f"purge:{kind}:{item.get('received_qpc_s')}")
     return {"run_id": run_id, "ts_utc": _utc(when) or datetime.now(timezone.utc).isoformat(),
             "kind": PURGE_KINDS.get(kind, f"purge_{kind}"), "step_index": None, "detail": detail, "dedupe_key": key}
+
+
+def interlock_run_event(item: dict, run_id: str) -> dict:
+    """One interlock_events.jsonl line as a run event, timed when the interlock decided it."""
+    kind, when = str(item.get("kind") or "event"), item.get("received_wall_unix_s")
+    detail = {"text": item.get("detail"), "source": "Lab Controller safety interlock", "received_utc": _utc(when),
+              "received_qpc_s": item.get("received_qpc_s"), "time_basis": "host_decision"}
+    return {"run_id": run_id, "ts_utc": _utc(when) or datetime.now(timezone.utc).isoformat(), "kind": f"interlock_{kind}",
+            "step_index": None, "detail": detail, "dedupe_key": f"interlock:{kind}:{item.get('received_qpc_s')}:{item.get('detail')}"}
 
 
 def _feed_name(source: str) -> str:

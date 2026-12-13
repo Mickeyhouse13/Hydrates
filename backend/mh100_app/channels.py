@@ -123,6 +123,11 @@ CHANNELS: dict[str, ChannelDef] = {c.id: c for c in [
                description="1 only when every probe reads fresh, no fault stands and the margin is above its threshold."),
     ChannelDef(id="purge_host_lost", label="Purge controller host link lost", unit="-", kind=Kind.MEASURED,
                description="1 while the board has had no command from the Lab Controller; it keeps its mode."),
+    ChannelDef(id="interlock_armed", label="Safety interlock armed", unit="-", kind=Kind.MEASURED,
+               description="1 when the Lab Controller's software interlock stops instruments over a limit; 0 when it only reports."),
+    ChannelDef(id="interlock_tripped", label="Safety interlock tripped", unit="-", kind=Kind.MEASURED,
+               description="1 from a trip until the operator resets it in the Lab Controller."),
+    ChannelDef(id="interlock_alarm_count", label="Interlock limits exceeded", unit="-", kind=Kind.MEASURED),
     ChannelDef(id="hydrate_status", label="Hydrate status (INFERRED)", unit="-", kind=Kind.INFERRED,
                description="0 none, 1 optical change detected, 2 Raman-confirmed; classification is inference"),
 ]}

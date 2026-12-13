@@ -22,7 +22,8 @@ export interface Instrument {
   /** Stage purge controller only: where each probe is (s1, s2, s3, air, room, flow), as the operator recorded it. */
   probes?: Record<string, string>;
 }
-export type Instruments = Record<'temperature' | 'pump' | 'flow' | 'purge', Instrument | undefined>;
+/** interlock: the Lab Controller's software interlock, described like an instrument (absent in older runs). */
+export type Instruments = Record<'temperature' | 'pump' | 'flow' | 'purge', Instrument | undefined> & { interlock?: Instrument };
 
 const WINDOW_KEY = 'mh100.labWindow';
 export const WINDOWS = [{ value: '300', label: '5 min' }, { value: '900', label: '15 min' }, { value: '3600', label: '60 min' }];

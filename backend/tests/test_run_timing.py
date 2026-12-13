@@ -147,6 +147,10 @@ async def test_a_run_keeps_one_clock_each_reading_once_and_the_purge_events(tmp_
             purge.event({"seq": None, "kind": "host_command", "detail": "purge MANUAL low", "device_ms": None,
                          "acq_qpc_s": None, "acq_wall_unix_s": None, "received_qpc_s": time.perf_counter(),
                          "received_wall_unix_s": time.time()})
+            # the interlock writes its own file, beside the purge's
+            guard = feed.Feed(folder / "interlock.csv", feed.interlock_row)
+            guard.event({"seq": None, "kind": "trip", "detail": "Cold block too warm", "received_qpc_s": time.perf_counter(),
+                         "received_wall_unix_s": time.time()})
             await asyncio.sleep(0.02)
             poll_purge([board_event(1, "command", "MODE MANUAL"), board_event(2, "valve", "open")])
             for _ in range(6):                     # the purge board reads every 0.1 s, the bus every 0.05 s
@@ -172,6 +176,8 @@ async def test_a_run_keeps_one_clock_each_reading_once_and_the_purge_events(tmp_
     # command, board acceptance and first airflow are separate events, in that order
     order = [k for k in kinds if k in ("purge_command", "purge_command_applied", "purge_first_airflow")]
     assert order == ["purge_command", "purge_command_applied", "purge_first_airflow"]
+    trips = [i for i in timeline if i["kind"] == "interlock_trip"]
+    assert len(trips) == 1 and trips[0]["detail"]["text"] == "Cold block too warm"
     gaps = {i["detail"]["instrument"]: i for i in timeline if i["kind"] == "data_gap"}
     assert set(gaps) == {"temperature", "purge"} and gaps["purge"]["detail"]["source"] == "Stage purge controller"
     resumed = [i for i in timeline if i["kind"] == "data_resumed" and i["detail"]["instrument"] == "purge"]
