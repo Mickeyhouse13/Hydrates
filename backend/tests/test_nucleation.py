@@ -1,14 +1,20 @@
 """Nucleation cycling: the simulated controller's cycles, through the event lines, to the survival statistics."""
 import asyncio
+import ctypes
 import json
 import sys
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Controller"))
-import cycling  # noqa: E402
-from simulators import SimThermalStage  # noqa: E402
+with pytest.MonkeyPatch.context() as _patch:
+    if sys.platform != "win32":   # the serial driver is Windows only; these tests open no port, so importing it is enough
+        _patch.setitem(sys.modules, "winreg", mock.MagicMock())
+        _patch.setattr(ctypes, "WinDLL", mock.MagicMock(), raising=False)
+    import cycling
+    from simulators import SimThermalStage
 
 from mh100_app import nucleation, run_timing  # noqa: E402
 
