@@ -5,6 +5,10 @@
 # No instrument backend is bundled: the portal shows offline in the cloud.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# A branch other than main is tested, not deployed (WORKERS_CI_BRANCH is set by Cloudflare; a local run builds the pages).
+if [ "${WORKERS_CI_BRANCH:-main}" != "main" ]; then
+  exec bash scripts/cloudflare_checks.sh
+fi
 npm --prefix frontend ci
 VITE_MH100_STATIC_PREVIEW=true npm --prefix frontend run build
 node scripts/build_full_webapp.mjs
