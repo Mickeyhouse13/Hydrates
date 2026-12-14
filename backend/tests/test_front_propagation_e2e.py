@@ -72,9 +72,9 @@ def test_a_known_rate_fit_save_reopen_restart_and_package(page, stack, tmp_path)
     page.goto(f"{stack.url}/hydrate")
     page.get_by_test_id("growth-view").get_by_text("Run Analysis").click()
     page.get_by_test_id("run-analysis").wait_for()
-    page.get_by_test_id("ra-pick-run").wait_for()
-    page.get_by_test_id("evidence-run-select").select_option(rid)
-    page.get_by_test_id("ra-sequence").wait_for(timeout=15000)
+    page.get_by_test_id("ra-sequence").wait_for(timeout=15000)             # opens on the run in focus, with nothing to pick
+    assert page.get_by_test_id("ra-pick-run").count() == 0
+    assert page.get_by_test_id("evidence-run-select").input_value() == rid
     assert page.get_by_test_id("ra-mark-row").count() == N
     wait_points(page, N)
 
