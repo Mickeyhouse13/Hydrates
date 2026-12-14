@@ -41,5 +41,7 @@ export const runApi = {
     call('POST', `/${id}/steps/${action}`, body),
   /** imported data only: mark where a cooling-and-hold stage starts on the record */
   stageMark: (id: string, step_index: number, t_s: number) => call('POST', `/${id}/stage-marks`, { step_index, t_s }),
+  gaugeReading: (id: string, body: { gauge_id: string; value: number; barometric_bar: number | null; request_id: string }) => call('POST', `/${id}/gauge-readings`, body),
+  withdrawGaugeReading: (id: string, reading: number, reason: string) => call('POST', `/${id}/gauge-readings/${reading}/withdraw`, { reason }),
   note: (id: string, note: string, request_id: string) => call('POST', `/${id}/notes`, { note, request_id }),
 };

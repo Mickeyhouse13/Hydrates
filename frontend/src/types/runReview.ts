@@ -27,7 +27,9 @@ export interface ReviewOutcome {
   needs_review?: string[]; rejections?: OutcomeReview[]; restrictions?: { affects: string[]; record: OutcomeReview } | null;
 }
 
-export interface Series { label: string | null; unit: string; points: [number, number][]; reason?: string; gaps?: [number, number][]; location?: string }
+export interface Series { label: string | null; unit: string; points: [number, number][]; reason?: string; gaps?: [number, number][]; location?: string;
+  /** separate readings by eye (no trace between them), and why they are for reference only */
+  kind?: 'readings'; uncertainty_bar?: number; reference_only?: string[] }
 export interface ExtraSeries extends Series { key: string; channel: string }
 
 export interface ReviewBundle {

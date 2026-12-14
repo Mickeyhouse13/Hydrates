@@ -88,8 +88,8 @@ describe('My Run Figures: aligned by a named event', () => {
   it('keeps the chosen time range in the recipe, refuses one that runs backwards, and shows the review and fit behind the figure', async () => {
     vi.mocked(portalApi.figureFields).mockResolvedValue({ ok: true, data: { fields: [{ field: 'front_position_um', label: 'Hydrate front position', unit: 'µm', analysis: true }] } } as never);
     const fit = { analysis_id: 5, interval: { t_from_s: 0, t_to_s: 8 }, window_on_figure_s: [-4, 4], n_points: 5, method: 'm', v_um_s: 50, sigma_total_um_s: 1, frames: [] };
-    vi.mocked(portalApi.previewFigure).mockResolvedValue({ ok: true, data: { figure: { ...fig, series: [{ ...fig.series[0], fit }] }, provenance: { filters: {}, versions: { eligibility_rule: 'eligibility-2', run_review_rule: 2 },
-      runs: [{ run_id: 'R1', run_serial: 'S1', reviews: [{ outcome: 'hydrate onset', reviewed: true, verdict: 'onset_confirmed', revision: 2, evidence: [{}] }], front_fits: [fit], eligibility: { rule_version: 'eligibility-2', results: { front_propagation_rate: { status: 'eligible', codes: [] } } } }] } } } as never);
+    vi.mocked(portalApi.previewFigure).mockResolvedValue({ ok: true, data: { figure: { ...fig, series: [{ ...fig.series[0], fit }] }, provenance: { filters: {}, versions: { eligibility_rule: 'eligibility-3', run_review_rule: 2 },
+      runs: [{ run_id: 'R1', run_serial: 'S1', reviews: [{ outcome: 'hydrate onset', reviewed: true, verdict: 'onset_confirmed', revision: 2, evidence: [{}] }], front_fits: [fit], eligibility: { rule_version: 'eligibility-3', results: { front_propagation_rate: { status: 'eligible', codes: [] } } } }] } } } as never);
     render(<MantineProvider><RunFigureBuilder runKey="R1" /></MantineProvider>);
     await waitFor(() => expect((screen.getByTestId('rf-field-0') as HTMLSelectElement).options.length).toBe(2));
     fireEvent.change(screen.getByTestId('rf-field-0'), { target: { value: 'front_position_um' } });

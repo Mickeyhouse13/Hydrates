@@ -227,6 +227,7 @@ const KIND_TEXT: Record<string, string> = {
   purge_complete: 'Warm-up purge complete', data_gap: 'Data gap', data_resumed: 'Data resumed',
   interlock_trip: 'Interlock tripped', interlock_trip_reset: 'Interlock reset', interlock_stop_confirmed: 'Interlock stop confirmed',
   interlock_stop_failed: 'Interlock stop NOT delivered', interlock_alarm: 'Safety limit exceeded', interlock_alarm_cleared: 'Back inside safety limit',
+  gauge_reading: 'Gauge reading logged', gauge_reading_withdrawn: 'Gauge reading withdrawn',
   interlock_changed: 'Interlock limit changed', interlock_not_watched: 'Active instrument no longer watched',
 };
 

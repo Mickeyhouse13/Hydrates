@@ -64,7 +64,7 @@ describe('Hydrate Growth', () => {
     expect(screen.getByTestId('ra-eligibility-reason')).toHaveTextContent('CALIBRATION_MISSING');
     await waitFor(() => expect(screen.getByTestId('ra-eligibility-basis')).not.toHaveTextContent('not what is shown above'));
     expect(screen.getByTestId('ra-eligibility-basis')).toHaveTextContent('#5');
-    expect(screen.getByTestId('ra-eligibility-basis')).toHaveTextContent('eligibility-2');
+    expect(screen.getByTestId('ra-eligibility-basis')).toHaveTextContent('eligibility-3');
     fireEvent.click(screen.getAllByTestId('ra-include')[0]);
     expect(screen.getByTestId('ra-showing')).toHaveTextContent('these changes are not saved');
     expect(screen.getByTestId('ra-eligibility-basis')).toHaveTextContent('not what is shown above');

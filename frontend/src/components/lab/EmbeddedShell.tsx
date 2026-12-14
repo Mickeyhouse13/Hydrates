@@ -1,10 +1,11 @@
 /** Page frame used inside the Lab Controller window: the shared run context on top, the page below. */
-import { useEffect, useRef } from 'react';
-import { Anchor, Box, Card, Divider, Group, Text } from '@mantine/core';
+import { useEffect, useRef, useState } from 'react';
+import { Anchor, Badge, Box, Card, Divider, Group, Text } from '@mantine/core';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { LabRun } from '../../types/runControl';
 import type { SourceData } from '../../hooks/useSourceData';
 import { get } from '../../utils/api';
+import { reminder } from '../run/gaugeModel';
 import { MONITOR_ROUTES, reportRoute } from '../../utils/embedded';
 
 const SOURCE_NAME: Record<string, string> = { LAB_CONTROLLER: 'Lab Controller', SIMULATION: 'Simulation', CSV_IMPORT: 'Imported data' };
@@ -38,6 +39,9 @@ function useDesktopRoute() {
 export function EmbeddedShell({ run, source, home = false }: { run: LabRun | null; source: SourceData; home?: boolean }) {
   useDesktopRoute();
   const nav = useNavigate();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(id); }, []);
+  const note = reminder(run?.gauge, now);
   if (home) {                                  // the desktop header says this is the home workspace; there is no live run or source
     return <Box p="lg" bg="gray.0" mih="100vh" data-testid="home-shell"><Outlet /></Box>;
   }
@@ -52,7 +56,10 @@ export function EmbeddedShell({ run, source, home = false }: { run: LabRun | nul
             <Text size="sm" c="dimmed">Source</Text>
             <Text size="sm" fw={600}>{source.mode ? SOURCE_NAME[source.mode] : 'None'}</Text>
           </Group>
-          <Anchor size="sm" fw={600} component="button" onClick={() => nav('/protocols')}>Run controls →</Anchor>
+          <Group gap="md">
+            {note?.due && <Badge color="orange" variant="filled" tt="none" data-testid="gauge-due">{note.text}</Badge>}
+            <Anchor size="sm" fw={600} component="button" onClick={() => nav('/protocols')}>Run controls →</Anchor>
+          </Group>
         </Group>
       </Card>
       <Outlet />

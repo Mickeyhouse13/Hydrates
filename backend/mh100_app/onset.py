@@ -273,7 +273,8 @@ def analyse_track(rows: list[dict], t_enter: float | None) -> dict:
 
 def _pressure(exp, ctx) -> dict:
     """The run's pressure [bar abs] for the equilibrium. ``verified`` only for recorded reactor pressure on a declared absolute
-    basis (median over the run); otherwise the pressure the run declared in its template, for planning only. ISCO pump pressure
+    basis (median over the run), or readings of a qualifying gauge logged by eye (gauge.py, basis "gauge", never a continuous
+    record); otherwise the pressure the run declared in its template, for planning only. ISCO pump pressure
     is its own channel and is never used here."""
     from .source_config import equilibrium_gate
     from .run_review import channel_points
@@ -288,6 +289,12 @@ def _pressure(exp, ctx) -> dict:
                 "n": len(pts), "verified": True, "basis": "measured", "reason": None, "points": pts}
     why = ("no reactor pressure was recorded with this run" if gate["usable"] or not t.get("available")
            else gate["reason"].rstrip("."))
+    if ctx:
+        from . import gauge
+        read, kept_for_reference = gauge.pressure(pa._st().list_run_events(ctx["run_id"]))
+        if read:
+            return read
+        why = kept_for_reference or why
     p = ((ctx or {}).get("template_snapshot") or {}).get("params", {}).get("pressure_bar")
     if isinstance(p, (int, float)) and p > 0:
         return {"bar_abs": float(p), "source": "declared in the run's template (not measured): planning estimate only", "n": 0,

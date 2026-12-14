@@ -149,7 +149,9 @@ function Timeline({ b, at, onAt }: { b: ReviewBundle; at: number; onAt: (t: numb
             <text x={L - 6} y={p.top + 10} fontSize={10} textAnchor="end" fill={INK}>{(hi + pad).toFixed(1)}</text>
             <text x={L - 6} y={p.top + p.h} fontSize={10} textAnchor="end" fill={INK}>{(lo - pad).toFixed(1)}</text>
             <text x={L + 4} y={p.top + 11} fontSize={10} fill={INK}>{p.s.label ?? p.key} ({p.s.unit})</text>
-            {vs.length ? <path d={d} fill="none" stroke={p.color} strokeWidth={2} />
+            {p.s.kind === 'readings' ? p.s.points.map(([t, v]) => (
+              <circle key={t} cx={x(t)} cy={yv(v)} r={4} fill={p.color} stroke="var(--mantine-color-body)" strokeWidth={1} data-testid="review-reading"><title>{`${v.toFixed(2)} bar abs, read by eye at ${fmtClock(t)} UTC`}</title></circle>
+            )) : vs.length ? <path d={d} fill="none" stroke={p.color} strokeWidth={2} />
               : <text x={(L + W) / 2} y={p.top + p.h / 2} fontSize={11} textAnchor="middle" fill={INK}>No readings recorded</text>}
           </g>
         );
@@ -227,7 +229,7 @@ function AtCursor({ b, at, recKey }: { b: ReviewBundle; at: number; recKey: stri
           <Table.Tr><Table.Td c="dimmed" w={150}>{b.series.temperature.label ?? 'Temperature'}</Table.Td>
             <Table.Td data-testid="cursor-temperature">{temp ? `${temp.value.toFixed(2)} °C (${fmtOffset(temp.dt)})` : 'no reading at this time'}</Table.Td></Table.Tr>
           <Table.Tr><Table.Td c="dimmed">Reactor pressure</Table.Td>
-            <Table.Td data-testid="cursor-pressure">{press ? `${press.value.toFixed(2)} bar (${fmtOffset(press.dt)})` : b.series.pressure.points.length ? 'no reading at this time' : 'not recorded'}</Table.Td></Table.Tr>
+            <Table.Td data-testid="cursor-pressure">{press ? `${press.value.toFixed(2)} bar (${fmtOffset(press.dt)})${b.series.pressure.kind === 'readings' ? `, gauge read by eye${b.series.pressure.reference_only?.length ? ', for reference only' : ''}` : ''}` : b.series.pressure.points.length ? 'no reading at this time' : 'not recorded'}</Table.Td></Table.Tr>
           {(b.series.extra ?? []).map((xs) => {
             const v = valueAt(xs.points, at, typicalGap(xs.points));
             return <Table.Tr key={xs.key}><Table.Td c="dimmed">{xs.label}</Table.Td><Table.Td data-testid={`cursor-${xs.key}`}>{v ? `${v.value.toFixed(2)} ${xs.unit} (${fmtOffset(v.dt)})` : 'no reading at this time'}</Table.Td></Table.Tr>;

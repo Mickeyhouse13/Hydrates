@@ -129,7 +129,7 @@ Each outcome gets one of four verdicts. Every verdict needs a reason and links t
 
 **Rejecting an automatic candidate** is its own record (with an optional category such as frost). It is not an outcome: the run is not counted as right-censored until a separate no-onset verdict says so. Records are appended, never edited; each keeps who, when and its revision number. A verdict recorded under the earlier rules stays readable and is shown as **Needs review** with what it lacks. The automatic-onset card on the Raman page keeps its own suggestion review; eligibility and the reviewed kinetics read Run Review verdicts only.
 
-**Analysis eligibility** is one backend rule (`eligibility-2`). The same result appears in Run Review, in the reviewed kinetics comparison, on each front-rate comparison row, and in the run package (`run/analysis_eligibility.json`). Three results are judged independently:
+**Analysis eligibility** is one backend rule (`eligibility-3`). The same result appears in Run Review, in the reviewed kinetics comparison, on each front-rate comparison row, and in the run package (`run/analysis_eligibility.json`). Three results are judged independently:
 
 - **Detectable onset.** Needs usable evidence and a verdict under the current rules. Reactor pressure and temperature are not required.
 - **Front propagation rate.** Needs a saved front fit with a compatible pixel calibration, timestamped frames, a capillary axis defined on the frame, and a usable fit interval. It does not need the induction time.

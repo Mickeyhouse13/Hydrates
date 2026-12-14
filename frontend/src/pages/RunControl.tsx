@@ -7,6 +7,7 @@
  */
 import { useAuth } from '../hooks/auth';
 import { CapillaryPicker } from '../components/CapillaryPicker';
+import { GaugeCard } from '../components/run/GaugeCard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -78,6 +79,8 @@ function eventText(e: RunEvent): string {
     case 'stage_criteria_lost': return `Step ${(e.step_index ?? 0) + 1}: readings no longer meet the stage criteria${Array.isArray(d.reasons) ? ` (${d.reasons.join(' ')})` : ''}`;
     case 'stage_mark': return `Step ${(e.step_index ?? 0) + 1} marked on the imported record at ${(Number(d.t_s) / 60).toFixed(1)} min: ${d.title}`;
     case 'step_changed': return `Moved to step ${Number(d.to) + 1}`;
+    case 'gauge_reading': return `${d.value} ${d.unit} = ${Number(d.bar_abs).toFixed(2)} ± ${Number(d.uncertainty_bar).toFixed(2)} bar abs, gauge ${(d.gauge as { id?: string } | undefined)?.id ?? ''}, read by eye`;
+    case 'gauge_reading_withdrawn': return `Gauge reading withdrawn: ${d.reason}`;
     case 'note': return `Note: ${d.note}`;
     case 'finished': return `Run finished${d.review_summary ? ` (reviewed ${(d.review_summary as { n_samples: number }).n_samples} imported samples)` : ''}${d.final_notes ? ` — ${d.final_notes}` : ''}`;
     case 'interrupted': return `Interrupted: ${d.reason}`;
@@ -148,6 +151,7 @@ function RunBody({ ctx, source, mode }: { ctx: RunContext; source: SourceData; m
             <ReadinessCard run={showSetup ? null : run} source={source} setupTemplate={setupTemplate} />
             {run && !showSetup && <RunReadinessCard run={run} />}
             {run && !showSetup && <ChecklistAndControls ctx={ctx} run={run} />}
+            {run && !showSetup && <GaugeCard key={run.run_id} ctx={ctx} run={run} />}
             {run && !showSetup && <CurrentStepCard ctx={ctx} run={run} />}
           </Stack>
         </Grid.Col>

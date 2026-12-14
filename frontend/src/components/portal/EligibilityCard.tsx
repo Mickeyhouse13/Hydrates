@@ -57,8 +57,10 @@ function Details({ a }: { a: EligibilityItem }) {
   if (a.analysis === 'measured_subcooling') {
     if (a.temperature) out.push(`Temperature: ${a.temperature.label}, measured at the ${a.temperature.location}`);
     if (a.equilibrium_model) out.push(`Equilibrium model ${a.equilibrium_model.id} (${a.equilibrium_model.version})`);
-    const c = a.coverage;
-    if (c?.pressure?.assessed) out.push(`Pressure coverage: ${c.pressure.ok ? 'continuous' : 'gaps'} (longest ${c.pressure.max_gap_s} s, limit ${c.pressure.gap_limit_s} s)`);
+    const c = a.coverage, gauge = a.pressure?.basis === 'gauge';
+    if (gauge) out.push(`Pressure: ${a.pressure!.bar_abs?.toFixed(2)} bar, ${a.pressure!.source}`);
+    if (a.pressure?.uncertainty) out.push(`Pressure uncertainty ±${a.pressure.uncertainty.pressure_bar.toFixed(2)} bar, which is ±${a.pressure.uncertainty.subcooling_k.toFixed(2)} K of subcooling (${a.pressure.uncertainty.basis})`);
+    if (c?.pressure?.assessed) out.push(`Pressure coverage: ${c.pressure.ok ? gauge ? 'readings often enough' : 'continuous' : 'gaps'} (longest ${c.pressure.max_gap_s} s, limit ${c.pressure.gap_limit_s} s)`);
     if (c?.temperature?.assessed) out.push(`Temperature coverage: ${c.temperature.ok ? 'continuous' : 'gaps'} (longest ${c.temperature.max_gap_s} s)`);
   }
   if (a.analysis === 'planning_estimate') (a.inputs ?? []).forEach((i) => out.push(`${i.name}: ${i.provenance ?? 'unknown'}`));

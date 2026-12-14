@@ -1,4 +1,4 @@
-"""Analysis eligibility: one backend rule (eligibility-2) for detectable onset, front propagation rate and measured subcooling,
+"""Analysis eligibility: one backend rule (eligibility-3) for detectable onset, front propagation rate and measured subcooling,
 with reason codes, plain explanations, evidence references and coverage, consumed alike by Run Review, cohorts and exports.
 
 Regression scenarios: a confirmed onset bracket, a reviewed no-onset run, a rejected candidate with frost-obscured evidence, a
@@ -66,7 +66,7 @@ async def test_confirmed_onset_bracket_and_the_three_results_judged_independentl
     assert ms["equilibrium_model"]["gas"] == "CO2" and ms["equilibrium_model"]["version"]
     assert ms["temperature"]["location"] and ms["coverage"]["pressure"]["ok"] and ms["coverage"]["temperature"]["ok"]
     assert a["front_propagation_rate"]["codes"] == ["NO_FRONT_ANALYSIS"]
-    assert all(i["rule_version"] == "eligibility-2" for i in a.values())
+    assert all(i["rule_version"] == "eligibility-3" for i in a.values())
 
     sp = await review(client, rid, "onset_confirmed")
     e = await elig(client, rid)

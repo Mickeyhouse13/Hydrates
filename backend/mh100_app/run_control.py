@@ -233,7 +233,9 @@ def _actions(ctx: dict, checklist: list[dict], src: dict) -> dict:
 
 
 def build_state(ctx: dict) -> dict:
+    from . import gauge
     b = _b()
+    events = _st().list_run_events(ctx["run_id"])
     src = _source_block(ctx)
     checklist = _checklist(ctx, src)
     proto = protocol_api._run_state(ctx["run_id"])
@@ -255,7 +257,8 @@ def build_state(ctx: dict) -> dict:
                           "connection and sample availability are separate."},
         # protocol E only: the measured check of the current stage, while the run records
         "stage_check": pt_stages.live_check(ctx["run_id"]) if ctx["status"] in LIVE_STATES else None,
-        "events": _st().list_run_events(ctx["run_id"]),
+        "events": events,
+        "gauge": gauge.state(ctx, events),                     # readings typed in from a pressure gauge, and when one is due
         "read_only": ctx["status"] in (ENDED, INTERRUPTED),
         "review_summary": _review_summary(ctx["source_revision"]) if ctx["source_mode"] == "CSV_IMPORT" and ctx.get("started_utc") else None,
     }

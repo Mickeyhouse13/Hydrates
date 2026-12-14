@@ -8,7 +8,8 @@ Three results are judged independently, so a run can qualify for one and not ano
                            Run Review verdict under the current rules. Pressure and temperature are NOT required.
   front_propagation_rate   a saved front fit with a compatible pixel calibration, timestamped frames, an operator-defined
                            capillary axis and a usable fit interval. Does not need the induction time.
-  measured_subcooling      verified absolute reactor pressure, a temperature labelled by where it is measured, continuous
+  measured_subcooling      verified absolute reactor pressure (recorded, or read by eye from a gauge that qualifies: gauge.py),
+                           a temperature labelled by where it is measured, continuous
                            coverage of both over the analysis window, and a gas-specific equilibrium model with its version.
 
 Two more entries are derived from those: induction_statistics (a detectable onset, a protocol-defined time zero and measured
@@ -30,7 +31,7 @@ from . import portal_api as pa
 
 router = APIRouter(prefix="/api/portal")
 
-RULE_VERSION = "eligibility-2"
+RULE_VERSION = "eligibility-3"       # 3: pressure read by eye from a qualifying gauge counts as measured
 REVIEW_OUTCOME = "hydrate onset"
 EXPERIMENTAL_SOURCES = {"LAB_CONTROLLER": "Lab Controller", "CSV_IMPORT": "Imported instrument data"}
 COMPLETED = "ended"
@@ -214,7 +215,10 @@ def _front(exp, ev: dict, scope: set, inv: dict | None) -> dict:
 
 
 def _measured(cond: dict, temps: list, scope: set, inv: dict | None, window: dict, temperature: dict) -> dict:
-    from .physics import equilibrium_model
+    from . import gauge
+    from .physics import equilibrium_model, t_eq_c
+    by_eye = cond["pressure"].get("basis") == "gauge"
+    unc = None
     reasons = []
     if "measured_subcooling" in scope:
         reasons.append(_r("REVIEW_INVALID", f"Run Review: invalid for measured subcooling: {inv['reason']}", inv.get("links")))
@@ -234,12 +238,16 @@ def _measured(cond: dict, temps: list, scope: set, inv: dict | None, window: dic
         lo = hi = None
     if p.get("verified"):
         pts = p.get("points") or []
-        cov["pressure"] = coverage(pts, lo, hi)
+        cov["pressure"] = gauge.coverage(pts, lo, hi) if by_eye else coverage(pts, lo, hi)
         inside = [v for t, v in pts if lo is not None and hi is not None and lo <= t <= hi]
         cov["pressure"]["median_bar_abs"] = round(statistics.median(inside), 3) if inside else None
+        if by_eye and cond.get("gas"):
+            unc = gauge.subcooling_uncertainty(p, inside, lambda bar: t_eq_c(bar, cond["gas"]))
         if cov["pressure"]["assessed"] and not cov["pressure"]["ok"]:
             holes = cov["pressure"]["gaps"]
-            reasons.append(_r("PRESSURE_GAP_IN_WINDOW", (f"valid reactor pressure is missing for {holes[0]['s']:g} s inside the analysis window"
+            reasons.append(_r("PRESSURE_GAP_IN_WINDOW", (f"no gauge reading for {holes[0]['s'] / 60:.0f} min of the analysis window (one is needed within {gauge.EDGE_S / 60:g} min "
+                                                         f"of each end and at least every {gauge.GAP_S / 60:g} min)" if holes and by_eye else
+                                                         f"valid reactor pressure is missing for {holes[0]['s']:g} s inside the analysis window"
                                                          if holes else f"pressure coverage could not be assessed: {cov['pressure'].get('reason')}"),
                               [_moment(h["from_t"], "pressure gap starts") for h in holes[:3]]))
     if cond.get("temperature_basis"):
@@ -252,7 +260,8 @@ def _measured(cond: dict, temps: list, scope: set, inv: dict | None, window: dic
     if not reasons and cond.get("t_eq_c") is None:
         reasons.append(_r("EQUILIBRIUM_UNAVAILABLE", "; ".join(cond.get("reasons") or ["no equilibrium temperature"])))
     return _item("measured_subcooling", _status(reasons), reasons, window=window, coverage=cov, equilibrium_model=model,
-                 pressure={"bar_abs": p.get("bar_abs"), "source": p.get("source"), "verified": bool(p.get("verified"))},
+                 pressure={"bar_abs": p.get("bar_abs"), "source": p.get("source"), "verified": bool(p.get("verified")), "basis": p.get("basis"),
+                           "uncertainty": unc},
                  temperature=temperature, t_eq_c=cond.get("t_eq_c"))
 
 

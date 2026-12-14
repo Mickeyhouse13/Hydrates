@@ -1,4 +1,5 @@
 /** Run Control (Step 2) DTOs. One canonical run id; the experiment record is linked, never a second identity. */
+import type { GaugeState } from './gauge';
 import type { StepRecordDTO } from './index';
 import type { SourceMode } from './setup';
 import type { RunStudy } from './study';
@@ -66,6 +67,8 @@ export interface LabRun {
   /** protocol E while it records: the measured check of the stage in progress */
   stage_check?: StageCheck | null;
   events: RunEvent[];
+  /** pressure read by eye from a gauge; null on imported runs */
+  gauge?: GaugeState | null;
   read_only: boolean;
   /** Imported-data review sessions only: what the reviewed saved revision contains (no new samples are recorded). */
   review_summary: {

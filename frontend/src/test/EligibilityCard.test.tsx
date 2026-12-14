@@ -24,7 +24,7 @@ describe('Analysis eligibility', () => {
     expect(onset).toHaveTextContent('Induction time unavailable');
     expect(rows.find((r) => r.dataset.analysis === 'planning_estimate')!).toHaveTextContent('declared in the run');
     expect(screen.getByTestId('eligibility-context')).toHaveTextContent('Study cohort: included');
-    expect(screen.getByTestId('eligibility')).toHaveTextContent('Rule eligibility-2');
+    expect(screen.getByTestId('eligibility')).toHaveTextContent('Rule eligibility-3');
   });
 
   it('marks results that need review and links a reason to its evidence', async () => {

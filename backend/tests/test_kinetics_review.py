@@ -62,7 +62,7 @@ async def test_only_reviewed_verdicts_enter_and_every_other_run_says_why(client,
     real = (await client.get("/api/kinetics/reviewed-comparison", params={"group_by": "coating"})).json()
     assert real["groups"] == [] and all("SIMULATED_SOURCE" in e["codes"] for e in real["excluded"])   # simulations only on request
     out = (await client.get("/api/kinetics/reviewed-comparison", params={"group_by": "coating", **SIMS})).json()
-    assert out["source"] == "Run Review verdicts only" and out["include_simulated"] and out["eligibility_rule"] == "eligibility-2"
+    assert out["source"] == "Run Review verdicts only" and out["include_simulated"] and out["eligibility_rule"] == "eligibility-3"
     groups = {g["group"]: g for g in out["groups"]}
     assert set(groups) == {"SBA-15", "bare glass"}
     s, gl = groups["SBA-15"], groups["bare glass"]
@@ -132,7 +132,7 @@ async def test_capillaries_counted_intervals_kept_in_csv_and_coated_against_unco
     assert by["uncoated"]["onset"]["events"] == 1 and by["uncoated"]["onset"]["censored"] == 1
     assert by["coated"]["n_runs"] == 1 and by["coated"]["coatings"] == ["SBA-15"]
     assert any(e["run_id"] == d and e["result"] == "detectable onset" for e in m["excluded"])
-    assert m["eligibility_rule"] == "eligibility-2" and m["tolerances"] == {"subcooling_k": 0, "pressure_bar": 0}
+    assert m["eligibility_rule"] == "eligibility-3" and m["tolerances"] == {"subcooling_k": 0, "pressure_bar": 0}
     # by default (no simulated runs) these simulated runs are all left out, each with its reason
     m0 = (await client.get("/api/kinetics/compare-my-runs")).json()
     assert m0["groups"] == [] and {e["run_id"] for e in m0["excluded"]} >= {a, b, c, d}

@@ -1,4 +1,4 @@
-/** GET /api/portal/runs/{key}/eligibility (backend/mh100_app/analysis_eligibility.py, rule eligibility-2). One rule, shown alike in
+/** GET /api/portal/runs/{key}/eligibility (backend/mh100_app/analysis_eligibility.py, rule eligibility-3). One rule, shown alike in
  *  Run Review, the analysis tabs, study cohorts and exports. */
 export type AnalysisKey = 'detectable_onset' | 'front_propagation_rate' | 'measured_subcooling' | 'induction_statistics' | 'planning_estimate';
 export type EligibilityStatus = 'eligible' | 'not_eligible' | 'needs_review';
@@ -22,7 +22,7 @@ export interface EligibilityItem {
   fit_interval?: { t_from_s: number | null; t_to_s: number | null }; n_points?: number | null;
   coverage?: { pressure?: Coverage; temperature?: Coverage };
   equilibrium_model?: { gas: string; id: string; version: string; reference: string } | null;
-  pressure?: { bar_abs: number | null; source: string | null; verified: boolean };
+  pressure?: { bar_abs: number | null; source: string | null; verified: boolean; basis?: string | null; uncertainty?: { pressure_bar: number; subcooling_k: number; basis: string } | null };
   temperature?: { channel: string; label: string; location: string };
   basis?: 'measured' | 'declared'; inputs?: { name: string; value_bar_abs?: number | null; provenance: string | null }[];
 }
