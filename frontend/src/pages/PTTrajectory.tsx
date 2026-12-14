@@ -1,7 +1,7 @@
 /** P-T Trajectory — the hydrate-formation pressure-temperature path against the phase boundary.
  *
  * Shows the planned trajectory ("recipe") with live setpoint tracking against measured/simulated
- * telemetry: P-T phase diagram with the hydrate-stable region, live trace, step clock, deviation
+ * telemetry: P-T phase diagram with the region where hydrate is thermodynamically favored, live trace, step clock, deviation
  * and subcooling read-outs, time series and a CSV export.
  *
  * PLANNING / MONITORING ONLY. This page never commands the TEC, pumps or back-pressure regulator;
@@ -10,7 +10,7 @@ import { useAuth } from '../hooks/auth';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Stack, Title, Text, Card, Group, Badge, Alert, Grid, SimpleGrid, SegmentedControl, Button, NumberInput,
-  Table, Progress, TextInput, ActionIcon, Tooltip,
+  Table, Progress, TextInput, ActionIcon, Tooltip, Accordion,
 } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { Slider } from '@mantine/core';
@@ -22,13 +22,17 @@ import { MonitorBar } from '../components/monitor/MonitorBar';
 import { useMonitorData, useMonitorParams } from '../hooks/useMonitorData';
 import { formatX, pointsFromSamples, type Basis } from '../utils/monitor';
 import { usePlanTracking } from '../hooks/usePlanTracking';
+import { usePtStages } from '../hooks/usePtStages';
+import { useEquilibrium } from '../hooks/useEquilibrium';
+import { PtStagePath } from '../components/run/PtStagePath';
+import { runApi } from '../utils/runControlApi';
 import { comparePlan } from '../utils/planTracking';
 import { portalApi } from '../utils/portalApi';
 import { inRunWindowMs, samplesInRunWindow } from '../utils/runWindow';
 import type { LabRun } from '../types/runControl';
 import {
-  PAPER_PLAN, CAPILLARY_PLAN, totalMinutes, setpointAt, samplePlan, equilibriumCurve,
-  peqBar, equilibriumTempC, subcoolingK, trackStatus, buildTrajectoryCsv, type PlanStep, type TrackStatus,
+  PAPER_PLAN, CAPILLARY_PLAN, totalMinutes, setpointAt, samplePlan,
+  trackStatus, buildTrajectoryCsv, type PlanStep, type TrackStatus,
 } from '../utils/ptPlan';
 
 interface Props {
@@ -95,8 +99,12 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const isCsv = source.mode === 'CSV_IMPORT';
   const review = data.review;
   const isStatic = isCsv || review;
-  const eqOk = review ? data.pressureBasis === 'absolute' : (source.active?.config.equilibrium_gate.usable ?? false);   // equilibrium needs a known absolute basis
-  const eqReason = review ? `The saved run's pressure basis is ${data.pressureBasis ?? 'unknown'}; the equilibrium curve needs a known absolute pressure.` : (source.active?.config.equilibrium_gate.reason ?? '');
+  const gas = run ? run.meta?.gas ?? '' : 'CH4';                                  // with no run the page rehearses the methane plans
+  const eq = useEquilibrium(gas);
+  const stages = usePtStages(data.key);
+  const basisOk = review ? data.pressureBasis === 'absolute' : (source.active?.config.equilibrium_gate.usable ?? false);   // equilibrium needs a known absolute basis
+  const eqOk = basisOk && eq !== null;
+  const eqReason = basisOk ? `No hydrate equilibrium curve is available for this run's gas (${gas || 'not recorded'}), so none is drawn.` : review ? `The saved run's pressure basis is ${data.pressureBasis ?? 'unknown'}; the equilibrium curve needs a known absolute pressure.` : (source.active?.config.equilibrium_gate.reason ?? '');
   const latestRef = useRef(latest);
   useEffect(() => { latestRef.current = latest; });
   const windowSamples = useMemo(() => (windowed ? samplesInRunWindow(source.samples, run) : source.samples), [windowed, source.samples, run]);
@@ -176,8 +184,9 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const dT = tC !== null && spT !== null ? tC - spT : null;
   const dP = pBar !== null && spP !== null ? pBar - spP : null;
   const stT = trackStatus(dT, tolT), stP = trackStatus(dP, tolP);
-  const sub = eqOk && tC !== null && pBar !== null ? subcoolingK(tC, pBar) : null;
-  const inZone = eqOk && tC !== null && pBar !== null ? pBar > peqBar(tC) : null;
+  const teq = eqOk && pBar !== null ? eq.teq(pBar) : null;                              // null outside the curve's pressure range
+  const sub = teq !== null && tC !== null ? teq - tC : null;
+  const inZone = sub !== null ? sub > 0 : null;
   const basis: Basis = data.basis;
   // The plan the operator explicitly tracks for this run (server-stored). The rehearsal clock above is separate and local.
   const { canWrite } = useAuth();
@@ -201,7 +210,6 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   };
   const cursorLabel = cur && cur.x != null ? formatX(cur.x, basis) : null;
 
-  const curve = useMemo(() => equilibriumCurve(0, 18), []);
   const prof = useMemo(() => samplePlan(plan, 300), [plan]);
   const stepBounds = useMemo(() => {
     return plan.reduce<{ a: number; b: number }[]>((out, s) => { const a = out.length ? out[out.length - 1].b : 0; out.push({ a, b: a + s.minutes }); return out; }, []);
@@ -220,15 +228,15 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const trace = series.slice(-1500);
   const diagram: ChartSeries[] = [
     ...(eqOk ? [
-      { label: 'Hydrate-stable region', x: curve.tC, y: curve.pBar, color: '#1c7ed6', style: 'area' as const },
-      { label: 'Equilibrium (Kamath fit, indicative)', x: curve.tC, y: curve.pBar, color: '#212529' },
+      { label: 'Hydrate thermodynamically favored', x: eq.tC, y: eq.pBar, color: '#1c7ed6', style: 'area' as const },
+      { label: eq.label, x: eq.tC, y: eq.pBar, color: '#212529' },
     ] : []),
     { label: 'Planned path', x: planPath.x, y: planPath.y, color: '#1c7ed6', style: 'dashed' },
     { label: 'Measured trace', x: trace.map((r) => r.tC), y: trace.map((r) => r.pBar), color: '#e03131' },
   ];
   if (sp) diagram.push({ label: 'Setpoint now', x: [sp.tC], y: [sp.pBar], color: '#1c7ed6', style: 'points' });
   if (tC !== null && pBar !== null) diagram.push({ label: cur ? 'Measured at cursor' : 'Measured now', x: [tC], y: [pBar], color: '#e03131', style: 'points' });
-  const allT = [...(eqOk ? curve.tC : []), ...planPath.x, ...trace.map((r) => r.tC)];
+  const allT = [...(eqOk ? eq.tC : []), ...planPath.x, ...trace.map((r) => r.tC)];
   const allP = [...planPath.y, ...trace.map((r) => r.pBar)];
 
   const tSeries: ChartSeries[] = [
@@ -259,11 +267,11 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
     // A saved run exports ITS OWN plan, tolerances, source revision and pressure basis, whatever plan the page holds or source is active now.
     const csv = review && run ? buildTrajectoryCsv(series, {
       mode: 'SAVED_RUN', planName: tr ? (tr.plan_name ?? 'unnamed plan') : 'none saved with this run', plan: tr ? tr.plan.map((s) => ({ ...s, note: s.note ?? '' })) : [],
-      tolTK: tr?.tol_t ?? null, tolPBar: tr?.tol_p ?? null, speed: null, subcooling: data.pressureBasis === 'absolute',
+      tolTK: tr?.tol_t ?? null, tolPBar: tr?.tol_p ?? null, speed: null, subcooling: data.pressureBasis === 'absolute' && eq !== null, equilibrium: eq ?? undefined,
       source: { runId: run.run_id, experimentId: run.experiment_id ?? null, mode: data.sourceMode ?? run.source.mode, revision: run.source.bound_revision,
         filename: run.source.filename, pressureBasis: data.pressureBasis ?? run.source.pressure_basis },
     }) : buildTrajectoryCsv(series, {
-      mode, planName, plan, tolTK: tolT, tolPBar: tolP, speed, subcooling: eqOk,
+      mode, planName, plan, tolTK: tolT, tolPBar: tolP, speed, subcooling: eqOk, equilibrium: eq ?? undefined,
       source: { runId, experimentId: run?.experiment_id ?? null, mode: source.mode ?? 'NONE', revision: source.revision, filename: source.filename, pressureBasis: source.active?.config.pressure_basis ?? null },
     });
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
@@ -275,53 +283,16 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
   const step = sp ? plan[sp.stepIndex] : null;
   const fmtDur = (m: number) => (m >= 120 ? `${(m / 60).toFixed(1)} h` : m >= 2 ? `${m.toFixed(0)} min` : `${(m * 60).toFixed(0)} s`);
 
-  return (
-    <Stack gap="md">
-      <Group justify="space-between">
-        <Title order={2}>P-T Trajectory &amp; Setpoint Tracking</Title>
-        <Group gap="xs">
-          <Badge color={mode === 'LIVE' ? 'green' : 'orange'} variant="light">{mode}</Badge>
-          <Badge color="gray" variant="outline">monitoring &amp; planning only</Badge>
-        </Group>
-      </Group>
-      <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="This page does not control any hardware">
-        The plan is a target path. It is never sent to the TEC controller, pumps or back-pressure regulator, which run independently with their own interlocks.
-        Deviations show how far the instrument is from the plan. The equilibrium curve is an indicative fit (≈273–286 K), not the repository's validated model.
-      </Alert>
-      <MonitorBar data={data} params={params} onOnly={(v) => updateParams({ only: v })} here="/pt-trajectory" />
-      <Text size="xs" c="dimmed" data-testid="pt-data-info" data-count={series.length}
-        data-revisions={[...new Set(series.map((r) => r.rev ?? 'none'))].sort().join(',')}
-        data-first-ms={series.length ? series[0].wall : ''} data-last-ms={series.length ? series[series.length - 1].wall : ''}
-        data-first-source-ts={isCsv ? (windowSamples[0]?.source_timestamp_utc ?? '') : review && basis === 'timestamp' && series[0]?.obsMs ? new Date(series[0].obsMs).toISOString() : ''}
-        data-last-source-ts={isCsv ? (windowSamples[windowSamples.length - 1]?.source_timestamp_utc ?? '') : review && basis === 'timestamp' && series.at(-1)?.obsMs ? new Date(series.at(-1)!.obsMs!).toISOString() : ''}
-        data-review={String(review)}>
-        {review ? `Showing ${series.length} samples of the saved record${run ? ` of run ${run.run_id}` : ''}` : windowed && run?.started_utc ? `Showing ${series.length} samples of run ${run.run_id}'s window` : `Showing ${series.length} samples (all data)`}
-      </Text>
-      {run && !review && run.source.mismatch && run.status !== 'ended' && (
-        <Alert color="orange" variant="light" title="Source differs from this run's bound revision" data-testid="pt-run-mismatch">
-          Run {run.run_id} is bound to source revision {run.source.bound_revision}, but revision {run.source.active_revision ?? 'none'} is active.
-          The data below comes from the active source and is not attributed to the run.
-        </Alert>
-      )}
-      {source.status === 'no-source' && !review && (
-        <Alert color="blue" variant="light" title="No source is active" data-testid="pt-no-source">
-          Measured values come from the active configuration. <Link to="/setup">Open Instrument Setup</Link> to choose a source.
-        </Alert>
-      )}
-      {(review || source.active) && !eqOk && data.state !== 'loading' && (
-        <Alert color="yellow" variant="light" title={source.mode === 'LAB_CONTROLLER' && !review ? 'Pressure-dependent calculations unavailable' : 'Equilibrium hidden'} data-testid="pt-no-eq">
-          {eqReason}
-        </Alert>
-      )}
-
+  const rehearsal = (
+    <>
       <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }}>
         <Kpi label="T rail" value={fmt(tC)} unit="°C" sub={`setpoint ${fmt(spT)} °C`} />
         <Kpi label="ΔT vs plan" value={fmt(dT)} unit="K" badge={stT ? { text: `${stT} (±${tolT} K)`, color: STATUS_COLOR[stT] } : undefined} />
         <Kpi label="P upstream" value={fmt(pBar)} unit="bar" sub={`setpoint ${fmt(spP, 1)} bar`} />
         <Kpi label="ΔP vs plan" value={fmt(dP)} unit="bar" badge={stP ? { text: `${stP} (±${tolP} bar)`, color: STATUS_COLOR[stP] } : undefined} />
-        <Kpi label="Subcooling" value={fmt(sub)} unit="K" sub={pBar !== null ? `T_eq ${fmt(equilibriumTempC(pBar))} °C @ P` : ' '} />
-        <Kpi label="Phase region" value={inZone === null ? '—' : inZone ? 'Stable' : 'Outside'} sub={eqOk ? 'hydrate stability' : source.mode === 'LAB_CONTROLLER' && !review ? 'needs a reactor-pressure source' : 'needs absolute pressure basis'}
-          badge={inZone === null ? undefined : { text: inZone ? 'hydrate-stable' : 'no hydrate', color: inZone ? 'blue' : 'gray' }} />
+        <Kpi label="Subcooling" value={fmt(sub)} unit="K" sub={teq !== null ? `T_eq ${fmt(teq)} °C @ P (${gas})` : ' '} />
+        <Kpi label="Phase region" value={inZone === null ? '—' : inZone ? 'Inside' : 'Outside'} sub={eqOk ? (pBar !== null && teq === null ? 'pressure outside the curve\'s range' : 'model, not detection') : source.mode === 'LAB_CONTROLLER' && !review ? 'needs a reactor-pressure source' : 'needs absolute pressure basis'}
+          badge={inZone === null ? undefined : { text: inZone ? 'hydrate favored' : 'hydrate not favored', color: inZone ? 'blue' : 'gray' }} />
       </SimpleGrid>
 
       <Card withBorder p="sm" data-testid="pt-cursor-card">
@@ -352,7 +323,7 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
             <SimpleChart title="P-T phase diagram" series={diagram} xLabel="Temperature (°C)" yLabel="Pressure (bar)"
               xMin={Math.min(0, ...allT)} xMax={Math.max(18, ...allT)} yMin={0} yMax={Math.max(120, ...allP) * 1.05} height={380} />
             <Text size="xs" c="dimmed">
-              Hydrate forms where pressure is above the curve at the given temperature. Blue dashed: planned path. Red: measured trajectory. Circles: setpoint and measurement now.
+              Hydrate is thermodynamically favored where pressure is above the curve at the given temperature. Blue dashed: planned path. Red: measured trajectory. Circles: setpoint and measurement now.
             </Text>
           </Card>
         </Grid.Col>
@@ -462,6 +433,57 @@ export function PTTrajectory({ source, runId, mode, run: ctxRun = null }: Props)
           Yin 2018 preset: pressures and temperatures from the paper's Table 2 (water injection 296.2 K, 50/50/30 mL/min for 220/250/44 s); within each step the path is a straight line between the start and end values, which is a simplification of the measured curve. The capillary demo values are illustrative, not qualified operating limits.
         </Text>
       </Card>
+    </>
+  );
+  return (
+    <Stack gap="md">
+      <Group justify="space-between">
+        <Title order={2}>P-T Trajectory &amp; Setpoint Tracking</Title>
+        <Group gap="xs">
+          <Badge color={mode === 'LIVE' ? 'green' : 'orange'} variant="light">{mode}</Badge>
+          <Badge color="gray" variant="outline">monitoring &amp; planning only</Badge>
+        </Group>
+      </Group>
+      <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="This page does not control any hardware">
+        The plan is a target path. It is never sent to the TEC controller, pumps or back-pressure regulator, which run independently with their own interlocks.
+        Deviations show how far the instrument is from the plan. The equilibrium curve belongs to the run's gas and is a model: being inside it means hydrate is thermodynamically favored, not that hydrate was detected.
+      </Alert>
+      <MonitorBar data={data} params={params} onOnly={(v) => updateParams({ only: v })} here="/pt-trajectory" />
+      <Text size="xs" c="dimmed" data-testid="pt-data-info" data-count={series.length}
+        data-revisions={[...new Set(series.map((r) => r.rev ?? 'none'))].sort().join(',')}
+        data-first-ms={series.length ? series[0].wall : ''} data-last-ms={series.length ? series[series.length - 1].wall : ''}
+        data-first-source-ts={isCsv ? (windowSamples[0]?.source_timestamp_utc ?? '') : review && basis === 'timestamp' && series[0]?.obsMs ? new Date(series[0].obsMs).toISOString() : ''}
+        data-last-source-ts={isCsv ? (windowSamples[windowSamples.length - 1]?.source_timestamp_utc ?? '') : review && basis === 'timestamp' && series.at(-1)?.obsMs ? new Date(series.at(-1)!.obsMs!).toISOString() : ''}
+        data-review={String(review)}>
+        {review ? `Showing ${series.length} samples of the saved record${run ? ` of run ${run.run_id}` : ''}` : windowed && run?.started_utc ? `Showing ${series.length} samples of run ${run.run_id}'s window` : `Showing ${series.length} samples (all data)`}
+      </Text>
+      {run && !review && run.source.mismatch && run.status !== 'ended' && (
+        <Alert color="orange" variant="light" title="Source differs from this run's bound revision" data-testid="pt-run-mismatch">
+          Run {run.run_id} is bound to source revision {run.source.bound_revision}, but revision {run.source.active_revision ?? 'none'} is active.
+          The data below comes from the active source and is not attributed to the run.
+        </Alert>
+      )}
+      {source.status === 'no-source' && !review && (
+        <Alert color="blue" variant="light" title="No source is active" data-testid="pt-no-source">
+          Measured values come from the active configuration. <Link to="/setup">Open Instrument Setup</Link> to choose a source.
+        </Alert>
+      )}
+      {(review || source.active) && !eqOk && data.state !== 'loading' && (
+        <Alert color="yellow" variant="light" title={source.mode === 'LAB_CONTROLLER' && !review ? 'Pressure-dependent calculations unavailable' : 'Equilibrium hidden'} data-testid="pt-no-eq">
+          {eqReason}
+        </Alert>
+      )}
+
+      {stages.rec && (
+        <PtStagePath rec={stages.rec} evidenceHref={(e) => (e.path && data.key ? portalApi.evidenceUrl(data.key, e.path) : null)}
+          onMark={canWrite ? async (i, t) => { const r = await runApi.stageMark(stages.rec!.run_id, i, t); if (r.ok) stages.reload(); return r.ok ? null : r.error.error; } : undefined} />
+      )}
+      {stages.rec ? (
+        <Accordion variant="contained"><Accordion.Item value="rehearsal">
+          <Accordion.Control>Rehearsal plan and manual setpoint tracking (separate from this run&apos;s stages)</Accordion.Control>
+          <Accordion.Panel><Stack gap="md">{rehearsal}</Stack></Accordion.Panel>
+        </Accordion.Item></Accordion>
+      ) : rehearsal}
     </Stack>
   );
 }

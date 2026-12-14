@@ -26,6 +26,7 @@ class Scenario:
         self.rng = np.random.default_rng(seed)
         self.t_eq_c = physics.t_eq_c(p_bar) or 9.4
         v = physics.hydro_summary(100.0, 50.0, p_bar, setpoint_c, 0.0 + 1.84, q_h2o_ul_min)
+        self._path, self._followed = None, None
         self.dp_model_mbar = v["dP_total_mbar"]
         self.bubble_freq = v["bubble_freq_Hz"]
 
@@ -35,7 +36,8 @@ class Scenario:
 
     def tec_current_a(self, t):
         rail = self.rail_c(t)
-        d_rail_dt = -(rail - self.setpoint_c) / self.tau_rail_s
+        setpoint = self._followed[2] if self._followed else self.setpoint_c
+        d_rail_dt = -(rail - setpoint) / self.tau_rail_s
         return (self.tau_plant_s * d_rail_dt - (self.rail_start_c - rail)) / self.gain_k_per_a
 
     # Capillary-wall probe at the viewing spot (controller input 2): the rail plus a steady offset, plus the warming of the
@@ -48,7 +50,24 @@ class Scenario:
         bump = self.release_k * (1 - math.exp(-x / 8.0)) * math.exp(-x / 180.0) if x > 0 else 0.0
         return self.rail_c(t) + self.wall_offset_k + bump
 
+    def follow(self, path) -> None:
+        """Follow a run's planned path instead of the scenario: path() gives (rail setpoint C, pressure bar) now. None: stop."""
+        self._path, self._followed = path, None
+
+    def step(self, t) -> tuple[float, float]:
+        """(rail setpoint, pressure) at t. While following, the rail trails the moving setpoint with the same time constant."""
+        now = self._path() if self._path else None
+        if now is None:
+            self._followed = None
+            return self.setpoint_c, self.p_bar
+        target, p = now
+        last_t, rail = self._followed[:2] if self._followed else (t, target)         # a followed run begins at its warm start
+        self._followed = (t, target + (rail - target) * math.exp(-max(t - last_t, 0.0) / self.tau_rail_s), target)
+        return target, p
+
     def rail_c(self, t):
+        if self._followed:
+            return self._followed[1]
         return self.setpoint_c + (self.rail_start_c - self.setpoint_c) * math.exp(-t / self.tau_rail_s)
 
     def subcooling_k(self, t):
@@ -79,12 +98,13 @@ class SimSensors(SensorAdapter):
 
     async def read(self, t):
         s, r = self.s, self.s.rng
-        p_up = s.p_bar + r.normal(0, 0.02)
+        setpoint, p_bar = s.step(t)
+        p_up = p_bar + r.normal(0, 0.02)
         film = s.film_fraction(t)
         dp = s.dp_model_mbar * (1 + 0.5 * film + 15.0 * max(film - 0.8, 0.0) / 0.2) * (1 + 0.15 * math.sin(2 * math.pi * s.bubble_freq * t)) + r.normal(0, 0.3)
         rail = s.rail_c(t) + r.normal(0, 0.02)
         vals = {"p_up_bar": p_up, "p_down_bar": p_up - dp / 1000.0 + r.normal(0, 0.02), "dp_mbar": dp, "t_rail_c": rail,
-                "t_rail_setpoint_c": s.setpoint_c, "t_hot_c": 24.0 + 3.0 * (1 - math.exp(-t / s.tau_rail_s)) + r.normal(0, 0.05),
+                "t_rail_setpoint_c": setpoint, "t_hot_c": 24.0 + 3.0 * (1 - math.exp(-t / s.tau_rail_s)) + r.normal(0, 0.05),
                 "t_coolant_in_c": 20.0 + r.normal(0, 0.05), "tec_current_a": s.tec_current_a(t) + r.normal(0, 0.01),
                 "capillary_wall_c": s.capillary_wall_c(t) + r.normal(0, 0.004),
                 "q_ch4_sccm": s.q_ch4_sccm * (1 + r.normal(0, 0.01)), "q_h2o_ul_min": s.q_h2o_ul_min * (1 + 0.02 * math.sin(2 * math.pi * t / 7.0)),

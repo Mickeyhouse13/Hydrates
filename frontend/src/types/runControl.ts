@@ -2,6 +2,7 @@
 import type { StepRecordDTO } from './index';
 import type { SourceMode } from './setup';
 import type { RunStudy } from './study';
+import type { StageCheck } from './ptStages';
 
 export type LabRunStatus = 'not_started' | 'running' | 'paused' | 'ended' | 'interrupted';
 
@@ -50,7 +51,7 @@ export interface LabRun {
   ended_utc: string | null;
   elapsed_s: number | null;
   template: { id: string; name: string; version: string; summary: string; safety_note: string; historical_reference: boolean };
-  template_params: Record<string, number>;
+  template_params: Record<string, number | boolean>;
   protocol: { current_index: number; steps: StepRecordDTO[]; progress: { completed: number; total: number } } | null;
   current_index: number | null;
   source: RunSource;
@@ -62,6 +63,8 @@ export interface LabRun {
   recording: { active: boolean; fault: string | null; foreign_samples_skipped: number };
   app_mode: string;
   scope: { allowed_modes: string[]; hardware_commands: boolean; note: string };
+  /** protocol E while it records: the measured check of the stage in progress */
+  stage_check?: StageCheck | null;
   events: RunEvent[];
   read_only: boolean;
   /** Imported-data review sessions only: what the reviewed saved revision contains (no new samples are recorded). */

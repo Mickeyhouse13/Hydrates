@@ -3,7 +3,7 @@ import type { GasInfo } from '../types';
 
 const BASE = import.meta.env.VITE_API_URL || '';
 
-export async function get<T>(path: string, params?: Record<string, string | number>): Promise<T> {
+export async function get<T>(path: string, params?: Record<string, string | number | boolean>): Promise<T> {
   const url = new URL(`${BASE}${path}`, window.location.origin);
   if (params) Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, String(v)));
   const r = await fetch(url.toString());
@@ -59,7 +59,7 @@ export function csvExportUrl(eid: string): string {
 export const protocolApi = {
   listTemplates: (gas?: string) => get<{ templates: unknown[] }>('/api/protocols/templates', gas ? { gas } : undefined),
   gases: () => get<{ gases: GasInfo[] }>('/api/protocols/gases'),
-  previewTemplate: (id: string, params: Record<string, string | number>) =>
+  previewTemplate: (id: string, params: Record<string, string | number | boolean>) =>
     get<unknown>(`/api/protocols/templates/${id}`, params),
   chenPressures: () => get<{ pressures_bar: number[] }>('/api/protocols/pressures/chen2017'),
   comparison: (params: Record<string, string | number>) =>

@@ -221,7 +221,7 @@ export const hms = (s: number | null | undefined) => {
 const KIND_TEXT: Record<string, string> = {
   created: 'Run created', checklist: 'Checklist confirmed', started: 'Recording started', paused: 'Run paused', resumed: 'Run resumed',
   finished: 'Run finished', interrupted: 'Run interrupted', step_confirmed: 'Protocol step confirmed', step_skipped: 'Protocol step skipped',
-  step_changed: 'Protocol step changed', note: 'Note', alarm: 'TE alarm reported', alarm_cleared: 'TE alarm cleared',
+  step_changed: 'Protocol step changed', stage_criteria_met: 'Stage criteria met', stage_criteria_lost: 'Stage criteria lost', stage_mark: 'Stage start marked', note: 'Note', alarm: 'TE alarm reported', alarm_cleared: 'TE alarm cleared',
   purge_command: 'Purge command sent', purge_command_applied: 'Purge controller applied command', purge_first_airflow: 'Purge airflow confirmed',
   purge_fault: 'Purge fault', purge_fault_cleared: 'Purge fault cleared', purge_ready_to_cool: 'Stage ready to cool',
   purge_complete: 'Warm-up purge complete', data_gap: 'Data gap', data_resumed: 'Data resumed',

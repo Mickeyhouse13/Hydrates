@@ -9,6 +9,7 @@ import { packagesApi } from '../utils/packagesApi';
 import type { PackageFigure, ReopenedPackage, ReopenedSummary } from '../types/packages';
 import { EligibilityTable } from '../components/portal/EligibilityCard';
 import { fmtTs } from '../components/portal/format';
+import { PtStagePath } from '../components/run/PtStagePath';
 
 const SERIES_COLORS = ['#2563eb', '#ea580c', '#0d9488', '#9333ea'];        // validated categorical order (light surface)
 const VERDICT_COLOR: Record<string, string> = { onset_confirmed: 'green', no_onset: 'blue', inconclusive: 'yellow', invalid: 'red' };
@@ -123,6 +124,9 @@ function PackageView({ p }: { p: ReopenedPackage }) {
           </Card>
         </Grid.Col>
       </Grid>
+      {p.pt_stages?.available && (
+        <PtStagePath rec={p.pt_stages} evidenceHref={(e) => { const hit = p.evidence.find((x) => x.evidence_id === e.id); return hit ? packagesApi.fileUrl(p.id, hit.path) : null; }} />
+      )}
       {p.figures.map((f) => <FigureCard key={f.id} f={f} pid={p.id} />)}
       <Card withBorder p="sm" data-testid="reopen-evidence">
         <Title order={6} mb={4}>Evidence ({p.evidence.length})</Title>

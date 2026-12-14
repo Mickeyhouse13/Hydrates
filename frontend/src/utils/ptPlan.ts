@@ -145,6 +145,8 @@ export interface CsvMeta {
   speed: number | null;
   /** false: subcooling is left blank (the pressure basis is not a known absolute one) */
   subcooling?: boolean;
+  /** the run gas's curve; the methane fit when absent */
+  equilibrium?: { source: string; teq: (pBar: number) => number | null };
   source?: { runId?: string | null; experimentId?: string | null; mode: string; revision: number | null; filename: string | null; pressureBasis: string | null };
 }
 
@@ -169,15 +171,15 @@ export function buildTrajectoryCsv(rows: CsvRow[], meta: CsvMeta): string {
     `# tolerance_T_K: ${meta.tolTK ?? 'n/a'}`,
     `# tolerance_P_bar: ${meta.tolPBar ?? 'n/a'}`,
     `# clock_speed_x: ${meta.speed ?? 'n/a (saved run)'}`,
-    `# subcooling: ${meta.subcooling === false ? 'blank (pressure basis is not a known absolute basis)' : 'computed from the indicative equilibrium fit'}`,
-    `# equilibrium_source: ${EQUILIBRIUM_SOURCE.replace(/,/g, ' ')}`,
+    `# subcooling: ${meta.subcooling === false ? 'blank (pressure basis is not a known absolute basis)' : 'computed from the equilibrium source below'}`,
+    `# equilibrium_source: ${(meta.equilibrium?.source ?? EQUILIBRIUM_SOURCE).replace(/,/g, ' ')}`,
     `wall_unix_ms,run_id,plan_elapsed_min,running,step,t_measured_c,p_measured_bar,t_setpoint_c,p_setpoint_bar,dT_k,dP_bar,subcooling_k`,
   ];
   const body = rows.map((r) => [
     r.wall, r.runId ?? '', r.elapsedMin.toFixed(4), r.running, r.stepName.replace(/,/g, ' '), r.tC, r.pBar,
     r.spT ?? '', r.spP ?? '',
     r.spT === null ? '' : (r.tC - r.spT).toFixed(3), r.spP === null ? '' : (r.pBar - r.spP).toFixed(3),
-    meta.subcooling === false ? '' : subcoolingK(r.tC, r.pBar).toFixed(3),
+    meta.subcooling === false ? '' : (() => { const teq = (meta.equilibrium?.teq ?? equilibriumTempC)(r.pBar); return teq === null ? '' : (teq - r.tC).toFixed(3); })(),
   ].join(','));
   return [...head, ...body].join('\n') + '\n';
 }

@@ -295,7 +295,7 @@ def test_d_imported_run_reopened_from_the_portal_after_the_source_changed(page, 
     assert "unknown" in page.get_by_test_id("pt-no-eq").inner_text().lower()
     pt = attrs(page, "pt-data-info", "count", "revisions", "first-source-ts", "review")
     assert pt["review"] == "true" and pt["revisions"] == str(rev1) and pt["count"] == "14" and pt["first-source-ts"].startswith("2026-03-02T10:00:00")
-    assert page.get_by_text("Hydrate-stable region").count() == 0 and page.get_by_text("Equilibrium (Kamath fit").count() == 0
+    assert page.get_by_text("Hydrate thermodynamically favored").count() == 0 and page.get_by_text("equilibrium (").count() == 0
     assert page.get_by_test_id("kpi-subcooling").inner_text().startswith("SUBCOOLING\n—") or "—" in page.get_by_test_id("kpi-subcooling").inner_text()
     assert "needs absolute pressure basis" in page.get_by_test_id("kpi-phase-region").inner_text().lower()
 

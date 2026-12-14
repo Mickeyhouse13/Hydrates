@@ -6,6 +6,7 @@ import { ReopenPackage } from '../pages/ReopenPackage';
 import { packagesApi } from '../utils/packagesApi';
 import type { ReopenedPackage } from '../types/packages';
 import { eligibilityFixture } from './eligibilityFixture';
+import { ptRecord } from './ptStagesFixture';
 
 vi.mock('../utils/packagesApi', () => ({ packagesApi: { list: vi.fn(), get: vi.fn(), reopen: vi.fn(), fileUrl: (id: string, p: string) => `/api/packages/${id}/file?path=${p}` } }));
 
@@ -16,7 +17,7 @@ const P: ReopenedPackage = {
   integrity: { status: 'verified', evidence_files_checked: 9, run_files: 12 }, run,
   review: { verdicts: [{ outcome: 'hydrate onset', verdict: 'no_onset', reason: 'frost obscured the view after 10:20', actor: 'erfan', utc: '2026-12-11T17:00:00Z' }], onset_reviews: [] },
   onset: { final: { outcome: 'censored', found: false, censored_at_utc: '2026-12-11T10:20:00Z' } },
-  eligibility: eligibilityFixture(),
+  eligibility: eligibilityFixture(), pt_stages: ptRecord(),
   evidence: [{ path: 'evidence/raman/s1.csv', kind: 'raman', evidence_id: 'raman/s1.csv', acquired_utc: '2026-12-11T10:00:00Z', sha256: 'a'.repeat(64), observations: [] }],
   figures: [{ id: 3, title: 'Baseline temperature', created_utc: null, actor: null, data_file: 'run/figures/figure_3_data.csv', data_sha256: 'b'.repeat(64),
     series: [{ label: 'rail', run_id: 'r1', unit: '°C', t_aligned_s: [0, 10, 20], values: [5, 4, 3] }] }],
@@ -37,6 +38,8 @@ describe('Reopen Run Package', () => {
     expect(screen.getAllByTestId('reopen-evidence-row')).toHaveLength(1);
     expect(screen.getAllByTestId('reopen-figure-series')).toHaveLength(1);
     expect(screen.getByTestId('reopen-figure-data')).toHaveAttribute('href', '/api/packages/abc123/file?path=run/figures/figure_3_data.csv');
+    expect(screen.getByTestId('pt-stage-table')).toHaveTextContent('Hold and observe');
+    expect(screen.getByText('spectrum at -4.7 min')).toHaveAttribute('href', '/api/packages/abc123/file?path=evidence/raman/s1.csv');
     expect(screen.queryByRole('button', { name: /review|confirm|save/i })).toBeNull();          // nothing to change here
   });
 

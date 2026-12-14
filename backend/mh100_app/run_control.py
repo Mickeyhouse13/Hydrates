@@ -32,6 +32,7 @@ from mh100.protocols import runner as rn
 from .run_names import serial_of
 from . import protocol_api
 from . import source_config as sc
+from . import pt_stages
 from . import run_timing
 from .lab_bridge import bridge_folder, instrument_descriptions
 from .models import ExperimentCreate, Mode
@@ -93,6 +94,7 @@ def on_frame(eid: str, frame: dict) -> None:
     ctx = next((c for c in _st().list_run_contexts() if c.get("experiment_id") == eid and c["status"] in LIVE_STATES), None)
     if ctx is not None:
         run_timing.on_frame(eid, frame, ctx["run_id"], _st().add_run_event)
+        pt_stages.on_frame(ctx["run_id"], frame, _st().add_run_event)
 
 
 def watch_alarms(eid: str, frame: dict) -> None:
@@ -251,6 +253,8 @@ def build_state(ctx: dict) -> dict:
         "scope": {"allowed_modes": [m.value for m in ALLOWED_MODES], "hardware_commands": False,
                   "note": "Records and reviews data; sends no instrument commands. Pause pauses the run workflow; "
                           "connection and sample availability are separate."},
+        # protocol E only: the measured check of the current stage, while the run records
+        "stage_check": pt_stages.live_check(ctx["run_id"]) if ctx["status"] in LIVE_STATES else None,
         "events": _st().list_run_events(ctx["run_id"]),
         "read_only": ctx["status"] in (ENDED, INTERRUPTED),
         "review_summary": _review_summary(ctx["source_revision"]) if ctx["source_mode"] == "CSV_IMPORT" and ctx.get("started_utc") else None,
@@ -540,7 +544,18 @@ async def start_lab_run(run_id: str):
             b.foreign_samples_skipped = 0
             b.recording_fault = None
             b.recording = True
+            pt_stages.begin(ctx)
+            if ctx["source_mode"] == "SIMULATION" and pt_stages.settings_of(ctx):
+                _simulate(lambda: pt_stages.plan_at(run_id, time.time()))
         return _ok(run_id)
+
+
+def _simulate(path) -> None:
+    """Let the SIMULATED stage follow a planned path (None: its own scenario again). Real adapters have no such hook."""
+    b = _b()
+    scenario = getattr(b.sensors, "s", None)
+    if b.mode == Mode.SIMULATION and hasattr(scenario, "follow"):
+        scenario.follow(path)
 
 
 def _transition(run_id: str, *, expect: tuple[str, ...], to: str, kind: str, fn, extra=None):
@@ -626,6 +641,9 @@ async def finish_lab_run(run_id: str, body: dict = Body(default={})):
             b.recording = False
             b.experiment_id = None
         run_timing.end(eid)
+        if pt_stages.settings_of(ctx):
+            pt_stages.end(run_id)
+            _simulate(None)
         if b.recording_revision is not None and not b.recording:
             b.recording_revision = None
         _st().update_experiment(eid, status="stopped", stopped_t_s=t)
@@ -671,8 +689,26 @@ async def confirm_step(run_id: str, body: dict = Body(default={})):
         rec = run.records[idx]
         if rec.status == rn.StepStatus.COMPLETED:
             return _ok(run_id, duplicate=True)                # retried confirmation
+        evidence, check = dict(body.get("evidence") or {}), None
+        if pt_stages.settings_of(ctx):                        # protocol E: the readings decide, not a ticked box
+            if idx != run.current_index or rec.status == rn.StepStatus.PENDING:
+                return _err("stage_not_current", "Only the stage in progress can be confirmed.", 422)
+            check = pt_stages.live_check(run_id)
+            evidence = {k: v for k, v in evidence.items() if k not in ("temperature_stable", "pressure_stable")}
+            if check is None and ctx["source_mode"] != "CSV_IMPORT":
+                return _err("no_live_check", "This run's readings are not being checked, so the stage cannot be confirmed.", 409)
+            if check is None:                                 # imported data: its stages are marked on the record instead
+                evidence.update({k: "judged from the imported record" for k in rec.missing_evidence() if k != "operator_confirmation"})
+            else:
+                ended_early = check["early_end_allowed"] and str(body.get("deviations") or "").strip()
+                if not check["met"] and not ended_early:
+                    return _err("criteria_not_met", " ".join(check["reasons"])
+                                + (" To end the hold early, give the reason." if check["early_end_allowed"] else ""), 422)
+                for name in ("temperature", "pressure"):
+                    if check[name]:
+                        evidence[f"{name}_stable"] = {k: check[name][k] for k in ("value", "target", "tolerance", "age_s")}
         try:
-            for k, payload in (body.get("evidence") or {}).items():
+            for k, payload in evidence.items():
                 run.attach_evidence(k, payload, step_index=idx)
             run.confirm_step(operator_confirmed=True, notes=str(body.get("notes") or ""),
                              deviations=str(body.get("deviations") or ""), step_index=idx)
@@ -681,7 +717,8 @@ async def confirm_step(run_id: str, body: dict = Body(default={})):
         _persist_protocol(run, ctx)
         _st().add_run_event(_event(run_id, "step_confirmed", {
             "step_id": rec.step.id, "title": rec.step.title, "evidence": sorted(rec.evidence),
-            "notes": str(body.get("notes") or ""), "deviations": str(body.get("deviations") or "")},
+            "notes": str(body.get("notes") or ""), "deviations": str(body.get("deviations") or ""),
+            **({"check": check} if check else {})},
             step_index=idx, dedupe_key=f"step_confirmed:{idx}"))
         return _ok(run_id)
 
@@ -695,6 +732,14 @@ async def step_nav(run_id: str, action: str, body: dict = Body(default={})):
         if err:
             return err
         before = run.current_index
+        staged = pt_stages.settings_of(ctx) is not None
+        entering = action == "next" and before + 1 < len(run.records) and run.records[before + 1].status == rn.StepStatus.PENDING
+        if staged and entering and run.current.status in (rn.StepStatus.COMPLETED, rn.StepStatus.SKIPPED):
+            why = pt_stages.entry_refusal(run_id, before + 1)
+            if why:
+                return _err("pressure_unavailable", why, 422)
+        if staged and action == "skip" and run.current.status != rn.StepStatus.ACTIVE:
+            return _err("stage_not_current", "Only the stage in progress can be skipped.", 422)
         try:
             if action == "next":
                 run.next()
@@ -717,6 +762,28 @@ async def step_nav(run_id: str, action: str, body: dict = Body(default={})):
         else:
             _st().add_run_event(_event(run_id, "step_changed", {"from": before, "to": run.current_index, "action": action},
                                        step_index=run.current_index))
+            if entering:
+                pt_stages.stage_started(run_id, run.current_index)
+        return _ok(run_id)
+
+
+@router.post("/{run_id}/stage-marks")
+async def mark_stage(run_id: str, body: dict = Body(...)):
+    """Imported data only: the operator marks where a stage starts on the record. The latest mark of a stage counts."""
+    with _lock:
+        ctx, _run, err = _step_guard(run_id)
+        if err:
+            return err
+        try:
+            idx, t = int(body.get("step_index")), float(body.get("t_s"))
+        except (TypeError, ValueError):
+            return _err("invalid_mark", "A stage mark needs a stage and a time.", 422)
+        rec = pt_stages.record(run_id) or {}
+        why = pt_stages.mark_refusal(rec, idx, t)
+        if why:
+            return _err("mark_refused", why, 422)
+        _st().add_run_event(_event(run_id, "stage_mark", {"t_s": t, "title": rec["stages"][idx]["title"], "time_basis": rec["time_basis"]},
+                                   step_index=idx))
         return _ok(run_id)
 
 
