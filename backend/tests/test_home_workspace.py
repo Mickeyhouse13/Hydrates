@@ -122,7 +122,7 @@ async def test_lab_run_joins_the_home_workspace_unchanged_and_work_is_saved_besi
     assert check["originals"] > 0 and not check["changed"] and not check["eligibility_differs"]
     # a review made at home extends the history; it does not count as a changed original
     sp = (await client.get(f"/api/run-review/runs/{rid}")).json()["spectra"]
-    r = await client.post(f"/api/run-review/runs/{rid}/outcomes", json={"outcome": "hydrate onset", "verdict": "inconclusive", "reason": "second look at home",
+    r = await client.post(f"/api/run-review/runs/{rid}/outcomes", json={"outcome": "hydrate onset", "verdict": "inconclusive", "category": "ambiguous_spectra", "reason": "second look at home",
                                                                         "links": [{"kind": "spectrum", "id": sp[2]["id"]}]})
     assert r.status_code == 200, r.text
     check = (await client.get(f"/api/packages/{pid}/check")).json()
