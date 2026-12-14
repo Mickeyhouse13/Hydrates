@@ -7,21 +7,29 @@ import { Alert, Anchor, Badge, Button, Card, Checkbox, Grid, Group, NativeSelect
 import { useAuth } from '../../hooks/auth';
 import { useRunEvidence, useEvidenceRunChoice } from '../../hooks/useRunEvidence';
 import { portalApi } from '../../utils/portalApi';
-import { buildInputs, describeRate } from '../../utils/frontAnalysis';
+import { buildInputs, describeRate, sameInputs } from '../../utils/frontAnalysis';
 import { newRequestId } from '../../utils/evidenceMarks';
-import type { FrontResult, PortalEvidence, SavedFrontAnalysis } from '../../types/portal';
+import type { FrontResult, PortalEvidence, PortalRow, SavedFrontAnalysis } from '../../types/portal';
 import { fmtTs } from '../portal/format';
 import { FrameViewer, type PendingMark } from '../evidence/FrameViewer';
 import { RunPicker } from '../evidence/RunPicker';
 import { FrontChart } from './FrontChart';
+import { AnnotatedFrames } from './AnnotatedFrames';
 import { ConditionsCard } from './ConditionsCard';
+import { FrontEligibility } from './FrontEligibility';
 
 type Axis = { origin: { x_px: number; y_px: number }; through: { x_px: number; y_px: number } } | null;
 type Computed = { sig: string; result: FrontResult | null; error: string | null };
 
-export function RunAnalysis() {
+/** The run named in the address, else the run in focus. Each run gets its own state, so no choice carries over to another run. */
+export function RunAnalysis({ defaultRun = null }: { defaultRun?: string | null }) {
+  const { runKey: named, rows, setRun } = useEvidenceRunChoice();
+  const runKey = named ?? defaultRun;
+  return <RunAnalysisOf key={runKey ?? ''} runKey={runKey} rows={rows} setRun={setRun} />;
+}
+
+function RunAnalysisOf({ runKey, rows, setRun }: { runKey: string | null; rows: PortalRow[] | null; setRun: (key: string | null) => void }) {
   const { canWrite, readOnlyHint } = useAuth();
-  const { runKey, rows, setRun } = useEvidenceRunChoice();
   const [sp, setSp] = useSearchParams();
   const { items, error } = useRunEvidence(runKey);
   const [included, setIncluded] = useState<ReadonlySet<number> | null>(null);       // null = every front mark
@@ -40,6 +48,8 @@ export function RunAnalysis() {
   const reqId = useRef(newRequestId());
   const wantAnalysis = sp.get('analysis');
   const appliedFor = useRef<string | null>(null);
+  const [openId, setOpenId] = useState<number | null>(null);                          // the saved analysis the inputs came from
+  const [frameId, setFrameId] = useState<string | null>(null);
 
   const frames = useMemo(() => (items ?? []).filter((e) => e.kind === 'image' && e.dimensions), [items]);
   const byId = useMemo(() => new Map(frames.map((f) => [f.id, f])), [frames]);
@@ -66,7 +76,9 @@ export function RunAnalysis() {
     void portalApi.frontAnalyses(runKey).then((r) => {
       if (!alive || !r.ok) return;
       setSaved({ key: runKey, list: r.data.analyses });
-      const want = wantAnalysis ? r.data.analyses.find((a) => String(a.id) === wantAnalysis) : null;
+      // the analysis the address names, else (on opening the run) its newest saved one
+      const named = wantAnalysis ? r.data.analyses.find((a) => String(a.id) === wantAnalysis) : undefined;
+      const want = named ?? (appliedFor.current === null ? r.data.analyses.at(-1) : undefined);
       if (want && appliedFor.current !== `${runKey}|${want.id}`) { appliedFor.current = `${runKey}|${want.id}`; apply(want); }
     });
     return () => { alive = false; };
@@ -74,6 +86,7 @@ export function RunAnalysis() {
   }, [runKey, savedTick, wantAnalysis]);
 
   const apply = (a: SavedFrontAnalysis) => {
+    setOpenId(a.id);
     setIncluded(new Set(a.inputs.mark_ids));
     setOnsetId(a.inputs.onset_mark_id); setAxis(a.inputs.axis); setAxisMode(a.inputs.axis ? 'define' : 'default'); setShared(a.inputs.shared_reference);
     setFrom(a.inputs.interval?.t_from_s !== undefined ? String(a.inputs.interval.t_from_s) : ''); setTo(a.inputs.interval?.t_to_s !== undefined ? String(a.inputs.interval.t_to_s) : '');
@@ -86,13 +99,16 @@ export function RunAnalysis() {
   const physical = !!result?.physical?.available;
   const scaleUm = physical ? (result?.physical?.um_per_px ?? null) : null;
   const savedList = saved && saved.key === runKey ? saved.list : [];
+  const opened = savedList.find((a) => a.id === openId) ?? null;
+  const unchanged = !!opened && sameInputs(inputs, opened.inputs);
+  const markedFrames = useMemo(() => [...new Map(fronts.map((x) => [x.f.id, x.f])).values()], [fronts]);
 
   const toggle = (id: number) => setIncluded((cur) => { const n = new Set(cur ?? markIds); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const save = async () => {
     if (!runKey) return;
     const r = await portalApi.saveFront(runKey, { ...inputs, request_id: reqId.current });
     if (!r.ok) { setMsg({ ok: false, text: r.error.error }); return; }
-    reqId.current = newRequestId();
+    reqId.current = newRequestId(); setOpenId(r.data.analysis.id);
     const p = new URLSearchParams(sp); p.set('analysis', String(r.data.analysis.id)); appliedFor.current = `${runKey}|${r.data.analysis.id}`; setSp(p, { replace: true });
     setSavedTick((t) => t + 1); setMsg({ ok: true, text: `Analysis ${r.data.analysis.id} saved with this run and included in its package.` });
   };
@@ -115,10 +131,11 @@ export function RunAnalysis() {
       {runKey && fronts.length > 0 && (
         <Grid>
           <Grid.Col span={{ base: 12, md: 7 }}>
+            {opened && <Text size="xs" mb={4} c={unchanged ? 'dimmed' : 'orange.8'} data-testid="ra-showing">{unchanged ? `Showing saved analysis #${opened.id} (${fmtTs(opened.created_utc)}).` : `Changed since saved analysis #${opened.id}; these changes are not saved.`}</Text>}
             <Card withBorder p="sm" data-testid="ra-chart-card">
               {!result ? <Text size="sm" c="dimmed" data-testid="ra-no-result">{inputs.mark_ids.length < 2 ? 'Include at least two front marks.' : current?.error ?? 'Computing…'}</Text> : (
                 <FrontChart points={result.points} physical={physical} slopePxS={result.fit?.available ? (result.fit.v_px_s ?? null) : null} interceptPx={result.fit?.available ? (result.fit.intercept_px ?? null) : null}
-                  scaleUm={scaleUm} interval={{ from: result.interval.t_from_s, to: result.interval.t_to_s }} />
+                  scaleUm={scaleUm} interval={{ from: result.interval.t_from_s, to: result.interval.t_to_s }} picked={frameId} onPick={setFrameId} />
               )}
               {current?.error && <Alert color="orange" variant="light" mt="xs" data-testid="ra-error">{current.error}</Alert>}
             </Card>
@@ -131,7 +148,9 @@ export function RunAnalysis() {
                 <Text size="xs" c="dimmed">Optical front position is not a chemical identification; confirm hydrate by Raman.</Text>
               </Card>
             )}
-            {(() => { const open = savedList.find((a) => String(a.id) === sp.get('analysis')); return open ? <ConditionsCard c={open.conditions} /> : null; })()}
+            <FrontEligibility runKey={runKey} refresh={savedTick} shownId={unchanged ? opened.id : null} />
+            <AnnotatedFrames runKey={runKey} frames={markedFrames} result={result} picked={frameId} onPick={setFrameId} />
+            {opened && unchanged && <ConditionsCard c={opened.conditions} />}
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 5 }}>
             <Card withBorder p="sm" data-testid="ra-sequence">

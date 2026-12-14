@@ -76,4 +76,33 @@ describe('RunStageMap on the run’s measured stage revision', () => {
     expect(screen.queryByTestId('run-map-svg')).toBeNull();
     expect(screen.getByTestId('run-map-location')).toBeTruthy();
   });
+
+  it('draws marks at their known position, lists the rest as unknown, and zooms to the field of view', async () => {
+    const obs = (id: string, kind: string, x: number | null, reason: string | null = null) => ({ id, kind, label: kind === 'spectrum' ? 'Raman spectrum' : 'Hydrate front mark', evidence_id: id, open_link: `/experiments/R?item=${id}`, acquired_utc: null, x_mm: x, uncertainty_mm: null, basis: 'field of view “10x”', reason });
+    vi.mocked(portalApi.reactorMap).mockResolvedValue({ ok: true, data: { run_id: 'R', coordinates: 'c', stage_revision: { id: 'r', label: 'B', status: 's', n_files: 1 }, geometry: GEO,
+      locations: [at(1, 'viewing_window', 18, true)], observations: [obs('a', 'front_position', 17.8), obs('b', 'spectrum', null, 'no Raman spot entry names this spectrum'), obs('c', 'spectrum', null, 'no Raman spot entry names this spectrum')],
+      unknown: [{ what: 'Raman acquisition spot', reason: 'not entered for this run' }] } } as never);
+    wrap(<RunStageMap runKey="R" />);
+    await waitFor(() => screen.getByTestId('run-map-obs-front_position'));
+    expect(screen.queryByTestId('run-map-obs-spectrum')).toBeNull();
+    expect(screen.getByTestId('run-map-observations')).toHaveTextContent('17.8 mm (uncertainty not stated)');
+    const unknown = screen.getByTestId('run-map-unknown');
+    expect(unknown).toHaveTextContent('Raman acquisition spot: unknown, not entered for this run');
+    expect(unknown).toHaveTextContent('Raman spectrum (2): unknown, no Raman spot entry names this spectrum');
+    const x = () => screen.getByTestId('run-map-obs-front_position').getAttribute('d');
+    const before = x();
+    fireEvent.click(screen.getByText('Field of view'));
+    expect(x()).not.toBe(before);
+  });
+
+  it('corrects an entry by superseding it, with the image direction', async () => {
+    mapWith(GEO, [at(7, 'viewing_window', 18, true)]);
+    vi.mocked(portalApi.addLocation).mockResolvedValue({ ok: true, data: {} } as never);
+    wrap(<RunStageMap runKey="R" />);
+    fireEvent.click(await waitFor(() => screen.getByTestId('loc-correct')));
+    fireEvent.change(screen.getByTestId('loc-direction'), { target: { value: 'with_flow' } });
+    fireEvent.click(screen.getByTestId('loc-save'));
+    await waitFor(() => expect(portalApi.addLocation).toHaveBeenCalled());
+    expect(vi.mocked(portalApi.addLocation).mock.calls[0][1]).toMatchObject({ supersedes: 7, kind: 'viewing_window', x_mm: 18, image_direction: 'with_flow', on_stage_axis: true });
+  });
 });

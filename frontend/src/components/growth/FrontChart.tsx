@@ -2,11 +2,13 @@
  *  Physical units (µm) only when every plotted point has them; otherwise pixels. */
 import type { FrontPoint } from '../../types/portal';
 
-interface Props { points: FrontPoint[]; physical: boolean; slopePxS: number | null; interceptPx: number | null; scaleUm: number | null; interval: { from: number | null; to: number | null } }
+interface Props { points: FrontPoint[]; physical: boolean; slopePxS: number | null; interceptPx: number | null; scaleUm: number | null; interval: { from: number | null; to: number | null };
+  /** the frame shown beside the chart, and what a click on a point selects */
+  picked?: string | null; onPick?: (evidenceId: string) => void }
 
 const W = 620, H1 = 240, H2 = 90, PL = 60, PR = 14, PT = 12, PB = 30;
 
-export function FrontChart({ points, physical, slopePxS, interceptPx, scaleUm, interval }: Props) {
+export function FrontChart({ points, physical, slopePxS, interceptPx, scaleUm, interval, picked = null, onPick }: Props) {
   const timed = points.filter((p) => p.t_s !== null);
   const unit = physical ? 'µm' : 'px';
   const pos = (p: FrontPoint) => (physical ? (p.position_um ?? p.position_px) : p.position_px);
@@ -41,7 +43,8 @@ export function FrontChart({ points, physical, slopePxS, interceptPx, scaleUm, i
           <g key={i}><text x={sx(t)} y={H1 - PB + 14} fontSize="10" textAnchor="middle" fill="#666">{t.toFixed(1)}</text><text x={PL - 6} y={sy(y) + 3} fontSize="10" textAnchor="end" fill="#666">{y.toFixed(physical ? 0 : 1)}</text></g>); })}
         {line && <line data-testid="front-fit-line" x1={sx(line[0].t)} y1={sy(line[0].y)} x2={sx(line[1].t)} y2={sy(line[1].y)} stroke="#e8590c" strokeWidth="1.6" />}
         {timed.map((p) => (
-          <circle key={p.observation_id} data-testid="front-point" data-in-fit={p.in_fit ? 'yes' : 'no'} data-t={p.t_s} data-pos={pos(p)} cx={sx(p.t_s as number)} cy={sy(pos(p))} r={4}
+          <circle key={p.observation_id} data-testid="front-point" data-in-fit={p.in_fit ? 'yes' : 'no'} data-t={p.t_s} data-pos={pos(p)} cx={sx(p.t_s as number)} cy={sy(pos(p))} r={p.evidence_id === picked ? 7 : 4}
+            onClick={onPick ? () => onPick(p.evidence_id) : undefined} style={onPick ? { cursor: 'pointer' } : undefined}
             fill={p.in_fit ? '#228be6' : 'white'} stroke={p.in_fit ? '#1864ab' : '#868e96'} strokeWidth="1.5"><title>{p.frame_file}{p.exclusion_reason ? ` — ${p.exclusion_reason}` : ''}</title></circle>
         ))}
         <text x={(PL + W) / 2} y={H1 - 4} fontSize="11" textAnchor="middle" fill="#666">Elapsed time (s)</text>

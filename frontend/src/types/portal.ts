@@ -136,14 +136,20 @@ export interface ReactorLocation { id: number; supersedes: number | null; supers
   reference: string; x_mm: number; y_mm: number | null; uncertainty_mm: number | null; origin: string; width_mm?: number | null; height_mm?: number | null;
   spot_um?: number | null; channel?: string; evidence_id: string | null; open_link: string | null; note: string | null; stage_revision: string | null;
   /** measured from the stage axis datum, so it is drawn on the map's one axis */
-  on_axis?: boolean }
+  on_axis?: boolean;
+  /** field of view only: how its size is known, and which way the image's x axis runs along the capillary (null = not stated) */
+  size_basis?: string | null; image_direction?: 'with_flow' | 'against_flow' | null }
+/** A front or onset mark, or a spectrum, of the run. x_mm is null when the record does not establish it; `reason` says why. */
+export interface MappedObservation { id: string; kind: 'front_position' | 'candidate_onset' | 'spectrum'; label: string; evidence_id: string; open_link: string;
+  acquired_utc: string | null; x_mm: number | null; uncertainty_mm: number | null; basis: string | null; reason: string | null }
+export interface UnknownPlace { what: string; channel?: string; reason: string }
 /** A stage part measured from the revision's CAD file: a span along the capillary, or a point (a probe lying across it). */
 export interface StageFeature { id: string; label: string; kind: 'cooled_length' | 'capillary' | 'fitting' | 'temperature_probe' | string; file: string;
   file_sha256: string | null; origin: string; from_mm?: number; to_mm?: number; length_mm?: number; at_mm?: number; extent_mm?: number }
 export interface StageGeometry { available: boolean; reason?: string; source?: string; axis?: string; axis_reference?: string; features: StageFeature[];
   note?: string; current_revision?: string }
 export interface ReactorMapRecord { run_id: string | null; run_serial?: string | null; stage_revision: StageRevisionRef | null; geometry?: StageGeometry;
-  axis_reference?: string; coordinates: string; locations: ReactorLocation[] }
+  axis_reference?: string; coordinates: string; locations: ReactorLocation[]; observations?: MappedObservation[]; unknown?: UnknownPlace[] }
 
 export interface KineticsFitInput { analysis_id: number; run_id: string | null; interval: { t_from_s: number | null; t_to_s: number | null }; time_origin: unknown;
   source_mode: string | null; pressure_mean_bar: number; subcooling_k: number; subcooling_basis: string; rate_um_s: number; rate_sigma_total_um_s: number | null;
@@ -151,16 +157,25 @@ export interface KineticsFitInput { analysis_id: number; run_id: string | null; 
 export interface KineticsFit { id?: number; created_utc?: string; actor?: string | null; model: string; response: string; x: string; label: string; pressure_range_bar: [number, number];
   inputs: KineticsFitInput[]; result: { K: number; n: number; sigma_K: number; sigma_n: number; r_squared: number; n_points: number; used_measurement_uncertainty: boolean; source: string } }
 
-export interface FigureSeriesSpec { run: string; field: string; label?: string; offset_s: number; t_from_s?: number | null; t_to_s?: number | null }
+export interface FigureSeriesSpec { run: string; field: string; label?: string; offset_s: number; t_from_s?: number | null; t_to_s?: number | null;
+  /** front positions only: the saved front analysis plotted (filled in when the figure is saved) */
+  analysis_id?: number }
 /** align_event: every series is placed so that this named event of its OWN run is t = 0 (plus its stated offset). */
 export interface FigureSpec { title?: string | null; align_event?: string | null; series: FigureSeriesSpec[] }
 export interface FigureEvent { name: string; t: number; utc: string; source: string }
+export interface FigureFit { analysis_id: number; interval: { t_from_s: number | null; t_to_s: number | null }; window_on_figure_s: [number, number] | null;
+  n_points: number; method: string; v_um_s: number; sigma_total_um_s: number; frames: string[] }
+/** What a figure rests on: review revisions, fit windows, filters and rule versions (backend figure_runs_api.provenance). */
+export interface FigureProvenance {
+  runs: { run_id: string; run_serial?: string | null; reviews: { outcome: string; reviewed: boolean; verdict?: string; revision?: number | null; evidence?: unknown[] }[];
+    front_fits: FigureFit[]; eligibility: { rule_version: string; results: Record<string, { status: string; codes: string[] }> } }[];
+  filters: Record<string, string>; versions: Record<string, string | number> }
 export interface RenderedSeries extends FigureSeriesSpec { run_id: string; run_serial?: string | null; source_mode: string | null; unit: string; time_zero: string;
-  event?: { name: string; utc: string; source: string } | null; t_original_s: number[]; t_aligned_s: number[]; values: number[]; n: number }
+  event?: { name: string; utc: string; source: string } | null; t_original_s: number[]; t_aligned_s: number[]; values: number[]; n: number; in_fit?: boolean[]; fit?: FigureFit }
 export interface RenderedFigure { ok: true; title: string | null; align_event?: string | null; x_label: string; y_label: string; unit: string; series: RenderedSeries[] }
 export interface SavedFigure { id: number; created_utc: string; actor: string | null; spec: FigureSpec;
   sources: { run_id: string; run_serial?: string | null; source_mode: string | null; source_revision: string | null; event?: { name: string; utc: string } }[];
-  data_sha256: string; n_points: number; unit: string }
+  data_sha256: string; n_points: number; unit: string; provenance?: FigureProvenance }
 export interface FigureEvents { runs: { run: string; run_id?: string; run_serial?: string | null; found: boolean; events: FigureEvent[] }[]; common: string[] }
 
 export type ObservationKind = 'candidate_onset' | 'front_position' | 'peak' | 'flow_regime';

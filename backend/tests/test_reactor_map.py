@@ -114,3 +114,58 @@ def test_stl_reader_handles_binary_and_ascii(tmp_path):
     b = tmp_path / "b.stl"
     b.write_bytes(b"\0" * 80 + struct.pack("<I", 1) + struct.pack("<12fH", 0, 0, 1, -1, 0, 0, 4, 0, 0, 0, 7, 2, 0))
     assert stl_bbox(b) == ([-1, 0, 0], [4, 7, 2])
+
+
+# -- observations placed on the stage axis, or listed as unknown ---------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_marks_are_placed_only_when_view_scale_and_direction_are_known(client, bus):
+    from .test_front_analysis import build
+    rid, _ = await stage_run(client)
+    frames, marks = await build(client, rid, n=4)                                  # 400 px wide at 2.5 µm/px: a 1 mm field of view
+    async def rec():
+        return (await client.get(f"/api/portal/runs/{rid}/reactor-map")).json()
+    async def places():
+        return {o["evidence_id"]: o for o in (await rec())["observations"]}
+    m = await rec()
+    assert all(o["x_mm"] is None and "no field of view" in o["reason"] for o in m["observations"]) and len(m["observations"]) == 4
+    assert {u["what"] for u in m["unknown"]} >= {"Microscope field of view", "Raman acquisition spot"}
+
+    fov = {"kind": "viewing_window", "label": "10x", "on_stage_axis": True, "x_mm": 18, "uncertainty_mm": 0.3, "evidence_id": frames[0]}
+    a = (await client.post(loc(rid), json=fov)).json()["location"]
+    assert (a["width_mm"], a["height_mm"]) == (1.0, 0.25) and "400 × 100 px at 2.5 µm/px" in a["size_basis"]     # size from the frame itself
+    got = await places()
+    assert "direction of the image" in got[frames[0]]["reason"] and "no field of view" in got[frames[1]]["reason"]
+
+    b = (await client.post(loc(rid), json={**fov, "image_direction": "with_flow", "supersedes": a["id"]})).json()["location"]
+    got = await places()
+    assert got[frames[0]]["x_mm"] == pytest.approx(18 + (30 - 200) * 2.5 / 1000) and got[frames[0]]["uncertainty_mm"] >= 0.3
+    assert "mark" in got[frames[0]]["id"] and got[frames[0]]["open_link"] and got[frames[1]]["x_mm"] is None
+
+    # declaring (in a saved front fit) that the frames share one spatial reference carries the view to the others
+    await client.post(f"/api/portal/runs/{rid}/front-analyses", json={"request_id": "fa", "mark_ids": marks, "shared_reference": True})
+    got = await places()
+    assert got[frames[3]]["x_mm"] == pytest.approx(18 + (30 + 20 * 6 - 200) * 2.5 / 1000) and "share the same spatial reference" in got[frames[3]]["basis"]
+    await client.post(loc(rid), json={**fov, "image_direction": "against_flow", "supersedes": b["id"]})
+    assert (await places())[frames[0]]["x_mm"] == pytest.approx(18 - (30 - 200) * 2.5 / 1000)                   # a mirrored view
+    assert "Microscope field of view" not in {u["what"] for u in (await rec())["unknown"]}
+
+
+@pytest.mark.asyncio
+async def test_spectra_and_sensors_without_an_entry_are_unknown(client, bus):
+    from .test_evidence_import import spectrum
+    rid, _ = await stage_run(client)
+    sid = (await spectrum(client, rid, sample_location="near the window")).json()["evidence"]["id"]
+    m = (await client.get(f"/api/portal/runs/{rid}/reactor-map")).json()
+    o = next(x for x in m["observations"] if x["kind"] == "spectrum")
+    assert o["x_mm"] is None and "near the window" in o["reason"]                                              # the text is shown, not turned into mm
+    assert any(u.get("channel") == "t_rail_c" for u in m["unknown"])
+    await client.post(loc(rid), json={"kind": "raman_spot", "label": "spot 1", "on_stage_axis": True, "x_mm": 19.5, "evidence_id": sid})
+    await client.post(loc(rid), json={"kind": "sensor", "label": "rail", "on_stage_axis": True, "x_mm": 5, "channel": "t_rail_c"})
+    m = (await client.get(f"/api/portal/runs/{rid}/reactor-map")).json()
+    assert next(x for x in m["observations"] if x["kind"] == "spectrum")["x_mm"] == 19.5
+    assert not any(u.get("channel") == "t_rail_c" for u in m["unknown"])
+    bad = await client.post(loc(rid), json={"kind": "viewing_window", "label": "v", "on_stage_axis": True, "x_mm": 1, "evidence_id": sid})
+    assert bad.status_code == 422
+    bad = await client.post(loc(rid), json={"kind": "viewing_window", "label": "v", "on_stage_axis": True, "x_mm": 1, "image_direction": "up"})
+    assert bad.status_code == 422

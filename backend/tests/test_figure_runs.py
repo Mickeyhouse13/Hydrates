@@ -133,3 +133,93 @@ def test_lab_controller_channels_are_offered_and_read_only_when_quality_is_ok():
     assert fr.value_of({"channels": {"p_up_bar": {"value": 26.5, "quality": "ok"}}}, "p_up_bar") == 26.5
     assert fr.value_of({"channels": {"p_up_bar": {"value": 26.5, "quality": "stale"}}}, "p_up_bar") is None
     assert fr.value_of({"rail_temperature_c": 4.0}, "rail_temperature_c") == 4.0
+
+
+# -- what the figure rested on ------------------------------------------------------------------------------------------------
+
+async def onset_review(client, rid, frames, pos, neg):
+    r = await client.post(f"/api/run-review/runs/{rid}/outcomes", json={"outcome": "hydrate onset", "verdict": "onset_confirmed", "reason": "front seen",
+        "links": [{"kind": "frame", "id": frames[pos]}], "detection": "optical_candidate", "confidence": "moderate", "method": "dark front",
+        "onset_observation": frames[pos], "last_negative_observation": frames[neg]})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.mark.asyncio
+async def test_front_positions_align_on_the_reviewed_onset_and_the_recipe_says_what_it_rested_on(client, bus):
+    from .test_front_conditions import save, sequence
+    a = await review_run(client, "k1", t0_c=3.0)
+    frames, marks = await sequence(client, a)
+    axis = {"origin": {"x_px": 0, "y_px": 50}, "through": {"x_px": 400, "y_px": 50}}
+    await save(client, a, marks, "one", axis=axis, interval={"t_from_s": 0, "t_to_s": 8})
+    first = (await client.get(f"/api/portal/runs/{a}/front-analyses")).json()["analyses"][-1]["id"]
+    await onset_review(client, a, frames, 2, 1)
+    sp = {"title": "Front", "align_event": "reviewed onset", "series": [{"run": a, "field": "front_position_um", "offset_s": 0, "t_from_s": -4, "t_to_s": 8}]}
+    r = await client.post(f"/api/portal/runs/{a}/figures", json={"request_id": "q", "spec": sp})
+    assert r.status_code == 201, r.text
+    f = r.json()["figure"]
+    assert f["spec"]["series"][0]["analysis_id"] == first and f["unit"] == "µm"
+    pv = f["provenance"]
+    run = pv["runs"][0]
+    assert run["reviews"][0]["revision"] == 1 and {"kind": "frame", "id": frames[2]} in run["reviews"][0]["evidence"]
+    assert run["event"]["name"] == "reviewed onset" and run["event"]["review_revision"] == 1
+    fit = run["front_fits"][0]
+    assert fit["interval"] == {"t_from_s": 0.0, "t_to_s": 8.0} and fit["window_on_figure_s"] == pytest.approx([-4, 4]) and fit["frames"] == frames[:5]
+    assert pv["series"][0]["unit"] == "µm" and pv["series"][0]["keep_from_s"] == -4 and pv["filters"]["smoothing"] == "none"
+    assert pv["versions"]["eligibility_rule"] == "eligibility-2" and run["eligibility"]["results"]["front_propagation_rate"]["status"] == "eligible"
+    url = f"/api/portal/runs/{a}/figures/{f['id']}"
+    got = (await client.get(url)).json()
+    assert got["matches_saved"] is True and got["changes"] == [] and got["rendered"]["series"][0]["t_aligned_s"][0] == pytest.approx(-4)
+
+    # a newer fit does not change the saved figure; a new review revision moves its zero, and the reopened figure says so
+    await save(client, a, marks, "two", axis=axis)
+    assert (await client.get(url)).json()["matches_saved"] is True
+    await onset_review(client, a, frames, 3, 2)
+    got = (await client.get(url)).json()
+    assert got["matches_saved"] is False
+    assert any("was revision 1" in c and "now revision 2" in c for c in got["changes"]) and any("alignment event moved" in c for c in got["changes"])
+    z = zipfile.ZipFile(io.BytesIO((await client.get(url + "/bundle.zip")).content))
+    rec = json.loads(z.read(next(n for n in z.namelist() if n.endswith("_recipe.json"))))
+    assert rec["format"].endswith("/2") and rec["provenance"]["runs"][0]["reviews"][0]["revision"] == 1 and rec["changed_since_saved"] == got["changes"]
+    assert "<circle" in z.read(next(n for n in z.namelist() if n.endswith(".svg"))).decode()
+
+
+@pytest.mark.asyncio
+async def test_a_rejected_candidate_after_the_verdict_keeps_the_reviewed_onset(client, bus):
+    from .test_front_conditions import sequence
+    a = await review_run(client, "k1", t0_c=3.0)
+    frames, _ = await sequence(client, a)
+    await onset_review(client, a, frames, 2, 1)
+    r = await client.post(f"/api/run-review/runs/{a}/outcomes", json={"outcome": "hydrate onset", "verdict": "candidate_rejected", "reason": "frost",
+        "links": [{"kind": "frame", "id": frames[0]}], "candidate_observation": frames[0]})
+    assert r.status_code == 200, r.text
+    ev = (await client.get("/api/portal/figure-events", params={"runs": a})).json()
+    assert "reviewed onset" in ev["common"]
+
+
+@pytest.mark.asyncio
+async def test_front_positions_need_a_calibrated_saved_fit(client, bus):
+    from .test_front_conditions import save, sequence
+    a = await review_run(client, "k1", t0_c=3.0)
+    r = await client.post(f"/api/portal/runs/{a}/figures/preview", json={"spec": spec(a, field="front_position_um")})
+    assert r.status_code == 409 and "no saved front analysis" in r.json()["error"]
+    _, marks = await sequence(client, a, calibration=None)
+    await save(client, a, marks)
+    r = await client.post(f"/api/portal/runs/{a}/figures/preview", json={"spec": spec(a, field="front_position_um")})
+    assert r.status_code == 409 and "pixel scale" in r.json()["error"]
+
+
+@pytest.mark.asyncio
+async def test_a_package_reports_a_figure_whose_other_run_is_missing(client, bus, monkeypatch):
+    from mh100_app import figure_runs_api as fr
+    a = await review_run(client, "k1", t0_c=3.0)
+    fid = (await client.post(f"/api/portal/runs/{a}/figures", json={"request_id": "p", "spec": spec(a)})).json()["figure"]["id"]
+    def gone(_spec):
+        raise fr.SpecError("run_not_found", "Run 'other' was not found.", 404)
+    monkeypatch.setattr(fr, "render", gone)
+    r = await client.get(f"/api/portal/runs/{a}/package")
+    assert r.status_code == 200
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert any(n.endswith(f"figure_{fid}.json") for n in z.namelist()) and not any(n.endswith(f"figure_{fid}_data.csv") for n in z.namelist())
+    man = next(json.loads(z.read(n)) for n in z.namelist() if n.endswith(".json") and b"missing_artifacts" in z.read(n))
+    assert any(f"figure_{fid}_data.csv" in m["artifact"] and "not found" in m["reason"] for m in man["missing_artifacts"])

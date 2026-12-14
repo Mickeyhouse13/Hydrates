@@ -1,6 +1,6 @@
 > **Status note.** This is the *target* lab workflow for the dashboard. Not every step below is implemented yet. As built today:
 > - **P-T Trajectory** has the plan clock, tolerances, phase diagram, time charts and a CSV export. The CSV contains elapsed time, step, measured and planned values, deviations, subcooling and the data mode. A `#`-prefixed header also records the run ID (when an experiment is active), plan name and revision fingerprint, tolerances, clock speed and the equilibrium-curve source (an indicative Kamath fit).
-> - **Formation Kinetics** and **Reactor Map** are literature-based *simulations* (after Yin et al., 2018), not the run-data fitting and measurement-location tools described below.
+> - **Formation Kinetics** is a literature-based *simulation* (after Yin et al., 2018), not the run-data fitting tool described below. **Reactor Map** opens on the stage the selected run used; the simulated sand reactor is a separate section below it.
 > - Run-ID linkage across pages, interval marking, annotations and the run package export depend on the Protocols & Run Control and Experimental Portal pages and are only partly present.
 >
 > The dashboard is monitoring and planning only; it does not command the TEC, pumps or back-pressure regulator.
@@ -105,10 +105,10 @@ A reopened package is kept apart in `reopened_packages/` in the data folder. It 
 
 | Section | What the lab user does | What the section produces |
 |---|---|---|
-| **Hydrate Growth** | Select a calibrated image sequence. Confirm the onset frame, mark the front in successive frames, and review position versus elapsed time. | Onset time, a front-position series, and propagation rate over a selected interval. |
+| **Hydrate Growth** | Select a calibrated image sequence. Confirm the onset frame, mark the front in successive frames, and review position versus elapsed time. | Onset time, a front-position series, and propagation rate over a selected interval. The equilibrium and growth calculators are under **Reference Models**. |
 | **Formation Kinetics** | Choose runs or intervals with usable measurements. Define the response variable and time origin, fit the selected model, and inspect residuals and parameter uncertainty. | Fitted parameters, uncertainty, and a record of the data and assumptions used. |
-| **Reactor Map** | Open the configuration used in the run. Locate the viewing window, Raman spot, and sensor positions. Link observations to those locations. | A spatial record showing where each measurement was taken. |
-| **Kinetics & Figure Studio** | Select runs and outputs, align their time origins, set axes and legends, and assemble comparison figures. Export figures with the plotted data. | Reproducible figures and the underlying data for meetings or manuscripts. |
+| **Reactor Map** | Open the configuration used in the run. Locate the viewing window, Raman spot, and sensor positions. Link observations to those locations. | A spatial record showing where each measurement was taken, with unknown positions listed as unknown. |
+| **Kinetics & Figure Studio** | Select runs and outputs, align their time origins, set axes and legends, and assemble comparison figures. Export figures with the plotted data. | Reproducible figures, the underlying data and the recipe for meetings or manuscripts. |
 
 ### Onset review outcomes, measured vs planning, and analysis eligibility
 
@@ -168,6 +168,20 @@ Set the subcooling and pressure tolerances that count as matched. Every run left
 
 A rate in µm/s appears only when all of these hold; otherwise positions and a px/s rate stay in pixels and the reasons are listed: you declared that the frames share one spatial reference (same field of view and axis origin); every fitted frame has a verified pixel scale, the same one; every fitted frame has an acquisition timestamp. Frames without a timestamp are listed but not fitted. The uncertainty shown is the fit scatter and the pixel-scale calibration combined (1-sigma), with a 95 % interval. **Save analysis to this run** stores the inputs and result; it reopens from the saved list or the `analysis=` address, and the run package gets `run/front_propagation/analysis_<id>.json` (interval, rate, uncertainty, source frame ids) and `analysis_<id>_points.csv` (every plotted point with its residual).
 
+
+The tab opens here, on the run in focus (or the one in the `run=` address) and its newest saved analysis; a line above the plot says which saved analysis is shown, or that your changes are not saved yet. **Annotated frames** shows each frame with its front mark and the capillary axis, marked off in µm when the pixel scale is verified and in px otherwise; clicking a point on the plot selects its frame. **Counts as a front propagation rate?** is the shared eligibility verdict with its reasons, and names the saved analysis it judged.
+
+### Reactor Map: where each measurement was taken
+
+The map draws one axis, in mm from the upstream edge of the cooled block, from the stage revision stored with the run. Enter the microscope field of view, Raman spots and sensors with their position and uncertainty. A field of view linked to a calibrated frame takes its width from that frame. **Correct** adds a new entry that replaces an earlier one; the earlier one stays in the record. **Field of view** zooms in.
+
+Front and onset marks are placed on the axis only when their frame has a field of view entered on that axis (its own, or that of a frame a saved analysis declares to share the same spatial reference), a verified pixel scale, and the stated direction of the image along the capillary. A spectrum is placed only by a Raman spot entry linked to it. Everything else is listed under **Position unknown** with the reason, including sensors that recorded data but have no position entered.
+
+### My Run Figures: what a saved figure keeps
+
+Choose runs and channels, a named event to line them up on, an offset, and optionally the time range to keep. **Hydrate front position** plots a run's saved front analysis as points at the frames' acquisition times (in the exported figure, filled points are the fitted ones); saving fixes which analysis was used.
+
+The recipe keeps the run IDs, channel units, offsets, time ranges and filters, plus each run's review revision with its evidence links, the fit window of any front analysis, its eligibility results, and the versions of the rules and methods. Reopening a figure says what has changed since it was saved, such as a newer review revision. Figures saved before this was recorded say so. **Figure + data + recipe (ZIP)** still downloads all three together.
 
 ### Conditions during a fit, and rate against subcooling
 

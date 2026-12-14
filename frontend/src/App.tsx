@@ -24,7 +24,7 @@ import { SystemStatus } from './pages/SystemStatus';
 import { RunControl } from './pages/RunControl';
 import { useRunContext } from './hooks/useRunContext';
 import { MethodComparison } from './pages/MethodComparison';
-import { KineticsStudio } from './pages/KineticsStudio';
+import { KineticsStudioPage } from './pages/KineticsStudio';
 import { StageFiles } from './pages/StageFiles';
 import { FormationKinetics } from './pages/FormationKinetics';
 import { ReactorMap } from './pages/ReactorMap';
@@ -78,7 +78,7 @@ export default function App() {
             <Route path="/raman" element={<LegacyRedirect section="raman" />} />
             <Route path="/hydrodynamics" element={<Hydrodynamics frames={legacyFrames} runKey={runCtx.run?.run_id ?? null}
               lab={source.mode === 'LAB_CONTROLLER' ? <LabHydrodynamics run={runCtx.run} /> : null} />} />
-            <Route path="/hydrate" element={<HydrateGrowth frames={legacyFrames} />} />
+            <Route path="/hydrate" element={<HydrateGrowth frames={legacyFrames} runKey={runCtx.run?.run_id ?? null} />} />
             <Route path="/thermal" element={source.mode === 'LAB_CONTROLLER' ? <LabThermal run={runCtx.run} />
               : <ThermalPressure frames={legacyFrames} source={source} run={runCtx.run} />} />
             <Route path="/thermal/humidity" element={<LabStageHumidity run={runCtx.run} />} />
@@ -87,7 +87,7 @@ export default function App() {
             <Route path="/packages" element={<ReopenPackage />} />
             <Route path="/protocols" element={<RunControl ctx={runCtx} source={source} frames={legacyFrames} mode={mode} />} />
             <Route path="/comparison" element={<MethodComparison />} />
-            <Route path="/kinetics" element={<KineticsStudio runKey={runCtx.run?.run_id ?? null} />} />
+            <Route path="/kinetics" element={<KineticsStudioPage runKey={runCtx.run?.run_id ?? null} />} />
             <Route path="/pt-trajectory" element={<PTTrajectory source={source} runId={runCtx.run?.run_id ?? null} run={runCtx.run} mode={mode} />} />
             <Route path="/formation" element={<FormationKinetics runKey={runCtx.run?.run_id ?? null} />} />
             <Route path="/reactor-map" element={<ReactorMap runKey={runCtx.run?.run_id ?? null} />} />
