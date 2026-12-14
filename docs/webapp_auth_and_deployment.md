@@ -53,13 +53,17 @@ What is deployed is static: no instrument backend and no control path.
 The Worker's name in Cloudflare must stay `hydrates`, the `name` in `wrangler.jsonc`; the deploy fails if they
 differ.
 
-**Tests on branches.** On any branch except `main`, the same build command runs `scripts/cloudflare_checks.sh`
+**Tests on branches.** On any branch except `main`, `scripts/build_pages.sh` runs `scripts/cloudflare_checks.sh`
 instead of building the preview: frontend types, build, unit tests and lint; the backend tests; and the stage
 purge logic. The build fails if any of them fails. It does not run the browser tests, the physics/CAD tests and
-gates, or the full firmware sketch build; those remain in `.github/workflows/tests.yml`. To turn it on, in
-Settings -> Build -> Branch control:
-- turn on **Enable Preview Builds**;
-- set the **Preview command** to `echo "tests only, nothing deployed"`, so no branch gets a public address.
+gates, or the full firmware sketch build; those remain in `.github/workflows/tests.yml`. Branches have
+their own settings, under Settings -> Builds -> **Previews Base** (the production ones are beside it):
+
+| Setting | Value |
+|---|---|
+| Builds for Preview branches | on |
+| Build command | `bash scripts/build_pages.sh` (empty by default; left empty, a branch build passes without testing anything) |
+| Preview command | `echo "tests only, nothing deployed"`, so no branch gets a public address |
 
 The free plan allows 3,000 build minutes a month, one build at a time, 20 minutes each.
 
