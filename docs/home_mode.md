@@ -30,6 +30,8 @@ Export a run at the lab as one `.zip`, open it in the Lab Controller on another 
 3. Press **Check against the package** once. It should say that all original files match and that the eligibility is the same.
 4. Work in any page. New reviews, marks, fits and figures are saved beside the run.
 
+![The home window after opening a package (simulated run)](screenshots/home_desktop_package.png)
+
 ## What the message means
 
 | Message | What happened |
