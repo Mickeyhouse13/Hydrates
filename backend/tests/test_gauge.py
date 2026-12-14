@@ -109,7 +109,8 @@ async def test_refusals_retries_withdrawals_and_the_reminder(client, watch, monk
     assert (await client.post("/api/gauges", json=GOOD)).status_code == 409
     assert (await client.post("/api/gauges", json={**GOOD, "id": "x", "division": 0})).status_code == 422
     clock["t"] = T0
-    r = (await log(client, rid, 370, "a", barometric_bar=0.99)).json()["run"]["gauge"]
+    r = (await log(client, rid, 370, "a", barometric_bar=0.99, read_by="N. Operator")).json()["run"]["gauge"]
+    assert r["readings"][0]["read_by"] == "N. Operator"
     assert r["readings"][0]["barometric_assumed"] is False and r["due_utc"].startswith("2026-12-09T00:10")
     assert (await log(client, rid, 370, "a")).json()["duplicate"] is True               # a retry is not a second reading
     clock["t"] = T0 + 60

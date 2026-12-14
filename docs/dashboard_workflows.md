@@ -42,6 +42,36 @@ These pages read instruments and write nothing but those notes.
 | **Protocols & Run Control** | Create a run from a protocol. Record gas, liquid, capillary configuration, and protocol revision. Select the data source, confirm the checklist, then start, pause, or finish the simulated run or recording session. | The run ID, protocol snapshot, and timestamped run log. |
 | **Experimental Portal** | Open a run record. Review its telemetry, images, spectra, deviations, and notes. Add observations and flag incomplete records before exporting or comparing runs. | One traceable record per experiment and a run package for review. |
 
+### Reactor pressure read by eye
+
+No pressure sensor feeds the Lab Controller, so the reactor pressure can be logged from a gauge while a run records.
+
+1. **Protocols & Run Control → Reactor pressure by eye → Register a gauge.** Give its name, where it is, unit, full scale, smallest
+   division, accuracy and calibration. Tick the box only if it reads the reactor itself, with no closed valve or regulator in between.
+2. During the run, type what the gauge shows and press **Log gauge reading**. The app saves the time of the press, the name in **Read by**,
+   and the absolute pressure. Enter the barometric pressure if you have it; otherwise 1.013 bar is used and marked as assumed.
+3. A reminder shows when the next reading is due: every 10 minutes and at each new protocol step. In the desktop window, *Gauge
+   reading due* appears at the top of every page.
+4. A reading cannot be edited. **Withdraw** a wrong one with a reason; both stay in the run log.
+
+**When readings count as measured reactor pressure.** All of these are needed:
+- the gauge has a stated accuracy and calibration, and is confirmed to read the reactor;
+- there are at least two readings;
+- no more than 15 minutes pass between readings in the analysis window, with one within 7.5 minutes of each end.
+
+Otherwise the readings are kept for reference, and Run Review says what is missing. A reading keeps the gauge's details as they were
+when it was logged: correcting the gauge later does not change earlier readings. A recorded pressure sensor always takes precedence.
+
+**How they are shown.** Run Review draws separate points labelled *gauge, read by eye*, never a line. The pressure used is the median
+of the readings. Its uncertainty combines the gauge's accuracy, half a division, 0.03 bar if the atmosphere is assumed, and the spread
+of the readings, and is given in kelvin of subcooling. That is the pressure's share only: temperature and the equilibrium model are not
+included. The run package holds `run/gauge_readings.csv`, and home mode applies the same rule.
+
+**What gauge readings cannot do.** They do not show what happened between two readings, so they cannot catch a fast change or a plug.
+Protocol E stage checks, the conditions shown beside a front fit, and the safety interlock still need a pressure sensor.
+
+![Logging gauge readings during a run (simulated data)](screenshots/gauge_readings_run.png)
+
 ### Cooling-and-hold runs (protocol E)
 
 One cycle per run: **Baseline → Stabilization → Cooling → Hold and observe → Finish and review**. Nothing is commanded; you set the
@@ -134,7 +164,7 @@ Each outcome gets one of four verdicts. Every verdict needs a reason and links t
 - **Detectable onset.** Needs usable evidence and a verdict under the current rules. Reactor pressure and temperature are not required.
 - **Front propagation rate.** Needs a saved front fit with a compatible pixel calibration, timestamped frames, a capillary axis defined on the frame, and a usable fit interval. It does not need the induction time.
 - **Measured subcooling and matched-condition kinetics.** Needs:
-  - verified absolute reactor pressure;
+  - verified absolute reactor pressure, recorded by a sensor or [read by eye from a qualifying gauge](#reactor-pressure-read-by-eye);
   - a temperature labelled by where it is measured;
   - both channels covering the analysis window without a gap (losing valid pressure inside the window is caught);
   - a gas-specific equilibrium model, whose identifier and version are recorded.

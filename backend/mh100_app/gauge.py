@@ -183,9 +183,10 @@ async def log_reading(run_id: str, body: dict = Body(...)):
         if body.get("barometric_bar") not in (None, "") and (atm is None or not 0.8 <= atm <= 1.1):
             return _err("invalid_barometer", "The barometric pressure must be between 0.8 and 1.1 bar.")
         rid = body.get("request_id")
+        read_by = str(body.get("read_by") or current_actor() or ctx["meta"].get("operator") or "").strip()[:80] or None
         fresh = _st().add_run_event(rc._event(run_id, READING, {
             "value": value, "unit": g["unit"], **convert(value, g, atm), "gauge": {k: v for k, v in g.items() if k not in ("saved_utc", "saved_by", "notes")},
-            "time_basis": "when the reading was logged in the app"}, dedupe_key=f"gauge:{rid}" if rid else None))
+            "read_by": read_by, "time_basis": "when the reading was logged in the app"}, dedupe_key=f"gauge:{rid}" if rid else None))
         return rc._ok(run_id, duplicate=not fresh)
 
 
@@ -282,11 +283,11 @@ def subcooling_uncertainty(p: dict, inside: list[float], t_eq) -> dict | None:
 def to_csv(events: list[dict]) -> bytes:
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["reading", "logged_utc", "actor", "gauge", "value", "unit", "pressure_bar_abs", "uncertainty_bar", "barometric_bar",
+    w.writerow(["reading", "logged_utc", "read_by", "gauge", "value", "unit", "pressure_bar_abs", "uncertainty_bar", "barometric_bar",
                 "barometric_assumed", "counts_as_measured", "reference_only_because", "withdrawn_because"])
     for r in readings(events, withdrawn=True):
         ok = not r["reference_only"] and r["withdrawn"] is None
-        w.writerow([r["id"], r["utc"], r["actor"] or "", r["gauge"]["id"], r["value"], r["unit"], r["bar_abs"], r["uncertainty_bar"],
+        w.writerow([r["id"], r["utc"], r["read_by"] or "", r["gauge"]["id"], r["value"], r["unit"], r["bar_abs"], r["uncertainty_bar"],
                     "" if r["barometric_bar"] is None else r["barometric_bar"], "yes" if r["barometric_assumed"] else "no", "yes" if ok else "no",
                     "; ".join(r["reference_only"]), r["withdrawn"] or ""])
     return buf.getvalue().encode("utf-8")

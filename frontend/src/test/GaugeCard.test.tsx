@@ -8,9 +8,9 @@ import type { RunContext } from '../hooks/useRunContext';
 import { renderWithMantine } from './helpers';
 
 const gauge = { id: 'PG-1', location: 'outlet tee', unit: 'psig', range_max: 1000, division: 10, accuracy: 5, calibration_reference: 'c', calibrated_on: null, notes: null, reads_reactor: true, reference_only: [] as string[] };
-const reading = (over: Partial<GaugeReading> = {}): GaugeReading => ({ id: 7, utc: '2026-12-14T10:00:00Z', actor: null, value: 370, unit: 'psig', bar_abs: 26.5238, uncertainty_bar: 0.49,
+const reading = (over: Partial<GaugeReading> = {}): GaugeReading => ({ id: 7, utc: '2026-12-14T10:00:00Z', read_by: 'Sam', value: 370, unit: 'psig', bar_abs: 26.5238, uncertainty_bar: 0.49,
   barometric_bar: 1.01325, barometric_assumed: true, gauge, withdrawn: null, reference_only: [], ...over });
-const run = (readings: GaugeReading[] = [], status = 'running') => ({ run_id: 'r1', status, gauge: { readings, due_utc: '2026-12-14T10:10:00Z', due_because: 'one is due every 10 min', interval_s: 600 } }) as unknown as LabRun;
+const run = (readings: GaugeReading[] = [], status = 'running') => ({ run_id: 'r1', status, meta: { operator: 'Ada' }, gauge: { readings, due_utc: '2026-12-14T10:10:00Z', due_because: 'one is due every 10 min', interval_s: 600 } }) as unknown as LabRun;
 let calls: [string, Record<string, unknown>][];
 let gauges = [gauge];
 const adopt = vi.fn();
@@ -33,7 +33,7 @@ describe('Reactor pressure by eye', () => {
     fireEvent.click(screen.getByTestId('gauge-log'));
     await waitFor(() => expect(adopt).toHaveBeenCalled());
     expect(calls[0][0]).toContain('/r1/gauge-readings');
-    expect(calls[0][1]).toMatchObject({ gauge_id: 'PG-1', value: 370, barometric_bar: null });
+    expect(calls[0][1]).toMatchObject({ gauge_id: 'PG-1', value: 370, barometric_bar: null, read_by: 'Ada' });
   });
   it('withdraws a wrong reading with a reason, and shows withdrawn ones as such', async () => {
     show(run([reading(), reading({ id: 8, withdrawn: 'typed 730 for 370' })]));

@@ -20,6 +20,7 @@ export function GaugeCard({ ctx, run }: { ctx: RunContext; run: LabRun }) {
   const [form, setForm] = useState<'new' | Gauge | null>(null);
   const [value, setValue] = useState<number | ''>('');
   const [baro, setBaro] = useState<number | ''>('');
+  const [by, setBy] = useState(() => run.gauge?.readings.at(-1)?.read_by ?? run.meta.operator ?? '');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -43,7 +44,7 @@ export function GaugeCard({ ctx, run }: { ctx: RunContext; run: LabRun }) {
   };
   const log = async () => {
     if (!g || value === '') return;
-    const ok = await send(() => runApi.gaugeReading(run.run_id, { gauge_id: g.id, value, barometric_bar: baro === '' ? null : baro, request_id: key.current }));
+    const ok = await send(() => runApi.gaugeReading(run.run_id, { gauge_id: g.id, value, barometric_bar: baro === '' ? null : baro, read_by: by.trim(), request_id: key.current }));
     if (ok) { setValue(''); key.current = newId(); setNow(Date.now()); }
   };
   return (
@@ -71,6 +72,7 @@ export function GaugeCard({ ctx, run }: { ctx: RunContext; run: LabRun }) {
               {(g.unit === 'psig' || g.unit === 'bar g') && (
                 <NumberInput label="Barometer (bar)" size="xs" w={130} placeholder="1.013 assumed" value={baro} step={0.001} decimalScale={4} onChange={(v) => setBaro(num(v))} disabled={!live} data-testid="gauge-baro" />
               )}
+              <TextInput label="Read by" size="xs" w={130} value={by} onChange={(e) => setBy(e.currentTarget.value)} disabled={!live} data-testid="gauge-by" />
               <Button size="xs" onClick={() => void log()} loading={busy} disabled={!live || value === ''} data-testid="gauge-log">Log gauge reading</Button>
             </Group>
             <Text size="xs" c="dimmed">{live ? 'Log it as you read it: the time saved is when you press the button.' : 'Readings can be logged while the run records.'}</Text>
@@ -98,13 +100,14 @@ function Readings({ rows, onWithdraw }: { rows: GaugeReading[]; onWithdraw?: (id
   return (
     <>
       <Table fz="xs" verticalSpacing={2} aria-label="Gauge readings">
-        <Table.Thead><Table.Tr><Table.Th>Time</Table.Th><Table.Th>Read</Table.Th><Table.Th>bar abs</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+        <Table.Thead><Table.Tr><Table.Th>Time</Table.Th><Table.Th>Read</Table.Th><Table.Th>bar abs</Table.Th><Table.Th>Read by</Table.Th><Table.Th /></Table.Tr></Table.Thead>
         <Table.Tbody>
           {shown.map((r) => (
             <Table.Tr key={r.id} data-testid="gauge-row" c={r.withdrawn ? 'dimmed' : undefined}>
               <Table.Td>{new Date(r.utc).toLocaleTimeString()}</Table.Td>
               <Table.Td td={r.withdrawn ? 'line-through' : undefined}>{r.value} {r.unit}</Table.Td>
               <Table.Td title={r.barometric_assumed ? 'Standard atmosphere (1.013 bar) assumed' : undefined}>{r.withdrawn ? '' : `${r.bar_abs.toFixed(2)} ± ${r.uncertainty_bar.toFixed(2)}`}</Table.Td>
+              <Table.Td>{r.read_by ?? 'not given'}</Table.Td>
               <Table.Td>{r.withdrawn ? `withdrawn: ${r.withdrawn}` : onWithdraw && <Anchor size="xs" component="button" onClick={() => { setAsking(r.id); setReason(''); }}>Withdraw</Anchor>}</Table.Td>
             </Table.Tr>
           ))}
