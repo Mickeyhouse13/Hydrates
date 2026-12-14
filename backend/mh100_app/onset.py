@@ -289,7 +289,7 @@ def _pressure(exp, ctx) -> dict:
                 "n": len(pts), "verified": True, "basis": "measured", "reason": None, "points": pts}
     why = ("no reactor pressure was recorded with this run" if gate["usable"] or not t.get("available")
            else gate["reason"].rstrip("."))
-    if ctx:
+    if ctx and ctx.get("run_id"):
         from . import gauge
         read, kept_for_reference = gauge.pressure(pa._st().list_run_events(ctx["run_id"]))
         if read:
