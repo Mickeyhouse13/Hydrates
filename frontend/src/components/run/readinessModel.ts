@@ -10,17 +10,18 @@ export interface ChannelDef { channel: string | null; label: string; instrument:
  * Every protocol has pressure targets, but no verified reactor-pressure channel exists yet (channel null). */
 export const CHANNELS: ChannelDef[] = [
   { channel: 'te_control_temp_c', label: 'Cold-block temperature', instrument: 'temperature',
-    needs: { A: 'required', B: 'required', C: 'required', D: 'required' }, why: { _: 'every step has a temperature target' } },
+    needs: { A: 'required', B: 'required', C: 'required', D: 'required', E: 'required' }, why: { _: 'every step has a temperature target' } },
   { channel: 'te_setpoint_c', label: 'Controller setpoint', instrument: 'temperature',
-    needs: { A: 'required', B: 'required', C: 'required', D: 'required' }, why: { _: 'shows the target the controller is holding' } },
+    needs: { A: 'required', B: 'required', C: 'required', D: 'required', E: 'required' }, why: { _: 'shows the target the controller is holding' } },
   { channel: 'pump_rate_h2o_ul_min', label: 'Harvard water rate', instrument: 'pump',
-    needs: { A: 'used', B: 'required', C: 'not_used', D: 'used' },
+    needs: { A: 'used', B: 'required', C: 'not_used', D: 'used', E: 'not_used' },
     why: { A: 'step 1 primes with DI water', B: 'continuous H₂O flow (step 2 onwards)', D: 'growth velocity is correlated with flow' } },
   { channel: 'bronkhorst_water_mass_flow', label: 'Bronkhorst mass flow', instrument: 'flow',
-    needs: { A: 'not_used', B: 'required', C: 'not_used', D: 'used' },
+    needs: { A: 'not_used', B: 'required', C: 'not_used', D: 'used', E: 'not_used' },
     why: { B: 'measured flow checks the regime and plugging (steps 2 and 5)', D: 'growth velocity is correlated with flow' } },
   { channel: null, label: 'Reactor pressure', instrument: null,
-    needs: { A: 'used', B: 'used', C: 'used', D: 'used' }, why: { _: 'pressure targets are set outside the microsystem; no verified DAQ channel is connected' } },
+    needs: { A: 'used', B: 'used', C: 'used', D: 'used', E: 'used' },
+    why: { E: 'stabilization, cooling and hold cannot be confirmed without it; only an unpressurized bench test runs on temperature alone', _: 'pressure targets are set outside the microsystem; no verified DAQ channel is connected' } },
 ];
 
 export type Row = {

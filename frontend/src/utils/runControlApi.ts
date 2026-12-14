@@ -39,5 +39,7 @@ export const runApi = {
   confirmStep: (id: string, body: Record<string, unknown>) => call('POST', `/${id}/steps/confirm`, body),
   stepNav: (id: string, action: 'next' | 'previous' | 'goto' | 'skip', body: Record<string, unknown> = {}) =>
     call('POST', `/${id}/steps/${action}`, body),
+  /** imported data only: mark where a cooling-and-hold stage starts on the record */
+  stageMark: (id: string, step_index: number, t_s: number) => call('POST', `/${id}/stage-marks`, { step_index, t_s }),
   note: (id: string, note: string, request_id: string) => call('POST', `/${id}/notes`, { note, request_id }),
 };

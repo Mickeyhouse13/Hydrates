@@ -162,4 +162,32 @@ describe('Run window and explorer', () => {
     const note = await screen.findByTestId('explorer-creation-disabled');
     expect(note).toHaveTextContent(/bound to the saved source revision/);
   });
+
+  describe('a cooling-and-hold stage', () => {
+    const ch = { state: 'ok', value: 11.2, age_s: 1, target: 11.2, tolerance: 0.2, deviation: 0, within: true } as const;
+    const staged = (check: Record<string, unknown>, role = 'stabilize') => run({ status: 'running', template: { ...run().template, id: 'E' },
+      actions: { ...run().actions, step_actions: true, notes: true },
+      protocol: { current_index: 0, steps: [{ ...step('active'), role, required_evidence: ['pressure_stable', 'temperature_stable', 'operator_confirmation'] }, step('pending')] as never, progress: { completed: 0, total: 2 } },
+      stage_check: { index: 0, role, in_stage_s: 20, need_s: 300, bench: false, temperature: ch, pressure: { ...ch, value: 26.5, target: 26.5 }, pressure_required: true, met: false, reasons: [], early_end_allowed: false, ...check } });
+
+    it('blocks confirmation on missing pressure and offers no box to tick instead', () => {
+      page(ctx(staged({ pressure: { ...ch, state: 'missing', value: null, age_s: null, within: false }, reasons: ['Reactor pressure is missing.'] })), source(active()));
+      expect(screen.getByTestId('stage-reactor-pressure')).toHaveAttribute('data-state', 'missing');
+      expect(screen.getByTestId('stage-reasons')).toHaveTextContent('Reactor pressure is missing.');
+      expect(screen.queryByLabelText('Pressure stable at target')).toBeNull();
+      expect(screen.getByTestId('confirm-step')).toBeDisabled();
+      expect(screen.getByTestId('skip-step')).toBeDisabled();
+    });
+    it('leaves the decision to the operator once the criteria are met', () => {
+      page(ctx(staged({ met: true })), source(active()));
+      expect(screen.getByTestId('stage-check')).toHaveTextContent('You decide when to move on');
+      expect(screen.getByTestId('confirm-step')).toBeEnabled();
+    });
+    it('ends a hold early only with a written reason', () => {
+      page(ctx(staged({ early_end_allowed: true, reasons: ['The hold has run 0.3 of 5 min.'] }, 'hold')), source(active()));
+      expect(screen.getByTestId('confirm-step')).toBeDisabled();
+      fireEvent.change(screen.getByLabelText(/Step notes/), { target: { value: 'front left the view' } });
+      expect(screen.getByRole('button', { name: 'End hold early' })).toBeEnabled();
+    });
+  });
 });

@@ -10,8 +10,8 @@ import { CapillaryPicker } from '../components/CapillaryPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Accordion, Alert, Anchor, Badge, Button, Card, Checkbox, Grid, Group, Loader, NumberInput, Progress, Select, Stack,
-  Table, Text, TextInput, Textarea, Title,
+  Accordion, Alert, Anchor, Badge, Button, Card, Checkbox, Grid, Group, Loader, NumberInput, Progress, Select, SimpleGrid, Stack,
+  Switch, Table, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import {
   IconAlertTriangle, IconCheck, IconCircle, IconExternalLink, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconPlus,
@@ -21,6 +21,7 @@ import { runApi, type RunResult } from '../utils/runControlApi';
 import type { RunContext } from '../hooks/useRunContext';
 import type { SourceData } from '../hooks/useSourceData';
 import type { LabRun, RunEvent } from '../types/runControl';
+import type { PtSettings, StageChannel, StageCheck } from '../types/ptStages';
 import type { EvidenceKey, GasInfo, Mode, ProtocolTemplateMeta, StepRecordDTO, TelemetryFrame } from '../types';
 import { ProtocolExplorer } from './ProtocolExplorer';
 import { ChannelReadiness } from '../components/run/ChannelReadiness';
@@ -35,8 +36,9 @@ interface Props {
 }
 
 /** A protocol parameter as a reader would write it: 'pressure_bar' 26.5 -> 'Pressure 26.5 bar'. */
-const UNIT_SUFFIX: [string, string][] = [['_bar', 'bar'], ['_k', 'K'], ['_c', '°C'], ['_min', 'min'], ['_s', 's'], ['_mm', 'mm'], ['_um', 'µm'], ['_ul_min', 'µL/min'], ['_sccm', 'sccm']];
+const UNIT_SUFFIX: [string, string][] = [['_k_per_min', 'K/min'], ['_bar', 'bar'], ['_k', 'K'], ['_c', '°C'], ['_min', 'min'], ['_s', 's'], ['_mm', 'mm'], ['_um', 'µm'], ['_ul_min', 'µL/min'], ['_sccm', 'sccm']];
 function paramText(k: string, v: unknown): string {
+  if (k === 'bench') return v ? 'Unpressurized bench test' : 'Pressurized';
   const hit = [...UNIT_SUFFIX].sort((a, b) => b[0].length - a[0].length).find(([suf]) => k.endsWith(suf));
   const name = (hit ? k.slice(0, -hit[0].length) : k).replace(/_/g, ' ');
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${String(v)}${hit ? ` ${hit[1]}` : ''}`;
@@ -72,6 +74,9 @@ function eventText(e: RunEvent): string {
     case 'resumed': return 'Run workflow resumed';
     case 'step_confirmed': return `Step ${(e.step_index ?? 0) + 1} confirmed: ${d.title}${d.notes ? ` — ${d.notes}` : ''}`;
     case 'step_skipped': return `Step ${(e.step_index ?? 0) + 1} skipped: ${d.reason}`;
+    case 'stage_criteria_met': return `Step ${(e.step_index ?? 0) + 1}: readings met the stage criteria`;
+    case 'stage_criteria_lost': return `Step ${(e.step_index ?? 0) + 1}: readings no longer meet the stage criteria${Array.isArray(d.reasons) ? ` (${d.reasons.join(' ')})` : ''}`;
+    case 'stage_mark': return `Step ${(e.step_index ?? 0) + 1} marked on the imported record at ${(Number(d.t_s) / 60).toFixed(1)} min: ${d.title}`;
     case 'step_changed': return `Moved to step ${Number(d.to) + 1}`;
     case 'note': return `Note: ${d.note}`;
     case 'finished': return `Run finished${d.review_summary ? ` (reviewed ${(d.review_summary as { n_samples: number }).n_samples} imported samples)` : ''}${d.final_notes ? ` — ${d.final_notes}` : ''}`;
@@ -261,6 +266,7 @@ function SetupCard({ ctx, source, mode, study, onCreated, onCancel, onTemplate }
   const [preview, setPreview] = useState<{ text: string; ok: boolean } | null>(null);
   const [waterLength, setWaterLength] = useState<number | ''>('');
   const [subcooling, setSubcooling] = useState<number>(3);
+  const [cycle, setCycle] = useState<CycleInputs>(CYCLE_DEFAULTS);          // protocol E only
   const [name, setName] = useState('');
   const [liquid, setLiquid] = useState('');
   const [capKind, setCapKind] = useState<string>('capillary');
@@ -292,16 +298,21 @@ function SetupCard({ ctx, source, mode, study, onCreated, onCancel, onTemplate }
   useEffect(() => {
     if (!pressureOk || (tpl && tpl.available === false)) return;
     let alive = true;
-    const q: Record<string, string | number> = { gas, pressure_bar: pressure };
+    const q: Record<string, string | number | boolean> = { gas, pressure_bar: pressure, ...(templateId === 'E' ? cycleParams(cycle) : {}) };
     if (templateId !== 'C') q.subcooling_k = subcooling;
     protocolApi.previewTemplate(templateId, q).then((r) => {
       if (!alive) return;
+      const st = (r as { settings?: PtSettings }).settings;
+      if (st) {
+        setPreview({ ok: true, text: `Start ${st.start_c.toFixed(2)} °C, cool for ${st.cooling_min.toFixed(1)} min, hold at ${st.hold_c.toFixed(2)} °C${st.bench ? ', unpressurized' : ` and ${st.pressure_bar} bar abs`} · T_eq ${st.t_eq_c.toFixed(2)} °C at ${st.design_pressure_bar} bar abs from ${st.t_eq_source}` });
+        return;
+      }
       const steps = (r as { steps?: { target?: { t_c: number | null; label: string; t_eq_source: string } | null }[] }).steps ?? [];
       const t = steps.map((s) => s.target).find((x) => x && x.t_c !== null && x.t_eq_source);
       setPreview(t ? { ok: true, text: `${t.label}: ${t.t_c!.toFixed(2)} °C at ${pressure} bar abs · T_eq from ${t.t_eq_source}` } : null);
-    }).catch(() => { if (alive) setPreview({ ok: false, text: 'Could not compute the template targets at this pressure' }); });
+    }).catch(() => { if (alive) setPreview({ ok: false, text: templateId === 'E' ? 'These settings are outside the protocol’s limits, or the start is not warm enough to lie outside the hydrate region' : 'Could not compute the template targets at this pressure' }); });
     return () => { alive = false; };
-  }, [gas, pressure, subcooling, templateId, pressureOk, tpl]);
+  }, [gas, pressure, subcooling, templateId, pressureOk, tpl, cycle]);
   const chooseGas = (g: 'CO2' | 'CH4') => {
     setGas(g);
     setPreview(null);
@@ -320,7 +331,7 @@ function SetupCard({ ctx, source, mode, study, onCreated, onCancel, onTemplate }
   if (study && !study.group) missing.push('a study group');
   const create = async () => {
     setBusy(true); setErr(null);
-    const params: Record<string, number> = { pressure_bar: pressure };
+    const params: Record<string, number | boolean> = { pressure_bar: pressure, ...(templateId === 'E' ? cycleParams(cycle) : {}) };
     if (templateId !== 'C') params.subcooling_k = subcooling;
     const r: RunResult = await runApi.create({
       template_id: templateId, params, name: name.trim(), gas, liquid, ...(waterLength !== '' ? { water_length_mm: waterLength } : {}), capillary: capKind === 'capillary' && capId ? { kind: capKind, registry_id: capId } : { kind: capKind, label: capLabel }, idempotency_key: keyRef.current,
@@ -356,6 +367,7 @@ function SetupCard({ ctx, source, mode, study, onCreated, onCancel, onTemplate }
             description={gas === 'CO2' ? '370 psig = 26.5 bar abs' : undefined} />
           {templateId !== 'C' && <NumberInput label="Target subcooling (K)" value={subcooling} onChange={(v) => setSubcooling(Number(v) || 0)} min={1} max={6} step={1} />}
         </Group>
+        {templateId === 'E' && <CycleSettings v={cycle} onChange={setCycle} />}
         {pressureOk && preview && (
           <Text size="xs" c={preview.ok ? undefined : 'red'} data-testid="teq-preview">
             {preview.text}{gas === 'CO2' && preview.ok ? ' (model only, not yet checked against CO₂ measurements)' : ''}
@@ -393,6 +405,61 @@ function SetupCard({ ctx, source, mode, study, onCreated, onCancel, onTemplate }
         </Group>
       </Stack>
     </Card>
+  );
+}
+
+interface CycleInputs { start_c: number | ''; cooling_k_per_min: number; hold_min: number; t_tol_k: number; p_tol_bar: number; window_s: number; bench: boolean }
+const CYCLE_DEFAULTS: CycleInputs = { start_c: '', cooling_k_per_min: 0.5, hold_min: 60, t_tol_k: 0.2, p_tol_bar: 0.5, window_s: 300, bench: false };
+/** The protocol's parameters: a blank start temperature is left out, so the server uses T_eq + 5 K. */
+function cycleParams({ start_c, ...rest }: CycleInputs): Record<string, number | boolean> {
+  return start_c === '' ? rest : { start_c, ...rest };
+}
+
+function CycleSettings({ v, onChange }: { v: CycleInputs; onChange: (v: CycleInputs) => void }) {
+  const num = (k: 'cooling_k_per_min' | 'hold_min' | 't_tol_k' | 'p_tol_bar' | 'window_s', label: string, min: number, max: number, step: number) => (
+    <NumberInput size="xs" label={label} value={v[k]} min={min} max={max} step={step} onChange={(x) => onChange({ ...v, [k]: Number(x) || 0 })} data-testid={`cycle-${k}`} />
+  );
+  return (
+    <Stack gap="xs" data-testid="cycle-settings">
+      <SimpleGrid cols={{ base: 2, sm: 3 }}>
+        <NumberInput size="xs" label="Start temperature (°C)" placeholder="T_eq + 5 K" value={v.start_c} max={40} step={0.5} onChange={(x) => onChange({ ...v, start_c: x === '' ? '' : Number(x) })} data-testid="cycle-start_c" />
+        {num('cooling_k_per_min', 'Cooling rate (K/min)', 0.05, 10, 0.1)}
+        {num('hold_min', 'Hold (min)', 0.5, 4320, 10)}
+        {num('t_tol_k', 'Temperature tolerance (± K)', 0.02, 5, 0.1)}
+        {!v.bench && num('p_tol_bar', 'Pressure tolerance (± bar)', 0.05, 20, 0.1)}
+        {num('window_s', 'Stable for (s)', 10, 3600, 30)}
+      </SimpleGrid>
+      <Switch size="sm" label="Unpressurized bench test (checks temperature only)" checked={v.bench} onChange={(e) => onChange({ ...v, bench: e.currentTarget.checked })} data-testid="cycle-bench" />
+      <Text size="xs" c="dimmed">Starting values for planning, not approved limits. Agree them with your supervisor before a pressurized run.</Text>
+    </Stack>
+  );
+}
+
+function StageChannelRow({ name, unit, c }: { name: string; unit: string; c: StageChannel }) {
+  return (
+    <Group justify="space-between" wrap="nowrap" data-testid={`stage-${name.toLowerCase().replace(/ /g, '-')}`} data-state={c.state}>
+      <Text size="sm">{name}: <b>{c.value === null ? '—' : `${c.value.toFixed(2)} ${unit}`}</b>
+        <Text span size="xs" c="dimmed"> target {c.target.toFixed(2)} ± {c.tolerance} {unit}{c.from_plan != null && c.planned_now !== c.target ? `, ${c.from_plan >= 0 ? '+' : ''}${c.from_plan.toFixed(2)} from the plan now` : ''}</Text></Text>
+      <Badge size="sm" variant="light" color={c.state !== 'ok' ? 'red' : c.within ? 'green' : 'orange'}>{c.state !== 'ok' ? `${c.state}${c.age_s !== null ? ` (${Math.round(c.age_s)} s old)` : ''}` : c.within ? 'within tolerance' : 'outside tolerance'}</Badge>
+    </Group>
+  );
+}
+
+/** What the readings say about the stage in progress. The server refuses a confirmation these readings do not support. */
+function StageCheckPanel({ c }: { c: StageCheck }) {
+  return (
+    <Stack gap={4} mt="xs" data-testid="stage-check" data-met={String(c.met)}>
+      <StageChannelRow name="Temperature" unit="°C" c={c.temperature} />
+      {c.pressure ? <StageChannelRow name="Reactor pressure" unit="bar" c={c.pressure} /> : c.bench && <Text size="xs" c="dimmed">Unpressurized bench test: pressure is not checked.</Text>}
+      {c.need_s !== null && (
+        <div>
+          <Progress value={Math.min(100, (c.in_stage_s / c.need_s) * 100)} color={c.met ? 'green' : 'blue'} aria-label="Time in this stage" />
+          <Text size="xs" c="dimmed">{fmtElapsed(c.in_stage_s)} in this stage; at least {fmtElapsed(c.need_s)} needed</Text>
+        </div>
+      )}
+      {c.met ? <Text size="sm" c="green" fw={600}>The readings meet this stage&apos;s criteria. You decide when to move on.</Text>
+        : <Text size="sm" data-testid="stage-reasons">{c.reasons.join(' ')}</Text>}
+    </Stack>
   );
 }
 
@@ -572,11 +639,14 @@ function CurrentStepCard({ ctx, run }: { ctx: RunContext; run: LabRun }) {
     setBusy(false);
     if (r.ok) { ctx.adopt(r.run); after?.(); } else { setErr(r.error.error); void ctx.refresh(); }
   };
-  const evidence = step.required_evidence.filter((e) => e !== 'operator_confirmation');
+  // Protocol E: temperature and pressure are judged from the readings, never ticked by hand.
+  const check = run.stage_check && run.stage_check.index === idx && step.status === 'active' && step.role !== 'baseline' && step.role !== 'finish' ? run.stage_check : null;
+  const earlyEnd = !!check && !check.met && check.early_end_allowed && notes.trim() !== '';
+  const evidence = step.required_evidence.filter((e) => e !== 'operator_confirmation' && !(step.role && (e === 'temperature_stable' || e === 'pressure_stable')));
   const allChecked = evidence.every((e) => e in step.evidence || checked[e]);
   const live = a.step_actions;
   const confirm = () => act(() => runApi.confirmStep(run.run_id, {
-    evidence: Object.fromEntries(Object.entries(checked).filter(([, v]) => v).map(([k]) => [k, true])), notes,
+    evidence: Object.fromEntries(Object.entries(checked).filter(([, v]) => v).map(([k]) => [k, true])), notes: earlyEnd ? '' : notes, ...(earlyEnd ? { deviations: notes.trim() } : {}),
   }));
   return (
     <Card withBorder aria-labelledby="h-step">
@@ -599,14 +669,21 @@ function CurrentStepCard({ ctx, run }: { ctx: RunContext; run: LabRun }) {
             onChange={(e) => setChecked((c) => ({ ...c, [ev]: e.currentTarget.checked }))} />
         ))}
       </Stack>
-      <Textarea mt="xs" label="Step notes" value={notes} onChange={(e) => setNotes(e.currentTarget.value)} autosize minRows={1} disabled={!live || step.status === 'completed'} />
+      {check && <StageCheckPanel c={check} />}
+      {step.role && run.source.mode === 'CSV_IMPORT' && (
+        <Text size="xs" mt="xs">Imported data: mark where each stage starts on <Anchor component={Link} to="/pt-trajectory" size="xs">P-T Trajectory</Anchor>.</Text>
+      )}
+      <Textarea mt="xs" label={step.role ? 'Step notes (needed to skip a stage or end the hold early)' : 'Step notes'} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} autosize minRows={1} disabled={!live || step.status === 'completed'} />
       <Group justify="space-between" mt="xs">
         <Group gap="xs">
           <Button variant="default" size="xs" disabled={!live || busy || idx === 0} onClick={() => act(() => runApi.stepNav(run.run_id, 'previous'))}>Previous</Button>
           <Button variant="default" size="xs" disabled={!live || busy || idx >= (run.protocol?.steps.length ?? 1) - 1 || !['completed', 'skipped'].includes(step.status)}
             onClick={() => act(() => runApi.stepNav(run.run_id, 'next'))}>Next</Button>
+          {step.role && step.status === 'active' && (
+            <Button variant="subtle" color="orange" size="xs" disabled={!live || busy || !notes.trim()} data-testid="skip-step"
+              onClick={() => act(() => runApi.stepNav(run.run_id, 'skip', { reason: notes.trim() }))}>Skip with reason</Button>)}
         </Group>
-        <Button size="xs" disabled={!live || busy || step.status === 'completed' || !allChecked} onClick={confirm} data-testid="confirm-step">Confirm step</Button>
+        <Button size="xs" disabled={!live || busy || step.status === 'completed' || !allChecked || (!!check && !check.met && !earlyEnd)} onClick={confirm} data-testid="confirm-step">{earlyEnd ? 'End hold early' : 'Confirm step'}</Button>
       </Group>
       <Textarea mt="sm" label="Operator note (added to the run log)" value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={1} disabled={!a.notes} />
       <Group justify="flex-end" mt={4}>

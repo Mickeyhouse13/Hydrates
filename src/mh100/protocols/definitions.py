@@ -1,4 +1,4 @@
-"""Four experimental protocol templates for the MH-100 Protocol Explorer.
+"""Five experimental protocol templates for the MH-100 Protocol Explorer.
 
 Primary reference: Chen, W., Pinho, B., and Hartman, R. L. (2017). "Flash crystallization
 kinetics of methane (sI) hydrate in a thermoelectrically-cooled microreactor." Lab on a Chip,
@@ -17,6 +17,9 @@ Templates:
       (CSMGem is licensed software, not available in this repository).
   D - Hydrate growth and propagation measurement: time-resolved video + Raman
       confirmation of front position, velocity, and morphology.
+  E - One cooling-and-hold cycle along a planned pressure-temperature path. Its stages carry a
+      `role`, and the web app checks the measured P and T against `settings` before a stage can
+      be confirmed (backend/mh100_app/pt_stages.py). Numbers are planning values, not approved limits.
 
 Equilibrium temperatures:
   - Protocol A uses ONLY `equilibrium.chen2017_measured()` -- the published Table 1
@@ -45,6 +48,7 @@ evidence and never auto-completes a step from a temperature match alone.
 from __future__ import annotations
 
 import dataclasses
+import math
 from enum import Enum
 
 from mh100.calculations import equilibrium as eq
@@ -56,8 +60,8 @@ TRANSFORMATION_K = 273.65          # Chen Sec. 2.2: ice -> hydrate transformatio
 DISSOCIATION_OFFSET_K = 1.0        # T_eq + 1 K
 CHEN_PRESSURE_POINTS_BAR = (30.0, 39.6, 49.5, 60.8, 71.5, 80.9)   # Table 1, exact
 DEFAULT_SUBCOOLING_K = 3.0
-DEFAULT_PRESSURE_BAR = {"CH4": {"A": 60.8, "B": 50.0, "C": 50.0, "D": 60.8},
-                        "CO2": {"B": 26.5, "C": 26.5, "D": 26.5}}       # 26.5 bar abs = 370 psig, the CO2 runs' pressure
+DEFAULT_PRESSURE_BAR = {"CH4": {"A": 60.8, "B": 50.0, "C": 50.0, "D": 60.8, "E": 50.0},
+                        "CO2": {"B": 26.5, "C": 26.5, "D": 26.5, "E": 26.5}}       # 26.5 bar abs = 370 psig, the CO2 runs' pressure
 
 # What each gas changes in the step text. CH4 strings are the original wording, unchanged.
 GAS_TEXT = {
@@ -129,6 +133,7 @@ class ProtocolStep:
     required_evidence: tuple[Evidence, ...]
     apparatus_note: str = ""
     historical_reference_only: bool = False
+    role: str = ""            # protocol E: baseline | stabilize | cool | hold | finish; "" = no measured check
 
 
 @dataclasses.dataclass(frozen=True)
@@ -144,6 +149,7 @@ class ProtocolTemplate:
     steps: tuple[ProtocolStep, ...]
     gas: str = "CH4"
     t_eq_source: str = ""
+    settings: dict | None = None      # protocol E: the planned path, tolerances and stabilization window
 
 
 def equilibrium_point(p_bar: float, *, published_only: bool, gas: str = "CH4") -> dict:
@@ -515,7 +521,99 @@ def protocol_d(pressure_bar: float | None = None, subcooling_k: float = DEFAULT_
     )
 
 
-TEMPLATE_BUILDERS = {"A": protocol_a, "B": protocol_b, "C": protocol_c, "D": protocol_d}
+# ---------------------------------------------------------------------------
+# Protocol E - One cooling-and-hold cycle along a planned P-T path
+# ---------------------------------------------------------------------------
+
+# (name, default, lowest, highest). Planning values: none is a qualified limit of the apparatus.
+E_LIMITS = {
+    "cooling_k_per_min": (0.5, 0.05, 10.0),
+    "hold_min": (60.0, 0.5, 4320.0),
+    "t_tol_k": (0.2, 0.02, 5.0),
+    "p_tol_bar": (0.5, 0.05, 20.0),
+    "window_s": (300.0, 10.0, 3600.0),
+}
+E_START_ABOVE_TEQ_K = 5.0
+E_MIN_START_MARGIN_K = 0.5
+
+
+def protocol_e(pressure_bar: float | None = None, subcooling_k: float = DEFAULT_SUBCOOLING_K, gas: str = "CO2",
+               start_c: float | None = None, cooling_k_per_min: float | None = None, hold_min: float | None = None,
+               t_tol_k: float | None = None, p_tol_bar: float | None = None, window_s: float | None = None,
+               bench: bool = False) -> ProtocolTemplate:
+    """bench=True is the unpressurized rehearsal: the same temperature path, with no pressure target or pressure check."""
+    g = _gas(gas)
+    pressure_bar = DEFAULT_PRESSURE_BAR[g]["E"] if pressure_bar is None else float(pressure_bar)
+    if not math.isfinite(subcooling_k) or not 0 < subcooling_k <= 15:
+        raise ValueError("The target subcooling must be above 0 and at most 15 K")
+    eqp = equilibrium_point(pressure_bar, published_only=False, gas=g)
+    t_eq_c = eqp["t_eq_c"]
+    given = {"cooling_k_per_min": cooling_k_per_min, "hold_min": hold_min, "t_tol_k": t_tol_k, "p_tol_bar": p_tol_bar, "window_s": window_s}
+    v = {}
+    for name, (default, lo, hi) in E_LIMITS.items():
+        x = default if given[name] is None else float(given[name])
+        if not lo <= x <= hi:                       # also refuses NaN
+            raise ValueError(f"{name} must be between {lo:g} and {hi:g}")
+        v[name] = x
+    start_c = t_eq_c + E_START_ABOVE_TEQ_K if start_c is None else float(start_c)
+    if not t_eq_c + E_MIN_START_MARGIN_K <= start_c <= 40.0:
+        raise ValueError(f"The start temperature must be at least {E_MIN_START_MARGIN_K:g} K above T_eq ({t_eq_c:.2f} C) and at most 40 C, "
+                         "so the run starts outside the hydrate region")
+    hold_c = t_eq_c - subcooling_k
+    cooling_min = (start_c - hold_c) / v["cooling_k_per_min"]
+    settings = {"start_c": start_c, "hold_c": hold_c, "cooling_min": cooling_min, **v, "bench": bool(bench),
+                "pressure_bar": None if bench else pressure_bar, "design_pressure_bar": pressure_bar,
+                "t_eq_c": t_eq_c, "t_eq_source": eqp["source"], "gas": g}
+    p = None if bench else pressure_bar
+    measured = ("t_rail_c",) if bench else ("p_up_bar", "t_rail_c")
+    stable = (Evidence.TEMPERATURE_STABLE, Evidence.OPERATOR_CONFIRMATION) if bench else (
+        Evidence.PRESSURE_STABLE, Evidence.TEMPERATURE_STABLE, Evidence.OPERATOR_CONFIRMATION)
+    op = (Evidence.OPERATOR_CONFIRMATION,)
+    basis = "Yin et al. (2018) staged P-T formation trajectory (methane, sand pack): the stage-by-stage record is reused, not its conditions."
+    within = f"+/-{v['t_tol_k']:g} K" + ("" if bench else f" and +/-{v['p_tol_bar']:g} bar")
+    steps = (
+        ProtocolStep(
+            id="e1_baseline", title="Baseline", role="baseline",
+            purpose="Record a Raman spectrum and a microscope frame of the capillary before any cooling.",
+            scientific_basis=basis, target=None, measurement_requirements=measured,
+            expected_observations="A usable view and a spectrum with no hydrate signature.",
+            required_evidence=op),
+        ProtocolStep(
+            id="e2_stabilize", title="Stabilization", role="stabilize",
+            purpose=f"Hold the warm start until every reading stays within {within} for {v['window_s']:g} s.",
+            scientific_basis=basis, target=_target(start_c, p, "warm start, outside the hydrate region", eqp),
+            measurement_requirements=measured, expected_observations="Steady readings with no gaps.",
+            required_evidence=stable),
+        ProtocolStep(
+            id="e3_cool", title="Cooling", role="cool",
+            purpose=f"Cool to the hold temperature at {v['cooling_k_per_min']:g} K/min. Time zero is the start of this stage.",
+            scientific_basis=basis, target=_target(hold_c, p, f"hold (T_eq - {subcooling_k:g} K)", eqp),
+            measurement_requirements=measured,
+            expected_observations="The path crosses into the region where hydrate is thermodynamically favored. That is not hydrate detection.",
+            required_evidence=stable),
+        ProtocolStep(
+            id="e4_hold", title="Hold and observe", role="hold",
+            purpose=f"Hold for {v['hold_min']:g} min and keep collecting spectra and frames.",
+            scientific_basis=GAS_TEXT[g]["raman_classify"], target=_target(hold_c, p, f"hold (T_eq - {subcooling_k:g} K)", eqp),
+            measurement_requirements=measured,
+            expected_observations="A last usable negative observation and, if hydrate forms, a first positive one.",
+            required_evidence=stable),
+        ProtocolStep(
+            id="e5_finish", title="Finish and review", role="finish",
+            purpose="End the observation window. Judge hydrate onset in Run Review from the spectra and frames.",
+            scientific_basis=GAS_TEXT[g]["raman_classify"], target=None, measurement_requirements=(),
+            expected_observations="The run is ready for review.", required_evidence=op),
+    )
+    return ProtocolTemplate(
+        id="E", name="Cooling-and-Hold P-T Cycle" + (" (unpressurized bench test)" if bench else ""), version="1.0",
+        reference="Staged P-T formation record after Yin et al. (2018)", historical_reference=False, validated_for_mh100=False,
+        summary=("One cooling-and-hold cycle: baseline, stabilization, cooling, hold, review. The measured pressure and temperature are "
+                 "checked against the plan at each stage, and the operator confirms every transition. Conditions are planning values."),
+        safety_note="Guided monitoring and data recording only. Pressure and temperature are set outside this app, and pressure protection must not depend on it.",
+        steps=steps, gas=g, t_eq_source=eqp["source"], settings=settings)
+
+
+TEMPLATE_BUILDERS = {"A": protocol_a, "B": protocol_b, "C": protocol_c, "D": protocol_d, "E": protocol_e}
 
 
 def build(template_id: str, **kwargs) -> ProtocolTemplate:
@@ -527,7 +625,7 @@ def build(template_id: str, **kwargs) -> ProtocolTemplate:
 
 
 def list_templates(gas: str = "CH4") -> list[dict]:
-    """Lightweight metadata for all four templates at the gas's default conditions (for a selector UI). A template
+    """Lightweight metadata for all templates at the gas's default conditions (for a selector UI). A template
     that does not apply to the gas is listed with available=False and the reason."""
     g = _gas(gas)
     out = []
@@ -552,9 +650,9 @@ def gases() -> list[dict]:
     return [
         {"gas": "CH4", "name": "methane", "p_range_bar": [round(ch4.p_min / 1e5, 2), round(ch4.p_max / 1e5, 2)],
          "curve": ch4.name, "validation": "Klauda-Sandler; Protocol A uses the Chen 2017 table",
-         "default_pressure_bar": DEFAULT_PRESSURE_BAR["CH4"]["B"], "templates": ["A", "B", "C", "D"],
+         "default_pressure_bar": DEFAULT_PRESSURE_BAR["CH4"]["B"], "templates": ["A", "B", "C", "D", "E"],
          "chen2017_pressures_bar": list(CHEN_PRESSURE_POINTS_BAR)},
         {"gas": "CO2", "name": "carbon dioxide", "p_range_bar": list(eq.CO2_P_RANGE_BAR),
          "curve": "Klauda-Sandler CO2 + water (cached)", "validation": eq.CO2_VALIDATION_STATUS,
-         "default_pressure_bar": DEFAULT_PRESSURE_BAR["CO2"]["B"], "templates": ["B", "C", "D"]},
+         "default_pressure_bar": DEFAULT_PRESSURE_BAR["CO2"]["B"], "templates": ["B", "C", "D", "E"]},
     ]

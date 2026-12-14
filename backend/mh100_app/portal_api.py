@@ -829,6 +829,22 @@ async def run_nucleation(key: str):
     return nucleation.analyse(_st().list_run_events(ctx["run_id"]) if ctx else [])
 
 
+@router.get("/runs/{key}/pt-stages")
+async def run_pt_stages(key: str):
+    """Cooling-and-hold runs: the measured P-T path with its stages, the modeled region entry and the reviewed observation."""
+    from . import pt_stages
+    rec = pt_stages.record(key)
+    return _not_found(key) if rec is None else rec
+
+
+@router.get("/equilibrium")
+async def equilibrium_curve(gas: str = ""):
+    """The hydrate equilibrium curve of one guest gas, over its model's range only."""
+    from . import pt_stages
+    c = pt_stages.curve(gas)
+    return _err("gas_unknown", f"No hydrate equilibrium curve for {gas!r}.") if c is None else c
+
+
 @router.get("/thermal-identification")
 async def all_thermal_identification(include_simulated: bool = False):
     """Thermal identification over every recorded run (each step of every run), combined. Simulated runs only on request."""
@@ -1220,6 +1236,10 @@ def package_extras(eid: str) -> dict[str, bytes]:
         add("run/coverage.json", "channel_coverage", json.dumps(_coverage(tele), indent=2).encode())
     else:
         missing.append({"artifact": "run/samples.csv", "reason": tele["reason"]})
+    from . import pt_stages
+    if pt_stages.settings_of(ctx) is not None:
+        add("run/pt_trajectory.csv", "pt_trajectory", pt_stages.trajectory_csv(pt_stages.record(exp.id, full=True)))
+        add("run/pt_stages.json", "pt_stages", json.dumps(pt_stages.record(exp.id), indent=2, default=str).encode())
     te_rows = _te_log_rows(exp.id)
     if te_rows:
         add("run/temperature_log.csv", "te_temperature_setpoint_log", _te_log_csv(te_rows))

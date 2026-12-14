@@ -7,12 +7,12 @@ import pytest
 @pytest.mark.asyncio
 async def test_gases_and_co2_preview(client):
     g = {x["gas"]: x for x in (await client.get("/api/protocols/gases")).json()["gases"]}
-    assert g["CO2"]["p_range_bar"] == [15.0, 44.5] and g["CO2"]["templates"] == ["B", "C", "D"]
+    assert g["CO2"]["p_range_bar"] == [15.0, 44.5] and g["CO2"]["templates"] == ["B", "C", "D", "E"]
     p = (await client.get("/api/protocols/templates/B", params={"gas": "CO2"})).json()
     assert p["gas"] == "CO2" and p["params"]["pressure_bar"] == 26.5
     assert (await client.get("/api/protocols/templates/A", params={"gas": "CO2"})).status_code == 400
     listed = (await client.get("/api/protocols/templates", params={"gas": "CO2"})).json()["templates"]
-    assert [t["available"] for t in listed] == [False, True, True, True]
+    assert [t["available"] for t in listed] == [False, True, True, True, True]
 
 
 @pytest.mark.asyncio
@@ -20,7 +20,7 @@ async def test_list_templates(client):
     r = await client.get("/api/protocols/templates")
     assert r.status_code == 200
     ids = {t["id"] for t in r.json()["templates"]}
-    assert ids == {"A", "B", "C", "D"}
+    assert ids == {"A", "B", "C", "D", "E"}
 
 
 @pytest.mark.asyncio

@@ -1,6 +1,7 @@
 /** Experimental Portal API client (read-only review plus annotations). Never calls an instrument endpoint. */
 import type { RunCoverage, FigureEvents, CohortSummary, HeatRelease, Nucleation, ThermalCombined, ThermalIdentification } from '../types/portal';
 import type { Eligibility } from '../types/eligibility';
+import type { EquilibriumCurve, PtStages } from '../types/ptStages';
 import type { PlanTracking, PortalRecord, PortalRow, PortalTelemetry, PortalEvidence, TimelineItem, PortalError, Annotation, MonitorSamples, MonitorSelection,
   EvidenceObservation, FrontResult, FrontCompare, FrontCompareQuery, FrontAnalysisInputs, SavedFrontAnalysis, EvidenceFormats, RamanPreview, ProcessingParams, ProcessingResult, ObservationKind, ReactorMapRecord, ReactorLocation, KineticsFit, FigureSpec, RenderedFigure, SavedFigure, ResidenceEstimate } from '../types/portal';
 
@@ -46,6 +47,8 @@ export const portalApi = {
   },
   record: (key: string) => call<{ record: PortalRecord }>('GET', `/runs/${encodeURIComponent(key)}`),
   telemetry: (key: string, offset = 0, limit = 500) => call<PortalTelemetry>('GET', `/runs/${encodeURIComponent(key)}/telemetry?offset=${offset}&limit=${limit}`),
+  ptStages: (key: string) => call<PtStages>('GET', `/runs/${encodeURIComponent(key)}/pt-stages`),
+  equilibrium: (gas: string) => call<EquilibriumCurve>('GET', `/equilibrium?gas=${encodeURIComponent(gas)}`),
   coverage: (key: string) => call<RunCoverage>('GET', `/runs/${encodeURIComponent(key)}/coverage`),
   thermalId: (key: string) => call<ThermalIdentification>('GET', `/runs/${encodeURIComponent(key)}/thermal-identification`),
   thermalCombined: (includeSimulated: boolean) => call<ThermalCombined>('GET', `/thermal-identification?include_simulated=${includeSimulated}`),

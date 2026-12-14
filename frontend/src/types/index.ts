@@ -101,7 +101,7 @@ export interface StatusResponse {
 // Experimental Protocol Explorer
 // ---------------------------------------------------------------------------
 
-export type ProtocolId = 'A' | 'B' | 'C' | 'D';
+export type ProtocolId = 'A' | 'B' | 'C' | 'D' | 'E';
 
 export interface ProtocolTemplateMeta {
   id: ProtocolId;
@@ -147,6 +147,8 @@ export type RunStatus = 'not_started' | 'running' | 'paused' | 'ended';
 
 export interface StepRecordDTO {
   id: string;
+  /** protocol E only: baseline | stabilize | cool | hold | finish */
+  role?: string;
   title: string;
   purpose: string;
   scientific_basis: string;

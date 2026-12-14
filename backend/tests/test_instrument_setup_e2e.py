@@ -140,7 +140,7 @@ def test_a_simulation_select_test_save_reload_and_trajectory(page, stack):
 
     page.get_by_role("link", name="Open P-T Trajectory").click()
     page.get_by_role("img", name="P-T phase diagram").wait_for()
-    page.get_by_text("hydrate-stable").or_(page.get_by_text("outside")).first.wait_for(timeout=15000)
+    page.get_by_text("hydrate favored", exact=True).or_(page.get_by_text("hydrate not favored", exact=True)).first.wait_for(timeout=15000)
     # the trajectory sees samples from exactly that revision
     samples = page.request.get(stack.url + "/api/setup/samples?limit=20").json()
     assert samples["samples"] and {x["config_revision"] for x in samples["samples"]} == {rev}

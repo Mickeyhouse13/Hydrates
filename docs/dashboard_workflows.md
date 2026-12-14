@@ -42,6 +42,28 @@ These pages read instruments and write nothing but those notes.
 | **Protocols & Run Control** | Create a run from a protocol. Record gas, liquid, capillary configuration, and protocol revision. Select the data source, confirm the checklist, then start, pause, or finish the simulated run or recording session. | The run ID, protocol snapshot, and timestamped run log. |
 | **Experimental Portal** | Open a run record. Review its telemetry, images, spectra, deviations, and notes. Add observations and flag incomplete records before exporting or comparing runs. | One traceable record per experiment and a run package for review. |
 
+### Cooling-and-hold runs (protocol E)
+
+One cycle per run: **Baseline → Stabilization → Cooling → Hold and observe → Finish and review**. Nothing is commanded; you set the
+temperature and pressure yourself, and the app checks the readings against the plan.
+
+1. **Protocols & Run Control → New run**, template **E**. Set the cooling rate, hold, tolerances and stabilization window. The
+   defaults are planning values, not approved limits. Without a verified reactor pressure, switch on **Unpressurized bench test**.
+2. Each stage shows the measured temperature and pressure beside the target, the time in the stage, and what is still missing.
+   **Confirm step** opens once the criteria are met; you decide when to move on. Two exceptions need a written reason: skipping a
+   stage, and ending the hold early.
+3. Missing or stale pressure (older than 10 s) blocks entering or confirming stabilization, cooling and hold. ISCO pump pressure is
+   never used as reactor pressure. The Lab Controller has no verified reactor-pressure channel yet, so there only the bench test runs.
+4. **P-T Trajectory** shows the planned and measured path, where each stage started, missing data, the largest deviation and the
+   spectra and frames of each stage. Time zero is the start of cooling.
+5. Two statements stay separate: *entered the region where hydrate is thermodynamically favored* (the model, judged at each
+   sample's own pressure) and *hydrate detected* (your verdict in **Run Review**).
+6. The run package holds `run/pt_stages.json` and `run/pt_trajectory.csv`; **Reopen Run Package** draws the same view at home.
+
+For imported data, start a review session with template E and mark where each stage starts on P-T Trajectory. In simulation the
+simulated stage follows the plan. The equilibrium curve always belongs to the run's gas: CO₂ from the CO₂ model (15–44.5 bar abs,
+not yet checked against experiments), CH₄ from the Kamath fit, and none for a gas without a curve.
+
 ## Run evidence: saved frames and Raman spectra
 
 Open **Live Imaging** or **Raman**, pick a saved run (the `?run=` address reopens it) and review its stored evidence. Nothing here commands an

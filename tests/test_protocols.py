@@ -55,7 +55,7 @@ def test_ch4_templates_are_unchanged_by_the_gas_argument():
 
 def test_four_templates_exist():
     ids = set(defs.TEMPLATE_BUILDERS)
-    assert ids == {"A", "B", "C", "D"}
+    assert ids == {"A", "B", "C", "D", "E"}
 
 
 def test_protocol_a_worked_example_matches_spec():
@@ -126,8 +126,8 @@ def test_equilibrium_point_published_vs_model_distinct():
 
 def test_list_templates_metadata():
     meta = defs.list_templates()
-    assert len(meta) == 4
-    assert {m["id"] for m in meta} == {"A", "B", "C", "D"}
+    assert len(meta) == 5
+    assert {m["id"] for m in meta} == {"A", "B", "C", "D", "E"}
 
 
 # ---------------------------------------------------------------------------

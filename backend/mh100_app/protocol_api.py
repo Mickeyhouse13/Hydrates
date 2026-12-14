@@ -93,6 +93,9 @@ async def preview_template(
     id_um: float = Query(100.0),
     l_cool_mm: float = Query(50.0),
     n_replicates: int = Query(3),
+    start_c: float | None = Query(None), cooling_k_per_min: float | None = Query(None), hold_min: float | None = Query(None),
+    t_tol_k: float | None = Query(None), p_tol_bar: float | None = Query(None), window_s: float | None = Query(None),
+    bench: bool = Query(False),
 ):
     """Preview a template's steps at a chosen condition, without creating a run."""
     try:
@@ -108,6 +111,9 @@ async def preview_template(
             kwargs = {"pressure_bar": pressure_bar, "n_replicates": n_replicates}
         elif tid == "D":
             kwargs = {"pressure_bar": pressure_bar, "subcooling_k": subcooling_k}
+        elif tid == "E":
+            kwargs = {"pressure_bar": pressure_bar, "subcooling_k": subcooling_k, "start_c": start_c, "cooling_k_per_min": cooling_k_per_min,
+                      "hold_min": hold_min, "t_tol_k": t_tol_k, "p_tol_bar": p_tol_bar, "window_s": window_s, "bench": bench}
         kwargs["gas"] = gas
         t = defs.build(tid, **kwargs)
     except ValueError as e:
@@ -118,7 +124,7 @@ async def preview_template(
         "historical_reference": t.historical_reference, "validated_for_mh100": t.validated_for_mh100,
         "summary": t.summary, "safety_note": t.safety_note, "gas": t.gas, "t_eq_source": t.t_eq_source,
         "steps": [rn.StepRecord(step=s).to_dict(now) for s in t.steps],
-        "params": kwargs,
+        "params": kwargs, **({"settings": t.settings} if t.settings else {}),
     }
 
 
@@ -201,6 +207,8 @@ def _mutate(run_id: str, fn):
         run = _get_run(run_id)
     except KeyError as e:
         return _error(e, 404)
+    if run.template.settings:                # protocol E advances only through Run Control, which checks the readings
+        return _error(ValueError("This run's stages are checked against its readings; use Run Control."), 409)
     try:
         fn(run)
     except rn.ProtocolRunError as e:

@@ -148,6 +148,7 @@ def view(pid: str) -> dict | None:
             "review": {"verdicts": _read_json(root, "evidence/outcome_reviews.json") or [],
                        "onset_reviews": _read_json(root, "evidence/onset_reviews.json") or []},
             "onset": _read_json(root, "run/onset.json"),
+            "pt_stages": _read_json(root, "run/pt_stages.json"),
             "eligibility": _read_json(root, "run/analysis_eligibility.json"),
             "evidence": evidence, "figures": figures,
             "missing_artifacts": run_man.get("missing_artifacts") or [],

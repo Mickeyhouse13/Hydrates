@@ -18,6 +18,9 @@ export function describe(i: TimelineItem): { label: string; text: string; color:
     case 'resumed': return { label: 'Workflow resumed', text: '', color: 'green' };
     case 'step_confirmed': return { label: `Step ${(i.step_index ?? 0) + 1} confirmed`, text: `${s('title')}${d.notes ? ` — ${s('notes')}` : ''}`, color: 'teal' };
     case 'step_skipped': return { label: `Step ${(i.step_index ?? 0) + 1} skipped`, text: s('reason'), color: 'orange' };
+    case 'stage_criteria_met': return { label: 'Stage criteria met', text: `Stage ${(i.step_index ?? 0) + 1}`, color: 'teal' };
+    case 'stage_criteria_lost': return { label: 'Stage criteria lost', text: `Stage ${(i.step_index ?? 0) + 1}${Array.isArray(d.reasons) ? `: ${d.reasons.join(' ')}` : ''}`, color: 'orange' };
+    case 'stage_mark': return { label: 'Stage start marked', text: `${s('title')} at ${(Number(d.t_s) / 60).toFixed(1)} min`, color: 'gray' };
     case 'step_changed': return { label: 'Step changed', text: `Moved to step ${Number(d.to) + 1}`, color: 'gray' };
     case 'note': return { label: 'Run note', text: s('note'), color: 'blue' };
     case 'finished': return { label: 'Run finished', text: s('final_notes'), color: 'blue' };
