@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { ReopenPackage } from '../pages/ReopenPackage';
@@ -8,7 +8,7 @@ import type { ReopenedPackage } from '../types/packages';
 import { eligibilityFixture } from './eligibilityFixture';
 import { ptRecord } from './ptStagesFixture';
 
-vi.mock('../utils/packagesApi', () => ({ packagesApi: { list: vi.fn(), get: vi.fn(), reopen: vi.fn(), fileUrl: (id: string, p: string) => `/api/packages/${id}/file?path=${p}` } }));
+vi.mock('../utils/packagesApi', () => ({ packagesApi: { list: vi.fn(), get: vi.fn(), reopen: vi.fn(), check: vi.fn(), fileUrl: (id: string, p: string) => `/api/packages/${id}/file?path=${p}` } }));
 
 const run = { run_id: 'r1', experiment_id: 'e1', title: 'Baseline', serial: 'MH100-20261211-101500Z-0001', status: 'completed',
   source: { mode: 'LAB_CONTROLLER' }, protocol: null, generated_utc: '2026-12-11T18:00:00Z' };
@@ -24,7 +24,7 @@ const P: ReopenedPackage = {
   missing_artifacts: [], experiment_files: 9, note: '',
 };
 
-describe('Reopen Run Package', () => {
+describe('Open Run Package', () => {
   it('shows a reopened run read-only with its review, eligibility, evidence and figure as exported', async () => {
     vi.mocked(packagesApi.list).mockResolvedValue({ ok: true, data: { packages: [{ id: 'abc123', reopened_utc: P.reopened_utc, filename: 'run.zip', integrity: P.integrity, run }] } });
     vi.mocked(packagesApi.get).mockResolvedValue({ ok: true, data: P });
@@ -47,5 +47,40 @@ describe('Reopen Run Package', () => {
     vi.mocked(packagesApi.list).mockResolvedValue({ ok: true, data: { packages: [] } });
     render(<MantineProvider><MemoryRouter initialEntries={['/packages']}><ReopenPackage /></MemoryRouter></MantineProvider>);
     await waitFor(() => expect(screen.getByTestId('reopen-none')).toBeInTheDocument());
+  });
+
+  const home = (over: object) => ({ ...P, home: { added: true, added_utc: '2026-12-12T09:00:01Z', run_id: 'r1', other_export_added: false, dependencies: [], ...over } });
+  const show = (data: ReopenedPackage, onRun?: (id: string) => void) => {
+    vi.mocked(packagesApi.list).mockResolvedValue({ ok: true, data: { packages: [] } });
+    vi.mocked(packagesApi.get).mockResolvedValue({ ok: true, data });
+    return render(<MantineProvider><MemoryRouter initialEntries={['/packages?package=abc123']}><ReopenPackage home onRun={onRun} /></MemoryRouter></MantineProvider>);
+  };
+
+  it('at home, opens the run in the workspace, names a run that is missing and compares with the package', async () => {
+    vi.mocked(packagesApi.check).mockResolvedValue({ ok: true, data: { originals: 9, changed: [], reviewed_here: ['outcome_reviews.json'],
+      eligibility_differs: [{ analysis: 'measured_subcooling', exported: 'eligible', here: 'not_eligible' }] } });
+    const onRun = vi.fn();
+    show(home({ dependencies: [{ used_by: 'figure', id: 4, title: 'Both coatings', run_id: 'r2', run_name: 'SBA-15 run', in_workspace: false }] }), onRun);
+    await waitFor(() => expect(screen.getByTestId('home-open-run')).toHaveAttribute('href', '/experiments/r1'));
+    expect(onRun).toHaveBeenCalledWith('r1');                                   // the other pages start from this run
+    expect(screen.getByTestId('home-missing')).toHaveTextContent('Both coatings');
+    expect(screen.getByTestId('home-missing')).toHaveTextContent('SBA-15 run (r2)');
+    fireEvent.click(screen.getByTestId('home-check'));
+    await waitFor(() => expect(screen.getByTestId('home-check-result')).toHaveTextContent('All 9 original files match the package; reviews made here'));
+    expect(screen.getByTestId('home-check-result')).toHaveTextContent('measured subcooling: eligible when exported, not_eligible here');
+  });
+
+  it('at home, says why a package was not added and that nothing changed', async () => {
+    show(home({ added: false, run_id: null, other_export_added: true }));
+    await waitFor(() => expect(screen.getByTestId('home-card')).toHaveTextContent('holds a different record'));
+    expect(screen.queryByTestId('home-open-run')).toBeNull();
+    const pick = async (answer: Awaited<ReturnType<typeof packagesApi.reopen>>) => {
+      vi.mocked(packagesApi.reopen).mockResolvedValueOnce(answer);
+      fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['x'], 'run.zip')] } });
+    };
+    await pick({ ok: false, error: 'The package is damaged.' });
+    await waitFor(() => expect(screen.getByTestId('reopen-message')).toHaveTextContent('The package is damaged. Nothing was added, and the runs already here were not changed.'));
+    await pick({ ok: true, data: { package: P, duplicate: true, workspace: { status: 'conflict', message: 'Not added: already has run r1.', run_id: 'r1' } } });
+    await waitFor(() => expect(screen.getByTestId('reopen-message')).toHaveTextContent('Not added: already has run r1.'));
   });
 });

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import __version__
+from . import __version__, data_home
 from . import security
 from .channels import CHANNELS
 from .models import ExperimentCreate, Mode
@@ -97,7 +97,7 @@ async def status():
 
 @router.get("/api/mode")
 async def get_mode():
-    return {"mode": bus().mode.value}
+    return {"mode": bus().mode.value, "home": data_home.is_home()}
 
 
 @router.post("/api/mode")

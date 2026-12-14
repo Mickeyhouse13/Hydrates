@@ -35,9 +35,12 @@ function useDesktopRoute() {
   }, [nav]);
 }
 
-export function EmbeddedShell({ run, source }: { run: LabRun | null; source: SourceData }) {
+export function EmbeddedShell({ run, source, home = false }: { run: LabRun | null; source: SourceData; home?: boolean }) {
   useDesktopRoute();
   const nav = useNavigate();
+  if (home) {                                  // the desktop header says this is the home workspace; there is no live run or source
+    return <Box p="lg" bg="gray.0" mih="100vh" data-testid="home-shell"><Outlet /></Box>;
+  }
   return (
     <Box p="lg" bg="gray.0" mih="100vh">
       <Card withBorder radius="md" py="xs" mb="md" data-testid="run-context-bar">

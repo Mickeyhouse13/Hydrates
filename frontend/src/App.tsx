@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MantineProvider, createTheme } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 
@@ -47,6 +47,7 @@ export default function App() {
   const source = useSourceData(frames, transport);
   const runCtx = useRunContext();
   const [mode, setMode] = useState<Mode>('SIMULATION');
+  const [home, setHome] = useState(false);                 // home mode: saved runs only, no instruments
   const legacyFrames = useMemo(() => framesForActiveSource(frames, source), [frames, source]);
 
   // follow the mode the stream reports whenever it changes (adjusting state while rendering, not in an effect)
@@ -57,7 +58,7 @@ export default function App() {
   // WebSocket that has not reported yet) can never leave the UI on the SIMULATION default.
   useEffect(() => {
     let alive = true;
-    const read = () => get<{ mode: Mode }>('/api/mode').then((r) => { if (alive) setMode(r.mode); }).catch(() => {});
+    const read = () => get<{ mode: Mode; home?: boolean }>('/api/mode').then((r) => { if (alive) { setMode(r.mode); setHome(r.home === true); } }).catch(() => {});
     read();
     const id = setInterval(read, 5000);
     return () => { alive = false; clearInterval(id); };
@@ -69,9 +70,9 @@ export default function App() {
       <AuthGate>
       <BrowserRouter>
         <Routes>
-          <Route element={embedded ? <EmbeddedShell run={runCtx.run} source={source} />
-            : <Layout mode={mode} connected={connected} transport={transport} source={source} />}>
-            <Route index element={<Overview frames={legacyFrames} mode={mode} run={runCtx.run} source={source} transport={transport} />} />
+          <Route element={embedded ? <EmbeddedShell run={runCtx.run} source={source} home={home} />
+            : <Layout home={home} mode={mode} connected={connected} transport={transport} source={source} />}>
+            <Route index element={home ? <Navigate to="/packages" replace /> : <Overview frames={legacyFrames} mode={mode} run={runCtx.run} source={source} transport={transport} />} />
             <Route path={RAMAN_MICROSCOPE_PATH} element={<RamanMicroscope mode={mode} />} />
             {/* old links (saved bookmarks, portal and analysis links) open the matching section */}
             <Route path="/imaging" element={<LegacyRedirect section="microscope" />} />
@@ -84,7 +85,7 @@ export default function App() {
             <Route path="/thermal/humidity" element={<LabStageHumidity run={runCtx.run} />} />
             <Route path="/experiments" element={<Experiments />} />
             <Route path="/experiments/:key" element={<Experiments />} />
-            <Route path="/packages" element={<ReopenPackage />} />
+            <Route path="/packages" element={<ReopenPackage home={home} onRun={runCtx.focus} />} />
             <Route path="/protocols" element={<RunControl ctx={runCtx} source={source} frames={legacyFrames} mode={mode} />} />
             <Route path="/comparison" element={<MethodComparison />} />
             <Route path="/kinetics" element={<KineticsStudioPage runKey={runCtx.run?.run_id ?? null} />} />

@@ -1,12 +1,13 @@
-/** Reopen Run Package: a run exported on another computer opens here READ-ONLY, with the same review, evidence, figures and
- *  analysis eligibility it was exported with. Everything shown comes from the package (checked against its SHA-256 manifest);
- *  nothing is added to this computer's lab record and nothing can be reviewed or changed here. */
+/** Open Run Package: a run exported on another computer opens here READ-ONLY, with the same review, evidence, figures and
+ *  analysis eligibility it was exported with. Everything shown comes from the package (checked against its SHA-256 manifest).
+ *  On a lab computer nothing is added to the lab record. In home mode the run also joins the home workspace, where it opens in
+ *  every analysis page and new work is saved beside it; the package itself stays as it was exported. */
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Alert, Anchor, Badge, Button, Card, FileButton, Grid, Group, Stack, Table, Text, Title } from '@mantine/core';
 import { IconFileZip } from '@tabler/icons-react';
 import { packagesApi } from '../utils/packagesApi';
-import type { PackageFigure, ReopenedPackage, ReopenedSummary } from '../types/packages';
+import type { PackageCheck, PackageFigure, ReopenedPackage, ReopenedSummary, WorkspaceResult } from '../types/packages';
 import { EligibilityTable } from '../components/portal/EligibilityCard';
 import { fmtTs } from '../components/portal/format';
 import { PtStagePath } from '../components/run/PtStagePath';
@@ -14,13 +15,18 @@ import { PtStagePath } from '../components/run/PtStagePath';
 const SERIES_COLORS = ['#2563eb', '#ea580c', '#0d9488', '#9333ea'];        // validated categorical order (light surface)
 const VERDICT_COLOR: Record<string, string> = { onset_confirmed: 'green', no_onset: 'blue', inconclusive: 'yellow', invalid: 'red' };
 
-export function ReopenPackage() {
+/** `home`: this is the home workspace (the App knows; the lab record is never touched either way). */
+export function ReopenPackage({ home = false, onRun }: {
+  home?: boolean;
+  /** home: the run just opened, so every other page starts from it */
+  onRun?: (runId: string) => void;
+}) {
   const [sp, setSp] = useSearchParams();
-  const chosen = sp.get('package');
   const [list, setList] = useState<ReopenedSummary[] | null>(null);
+  const chosen = sp.get('package') ?? (home ? (list?.find((p) => p.home?.added) ?? list?.[0])?.id ?? null : null);        // at home, start on the run added last
   const [pkg, setPkg] = useState<{ id: string; data: ReopenedPackage | null; error: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ color: string; text: string } | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -34,6 +40,8 @@ export function ReopenPackage() {
     void packagesApi.get(chosen).then((r) => { if (alive) setPkg({ id: chosen, data: r.ok ? r.data : null, error: r.ok ? null : r.error }); });
     return () => { alive = false; };
   }, [chosen]);
+  const homeRun = pkg && pkg.id === chosen ? pkg.data?.home?.run_id ?? null : null;
+  useEffect(() => { if (homeRun) onRun?.(homeRun); }, [homeRun, onRun]);
   const open = (id: string) => { const p = new URLSearchParams(sp); p.set('package', id); setSp(p, { replace: true }); };
 
   const upload = async (file: File | null) => {
@@ -41,34 +49,35 @@ export function ReopenPackage() {
     setBusy(true); setMsg(null);
     const r = await packagesApi.reopen(file);
     setBusy(false);
-    if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
-    setMsg({ ok: true, text: r.data.duplicate ? 'This package was already reopened; showing it.' : `Reopened ${file.name}: every evidence file matched the package manifest.` });
+    if (!r.ok) { setMsg({ color: 'red', text: home ? `${r.error} Nothing was added, and the runs already here were not changed.` : r.error }); return; }
+    setMsg(r.data.workspace ? workspaceMessage(r.data.workspace) : { color: 'green', text: r.data.duplicate ? 'This package was already reopened; showing it.' : `Reopened ${file.name}: every evidence file matched the package manifest.` });
     setTick((t) => t + 1); open(r.data.package.id);
   };
   const cur = pkg && pkg.id === chosen ? pkg : null;
 
   return (
     <Stack gap="md" data-testid="reopen-package">
-      <Title order={3}>Reopen Run Package</Title>
+      <Title order={3}>Open Run Package</Title>
       <Text size="sm" c="dimmed">
-        Open a run exported from another computer (Experimental Portal → run → Download package). It opens read-only, exactly as exported:
-        its review, evidence, figures and analysis eligibility. It is not added to this computer's lab record.
+        {home
+          ? 'Open a run exported at the lab (Experimental Portal → run → Download run package). Every file is checked, then the run joins this home workspace: analyse it in any page and save new figures beside it. The package itself is never changed.'
+          : "Open a run exported from another computer (Experimental Portal → run → Download run package). It opens read-only, exactly as exported: its review, evidence, figures and analysis eligibility. It is not added to this computer's lab record."}
       </Text>
       <Group>
         <FileButton onChange={(f) => void upload(f)} accept=".zip,application/zip">
           {(props) => <Button {...props} leftSection={<IconFileZip size={16} />} loading={busy} data-testid="reopen-choose">Choose a run package (.zip)</Button>}
         </FileButton>
       </Group>
-      {msg && <Alert color={msg.ok ? 'green' : 'red'} variant="light" data-testid="reopen-message">{msg.text}</Alert>}
+      {msg && <Alert color={msg.color} variant="light" data-testid="reopen-message">{msg.text}</Alert>}
       <Grid>
         <Grid.Col span={{ base: 12, md: 3 }}>
           <Card withBorder p="sm">
-            <Title order={6} mb={4}>Reopened on this computer</Title>
+            <Title order={6} mb={4}>{home ? 'Packages opened here' : 'Reopened on this computer'}</Title>
             {list && list.length === 0 && <Text size="xs" c="dimmed" data-testid="reopen-none">None yet.</Text>}
             <Stack gap={4}>
               {(list ?? []).map((p) => (
                 <Anchor key={p.id} component="button" size="sm" ta="left" onClick={() => open(p.id)} fw={p.id === chosen ? 700 : 400} data-testid="reopen-item">
-                  {p.run.serial ?? p.run.run_id ?? p.run.experiment_id}<Text span size="xs" c="dimmed"> · {p.run.title ?? ''} · {fmtTs(p.reopened_utc)}</Text>
+                  {p.run.serial ?? p.run.run_id ?? p.run.experiment_id}<Text span size="xs" c="dimmed"> · {p.run.title ?? ''} · {fmtTs(p.reopened_utc)}{p.home ? (p.home.added ? ' · in the workspace' : ' · read only') : ''}</Text>
                 </Anchor>
               ))}
             </Stack>
@@ -84,6 +93,68 @@ export function ReopenPackage() {
   );
 }
 
+function workspaceMessage(w: WorkspaceResult): { color: string; text: string } {
+  return { color: { added: 'green', already: 'blue', conflict: 'orange', not_portable: 'orange', damaged: 'red' }[w.status], text: [w.message, ...(w.notes ?? [])].join(' ') };
+}
+
+/** Where this package's run stands in the home workspace, and whether it still matches the package. */
+function HomeCard({ p }: { p: ReopenedPackage }) {
+  const h = p.home!;
+  const [check, setCheck] = useState<PackageCheck | string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = h.run_id ? encodeURIComponent(h.run_id) : '';
+  const missing = h.dependencies.filter((d) => !d.in_workspace);
+  const compare = async () => {
+    setBusy(true);
+    const r = await packagesApi.check(p.id);
+    setBusy(false);
+    setCheck(r.ok ? r.data : r.error);
+  };
+  return (
+    <Card withBorder p="sm" data-testid="home-card">
+      <Group justify="space-between" mb={4}>
+        <Title order={6}>Home workspace</Title>
+        <Badge color={h.added ? 'green' : 'orange'} variant="light">{h.added ? `Added ${fmtTs(h.added_utc!)}` : 'Not added'}</Badge>
+      </Group>
+      {!h.added && (
+        <Text size="sm">{h.other_export_added
+          ? 'Another export of this run is in the workspace, and this one holds a different record of it. It can be read below; the run in the workspace was not changed.'
+          : 'This package can be read below, but its run is not in the workspace. Open the package again to see why.'}</Text>
+      )}
+      {h.added && (
+        <Group gap="xs">
+          <Button component={Link} size="compact-sm" to={`/experiments/${run}`} data-testid="home-open-run">Open the run</Button>
+          <Button component={Link} size="compact-sm" variant="light" to={`/hydrate?run=${run}`}>Hydrate Growth</Button>
+          <Button component={Link} size="compact-sm" variant="light" to={`/formation?run=${run}`}>Formation Kinetics</Button>
+          <Button component={Link} size="compact-sm" variant="light" to={`/reactor-map?run=${run}`}>Reactor Map</Button>
+          <Button component={Link} size="compact-sm" variant="light" to={`/kinetics?run=${run}`}>Figure Studio</Button>
+          <Button size="compact-sm" variant="default" loading={busy} onClick={() => void compare()} data-testid="home-check">Check against the package</Button>
+        </Group>
+      )}
+      {missing.length > 0 && (
+        <Alert color="orange" variant="light" mt="xs" title="Runs that are not here" data-testid="home-missing">
+          {missing.map((d) => (
+            <Text size="xs" key={`${d.used_by}-${d.id}-${d.run_id}`}>
+              {d.used_by === 'figure' ? `Figure “${d.title ?? d.id}”` : `Kinetics fit #${d.id}`} also uses {d.run_name ? `${d.run_name} (${d.run_id})` : d.run_id}. Open that run's package to draw it again; the data exported with it is below.
+            </Text>
+          ))}
+        </Alert>
+      )}
+      {typeof check === 'string' && <Text size="xs" c="red" mt="xs">{check}</Text>}
+      {check && typeof check !== 'string' && (
+        <Alert mt="xs" variant="light" color={check.changed.length || check.eligibility_differs.length ? 'red' : 'green'} data-testid="home-check-result">
+          <Text size="xs">{check.changed.length
+            ? `${check.changed.length} of ${check.originals} original files differ from the package: ${check.changed.slice(0, 5).join(', ')}.`
+            : `All ${check.originals} original files match the package${check.reviewed_here.length ? '; reviews made here were added after the exported ones' : ''}.`}</Text>
+          <Text size="xs">{check.eligibility_differs.length
+            ? check.eligibility_differs.map((d) => `${d.analysis.replace(/_/g, ' ')}: ${d.exported} when exported, ${d.here ?? 'not judged'} here`).join('; ')
+            : 'Analysis eligibility is the same as when it was exported.'}</Text>
+        </Alert>
+      )}
+    </Card>
+  );
+}
+
 function PackageView({ p }: { p: ReopenedPackage }) {
   const final = p.onset?.final;
   return (
@@ -96,11 +167,15 @@ function PackageView({ p }: { p: ReopenedPackage }) {
             <Text size="xs" c="dimmed">Exported {fmtTs(p.run.generated_utc)} · reopened {fmtTs(p.reopened_utc)} · package {p.package_sha256.slice(0, 12)}…</Text>
           </div>
           <Stack gap={4} align="flex-end">
-            <Badge color="gray" variant="filled">Read-only</Badge>
-            <Badge color="green" variant="light" data-testid="reopen-integrity">Verified: {p.integrity.evidence_files_checked} files match the manifest</Badge>
+            <Badge color="gray" variant="filled">{p.home ? 'Package as exported' : 'Read-only'}</Badge>
+            <Badge color="green" variant="light" data-testid="reopen-integrity">Verified: {p.integrity.evidence_files_checked + (p.integrity.run_files_checked ?? 0)} files match the manifest</Badge>
           </Stack>
         </Group>
+        {p.software && (
+          <Text size="xs" c="dimmed" data-testid="reopen-software">Made with app {p.software.app}, {p.software.eligibility_rule}, {p.software.figure_recipe}; {Object.entries(p.software.libraries).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(', ')}</Text>
+        )}
       </Card>
+      {p.home && <HomeCard key={p.id} p={p} />}
       <Grid>
         <Grid.Col span={{ base: 12, lg: 6 }}>
           <Card withBorder p="sm" data-testid="reopen-review">
@@ -112,7 +187,7 @@ function PackageView({ p }: { p: ReopenedPackage }) {
                 <Text size="xs">{v.outcome}: {v.reason} <Text span c="dimmed">({v.actor || 'reviewer'}, {fmtTs(v.utc)}){i < p.review.verdicts.length - 1 ? ' · superseded' : ''}</Text></Text>
               </Group>
             ))}
-            {final && <Text size="xs" mt={6} data-testid="reopen-onset">Onset result: {final.outcome ?? (final.found ? 'onset' : 'none')}
+            {final && <Text size="xs" mt={6} data-testid="reopen-onset">{final.source === 'automatic' ? 'Automatic Raman check (not a review)' : 'Onset result'}: {final.outcome ?? (final.found ? 'onset' : 'none')}
               {final.utc ? ` at ${fmtTs(final.utc)}` : final.censored_at_utc ? `, censored at ${fmtTs(final.censored_at_utc)}` : ''}{final.inconclusive_reason ? ` (${final.inconclusive_reason})` : ''}.</Text>}
           </Card>
         </Grid.Col>

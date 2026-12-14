@@ -87,6 +87,16 @@ function SourceStrip({ mode, source, transport }: { mode: Mode; source: SourceSt
   );
 }
 
+/** Home mode: nothing is connected, so there is no source or stream to report. */
+export function HomeBanner() {
+  return (
+    <Group gap="xs" px="md" py={4} data-testid="home-banner" style={{ background: 'var(--mantine-color-blue-0)', borderBottom: '2px solid var(--mantine-color-blue-5)' }}>
+      <Badge color="blue" variant="filled" size="sm">HOME WORKSPACE</Badge>
+      <Text size="xs" c="dimmed">Saved runs only. No instrument is connected, and nothing here reaches the lab record.</Text>
+    </Group>
+  );
+}
+
 export function ModeBanner({ mode, connected, source, transport }: {
   mode: Mode; connected: boolean; source?: SourceStrip; transport?: Transport;
 }) {

@@ -1,10 +1,12 @@
-"""Lab hardware control panel. `python app.py` for hardware, `python app.py --sim` for fakes."""
+"""Lab hardware control panel. `python app.py` for hardware, `python app.py --sim` for fakes, `python app.py --home` for saved
+runs on a computer without instruments (nothing is connected)."""
 from __future__ import annotations
 
 import csv
 import ctypes
 import json
 import math
+import os
 import queue
 import sys
 import threading
@@ -13,7 +15,7 @@ import tkinter as tk
 from collections import deque
 from datetime import datetime
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 import commands as cmds
 import cycling
@@ -1250,7 +1252,7 @@ NAVIGATION = (
     ("Monitor", (("/", "Overview"), ("/pt-trajectory", "P–T Trajectory"), ("/thermal", "Thermal & Pressure"),
                  ("/thermal/humidity", "Stage Humidity"), ("/hydrodynamics", "Hydrodynamics"), ("/raman-microscope", "Raman & Microscope"))),
     ("Experiment", (("/protocols", "Protocols & Run Control"), ("/experiments", "Experimental Portal"),
-                    ("/packages", "Reopen Run Package"))),
+                    ("/packages", "Open Run Package"))),
     ("Control", tuple(zip(CONTROL_KEYS, ("Master Control", "Temperature Controller", "Syringe Pump", "Flow Meter",
                                          "Stage Purge"))) + (("interlock", "Safety Interlock"), ("cycling", "Nucleation Cycling"))),
     ("Analysis", (("/hydrate", "Hydrate Growth"), ("/formation", "Formation Kinetics"),
@@ -1329,27 +1331,117 @@ class ConnectionsTab(ttk.Frame):
         self.web_status.configure(text=self.STATE_TEXT[state] + why + (f" at {self.dashboard.url}" if state == "running" else ""))
 
 
-class App(tk.Tk):
-    def __init__(self, simulate: bool = False):
+class Shell(tk.Tk):
+    """The window every mode shares: the header with Open Run Package, the sidebar, and the dashboard's page."""
+
+    def __init__(self, title: str):
         # Draw in real pixels on scaled displays; the embedded dashboard (Edge) does, and the two must agree.
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
         super().__init__()
         self.scale = self.winfo_fpixels("1i") / 96
-        self.title("Lab Controller" + (" (SIMULATION)" if simulate else ""))
+        self.title(title)
         self.minsize(self.px(1000), self.px(680))
+        self.geometry(f"{min(self.px(1360), self.winfo_screenwidth())}x{min(self.px(820), self.winfo_screenheight())}")
+        self.nav: dict = {}
+        self.lights: dict = {}
+        self.device_pages: dict = {}
+        self.control_pages: dict = {}
+        self.current = None
+
+    def _window(self, where: str = "Local workstation") -> tk.Frame:
+        bar = self._header(where)
+        self.side = tk.Frame(self, background="white", width=self.px(215))
+        self.side.pack(side="left", fill="y")
+        self.side.pack_propagate(False)
+        tk.Frame(self, background="#e2e8f0", width=1).pack(side="left", fill="y")
+        self.content = ttk.Frame(self)
+        self.content.pack(side="left", fill="both", expand=True)
+        return bar
+
+    def _sidebar(self, navigation) -> None:
+        for group, items in navigation:
+            tk.Label(self.side, text=group.upper(), background="white", foreground="#64748b", anchor="w",
+                     font=("Segoe UI", 8, "bold")).pack(fill="x", padx=14, pady=(8, 1))
+            for key, label in items:
+                row = tk.Frame(self.side, background="white")
+                row.pack(fill="x")
+                item = tk.Label(row, text=label, background="white", foreground="#1e293b", anchor="w",
+                                font=("Segoe UI", 10), padx=14, pady=2, cursor="hand2")
+                if key in self.device_pages:  # an instrument: its connection light, green when connected, red when not
+                    light = tk.Label(row, text=LIGHT, background="white", font=("Segoe UI", 10), padx=0, cursor="hand2")
+                    light.pack(side="left", padx=(14, 0))
+                    light.bind("<Button-1>", lambda _, key=key: self.show(key))
+                    item.configure(padx=6)
+                    self.lights[key] = light
+                item.pack(side="left", fill="x", expand=True)
+                item.bind("<Button-1>", lambda _, key=key: self.show(key))
+                self.nav[key] = item
+
+    def px(self, size: int) -> int:
+        """A length designed at 100 % display scaling, in this screen's pixels."""
+        return round(size * self.scale)
+
+    def _header(self, where: str = "Local workstation") -> tk.Frame:
+        bar = tk.Frame(self, background="white")
+        bar.pack(fill="x")
+        tk.Label(bar, text="MH", background="#1c7ed6", foreground="white", font=("Segoe UI", 10, "bold"),
+                 padx=6, pady=3).pack(side="left", padx=(14, 8), pady=6)
+        tk.Label(bar, text="Lab Controller", background="white", font=("Segoe UI", 14, "bold")).pack(side="left")
+        tk.Label(bar, text="MH-100", background="white", foreground="#475569",
+                 font=("Segoe UI", 11)).pack(side="left", padx=12)
+        tk.Label(bar, text=where, background="#e7f1fb", foreground="#1c5d99",
+                 font=("Segoe UI", 9), padx=8).pack(side="right", padx=14)
+        tk.Button(bar, text="Open Run Package…", command=self.choose_package, font=("Segoe UI", 9), relief="flat", background="#1c7ed6",
+                  foreground="white", activebackground="#1864ab", activeforeground="white", cursor="hand2", padx=10).pack(side="right")
+        tk.Frame(self, background="#e2e8f0", height=1).pack(fill="x")
+        return bar
+
+    def _highlight(self, key: str) -> None:
+        for name, item in self.nav.items():
+            item.configure(background="#e7f1fb" if name == key else "white",
+                           foreground="#1c5d99" if name == key else "#1e293b")
+            if name in self.lights:
+                self.lights[name].configure(background="#e7f1fb" if name == key else "white")
+
+    def choose_package(self) -> None:
+        path = filedialog.askopenfilename(parent=self, title="Open Run Package", filetypes=[("Run package", "*.zip"), ("All files", "*.*")])
+        if path:
+            self.show("/packages")
+            self.monitor_tab.open_package(Path(path), self._package_opened)
+
+    def _package_opened(self, reply: dict | None, error: str | None) -> None:
+        """Say what happened, then show the package."""
+        if reply is None:
+            messagebox.showerror("Open Run Package", f"{error}\n\nNothing was added, and runs already here were not changed.", parent=self)
+            return
+        package, workspace = reply["package"], reply.get("workspace")
+        self.monitor_tab.navigate(f"/packages?package={package['id']}")
+        name = package["run"].get("serial") or package["run"].get("run_id") or ""
+        if workspace is None:
+            messagebox.showinfo("Open Run Package", f"{name}\n\nOpened read-only. It is not added to this computer's lab record.", parent=self)
+            return
+        missing = sorted({d.get("run_name") or d["run_id"] for d in (package.get("home") or {}).get("dependencies") or [] if not d["in_workspace"]})
+        text = "\n\n".join([name, workspace["message"], *(workspace.get("notes") or []),
+                            *([f"Some of its figures also need runs that are not here: {', '.join(missing)}. Open their packages to draw those figures."]
+                              if missing else [])])
+        (messagebox.showinfo if workspace["status"] in ("added", "already") else messagebox.showwarning)("Open Run Package", text, parent=self)
+
+    def show(self, key: str) -> None:
+        raise NotImplementedError
+
+
+class App(Shell):
+    def __init__(self, simulate: bool = False):
+        super().__init__("Lab Controller" + (" (SIMULATION)" if simulate else ""))
         sims = (None, None, None, None)
         if simulate:
             import simulators
             sims = (lambda: simulators.SimThermalStage(nucleation_mean_s=300.0), simulators.SimSyringePump, simulators.SimFlowMeter,
                     simulators.SimStagePurge)
-        self.geometry(f"{min(self.px(1360), self.winfo_screenwidth())}x{min(self.px(820), self.winfo_screenheight())}")
-        self._header()
-        side = tk.Frame(self, background="white", width=self.px(215))
-        side.pack(side="left", fill="y")
-        side.pack_propagate(False)
-        tk.Frame(self, background="#e2e8f0", width=1).pack(side="left", fill="y")
-        self.content = ttk.Frame(self)
-        self.content.pack(side="left", fill="both", expand=True)
+        bar = self._window()
+        self.interlock_light = tk.Label(bar, text="", font=("Segoe UI", 9, "bold"), padx=8, cursor="hand2")  # on every page
+        self.interlock_light.pack(side="right")
+        self.interlock_light.bind("<Button-1>", lambda _: self.show("interlock"))
 
         self.master_tab = MasterTab(self.content)
         self.tabs = [tab_class(self.content, sim)
@@ -1389,61 +1481,16 @@ class App(tk.Tk):
         self.connections_tab = ConnectionsTab(self.content, self.tabs, self.monitor_tab)
         self.control_pages = {**dict(zip(CONTROL_KEYS, (self.master_tab, *self.tabs))), "connections": self.connections_tab,
                               "interlock": self.interlock_tab, "cycling": CyclingTab(self.content, self.cycler)}
-        self.nav: dict = {}
-        self.lights: dict = {}
         self.device_pages = dict(zip(CONTROL_KEYS[1:], self.tabs))
-        self.current = None
-        for group, items in NAVIGATION:
-            tk.Label(side, text=group.upper(), background="white", foreground="#64748b", anchor="w",
-                     font=("Segoe UI", 8, "bold")).pack(fill="x", padx=14, pady=(8, 1))
-            for key, label in items:
-                row = tk.Frame(side, background="white")
-                row.pack(fill="x")
-                item = tk.Label(row, text=label, background="white", foreground="#1e293b", anchor="w",
-                                font=("Segoe UI", 10), padx=14, pady=2, cursor="hand2")
-                if key in self.device_pages:  # an instrument: its connection light, green when connected, red when not
-                    light = tk.Label(row, text=LIGHT, background="white", font=("Segoe UI", 10), padx=0, cursor="hand2")
-                    light.pack(side="left", padx=(14, 0))
-                    light.bind("<Button-1>", lambda _, key=key: self.show(key))
-                    item.configure(padx=6)
-                    self.lights[key] = light
-                item.pack(side="left", fill="x", expand=True)
-                item.bind("<Button-1>", lambda _, key=key: self.show(key))
-                self.nav[key] = item
+        self._sidebar(NAVIGATION)
         for tab in self.tabs:
             tab.on_light = self._update_lights
         self._update_lights()
         self.show("master")
         self.protocol("WM_DELETE_WINDOW", self.close)
 
-    def px(self, size: int) -> int:
-        """A length designed at 100 % display scaling, in this screen's pixels."""
-        return round(size * self.scale)
-
-    def _header(self) -> None:
-        bar = tk.Frame(self, background="white")
-        bar.pack(fill="x")
-        tk.Label(bar, text="MH", background="#1c7ed6", foreground="white", font=("Segoe UI", 10, "bold"),
-                 padx=6, pady=3).pack(side="left", padx=(14, 8), pady=6)
-        tk.Label(bar, text="Lab Controller", background="white", font=("Segoe UI", 14, "bold")).pack(side="left")
-        tk.Label(bar, text="MH-100", background="white", foreground="#475569",
-                 font=("Segoe UI", 11)).pack(side="left", padx=12)
-        tk.Label(bar, text="Local workstation", background="#e7f1fb", foreground="#1c5d99",
-                 font=("Segoe UI", 9), padx=8).pack(side="right", padx=14)
-        self.interlock_light = tk.Label(bar, text="", font=("Segoe UI", 9, "bold"), padx=8, cursor="hand2")  # on every page
-        self.interlock_light.pack(side="right")
-        self.interlock_light.bind("<Button-1>", lambda _: self.show("interlock"))
-        tk.Frame(self, background="#e2e8f0", height=1).pack(fill="x")
-
     def _show_interlock(self, text: str, background: str, foreground: str) -> None:
         self.interlock_light.configure(text=text, background=background, foreground=foreground)
-
-    def _highlight(self, key: str) -> None:
-        for name, item in self.nav.items():
-            item.configure(background="#e7f1fb" if name == key else "white",
-                           foreground="#1c5d99" if name == key else "#1e293b")
-            if name in self.lights:
-                self.lights[name].configure(background="#e7f1fb" if name == key else "white")
 
     def _update_lights(self) -> None:
         for key, light in self.lights.items():
@@ -1499,22 +1546,63 @@ class App(tk.Tk):
         self.destroy()
 
 
-def single_instance(simulate: bool) -> bool:
+HOME_NAVIGATION = (
+    ("Home", (("/packages", "Open Run Package"), ("/experiments", "Experimental Portal"))),
+    ("Saved run", (("/pt-trajectory", "P–T Trajectory"), ("/raman-microscope", "Raman & Microscope"),
+                   ("/hydrodynamics", "Hydrodynamics"))),
+    ("Analysis", dict(NAVIGATION)["Analysis"]),
+    ("System", (("/status", "System Status"),)),
+)
+
+
+class HomeApp(Shell):
+    """Lab Controller on a computer without the instruments: saved runs only. No serial port, interlock or control page exists in
+    this window; runs arrive as packages and live in their own data folder."""
+
+    def __init__(self, data_dir: Path | None = None):
+        super().__init__("Lab Controller - Home")
+        data_dir = data_dir or Path(os.environ.get("MH100_DATA_DIR") or monitor.HOME_DATA)
+        self._window("Home workspace · no instruments connected")
+        self.monitor_tab = monitor.MonitorTab(self.content, LOG_DIR / "home", data_dir, LOG_DIR / "monitor-home", self._web_request, home=True)
+        self.monitor_tab.pack(fill="both", expand=True)
+        self._sidebar(HOME_NAVIGATION)
+        self.show("/packages")
+        self.protocol("WM_DELETE_WINDOW", self.close)
+
+    def show(self, key: str) -> None:
+        self._highlight(key)
+        self.monitor_tab.navigate(key)
+
+    def _web_request(self, request: dict) -> None:
+        if request.get("path") in self.nav:
+            self._highlight(request["path"])
+
+    def close(self) -> None:
+        self.monitor_tab.close()
+        self.destroy()
+
+
+def single_instance(mode: str = "") -> bool:
     """Only one controller may own the COM ports (and the feed files) at a time."""
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = ctypes.c_void_p
-    name = "Local\\MH100LabController" + ("-sim" if simulate else "")
+    name = "Local\\MH100LabController" + mode
     single_instance.handle = kernel32.CreateMutexW(None, False, name)  # held until the process ends
     return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
 
 
 def main() -> None:
-    simulate = "--sim" in sys.argv
-    if not single_instance(simulate):
+    simulate, home = "--sim" in sys.argv, "--home" in sys.argv
+    if not single_instance("-home" if home else "-sim" if simulate else ""):
         root = tk.Tk()
         root.withdraw()
         messagebox.showinfo("Lab Controller", "The Lab Controller is already running.", parent=root)
         sys.exit(EXIT_ALREADY_RUNNING)
+    if home:
+        app = HomeApp()
+        app.state("zoomed")
+        app.mainloop()
+        return
     # While the controller runs, Windows must not sleep: a sleeping PC drops the USB serial links.
     # The display may still turn off. The setting ends with this process.
     ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED

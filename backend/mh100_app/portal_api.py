@@ -671,7 +671,7 @@ def _detail(exp, ctx: dict | None) -> dict:
                        "pressure_basis": cfg.get("pressure_basis") or "unknown", "timestamp_basis": cfg.get("timestamp_basis"),
                        "channel_mapping": cfg.get("channel_mapping"), "n_samples": ctx["source_snapshot"].get("n_samples"),
                        "config_hash": ctx["source_snapshot"].get("config_hash"), "active_revision": active_rev,
-                       "differs_from_current_setup": active_rev != ctx["source_revision"]} if cfg is not None else None),
+                       "differs_from_current_setup": active_rev is not None and active_rev != ctx["source_revision"]} if cfg is not None else None),
             "calibration": ((cfg or {}).get("calibration") or (exp.calibration if exp else {}) or {}),
             "meta": ({"gas": ctx["meta"].get("gas"), "liquid": ctx["meta"].get("liquid"), "capillary": ctx["meta"].get("capillary"),
                       "operator": ctx["meta"].get("operator") or (exp.operator if exp else None)} if ctx else
@@ -1301,10 +1301,15 @@ def package_extras(eid: str) -> dict[str, bytes]:
             missing.append({"artifact": "evidence/" + e["file"].rsplit(".", 1)[0] + ".json", "reason": e["provenance_note"]})
     if ctx is None:
         missing.append({"artifact": "protocol_snapshot", "reason": "Legacy record: no protocol snapshot or bound source revision was saved."})
+    from . import home_workspace as _hw                                     # what a home workspace needs to take the run in
+    add(_hw.RECORD, "stored_record", json.dumps(_hw.record(_st(), exp, ctx), indent=1, sort_keys=True).encode())
+    for path, payload in _hw.source_files(_st(), ctx).items():
+        add(path, "source_samples", payload)
     tm = detail["summary"]["protocol"]
     setup = detail["summary"]["setup"]
     manifest = {
-        "format_version": 2, "generated_utc": _now(),
+        "format_version": _hw.PACKAGE_VERSION, "software": _hw.software(), "dependencies": _hw.dependencies(_st(), exp, ctx, _resolve),
+        "generated_utc": _now(),
         "run_id": detail["run_id"], "experiment_id": detail["experiment_id"], "title": detail["title"], "legacy_record": detail["legacy"],
         "protocol": ({"id": tm["id"], "name": tm["name"], "version": tm["version"]} if tm else None),
         "source": ({"mode": setup["mode"], "bound_revision": setup["revision"], "pressure_basis": setup["pressure_basis"],

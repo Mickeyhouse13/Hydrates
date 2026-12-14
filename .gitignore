@@ -8,4 +8,5 @@ __pycache__/
 # Local backend runtime data (experiments DB, recordings)
 mh100_data/
 lab_data/
+home_data/
 data_backups/
