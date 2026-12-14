@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 
 from . import source_config as sc
 from .adapters.controller_feed import FEED_CHANNELS
-from .lab_bridge import bridge_folder, instrument_descriptions, read_route, request_desktop
+from .lab_bridge import bridge_folder, instrument_descriptions, read_route, request_desktop, route_folder
 from .models import Mode
 from .telemetry import ActiveSource
 
@@ -248,14 +248,14 @@ async def lab_timing(seconds: float = Query(300, gt=0, le=18000), run: str | Non
 
 @router.get("/api/lab/ui")
 async def lab_route():
-    folder = bridge_folder()
+    folder = route_folder()
     return read_route(folder) if folder else {}
 
 
 @router.post("/api/lab/ui")
 async def lab_request(body: dict = Body(...)):
     """Window navigation only (which page to show); nothing here reaches an instrument."""
-    folder = bridge_folder()
+    folder = route_folder()
     page, path = str(body.get("page") or ""), str(body.get("path") or "")
     if not folder or page not in ("route", "master", "temperature", "pump", "flow", "purge", "interlock"):
         return JSONResponse({"error": "not available"}, status_code=404)

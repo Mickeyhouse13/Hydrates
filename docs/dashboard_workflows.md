@@ -58,7 +58,7 @@ temperature and pressure yourself, and the app checks the readings against the p
    spectra and frames of each stage. Time zero is the start of cooling.
 5. Two statements stay separate: *entered the region where hydrate is thermodynamically favored* (the model, judged at each
    sample's own pressure) and *hydrate detected* (your verdict in **Run Review**).
-6. The run package holds `run/pt_stages.json` and `run/pt_trajectory.csv`; **Reopen Run Package** draws the same view at home.
+6. The run package holds `run/pt_stages.json` and `run/pt_trajectory.csv`; **Open Run Package** draws the same view at home.
 
 For imported data, start a review session with template E and mark where each stage starts on P-T Trajectory. In simulation the
 simulated stage follows the plan. The equilibrium curve always belongs to the run's gas: CO₂ from the CO₂ model (15–44.5 bar abs,
@@ -83,12 +83,14 @@ instrument; saved frames and spectra open with the camera and spectrometer disco
 
 **Accepted LabSpec export.** A plain-text file with two numeric columns, Raman shift in cm⁻¹ then intensity, separated by tab, semicolon, comma or spaces, decimal point only. Optional `#` / `;` header lines (`key = value`) are kept as instrument metadata, unparsed. Optional single column-name row such as `Raman shift (cm-1)<TAB>Intensity (counts)`. Without the unit row the preview says units are not stated and saving needs the operator's confirmation. Rejected with a message and no record: non-numeric or non-finite values, a row with other than two columns, an axis that is not strictly monotonic, units other than cm⁻¹, fewer than 5 or more than 200,000 points, binary files, files over 5 MB.
 
-### Reopen a run on another computer
+### Open a run on another computer
 
-**Experiment > Reopen Run Package** (also in the Lab Controller menu) opens a run package downloaded from the Experimental Portal on another computer, for example the Lab Controller at home. Choose the `.zip`.
+**Experiment > Open Run Package** (also the button at the top of the Lab Controller window) opens a run package downloaded from the Experimental Portal on another computer. Choose the `.zip`.
+
+To go on analysing runs at home, start the Lab Controller in [home mode](home_mode.md): there an opened run joins a separate home workspace. The rest of this section is about a lab computer, where a package is only read.
 
 **Checks on opening:**
-- Every evidence file is checked against the package's SHA-256 manifest.
+- Every evidence file and run file is checked against the package's SHA-256 manifest.
 - A package that was changed after export is refused, and the refusal names the file that changed.
 - Reopening the same package again shows the copy already reopened.
 

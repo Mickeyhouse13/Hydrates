@@ -37,7 +37,7 @@ const STATIC_PREVIEW = import.meta.env.VITE_MH100_STATIC_PREVIEW === 'true';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Mode } from '../types';
 import { useAuth } from '../hooks/auth';
-import { ModeBanner } from './ModeBanner';
+import { HomeBanner, ModeBanner } from './ModeBanner';
 import type { SourceData } from '../hooks/useSourceData';
 import type { Transport } from '../types/setup';
 import { post } from '../utils/api';
@@ -60,7 +60,7 @@ const NAV_GROUPS = [
     items: [
       { to: '/protocols', label: 'Protocols & Run Control', icon: IconListCheck },
       { to: '/experiments', label: 'Experimental Portal', icon: IconChartLine },
-      { to: '/packages', label: 'Reopen Run Package', icon: IconFileZip },
+      { to: '/packages', label: 'Open Run Package', icon: IconFileZip },
     ],
   },
   {
@@ -83,14 +83,18 @@ const NAV_GROUPS = [
   },
 ];
 
+/** Home mode has no instruments: the pages that only show live readings or drive a run are left out. */
+const NOT_AT_HOME = new Set(['/', '/thermal', '/thermal/humidity', '/protocols', '/setup', '/stage']);
+
 interface Props {
+  home?: boolean;
   mode: Mode;
   connected: boolean;
   transport: Transport;
   source: SourceData;
 }
 
-export function Layout({ mode, connected, transport, source }: Props) {
+export function Layout({ home = false, mode, connected, transport, source }: Props) {
   const loc = useLocation();
   const nav = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -147,18 +151,18 @@ export function Layout({ mode, connected, transport, source }: Props) {
             )}
           </Group>
           {logoutError && <Text size="xs" c="red" px="md">{logoutError}</Text>}
-          <ModeBanner
+          {home ? <HomeBanner /> : <ModeBanner
             mode={mode}
             connected={connected}
             transport={transport}
             source={{ status: source.status, mode: source.mode, revision: source.revision, filename: source.filename, sampleCount: source.samples.length }}
-          />
+          />}
         </Stack>
       </AppShell.Header>
 
       <AppShell.Navbar p="xs">
         <ScrollArea>
-          {NAV_GROUPS.map((g) => (
+          {NAV_GROUPS.map((g) => (home ? { title: g.title === 'Live monitoring' ? 'Saved run' : g.title, items: g.items.filter((n) => !NOT_AT_HOME.has(n.to)) } : g)).map((g) => (
             <div key={g.title}>
               <Text size="xs" fw={700} c="dimmed" tt="uppercase" px="sm" pt="sm" pb={2}>{g.title}</Text>
               {g.items.map((n) => (

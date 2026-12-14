@@ -4,8 +4,20 @@ import type { PtStages } from './ptStages';
 
 export interface ReopenedSummary {
   id: string; reopened_utc: string; filename: string | null;
-  integrity: { status: 'verified'; evidence_files_checked: number; run_files: number };
+  integrity: { status: 'verified'; evidence_files_checked: number; run_files: number; run_files_checked?: number };
+  /** null on a lab computer: a package is only read there */
+  home?: HomeState | null;
   run: ReopenedRun;
+}
+/** The package's run in this computer's home workspace (backend/mh100_app/home_workspace.py). */
+export interface HomeState {
+  added: boolean; added_utc: string | null; run_id: string | null; other_export_added: boolean;
+  dependencies: { used_by: 'figure' | 'kinetics_fit'; id: number; title: string | null; run_id: string; run_name: string | null; in_workspace: boolean }[];
+}
+export interface WorkspaceResult { status: 'added' | 'already' | 'conflict' | 'not_portable' | 'damaged'; message: string; run_id: string | null; notes?: string[] }
+export interface PackageCheck {
+  originals: number; changed: string[]; reviewed_here: string[];
+  eligibility_differs: { analysis: string; exported: string; here: string | null }[];
 }
 export interface ReopenedRun {
   run_id: string | null; experiment_id: string | null; title: string | null; serial: string | null; status: string | null;
@@ -17,7 +29,8 @@ export interface PackageFigure {
   series: { label: string; run_id: string | null; unit: string | null; t_aligned_s: number[]; values: number[] }[];
 }
 export interface ReopenedPackage extends ReopenedSummary {
-  package_sha256: string; read_only: true;
+  package_sha256: string; read_only: true; package_version?: number | null;
+  software?: { app: string; eligibility_rule: string; figure_recipe: string; libraries: Record<string, string | null> } | null;
   review: { verdicts: PackageVerdict[]; onset_reviews: { action: string; utc: string; actor: string | null; note: string | null }[] };
   onset: { final?: { outcome?: string; found?: boolean; utc?: string | null; censored_at_utc?: string | null; inconclusive_reason?: string; source?: string } } | null;
   eligibility: Eligibility | null;

@@ -5,6 +5,7 @@ Python standard library only, Windows. Protocol details are in [PROTOCOLS.md](PR
 ```powershell
 python app.py          # real hardware
 python app.py --sim    # simulated devices
+python app.py --home   # saved runs only, on a computer without instruments (docs/home_mode.md)
 python -m unittest -v  # tests, no hardware touched
 pythonw keep_running.pyw   # what the desktop icon runs: app.py, restarted if it stops unexpectedly
 ```
@@ -15,7 +16,7 @@ Staying connected:
   again by USB id each time, so a re-plugged cable that gets a new COM number is still found.
 - `keep_running.pyw` starts `app.py` again if it exits for any reason other than you closing the window. Restarts
   are noted in `logs/restarts.log` and errors in `logs/controller-errors.log`.
-- Only one copy can run at a time (one real and one `--sim`), so two programs never fight over the COM ports.
+- Only one copy can run at a time (one real, one `--sim` and one `--home`), so two programs never fight over the COM ports.
 - While it runs, Windows is kept from sleeping, which would drop the USB serial links. The screen can still
   turn off.
 

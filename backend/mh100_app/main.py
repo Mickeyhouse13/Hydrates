@@ -28,7 +28,7 @@ from .spa import SPAStaticFiles
 from mh100 import _lazy
 from fastapi.responses import JSONResponse
 
-from . import __version__, data_home
+from . import __version__, data_home, home_workspace
 from .api import configure, router
 from .models import Mode
 from .kinetics_api import router as kinetics_router
@@ -64,7 +64,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 # Configuration from environment
 # ---------------------------------------------------------------------------
 
-MODE = Mode(os.environ.get("MH100_MODE", "SIMULATION"))
+HOME = data_home.is_home()               # home mode: saved runs only, no instrument is opened (home_workspace.py)
+MODE = Mode.LIVE if HOME else Mode(os.environ.get("MH100_MODE", "SIMULATION"))
 REPLAY_DIR = os.environ.get("MH100_REPLAY_DIR", "")
 DATA_DIR = data_home.data_dir()  # lab_data at the repository root unless MH100_DATA_DIR says otherwise
 SAMPLE_INTERVAL = float(os.environ.get("MH100_SAMPLE_INTERVAL", "0.5"))
@@ -106,6 +107,10 @@ CORS_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get(
 
 
 def _make_bus() -> TelemetryBus:
+    if HOME:                # whatever the environment names, nothing is opened: every channel stays missing
+        from .adapters.live import LiveCamera, LiveCompositeSensors, LiveRaman, LiveSerialSensors
+        return TelemetryBus(LiveCompositeSensors((LiveSerialSensors(),)), LiveCamera(), LiveRaman(watch_dir=None), mode=MODE,
+                            sample_interval_s=SAMPLE_INTERVAL)
     if MODE == Mode.SIMULATION:
         from .adapters.simulation import Scenario, SimCamera, SimRaman, SimSensors
         scenario = Scenario()
@@ -266,13 +271,16 @@ if _frontend.exists():
 async def startup():
     data_home.claim(DATA_DIR)  # one app per data folder
     storage = Storage(DATA_DIR)
+    if HOME:
+        home_workspace.prepare(storage)
     bus = _make_bus()
     configure(bus, storage)
     configure_protocols(storage)
     labspec_watch.configure(DATA_DIR)
-    labspec_watch.start()      # reads LabSpec's auto-save folder once one is set on Raman & Microscope; idle until then
+    if not HOME:
+        labspec_watch.start()  # reads LabSpec's auto-save folder once one is set on Raman & Microscope; idle until then
     await bus.start()
-    logger.info("MH-100 app started — mode=%s, version=%s", MODE.value, __version__)
+    logger.info("MH-100 app started — mode=%s, version=%s", "HOME" if HOME else MODE.value, __version__)
     # The scientific libraries (CoolProp, pandas, scipy, matplotlib) are imported on first use so the app answers within
     # ~2 s of starting; load them now in the background so the first calculation does not wait for them either.
     threading.Thread(target=_lazy.warm, name="warm-libraries", daemon=True).start()

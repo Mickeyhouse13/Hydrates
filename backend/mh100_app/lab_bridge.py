@@ -11,12 +11,18 @@ from pathlib import Path
 from typing import Mapping
 
 ENV = "MH100_LIVE_CONTROLLER_FEED"
+ROUTE_ENV = "MH100_DESKTOP_ROUTE"
 INSTRUMENTS = ("temperature", "pump", "flow", "purge", "interlock")
 
 
 def bridge_folder(env: Mapping[str, str] | None = None) -> str:
     """The controller's feed folder, or "" when this app is not bridged to the desktop controller."""
     return ((os.environ if env is None else env).get(ENV) or "").strip()
+
+
+def route_folder() -> str:
+    """Where the desktop window and the dashboard tell each other which page is open. In home mode there is no feed, only this."""
+    return (os.environ.get(ROUTE_ENV) or "").strip() or bridge_folder()
 
 
 STALE_S = 15.0     # the controller writes a reading about every second; silence this long means it is not running

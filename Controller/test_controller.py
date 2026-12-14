@@ -1332,6 +1332,88 @@ class UpdateConnections(unittest.TestCase):
             window.destroy()
 
 
+class HomeMode(unittest.TestCase):
+    """Lab Controller at home: saved runs only. No instrument page, no serial port, and a data folder of its own."""
+
+    def window(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for patch in (mock.patch.object(app, "LOG_DIR", Path(folder.name)), mock.patch.object(app.monitor.MonitorTab, "open"),
+                      mock.patch.object(app.monitor.MonitorTab, "_poll_requests"), mock.patch.object(app, "Worker", side_effect=AssertionError("a device was opened")),
+                      mock.patch.object(app, "find_port", side_effect=AssertionError("a port was looked up"))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        window = app.HomeApp(Path(folder.name) / "data")
+        self.addCleanup(window.destroy)
+        window.withdraw()
+        return window
+
+    def test_home_has_no_instrument_pages_and_keeps_its_own_folder(self):
+        window = self.window()
+        self.assertFalse(set(window.nav) & {*app.CONTROL_KEYS, "interlock", "cycling", "connections", "/setup", "/protocols", "/thermal"})
+        self.assertTrue({"/packages", "/experiments", "/hydrate", "/kinetics"} <= set(window.nav))
+        self.assertEqual((window.lights, window.control_pages), ({}, {}))
+        with mock.patch.dict(monitor.os.environ, {"MH100_LIVE_PHD_PORT": "COM3"}):
+            env = monitor.server_env(Path("route"), Path("data"), home=True)
+            lab = monitor.server_env(Path("feed"), Path("data"))
+        self.assertEqual((env["MH100_HOME"], env["MH100_DATA_DIR"], env["MH100_DESKTOP_ROUTE"]), ("1", "data", "route"))
+        self.assertFalse([k for k in env if k.startswith("MH100_LIVE_")])
+        self.assertNotIn("MH100_HOME", lab)
+        self.assertNotEqual(monitor.HOME_DATA, monitor.LAB_DATA)
+
+    def test_opening_a_package_says_what_happened(self):
+        window = self.window()
+        package = {"id": "abc", "run": {"run_id": "r1", "serial": "MH100-1"},
+                   "home": {"dependencies": [{"run_id": "r2", "run_name": "SBA-15 run", "in_workspace": False}]}}
+        with mock.patch.object(app, "messagebox") as box, mock.patch.object(window.monitor_tab, "navigate") as go:
+            window._package_opened({"package": package, "workspace": {"status": "added", "message": "Added to your home workspace."}}, None)
+            self.assertIn("SBA-15 run", box.showinfo.call_args[0][1])
+            go.assert_called_once_with("/packages?package=abc")
+            window._package_opened({"package": package, "workspace": {"status": "conflict", "message": "Not added: already has run r1."}}, None)
+            self.assertIn("Not added", box.showwarning.call_args[0][1])
+            window._package_opened(None, "The package is damaged.")
+            self.assertIn("were not changed", box.showerror.call_args[0][1])
+            window._package_opened({"package": package | {"home": None}, "workspace": None}, None)     # on the lab computer
+            self.assertIn("not added to this computer's lab record", box.showinfo.call_args[0][1])
+
+    def test_the_file_is_sent_whole_and_a_refusal_is_passed_on(self):
+        import http.server
+        import threading
+        got = []
+
+        class Web(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                got.append((self.path, self.rfile.read(int(self.headers["Content-Length"]))))
+                self.send_response(200 if len(got) == 1 else 422)
+                self.end_headers()
+                self.wfile.write(b'{"package": {"id": "abc"}}' if len(got) == 1 else b'{"error": "The package is damaged."}')
+
+            def log_message(self, *_):
+                pass
+
+        web = http.server.HTTPServer(("127.0.0.1", 0), Web)
+        self.addCleanup(web.server_close)
+        self.addCleanup(web.shutdown)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        window = self.window()
+        tab = window.monitor_tab
+        tab.url, tab.server_ready = f"http://127.0.0.1:{web.server_port}", True
+        path = Path(tab.work_dir).parent / "my run.zip"
+        path.write_bytes(b"PK" * 5000)
+        answers = []
+        for n in (1, 2):
+            tab.open_package(path, lambda *a: answers.append(a))
+            deadline = time.monotonic() + 10
+            while len(answers) < n and time.monotonic() < deadline:
+                window.update()
+                time.sleep(0.02)
+        self.assertEqual(got[0], ("/api/packages/reopen?filename=my%20run.zip", b"PK" * 5000))
+        self.assertEqual(answers, [({"package": {"id": "abc"}}, None), (None, "The package is damaged.")])
+        tab.server_ready, tab.failed = False, "The web app did not start."                              # it never came up
+        tab.open_package(path, lambda *a: answers.append(a))
+        self.assertEqual(answers[-1], (None, "The web app did not start."))
+
+
 class DashboardStart(unittest.TestCase):
     """The web app starts once per session; a view that closed reopens on it, and pages being rebuilt do not hold up the
     web app's own start."""

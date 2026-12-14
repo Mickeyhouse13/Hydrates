@@ -752,9 +752,10 @@ class Storage:
                         raise RuntimeError("Evidence changed during export: " + relative)
                 for arcname, payload in sorted((extra or {}).items()):
                     zipf.writestr(arcname, payload)                 # run package files: derived listings, never instrument data
-                manifest = {"format_version": 1, "experiment_id": eid,
+                manifest = {"format_version": 2, "experiment_id": eid,
                             "scientific_evidence_kind": "original_mode_labelled_file_evidence",
-                            "files": files, "run_package_files": sorted((extra or {}).keys()), "external_hardware_verified": False}
+                            "files": files, "run_package_files": sorted((extra or {}).keys()),
+                            "run_package_sha256": {n: hashlib.sha256(b).hexdigest() for n, b in sorted((extra or {}).items())}, "external_hardware_verified": False}
                 zipf.writestr("MH100_EXPERIMENT_MANIFEST.json",
                               json.dumps(manifest, indent=2, sort_keys=True) + "\n")
             stream.seek(0)

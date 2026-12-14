@@ -12,7 +12,10 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 import tkinter as tk
 from ctypes import wintypes
@@ -20,6 +23,7 @@ from pathlib import Path
 from tkinter import ttk
 
 REPO = Path(__file__).resolve().parent.parent
+HOME_DATA = REPO / "home_data"  # home mode keeps its runs apart from the lab record (mh100_app.home_workspace)
 LAB_DATA = REPO / "lab_data"  # the one lab record; the web app's own default (mh100_app.data_home)
 FRONTEND = REPO / "frontend"
 # What the dashboard is built from: a newer one of these means the built pages are out of date.
@@ -85,8 +89,11 @@ def new_job() -> int:
     return job
 
 
-def server_env(feed_dir: Path, data_dir: Path) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("MH100_LIVE_")}  # no second port owner
+def server_env(feed_dir: Path, data_dir: Path, home: bool = False) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("MH100_LIVE_") and k != "MH100_HOME"}  # no second port owner
+    if home:  # no instrument feed at all: the folder only carries which page is open
+        env.update(MH100_HOME="1", MH100_DESKTOP_ROUTE=str(feed_dir), MH100_DATA_DIR=str(data_dir))
+        return env
     env.update(MH100_MODE="LIVE", MH100_LIVE_CONTROLLER_FEED=str(feed_dir), MH100_DATA_DIR=str(data_dir))
     return env
 
@@ -234,8 +241,10 @@ def _text(function, hwnd) -> str:
 class MonitorTab(ttk.Frame):
     title = "Lab Monitor"
 
-    def __init__(self, parent, feed_dir: Path, data_dir: Path, work_dir: Path, on_request=None):
+    def __init__(self, parent, feed_dir: Path, data_dir: Path, work_dir: Path, on_request=None, home: bool = False):
         super().__init__(parent)
+        self.home = home
+        self.retry = "Click a page on the left to try again." if home else "Use System > Update Connections to try again."
         self.on_request, self.path = on_request, "/"
         self.feed_dir, self.data_dir, self.work_dir = feed_dir, data_dir, work_dir
         self._request_seq = self._read_request().get("seq")
@@ -324,6 +333,49 @@ class MonitorTab(ttk.Frame):
             note += "; view reopened"
         return note
 
+    def open_package(self, path: Path, done, waiting: bool = False) -> None:
+        """Hand a run package to the web app, which verifies it. done(reply, error) runs in this window's thread; the file
+        itself is only read. Waits for the web app when it is still starting."""
+        if not self.server_ready:
+            if not waiting:
+                self.open()
+            if self.state() in ("failed", "stopped"):
+                done(None, self.failed or "The dashboard is not running.")
+            else:
+                self.after(300, self.open_package, path, done, True)
+            return
+        outcome: list = []
+
+        def send() -> None:
+            request = urllib.request.Request(f"{self.url}/api/packages/reopen?filename={urllib.parse.quote(Path(path).name)}",
+                                             method="POST", headers={"Content-Type": "application/zip"})
+            if os.environ.get("MH100_API_KEY"):
+                request.add_header("X-API-Key", os.environ["MH100_API_KEY"])
+            try:
+                with open(path, "rb") as handle:
+                    request.data = handle
+                    request.add_header("Content-Length", str(os.path.getsize(path)))
+                    with urllib.request.urlopen(request, timeout=1800) as reply:
+                        outcome.append((json.loads(reply.read()), None))
+            except urllib.error.HTTPError as error:             # refused: the web app says why
+                try:
+                    outcome.append((None, json.loads(error.read())["error"]))
+                except (ValueError, KeyError, TypeError):
+                    outcome.append((None, f"The package could not be opened ({error.code})."))
+            except (OSError, ValueError) as error:
+                outcome.append((None, f"The package could not be opened: {error}"))
+
+        def wait() -> None:
+            if not outcome:
+                self.after(150, wait)
+                return
+            self.message.set(self.build_note)
+            done(*outcome[0])
+
+        self.message.set(f"Opening {Path(path).name}: checking every file in it…")
+        threading.Thread(target=send, daemon=True).start()
+        wait()
+
     def server_alive(self) -> bool:
         return self.server is not None and self.server.poll() is None
 
@@ -401,7 +453,7 @@ class MonitorTab(ttk.Frame):
             self.server = self._spawn(
                 [str(Path(sys.executable).with_name("python.exe")), "-m", "uvicorn", "mh100_app.main:app",
                  "--app-dir", str(REPO / "backend"), "--host", "127.0.0.1", "--port", str(port)],
-                env=server_env(self.feed_dir, self.data_dir), stdout=log, stderr=log,
+                env=server_env(self.feed_dir, self.data_dir, self.home), stdout=log, stderr=log,
                 creationflags=subprocess.CREATE_NO_WINDOW)
         self._starting_message()
         self._await_server(port, edge, 300)
@@ -421,7 +473,7 @@ class MonitorTab(ttk.Frame):
         self._timer = None
         if self.server.poll() is not None or not tries:
             self.failed = f"The web app did not start. See {self.work_dir / 'monitor.log'}"
-            return self.message.set(self.failed + " Use System > Update Connections to try again.")
+            return self.message.set(f"{self.failed} {self.retry}")
         try:
             socket.create_connection(("127.0.0.1", port), 0.05).close()
         except OSError:
@@ -441,7 +493,7 @@ class MonitorTab(ttk.Frame):
     def _launch_browser(self) -> None:
         self.message.set("Opening the dashboard view…")
         self.browser = self._spawn([
-            str(self.edge), f"--app={self.url}{self.path}?embedded=1", f"--user-data-dir={self.work_dir / 'edge-view'}",
+            str(self.edge), f"--app={self.url}{self.path}{'&' if '?' in self.path else '?'}embedded=1", f"--user-data-dir={self.work_dir / 'edge-view'}",
             # a view only: never sign the Windows account into this profile or sync into it
             "--disable-sync", "--disable-features=msImplicitSignin",
             "--no-first-run", "--no-default-browser-check", "--window-position=-32000,-32000"])
@@ -459,7 +511,7 @@ class MonitorTab(ttk.Frame):
         elif tries:
             self._timer = self.after(50, self._await_window, tries - 1)
         else:
-            self.message.set(f"Could not place the view in this tab. The dashboard is at {self.url}. Use System > Update Connections to try again.")
+            self.message.set(f"Could not place the view in this tab. The dashboard is at {self.url}. {self.retry}")
 
     def _embed(self, hwnd: int) -> None:
         style = user32.GetWindowLongW(hwnd, -16) & 0xFFFFFFFF
