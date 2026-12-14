@@ -142,6 +142,8 @@ async def test_again_conflicting_missing_and_damaged_packages_say_so_and_change_
     assert (await client.post(f"/api/lab-runs/{other}/finish", json={"final_notes": "x"})).status_code == 200
     rid, _fig, package = await export(client, watch, monkeypatch, other_run=other)
     second_export = (await client.get(f"/api/portal/runs/{rid}/package")).content
+    others = await client.get(f"/api/portal/runs/{other}/package")                        # a run with no evidence file exports too
+    assert others.status_code == 200, others.text
     z = zipfile.ZipFile(io.BytesIO(package))
     assert [(d["title"], d["run_id"], d["present_at_export"]) for d in json.loads(z.read("run/MH100_RUN_PACKAGE_MANIFEST.json"))["dependencies"]] \
         == [("Both", other, True)]
@@ -189,6 +191,9 @@ async def test_again_conflicting_missing_and_damaged_packages_say_so_and_change_
     man = json.loads(z.read("run/MH100_RUN_PACKAGE_MANIFEST.json")) | {"format_version": 99}
     r = await open_package(client, repack(package, {"run/MH100_RUN_PACKAGE_MANIFEST.json": json.dumps(man).encode()}))
     assert r.json()["code"] == "newer_package"
+    # once the missing run's own package is opened too, the figure is drawn again
+    assert (await open_package(client, others.content)).json()["workspace"]["status"] == "added"
+    assert (await client.get(f"/api/portal/runs/{rid}/figures/{figures['Both']}")).json()["matches_saved"] is True
 
 
 CASES = {"confirmed onset bracket": te.test_confirmed_onset_bracket_and_the_three_results_judged_independently,

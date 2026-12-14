@@ -743,7 +743,6 @@ class Storage:
                     zipf.write(file, arcname="evidence/" + relative)
                     # Detect a file changed during archive creation, including
                     # accidental acquisition or a concurrent external file writer.
-                    import hashlib
                     sha = hashlib.sha256()
                     with file.open("rb") as source:
                         for block in iter(lambda: source.read(1024 * 1024), b""):
