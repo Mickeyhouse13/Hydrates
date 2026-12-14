@@ -4,6 +4,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Stack, Title, Text, Card, Group, Badge, NumberInput, SegmentedControl, Slider, Alert, Grid, Loader, Button } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
+import { RunPicker } from '../components/evidence/RunPicker';
+import { useEvidenceRunChoice } from '../hooks/useRunEvidence';
 import { RunStageMap } from '../components/RunStageMap';
 import { Heatmap } from '../components/Heatmap';
 import { PAPER_STEP_F1, simulateMap, type MapResult } from '../utils/sandHydrateModel';
@@ -17,6 +19,8 @@ const FIELDS: { value: Field; label: string; unit: string }[] = [
 ];
 
 export function ReactorMap({ runKey = null }: { runKey?: string | null }) {
+  const { runKey: named, rows, setRun } = useEvidenceRunChoice();
+  const shown = named ?? runKey;                                         // the run in the address, else the run in focus
   const [fa, setFa] = useState<number>(1.0);
   const [kEff, setKEff] = useState<number>(2.5);
   const [hours, setHours] = useState<number>(6);
@@ -53,7 +57,8 @@ export function ReactorMap({ runKey = null }: { runKey?: string | null }) {
   return (
     <Stack gap="md">
       <Title order={2}>Reactor Map</Title>
-      <RunStageMap runKey={runKey} />
+      <Group><RunPicker rows={rows} value={shown} onChange={setRun} /></Group>
+      <RunStageMap key={shown ?? ''} runKey={shown} />
       <Group justify="space-between" data-testid="reactor-reference-model">
         <Title order={4}>Reference model: simulated sand reactor (separate from the run record above)</Title>
         <Badge color="orange" variant="light">SIMULATED · coarse 2-D model</Badge>

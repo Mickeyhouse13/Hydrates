@@ -9,6 +9,8 @@ export interface Coverage { assessed: boolean; ok: boolean; reason?: string; n?:
 export interface EligibilityItem {
   analysis: AnalysisKey; label: string; status: EligibilityStatus; eligible: boolean; codes: string[]; reasons: EligibilityReason[];
   rule_version: string; notes?: string[];
+  /** front_propagation_rate: the saved fit that was judged (the newest) */
+  analysis_id?: number;
   result?: 'event' | 'right_censored' | null;
   verdict?: { verdict: string; reason: string; actor: string | null; utc: string; revision?: number; detection?: string | null; detection_label?: string | null;
     confidence?: string | null; method?: string | null; category?: string | null;

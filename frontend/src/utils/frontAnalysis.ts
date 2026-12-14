@@ -1,5 +1,5 @@
 /** Request building and wording for the Run Analysis view. The numbers come from the server; nothing here fits anything. */
-import type { FrontAnalysisInputs, FrontPhysical, FrontFit } from '../types/portal';
+import type { FrontAnalysisInputs, FrontPhysical, FrontFit, FrontResult } from '../types/portal';
 
 export interface AnalysisForm {
   excluded: ReadonlySet<number>;
@@ -30,4 +30,39 @@ export function describeRate(fit: FrontFit | null, phys: FrontPhysical | null): 
   }
   return { physical: false, headline: `${fit.v_px_s?.toFixed(3)} ± ${fit.sigma_fit_px_s?.toFixed(3)} px/s (pixels only)`,
     detail: ['Physical rate unavailable:', ...(phys?.reasons ?? [])] };
+}
+
+/** Whether the inputs on screen are exactly those of a saved analysis (the note does not change the result, so it is ignored). */
+export function sameInputs(a: FrontAnalysisInputs, b: FrontAnalysisInputs): boolean {
+  const sig = (i: FrontAnalysisInputs) => JSON.stringify([[...i.mark_ids].sort((x, y) => x - y), i.onset_mark_id ?? null,
+    i.axis ? [i.axis.origin.x_px, i.axis.origin.y_px, i.axis.through.x_px, i.axis.through.y_px] : null,
+    i.interval?.t_from_s ?? null, i.interval?.t_to_s ?? null, i.shared_reference]);
+  return sig(a) === sig(b);
+}
+
+interface Pt { x: number; y: number }
+export interface AxisTicks { unit: 'µm' | 'px'; from: Pt; to: Pt; normal: Pt; ticks: (Pt & { label: string })[] }
+
+/** The capillary axis across a frame, with round ticks measured from its origin: µm with a verified scale, else pixels. */
+export function axisTicks(axis: FrontResult['axis'], width: number, height: number, umPerPx: number | null): AxisTicks | null {
+  const o = { x: axis.origin.x_px, y: axis.origin.y_px };
+  // `direction` holds the second clicked point of an operator axis, and a unit vector for the default image x axis
+  const d = axis.defined_by === 'operator_points' ? { x: axis.direction.x_px - o.x, y: axis.direction.y_px - o.y } : { x: axis.direction.x_px, y: axis.direction.y_px };
+  const n = Math.hypot(d.x, d.y);
+  if (!(n > 0)) return null;
+  const u = { x: d.x / n, y: d.y / n };
+  let lo = -Infinity, hi = Infinity;                                     // where the axis line crosses the frame edges
+  for (const [p, v, lim] of [[o.x, u.x, width], [o.y, u.y, height]]) {
+    if (Math.abs(v) < 1e-9) continue;
+    const a = (0 - p) / v, b = (lim - p) / v;
+    lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
+  }
+  const scale = umPerPx ?? 1, span = (hi - lo) * scale;
+  if (!(span > 0) || !Number.isFinite(span)) return null;
+  const raw = span / 6, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
+  const at = (s: number): Pt => ({ x: o.x + u.x * s, y: o.y + u.y * s });
+  const ticks: AxisTicks['ticks'] = [];
+  for (let k = Math.ceil((lo * scale) / step); k * step <= hi * scale + 1e-9; k++) ticks.push({ ...at((k * step) / scale), label: String(Number((k * step).toPrecision(6))) });
+  return { unit: umPerPx ? 'µm' : 'px', from: at(lo), to: at(hi), normal: { x: -u.y, y: u.x }, ticks };
 }

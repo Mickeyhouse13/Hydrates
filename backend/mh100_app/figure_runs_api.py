@@ -3,7 +3,9 @@ alignment EXPLICITLY: either every series on its run's own axis shifted by a sta
 of its own run (run start, a protocol step, stability-zone entry, the reviewed onset, ...) is t = 0, plus the stated offset.
 A run without the named event is refused, never guessed. The spec is the figure's recipe: saved with a run, it keeps the spec, the
 source and serial of each run, the event times used, and a hash of the data it produced, so it can be re-rendered and checked; the
-figure, its data and its recipe export together as one ZIP. Nothing is smoothed or interpolated; a series with no recorded values
+figure, its data and its recipe export together as one ZIP. The recipe also records what the figure rested on: each run's review
+revision and the evidence it names, the fit window of any front analysis plotted, channel units, filters, and the version of every
+rule and method used; reopening says which of those have changed since. Nothing is smoothed or interpolated; a series with no recorded values
 for a channel is refused, not filled."""
 from __future__ import annotations
 
@@ -26,6 +28,12 @@ router = APIRouter(prefix="/api/portal")
 
 FIELDS = {"rail_temperature_c": ("Rail temperature (thermocouple location)", "°C"), "upstream_pressure_bar": ("Upstream pressure", "bar"),
           "flow_h2o_ul_min": ("Water flow read-back", "µL/min"), "flow_ch4_sccm": ("Methane flow read-back", "sccm")}
+# positions from a run's saved front analysis (not telemetry): one point per marked frame, placed at the frame's acquisition time
+FRONT_FIELD = "front_position_um"
+FRONT_LABEL = ("Hydrate front position along the capillary axis (saved front analysis)", "µm")
+RECIPE_FORMAT = "mh100-figure-recipe/2"
+FILTERS = {"telemetry": "valid readings only (quality ok)", "front_positions": "every marked frame with an acquisition time; those in the fit are listed",
+           "smoothing": "none", "interpolation": "none"}
 MAX_SERIES = 8
 CSV_COLUMNS = ["series", "run_id", "run_serial", "source_mode", "t_original_s", "offset_s", "t_aligned_s", "value", "unit"]
 
@@ -38,7 +46,7 @@ def _lab_fields() -> dict[str, tuple[str, str]]:
 
 
 def all_fields() -> dict[str, tuple[str, str]]:
-    return {**FIELDS, **_lab_fields()}
+    return {**FIELDS, FRONT_FIELD: FRONT_LABEL, **_lab_fields()}
 
 
 def value_of(sample: dict, field: str):
@@ -87,9 +95,10 @@ def named_events(exp, ctx, tele: dict | None = None) -> list[dict]:
     except Exception:                                                     # an event list must never break the figure
         pass
     from . import run_review as rv
-    mine = [r for r in rv._load(exp) if r["outcome"] == "hydrate onset"]
-    if mine and mine[-1]["verdict"] == "onset_confirmed":
-        out.append({"name": "reviewed onset", "t": mine[-1]["bracket"]["to_t"], "source": "Run Review: first observation showing the onset"})
+    cur = rv.current(rv._load(exp), "hydrate onset")                        # a rejected candidate recorded later is not a verdict
+    if cur and cur["verdict"] == "onset_confirmed" and cur.get("bracket"):
+        out.append({"name": "reviewed onset", "t": cur["bracket"]["to_t"], "review_revision": cur.get("revision"),
+                    "source": "Run Review: first observation showing the onset" + (f", review revision {cur['revision']}" if cur.get("revision") else "")})
     seen, uniq = set(), []
     for e in sorted((e for e in out if e["t"] is not None), key=lambda e: e["t"]):
         if e["name"] not in seen:                                         # a repeated name keeps its first occurrence
@@ -134,9 +143,40 @@ def clean_spec(raw) -> dict:
         hi = _num(s["t_to_s"], "t_to_s") if s.get("t_to_s") is not None else None
         if lo is not None and hi is not None and hi <= lo:
             raise SpecError("invalid_spec", f"series {i + 1}: t_to_s must be greater than t_from_s.")
-        out.append({"run": str(s["run"]), "field": s["field"], "label": str(s.get("label") or "").strip()[:80] or None,
-                    "offset_s": _num(s["offset_s"], "offset_s"), "t_from_s": lo, "t_to_s": hi})
+        one = {"run": str(s["run"]), "field": s["field"], "label": str(s.get("label") or "").strip()[:80] or None,
+               "offset_s": _num(s["offset_s"], "offset_s"), "t_from_s": lo, "t_to_s": hi}
+        if s["field"] == FRONT_FIELD and s.get("analysis_id") is not None:
+            if not isinstance(s["analysis_id"], int) or isinstance(s["analysis_id"], bool):
+                raise SpecError("invalid_spec", f"series {i + 1}: analysis_id must be the number of a saved front analysis.")
+            one["analysis_id"] = s["analysis_id"]
+        out.append(one)
     return {"title": str(raw.get("title") or "").strip()[:120] or None, "align_event": align.strip() if align else None, "series": out}
+
+
+def _front_points(exp, name: str, analysis_id: int | None) -> tuple[list[tuple[float, float, bool]], dict]:
+    """(time, position µm, in the fit) of a saved front analysis: the one the recipe names, else the run's newest."""
+    saved = pa._st().list_front_analyses(exp.id)
+    a = next((x for x in saved if x["id"] == analysis_id), None) if analysis_id is not None else (saved[-1] if saved else None)
+    if a is None:
+        raise SpecError("no_data", f"Run {name} has no saved front analysis" + (f" #{analysis_id}." if analysis_id is not None else "."), 409)
+    res = a["payload"]["result"]
+    if not (res.get("physical") or {}).get("available"):
+        raise SpecError("no_data", f"Run {name}: front analysis #{a['id']} has no positions in µm ({'; '.join((res.get('physical') or {}).get('reasons') or ['no fit'])}).", 409)
+    pts = [(t, p["position_um"], bool(p["in_fit"])) for p in res["points"] if (t := _unix(p.get("acquired_utc"))) is not None and p.get("position_um") is not None]
+    return sorted(pts), a
+
+
+def _series_front(s: dict, exp, name: str, event: dict | None) -> dict:
+    raw, a = _front_points(exp, name, s.get("analysis_id"))
+    zero = event["t"] if event is not None else (raw[0][0] if raw else 0.0)
+    keep = [(t - zero, v, f) for t, v, f in raw if (s["t_from_s"] is None or t - zero >= s["t_from_s"]) and (s["t_to_s"] is None or t - zero <= s["t_to_s"])]
+    res = a["payload"]["result"]
+    fitted = [t for t, _v, f in raw if f]
+    return {"pts": [(t, v) for t, v, _f in keep], "analysis_id": a["id"], "in_fit": [f for _t, _v, f in keep],
+            "fit": {"analysis_id": a["id"], "computed_utc": a["payload"].get("computed_utc"), "interval": res["interval"], "time_zero": res["time_zero"],
+                    "window_on_figure_s": [min(fitted) - zero + s["offset_s"], max(fitted) - zero + s["offset_s"]] if fitted else None,
+                    "n_points": res["fit"].get("n"), "method": res["fit"].get("method"), "v_um_s": res["physical"]["v_um_s"],
+                    "sigma_total_um_s": res["physical"]["sigma_total_um_s"], "frames": [p["evidence_id"] for p in res["points"] if p["in_fit"]]}}
 
 
 def render(spec: dict) -> dict:
@@ -156,9 +196,10 @@ def render(spec: dict) -> dict:
                 raise SpecError("run_not_found", f"Run {s['run']!r} was not found.", 404)
             cache[s["run"]] = (exp, ctx, pa._telemetry(exp, ctx))
         exp, ctx, tele = cache[s["run"]]
-        if not tele.get("available"):
+        front = s["field"] == FRONT_FIELD
+        if not tele.get("available") and not front:
             raise SpecError("telemetry_unavailable", f"Run {s['run']}: {tele.get('reason')}", 409)
-        kind = tele["time_basis"]["kind"]
+        kind = (tele.get("time_basis") or {}).get("kind")
         run_id = ctx["run_id"] if ctx else exp.id
         serial = serial_of(ctx) if ctx else None
         start = _unix((ctx or {}).get("started_utc"))
@@ -167,10 +208,13 @@ def render(spec: dict) -> dict:
             event = next((e for e in named_events(exp, ctx, tele) if e["name"] == align), None)
             if event is None:
                 raise SpecError("event_missing", f"Run {serial or run_id} has no event {align!r}; choose an event every run in the figure has.", 409)
-            if kind == "elapsed" and start is None:
+            if kind == "elapsed" and start is None and not front:
                 raise SpecError("event_missing", f"Run {serial or run_id} has no start time, so its samples cannot be placed against {align!r}.", 409)
         pts, first = [], None
-        for sm in tele["samples"]:
+        extra = _series_front(s, exp, serial or run_id, event) if front else {}
+        if front:
+            pts = extra.pop("pts")
+        for sm in [] if front else tele["samples"]:
             x = pa._x_of(sm, kind)
             v = value_of(sm, s["field"])
             if x is None or v is None:
@@ -186,11 +230,13 @@ def render(spec: dict) -> dict:
         if not pts:
             raise SpecError("no_data", f"Run {serial or run_id} recorded no {fields[s['field']][0].lower()} values in the chosen interval.", 409)
         zero = (f"{align} of this run ({event['utc']}: {event['source']})" if event is not None
+                else "first marked frame (acquisition time)" if front
                 else "run start (host clock)" if kind == "elapsed"
                 else "first sample of the imported file (the file carries timestamps, not elapsed time)")
         out.append({**s, "label": s["label"] or f"{serial or run_id} · {fields[s['field']][0]}", "run_id": run_id, "run_serial": serial,
                     "source_mode": tele.get("source_mode"), "source_revision": tele.get("bound_revision"), "unit": unit, "time_zero": zero,
-                    "event": {"name": event["name"], "utc": event["utc"], "source": event["source"]} if event is not None else None,
+                    "event": {k: event[k] for k in ("name", "utc", "source", "review_revision") if event.get(k) is not None} if event is not None else None,
+                    **extra,
                     "t_original_s": [p[0] for p in pts], "t_aligned_s": [p[0] + s["offset_s"] for p in pts], "values": [p[1] for p in pts], "n": len(pts)})
     x_label = (f"Time (s) from {align} (each run's own), shifted by the stated offset" if align
                else "Time (s) on each run's own axis, shifted by the stated offset")
@@ -226,9 +272,67 @@ def _sources(fig: dict) -> list[dict]:
     return out
 
 
+def provenance(fig: dict) -> dict:
+    """What the figure rests on, as it stands now: review revisions and their evidence, eligibility, fit windows, units, versions."""
+    from . import analysis_eligibility as ae
+    from . import onset as on
+    from . import run_review as rv
+    runs = []
+    for rid in dict.fromkeys(s["run_id"] for s in fig["series"]):
+        exp, ctx = pa._resolve(rid)
+        mine = [s for s in fig["series"] if s["run_id"] == rid]
+        el = ae.run_eligibility(rid) or {}
+        reviews = []
+        all_reviews = rv._load(exp)
+        for o in rv._outcomes(ctx):
+            cur = rv.current(all_reviews, o["name"])
+            reviews.append({"outcome": o["name"], "reviewed": cur is not None} if cur is None else
+                           {"outcome": o["name"], "reviewed": True, **{k: cur.get(k) for k in ("verdict", "revision", "utc", "actor", "rule_version", "bracket", "censored_at")},
+                            "evidence": cur.get("links") or []})
+        runs.append({"run_id": rid, "run_serial": mine[0].get("run_serial"), "source_mode": mine[0]["source_mode"], "source_revision": mine[0]["source_revision"],
+                     "reviews": reviews, "event": mine[0].get("event"),
+                     "eligibility": {"rule_version": el.get("rule_version"), "cohort_included": (el.get("cohort") or {}).get("included"),
+                                     "results": {a["analysis"]: {"status": a["status"], "codes": a["codes"]} for a in el.get("analyses") or []}},
+                     "front_fits": list({s["fit"]["analysis_id"]: s["fit"] for s in mine if s.get("fit")}.values())})
+    labels = all_fields()
+    return {"runs": runs, "filters": FILTERS,
+            "series": [{"label": s["label"], "run_id": s["run_id"], "channel": s["field"], "channel_label": labels[s["field"]][0], "unit": s["unit"],
+                        "offset_s": s["offset_s"], "time_zero": s["time_zero"], "keep_from_s": s["t_from_s"], "keep_to_s": s["t_to_s"], "n": s["n"]} for s in fig["series"]],
+            "versions": {"recipe": RECIPE_FORMAT, "eligibility_rule": ae.RULE_VERSION, "run_review_rule": rv.RULE_VERSION, "onset_method": on.METHOD}}
+
+
+def changes(saved: dict | None, now: dict) -> list[str]:
+    """In plain words, what the figure rests on that has changed since it was saved."""
+    if not saved:
+        return []
+    out = []
+    was = {r["run_id"]: r for r in saved["runs"]}
+    for r in now["runs"]:
+        b = was.get(r["run_id"])
+        if b is None:
+            continue
+        name = r.get("run_serial") or r["run_id"]
+        old = {v["outcome"]: v for v in b["reviews"]}
+        for v in r["reviews"]:
+            o = old.get(v["outcome"]) or {}
+            if (o.get("revision"), o.get("verdict"), o.get("utc")) != (v.get("revision"), v.get("verdict"), v.get("utc")):
+                show = lambda x: f"revision {x.get('revision') or '?'} ({str(x.get('verdict')).replace('_', ' ')})" if x.get("reviewed") else "not reviewed"
+                out.append(f"{name}: the review of “{v['outcome']}” was {show(o)}, now {show(v)}")
+        if (b.get("event") or {}).get("utc") != (r.get("event") or {}).get("utc"):
+            out.append(f"{name}: the alignment event moved from {(b.get('event') or {}).get('utc')} to {(r.get('event') or {}).get('utc')}")
+        for k, v in r["eligibility"]["results"].items():
+            o = b["eligibility"]["results"].get(k)
+            if o and o["status"] != v["status"]:
+                out.append(f"{name}: {k.replace('_', ' ')} was {o['status'].replace('_', ' ')}, now {v['status'].replace('_', ' ')}")
+    for k, v in now["versions"].items():
+        if saved["versions"].get(k) != v:
+            out.append(f"{k.replace('_', ' ')} was {saved['versions'].get(k)}, now {v}")
+    return out
+
+
 @router.get("/figure-fields")
 async def fields():
-    return {"fields": [{"field": k, "label": v[0], "unit": v[1], "lab_controller": k not in FIELDS} for k, v in all_fields().items()]}
+    return {"fields": [{"field": k, "label": v[0], "unit": v[1], "lab_controller": k not in FIELDS and k != FRONT_FIELD, "analysis": k == FRONT_FIELD} for k, v in all_fields().items()]}
 
 
 @router.get("/figure-events")
@@ -255,7 +359,8 @@ async def preview(key: str, body: dict = Body(...)):
     if bad:
         return bad
     try:
-        return {"figure": render(body.get("spec")), "saved": False}
+        fig = render(body.get("spec"))
+        return {"figure": fig, "provenance": provenance(fig), "saved": False}
     except SpecError as e:
         return _fail(e)
 
@@ -270,7 +375,10 @@ async def save(key: str, body: dict = Body(...)):
         fig = render(spec)
     except SpecError as e:
         return _fail(e)
-    payload = {"spec": spec, "sources": _sources(fig), "data_sha256": hashlib.sha256(data_csv(fig)).hexdigest(), "n_points": sum(s["n"] for s in fig["series"]),
+    for one, drawn in zip(spec["series"], fig["series"]):
+        if drawn.get("analysis_id") is not None:
+            one["analysis_id"] = drawn["analysis_id"]                      # the recipe names the fit it plotted, not "the newest"
+    payload = {"spec": spec, "provenance": provenance(fig), "sources": _sources(fig), "data_sha256": hashlib.sha256(data_csv(fig)).hexdigest(), "n_points": sum(s["n"] for s in fig["series"]),
                "unit": fig["unit"]}
     row, created = pa._st().add_figure_spec(exp.id, ctx["run_id"] if ctx else None, payload, str(body.get("request_id") or "") or None)
     return JSONResponse({"figure": _view(row), "duplicate": not created}, status_code=201 if created else 200)
@@ -305,7 +413,8 @@ async def reopen(key: str, fid: int):
     except SpecError as e:
         return JSONResponse({"figure": _view(row), "rendered": None, "error": str(e), "code": e.code}, status_code=200)
     same = hashlib.sha256(data_csv(fig)).hexdigest() == row["payload"]["data_sha256"]
-    return {"figure": _view(row), "rendered": fig, "matches_saved": same}
+    saved = row["payload"].get("provenance")
+    return {"figure": _view(row), "rendered": fig, "matches_saved": same, "provenance_recorded": saved is not None, "changes": changes(saved, provenance(fig))}
 
 
 def _svg(fig: dict) -> bytes:
@@ -335,7 +444,11 @@ def _svg(fig: dict) -> bytes:
     for i, s in enumerate(fig["series"]):
         c = colours[i % len(colours)]
         d = " ".join(f"{'M' if j == 0 else 'L'}{sx(x):.1f},{sy(y):.1f}" for j, (x, y) in enumerate(zip(s["t_aligned_s"], s["values"])))
-        parts.append(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="1.6"/>')
+        if s["field"] == FRONT_FIELD:                                     # measured frames are points: nothing is drawn between them
+            parts += [f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="3.5" fill="{c if f else "white"}" stroke="{c}"/>'
+                      for x, y, f in zip(s["t_aligned_s"], s["values"], s["in_fit"])]
+        else:
+            parts.append(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="1.6"/>')
         parts.append(f'<line x1="{W - R + 12}" x2="{W - R + 32}" y1="{T + 14 + 18 * i}" y2="{T + 14 + 18 * i}" stroke="{c}" stroke-width="2"/>')
         parts.append(f'<text x="{W - R + 38}" y="{T + 18 + 18 * i}">{esc(s["label"])[:34]}</text>')
     parts.append("</svg>")
@@ -345,8 +458,11 @@ def _svg(fig: dict) -> bytes:
 def recipe(row: dict, fig: dict | None) -> dict:
     """What it takes to make the figure again: the spec, each run's source and serial, the event times used, and the data hash."""
     p = row["payload"]
-    return {"format": "mh100-figure-recipe/1", "figure_id": row["id"], "saved_utc": row["created_utc"], "saved_by": row["actor"],
+    pr = p.get("provenance")
+    return {"format": RECIPE_FORMAT, "figure_id": row["id"], "saved_utc": row["created_utc"], "saved_by": row["actor"],
             "spec": p["spec"], "sources": p["sources"], "unit": p["unit"], "n_points": p["n_points"], "data_sha256": p["data_sha256"],
+            "provenance": pr if pr is not None else "not recorded: this figure was saved before recipes kept review revisions and versions",
+            "changed_since_saved": changes(pr, provenance(fig)) if fig else None,
             "rendered_now_matches_saved": (hashlib.sha256(data_csv(fig)).hexdigest() == p["data_sha256"]) if fig else None,
             "how_to_reproduce": "POST the spec to /api/portal/runs/{run}/figures/preview, or open the figure in Kinetics & Figure Studio "
                                 "> My Run Figures; the data come from the saved run records, never from this file."}

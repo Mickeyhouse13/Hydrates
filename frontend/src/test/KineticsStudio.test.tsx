@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
-import { KineticsStudio } from '../pages/KineticsStudio';
+import { KineticsStudio, KineticsStudioPage } from '../pages/KineticsStudio';
+import { MemoryRouter } from 'react-router-dom';
 import { renderWithMantine } from './helpers';
 import { kineticsApi } from '../utils/api';
+import { portalApi } from '../utils/portalApi';
 
 vi.mock('../utils/api', async () => {
   const actual = await vi.importActual<typeof import('../utils/api')>('../utils/api');
@@ -74,4 +76,11 @@ describe('KineticsStudio', () => {
     fireEvent.click(screen.getByText(/Fit v = K·ΔT\^n/));
     await waitFor(() => expect(screen.getByText(/400 Bad Request/)).toBeInTheDocument());
   });
+});
+
+it('opens My Run Figures on the run named in the address', async () => {
+  const figures = vi.spyOn(portalApi, 'figures').mockResolvedValue({ ok: true, data: { figures: [] } } as never);
+  renderWithMantine(<MemoryRouter initialEntries={['/kinetics?run=R9']}><KineticsStudioPage runKey="other" /></MemoryRouter>);
+  expect(await screen.findByTestId('run-figure')).toBeInTheDocument();
+  await waitFor(() => expect(figures).toHaveBeenCalledWith('R9'));
 });

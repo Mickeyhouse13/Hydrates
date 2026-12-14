@@ -1268,13 +1268,17 @@ def package_extras(eid: str) -> dict[str, bytes]:
             json.dumps([{"id": r["id"], "created_utc": r["created_utc"], "actor": r["actor"], **r["payload"]} for r in est], indent=2, default=str).encode())
     from . import figure_runs_api as _fr
     for r in _st().list_figure_specs(exp.id):
-        fig = _fr.render(r["payload"]["spec"])
+        try:
+            fig = _fr.render(r["payload"]["spec"])
+        except _fr.SpecError as e:                                        # e.g. a run the figure also uses is not on this computer
+            fig = {"ok": False}
+            missing.append({"artifact": f"run/figures/figure_{r['id']}_data.csv", "reason": str(e)})
         add(f"run/figures/figure_{r['id']}.json", "figure_spec", json.dumps({"id": r["id"], "created_utc": r["created_utc"], "actor": r["actor"], **r["payload"]}, indent=2, default=str).encode())
         if fig.get("ok"):
             add(f"run/figures/figure_{r['id']}_data.csv", "figure_data", _fr.data_csv(fig))
     from . import reactor_map_api as _rm
     rm = _rm.map_record(exp, ctx)
-    if rm["locations"]:
+    if rm["locations"] or rm["stage_revision"]:
         add("run/reactor_map.json", "reactor_map", json.dumps(rm, indent=2, default=str).encode())
     from . import analysis_eligibility as _ae
     from . import onset as _on

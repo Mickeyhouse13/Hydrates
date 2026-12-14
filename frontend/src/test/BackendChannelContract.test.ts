@@ -12,7 +12,7 @@ describe('Cross-language Python/TypeScript telemetry channel contract', () => {
   });
 
   it('rejects unknown chart and card IDs across core monitoring pages', () => {
-    for (const filename of ['Overview.tsx', 'Hydrodynamics.tsx', 'ThermalPressure.tsx', 'HydrateGrowth.tsx']) {
+    for (const filename of ['Overview.tsx', 'Hydrodynamics.tsx', 'ThermalPressure.tsx', '../components/growth/ReferenceModels.tsx']) {
       const page = readFileSync(resolve(process.cwd(), 'src/pages', filename), 'utf8');
       const idsInCharts = [...page.matchAll(/channel:\s*'([^']+)'/g)].map(m => m[1]);
       const idsInCards = [...page.matchAll(/ch:\s*'([^']+)'/g)].map(m => m[1]);

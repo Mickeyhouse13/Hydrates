@@ -5,6 +5,7 @@
  * Nothing here commands any instrument; figures requiring measured data say so plainly
  * when no evidence has been recorded yet, rather than fabricating a number. */
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Stack, Title, Text, Card, Group, Tabs, NumberInput, Select, Badge, Loader, Alert,
   ActionIcon, Tooltip, Table, Button,
@@ -34,6 +35,13 @@ const FIGURE_TABS: { id: string; label: string }[] = [
   { id: '8c', label: 'Fig 8(c) · Residuals' },
   { id: 'front', label: 'Front rate vs subcooling' },
 ];
+
+/** The page at its address: `?run=` names the run the figures start from, else the run in focus. */
+export function KineticsStudioPage({ runKey = null }: { runKey?: string | null }) {
+  const [sp] = useSearchParams();
+  const named = sp.get('run');
+  return <KineticsStudio key={named ?? ''} runKey={named ?? runKey} />;
+}
 
 export function KineticsStudio({ runKey = null, initialFigure = 'runs' }: { runKey?: string | null; initialFigure?: string }) {
   const [figId, setFigId] = useState(initialFigure);
