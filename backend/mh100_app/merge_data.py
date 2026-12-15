@@ -38,7 +38,7 @@ NUMBERED = {
 REVISION_COLUMNS = ("source_revision",)
 ID_KEYS = {"experiment_id": "experiment", "run_id": "run"}
 REVISION_KEYS = ("source_revision", "bound_revision", "config_revision", "revision")
-BASE_FILES = ("capillaries.json", "labspec_watch.json", "labspec_watch_seen.json", "te_log_checkpoint.json")
+BASE_FILES = ("capillaries.json", "gauges.json", "labspec_watch.json", "labspec_watch_seen.json", "te_log_checkpoint.json")
 
 
 def _sha(path: pathlib.Path) -> str:

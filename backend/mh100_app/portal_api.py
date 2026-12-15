@@ -24,6 +24,7 @@ from fastapi import APIRouter, Body, Query
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from .run_names import serial_of
+from . import gauge
 from . import run_timing
 from . import run_control
 
@@ -1213,6 +1214,9 @@ def package_extras(eid: str) -> dict[str, bytes]:
 
     add("run/run.json", "run_record", json.dumps(detail, indent=2, sort_keys=True, default=str).encode())
     add("run/timeline.json", "timeline", json.dumps(timeline, indent=2, default=str).encode())
+    run_events = _st().list_run_events(ctx["run_id"]) if ctx else []
+    if any(e["kind"] == gauge.READING for e in run_events):
+        add("run/gauge_readings.csv", "gauge_readings", gauge.to_csv(run_events))
     add("run/notes.json", "notes_and_flags", json.dumps(ann, indent=2).encode())
     if _tracking(exp.id)["history"]:
         add("run/plan_tracking.json", "plan_tracking", json.dumps(_tracking(exp.id)["history"], indent=2).encode())

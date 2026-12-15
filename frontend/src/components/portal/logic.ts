@@ -22,6 +22,8 @@ export function describe(i: TimelineItem): { label: string; text: string; color:
     case 'stage_criteria_lost': return { label: 'Stage criteria lost', text: `Stage ${(i.step_index ?? 0) + 1}${Array.isArray(d.reasons) ? `: ${d.reasons.join(' ')}` : ''}`, color: 'orange' };
     case 'stage_mark': return { label: 'Stage start marked', text: `${s('title')} at ${(Number(d.t_s) / 60).toFixed(1)} min`, color: 'gray' };
     case 'step_changed': return { label: 'Step changed', text: `Moved to step ${Number(d.to) + 1}`, color: 'gray' };
+    case 'gauge_reading': return { label: 'Gauge reading', text: `${d.value} ${d.unit} = ${Number(d.bar_abs).toFixed(2)} ± ${Number(d.uncertainty_bar).toFixed(2)} bar abs, gauge ${(d.gauge as { id?: string } | undefined)?.id ?? ''}, read by eye${d.read_by ? ` (${d.read_by})` : ''}`, color: 'teal' };
+    case 'gauge_reading_withdrawn': return { label: 'Gauge reading withdrawn', text: s('reason'), color: 'orange' };
     case 'note': return { label: 'Run note', text: s('note'), color: 'blue' };
     case 'finished': return { label: 'Run finished', text: s('final_notes'), color: 'blue' };
     case 'interrupted': return { label: 'Run interrupted', text: s('reason'), color: 'red' };

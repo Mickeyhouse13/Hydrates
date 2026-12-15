@@ -11,15 +11,15 @@ const ROW: PortalRow = {
   key: 'r1', run_id: 'r1', experiment_id: 'e1', title: 'Baseline 1', date_utc: '2026-12-09T00:00:00Z', protocol: null, source_mode: 'LAB_CONTROLLER',
   source_revision: 1, source_label: 'Lab Controller', status: 'ended', legacy: false, evidence: { images: 0, raman: 8 }, needs_review: false,
   review_status: 'reviewed', capillary: { id: 'GL-01', coating: 'bare glass', cycle: 2, kind: 'capillary' },
-  eligibility: { rule_version: 'eligibility-2', cohort: true, cohort_codes: [], simulated: false, results: {
+  eligibility: { rule_version: 'eligibility-3', cohort: true, cohort_codes: [], simulated: false, results: {
     detectable_onset: st('eligible'), front_propagation_rate: st('not_eligible', ['NO_FRONT_ANALYSIS'], 'no saved front analysis'),
     measured_subcooling: st('not_eligible', ['PRESSURE_NOT_VERIFIED'], 'pressure is not verified') } },
 };
-const SUMMARY = { rule_version: 'eligibility-2', runs: 1, capillaries: 1, in_cohort: 1, results: {
+const SUMMARY = { rule_version: 'eligibility-3', runs: 1, capillaries: 1, in_cohort: 1, results: {
   detectable_onset: { eligible: 1, not_eligible: 0, needs_review: 0 }, front_propagation_rate: { eligible: 0, not_eligible: 1, needs_review: 0 },
   measured_subcooling: { eligible: 0, not_eligible: 1, needs_review: 0 } } };
 const CMR = {
-  gas: 'CO2', study: null, tolerances: { subcooling_k: 1, pressure_bar: 2 }, include_simulated: false, eligibility_rule: 'eligibility-2',
+  gas: 'CO2', study: null, tolerances: { subcooling_k: 1, pressure_bar: 2 }, include_simulated: false, eligibility_rule: 'eligibility-3',
   cohort_rule: 'completed, reviewed runs from experimental sources', km_note: 'midpoint approximation', note: 'Uncoated is bare glass.',
   groups: [
     { class: 'uncoated', coatings: ['bare glass'], n_runs: 3, n_capillaries: 2, onset: { events: 2, censored: 1, groups: [] },

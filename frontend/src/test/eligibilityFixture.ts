@@ -1,9 +1,9 @@
-/** A complete eligibility reply (rule eligibility-2) for tests: a reviewed run with declared pressure only. */
+/** A complete eligibility reply (rule eligibility-3) for tests: a reviewed run with declared pressure only. */
 import type { Eligibility, EligibilityItem } from '../types/eligibility';
 
 const item = (analysis: EligibilityItem['analysis'], label: string, status: EligibilityItem['status'], reasons: [string, string][] = [], extra = {}): EligibilityItem => ({
   analysis, label, status, eligible: status === 'eligible', codes: reasons.map(([c]) => c),
-  reasons: reasons.map(([code, text]) => ({ code, text, evidence: [] })), rule_version: 'eligibility-2', ...extra,
+  reasons: reasons.map(([code, text]) => ({ code, text, evidence: [] })), rule_version: 'eligibility-3', ...extra,
 });
 
 export function eligibilityFixture(over: Partial<Eligibility> = {}): Eligibility {
@@ -22,7 +22,7 @@ export function eligibilityFixture(over: Partial<Eligibility> = {}): Eligibility
       inputs: [{ name: 'pressure', value_bar_abs: 26.5, provenance: "declared in the run's template (not measured): planning estimate only" }] }),
   ];
   return {
-    rule_version: 'eligibility-2', run_id: 'r1', experiment_id: 'e1', key: 'r1',
+    rule_version: 'eligibility-3', run_id: 'r1', experiment_id: 'e1', key: 'r1',
     source: { mode: 'LAB_CONTROLLER', simulated: false, label: 'Lab Controller' }, run_status: 'ended', review_outcome: 'hydrate onset',
     time_zero: { rule: 'stability_zone_entry', step_id: null, defined_by: 'default for a run outside a study', available: false, utc: null, reason: 'needs measured subcooling' },
     window: { from_utc: '2026-12-11T10:00:00Z', to_utc: '2026-12-11T10:20:00Z', basis: 'run start (time zero unavailable) to the reviewed censor' },

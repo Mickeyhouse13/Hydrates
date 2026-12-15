@@ -140,6 +140,16 @@ def temperature_channel(mode: str | None) -> tuple[str, str, str]:
     return ("rail_temperature_c", "Rail temperature", "stage rail sensor (not the fluid)")
 
 
+def _gauge_series(ctx, out: dict) -> None:
+    """Pressure read by eye, when no sensor recorded it: separate readings (kind ``readings``), never a continuous trace."""
+    from . import gauge
+    rows = gauge.readings(pa._st().list_run_events(ctx["run_id"])) if ctx else []
+    if rows:
+        out["pressure"] = {"label": gauge.LABEL, "unit": "bar", "kind": "readings", "gaps": [], "points": [[r["t"], r["bar_abs"]] for r in rows],
+                           "uncertainty_bar": max(r["uncertainty_bar"] for r in rows),
+                           "reference_only": sorted({w for r in rows for w in r["reference_only"]})}
+
+
 def _series(exp, ctx) -> dict:
     """Temperature and reactor pressure on the absolute clock. ISCO pump pressure is not reactor pressure and is not used."""
     t = pa._telemetry(exp, ctx)
@@ -173,6 +183,8 @@ def _series(exp, ctx) -> dict:
                                "location": temperature_channel(mode)[2]})
     out["pressure"].update({"label": pl if press else None, "points": _reduce(press), "gaps": gaps(press),
                             **({} if press else {"reason": "No reactor pressure was recorded with this run."})})
+    if not press:
+        _gauge_series(ctx, out)
     out["extra"] = []
     for key, ch, label, unit in EXTRA:                                 # shown when recorded: fog, frost and purge diagnosis
         pts = channel_points(exp, ctx, ch, t) if lab else []

@@ -166,7 +166,7 @@ async def test_front_positions_align_on_the_reviewed_onset_and_the_recipe_says_w
     fit = run["front_fits"][0]
     assert fit["interval"] == {"t_from_s": 0.0, "t_to_s": 8.0} and fit["window_on_figure_s"] == pytest.approx([-4, 4]) and fit["frames"] == frames[:5]
     assert pv["series"][0]["unit"] == "µm" and pv["series"][0]["keep_from_s"] == -4 and pv["filters"]["smoothing"] == "none"
-    assert pv["versions"]["eligibility_rule"] == "eligibility-2" and run["eligibility"]["results"]["front_propagation_rate"]["status"] == "eligible"
+    assert pv["versions"]["eligibility_rule"] == "eligibility-3" and run["eligibility"]["results"]["front_propagation_rate"]["status"] == "eligible"
     url = f"/api/portal/runs/{a}/figures/{f['id']}"
     got = (await client.get(url)).json()
     assert got["matches_saved"] is True and got["changes"] == [] and got["rendered"]["series"][0]["t_aligned_s"][0] == pytest.approx(-4)

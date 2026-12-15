@@ -290,6 +290,7 @@ def analysis_readiness(ctx: dict, *, events: list[dict] | None = None, evidence_
                        telemetry: dict | None = None) -> dict:
     """Whether a run can enter quantitative analysis, item by item. States: ok, missing (will not be met as recorded),
     pending (cannot be judged until the run has recorded or ended). Telemetry and evidence are passed in by the caller."""
+    from . import gauge
     st = (ctx.get("meta") or {}).get("study")
     if not st:
         return {"ready": False, "study": None, "items": [_item(
@@ -367,6 +368,8 @@ def analysis_readiness(ctx: dict, *, events: list[dict] | None = None, evidence_
             return counts.get("raman", 0) > 0
         if kind == "microscope_images":
             return counts.get("images", 0) > 0
+        if kind == "pressure_record" and gauge.pressure(events or [])[0]:
+            return True                                                 # read by eye from a gauge that qualifies
         ids = TEMPERATURE_CHANNELS if kind == "temperature_record" else PRESSURE_CHANNELS
         return any(valid.get(c, 0) > 0 for c in ids)
 

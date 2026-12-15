@@ -42,6 +42,7 @@ from .evidence_api import router as evidence_router
 from . import labspec_watch
 from . import raman_peaks
 from .capillaries import router as capillaries_router
+from .gauge import router as gauge_router
 from .studies import router as studies_router
 from .run_review import router as run_review_router
 from .kinetics_review import router as kinetics_review_router
@@ -250,6 +251,7 @@ app.include_router(evidence_router)
 app.include_router(labspec_watch.router)
 app.include_router(raman_peaks.router)
 app.include_router(capillaries_router)
+app.include_router(gauge_router)
 app.include_router(studies_router)
 app.include_router(run_review_router)
 app.include_router(kinetics_review_router)
